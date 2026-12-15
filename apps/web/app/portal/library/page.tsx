@@ -16,7 +16,8 @@ export default async function Library({ searchParams }: { searchParams: SP }) {
         <div className="panel"><h2>Library</h2>{!r.ok ? <ApiNotice error={r} /> : (r.data.items ?? []).length ? r.data.items.map(i => (
           <div key={i.id} className="row"><div><a href={i.url} target="_blank" rel="noopener noreferrer"><b>{i.title}</b></a> <Tag>{human(i.kind)}</Tag> {!i.approved ? <Tag gold>Waiting for approval</Tag> : null}
             <div className="small muted">{i.business.name}{i.caption ? ` · ${i.caption}` : ''}</div></div>
-            {!i.approved && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/approve`} back="/portal/library"><input type="hidden" name="approve:b" value="true" /><Btn kind="line">Approve</Btn></Act> : null}</div>
+            {!i.approved && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/approve`} back="/portal/library"><input type="hidden" name="approve:b" value="true" /><Btn kind="line">Approve</Btn></Act> : null}
+            {i.approved && i.kind === 'clip' && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/public`} back="/portal/library"><input type="hidden" name="show:b" value={i.public ? 'false' : 'true'} /><Btn kind="quiet">{i.public ? 'Remove from the public site' : 'Show on the public site'}</Btn></Act> : null}</div>
         )) : <p className="muted">Nothing in the library yet.</p>}</div>
         {biz ? <Act path="/v1/spotlight/library" back="/portal/library" className="panel"><h2>Add to your library</h2><input type="hidden" name="businessId" value={biz.id} />
           <Field label="Title" name="title" required /><Pick label="Type" name="kind" options={['clip', 'photo', 'story', 'quote', 'graphic'].map(k => [k, human(k)] as [string, string])} required />

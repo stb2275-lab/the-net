@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Cormorant_Garamond, Inter } from 'next/font/google';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
+import { SponsorBand } from '@/components/SponsorBand';
 import { token, api } from '@/lib/api';
 import './globals.css';
 
@@ -19,12 +20,14 @@ export const viewport: Viewport = { themeColor: '#04140f', width: 'device-width'
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const signedIn = !!(await token());
   const brand = await liveBrand();
+  const sp = await api<{ sponsors: { name: string; slug: string; tierKey: string }[] }>('/v1/spotlight/sponsors/current', { auth: false });
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable}`}>
       <body>
         {brand ? <style>{brand}</style> : null}
         <Header signedIn={signedIn} />
         <main id="main">{children}</main>
+        <SponsorBand sponsors={sp.ok ? sp.data.sponsors : []} />
         <Footer />
       </body>
     </html>

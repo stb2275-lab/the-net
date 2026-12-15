@@ -271,3 +271,9 @@ input[type='checkbox'], input[type='radio'] { width: auto; padding: 0; margin-ri
 .hero-photo::before { content: ''; position: absolute; inset: 10px; border: 1px solid rgba(201,169,110,.28); border-radius: 10px; z-index: 1; pointer-events: none; }
 .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 900px) { .hero-copy { grid-template-columns: 1fr; gap: 8px; margin-bottom: 32px; } .hero-photo::before { inset: 6px; } }
+
+.step-cards { gap: 14px; }
+.step-card { display: block; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--emerald-900, #072019); }
+.step-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (max-width: 900px) { .step-cards { grid-template-columns: repeat(2, 1fr); } }
+.sponsors a.tile { text-decoration: none; color: inherit; }

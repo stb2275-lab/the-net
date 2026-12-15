@@ -99,7 +99,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- content library
-  const liView = (i: any) => ({ id: i.id, kind: i.kind, title: i.title, url: i.url, caption: i.caption, approved: !!i.approved_at, business: { id: i.business_id, name: i.display_name, slug: i.slug }, createdAt: i.created_at });
+  const liView = (i: any) => ({ id: i.id, kind: i.kind, title: i.title, url: i.url, caption: i.caption, approved: !!i.approved_at, public: !!i.public_at, business: { id: i.business_id, name: i.display_name, slug: i.slug }, createdAt: i.created_at });
   app.get('/library', { schema: { tags: ['spotlight'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -120,6 +120,23 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       return r;
     });
     return reply.code(201).send(out);
+  });
+  // Public: the newest clips each featured business has approved and chosen to show on the public site.
+  app.get('/clips', { schema: { tags: ['spotlight'], querystring: z.object({ limit: z.coerce.number().int().min(1).max(12).default(3) }) } }, async (req) => app.db.tx(req.ctx(), async t => {
+    const rows = (await t.query(`select i.id, i.title, i.url, i.caption, i.public_at, b.display_name, b.slug from library_items i join businesses b on b.id = i.business_id
+      where i.public_at is not null and i.approved_at is not null and i.kind = 'clip' and app.biz_listed(i.business_id) order by i.public_at desc limit $1`, [req.query.limit])).rows;
+    return { clips: rows.map(r => ({ id: r.id, title: r.title, url: r.url, caption: r.caption, business: { name: r.display_name, slug: r.slug } })) };
+  }));
+  app.post('/library/:id/public', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ show: z.boolean() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const i = (await t.query('select * from library_items where id = $1', [req.params.id])).rows[0];
+      if (!i) throw notFound('item');
+      await requireBizRole(t, i.business_id, ['owner', 'manager']);
+      if (req.body.show && (i.kind !== 'clip' || !i.approved_at)) throw bad('clip_not_approved', 'Only an approved clip can be shown on the public site.');
+      await t.query('update library_items set public_at = case when $2 then now() else null end where id = $1', [i.id, req.body.show]);
+      return { ok: true };
+    });
   });
   app.post('/library/:id/approve', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ approve: z.boolean() }) } }, async (req) => {
     req.requireUser();

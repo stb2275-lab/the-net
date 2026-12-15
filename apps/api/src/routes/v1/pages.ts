@@ -1,0 +1,180 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import QRCode from 'qrcode';
+import { audit } from '../../lib/audit.js';
+import { bad, notFound } from '../../lib/errors.js';
+import { requireBizRole, requirePerm } from '../../lib/guard.js';
+import { notifyChange } from '../../lib/realtime.js';
+import type { Tx } from '../../db.js';
+
+export const SECTION_KEYS = ['who_i_am', 'how_started', 'why_started', 'problem_solved', 'products_services', 'what_makes_different', 'accomplishments',
+  'community_involvement', 'business_goals', 'how_members_help_me', 'how_i_help_members'] as const;
+const BUTTONS = ['contact', 'quote', 'meeting', 'products', 'refer', 'share', 'follow', 'story'] as const;
+const uuid = z.string().uuid();
+
+/** Loads a business showcase page as the current viewer is allowed to see it. Row level security filters sections by visibility. */
+export async function loadPage(t: Tx, businessId: string, locale: 'en' | 'es') {
+  const page = (await t.query('select * from business_pages where business_id = $1', [businessId])).rows[0];
+  const biz = (await t.query('select * from businesses where id = $1', [businessId])).rows[0];
+  if (!biz) return null;
+  const secs = (await t.query('select section_key, locale, body, visibility from story_sections where business_id = $1', [businessId])).rows;
+  const pick = (k: string) => secs.find(s => s.section_key === k && s.locale === locale && s.body) ?? secs.find(s => s.section_key === k && s.body);
+  const media = (await t.query(`select sm.role, sm.section_key, sm.caption, sm.sort, a.id, a.kind from story_media sm join media_assets a on a.id = sm.asset_id
+    where sm.business_id = $1 and a.status = 'ready' order by sm.sort`, [businessId])).rows;
+  const testimonials = (await t.query(`select id, giver_name, relationship, material_connection, body, received_at from testimonials where business_id = $1 and status = 'approved' order by received_at desc`, [businessId])).rows;
+  return {
+    business: { id: biz.id, slug: biz.slug, name: biz.display_name, city: biz.city, region: biz.region, website: biz.website, verified: biz.verification_status === 'verified' },
+    page: page ? { status: page.status, tagline: page.tagline, buttons: page.buttons, bookingUrl: page.booking_url, publishedAt: page.published_at,
+      coverAssetId: page.cover_asset_id, introVideoAssetId: page.intro_video_asset_id } : null,
+    sections: SECTION_KEYS.map(k => { const s = pick(k); return s ? { key: k, locale: s.locale, body: s.body, visibility: s.visibility } : null; }).filter(Boolean),
+    media: media.map(m => ({ id: m.id, kind: m.kind, role: m.role, sectionKey: m.section_key, caption: m.caption })),
+    testimonials: testimonials.map(x => ({ id: x.id, name: x.giver_name, relationship: x.relationship, materialConnection: x.material_connection, body: x.body, receivedAt: x.received_at })),
+  };
+}
+
+export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
+  // Media in page payloads is referenced by id. Clients fetch it through /v1/media/:id, which signs a URL only after the visibility check.
+
+  app.get('/:businessId/edit', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
+      const page = (await t.query('select * from business_pages where business_id = $1', [req.params.businessId])).rows[0] ?? null;
+      const sections = (await t.query('select section_key, locale, body, visibility, origin, approved_at, updated_at from story_sections where business_id = $1', [req.params.businessId])).rows;
+      const media = (await t.query('select sm.*, a.status, a.kind from story_media sm join media_assets a on a.id = sm.asset_id where sm.business_id = $1 order by sm.sort', [req.params.businessId])).rows;
+      const testimonials = (await t.query('select * from testimonials where business_id = $1 order by created_at desc', [req.params.businessId])).rows;
+      return { page, sections, media, testimonials, sectionKeys: SECTION_KEYS };
+    });
+  });
+
+  app.put('/:businessId', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), body: z.object({
+    tagline: z.string().max(200).nullable().optional(), defaultLocale: z.enum(['en', 'es']).optional(), coverAssetId: uuid.nullable().optional(),
+    introVideoAssetId: uuid.nullable().optional(), buttons: z.array(z.enum(BUTTONS)).max(8).optional(), bookingUrl: z.string().regex(/^https:\/\//).max(400).nullable().optional() }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      await t.query(`insert into business_pages(business_id) values ($1) on conflict do nothing`, [req.params.businessId]);
+      await t.query(`update business_pages set tagline = case when $2::boolean then $3 else tagline end, default_locale = coalesce($4, default_locale),
+        cover_asset_id = case when $5::boolean then $6::uuid else cover_asset_id end, intro_video_asset_id = case when $7::boolean then $8::uuid else intro_video_asset_id end,
+        buttons = coalesce($9::jsonb, buttons), booking_url = case when $10::boolean then $11 else booking_url end where business_id = $1`,
+        [req.params.businessId, b.tagline !== undefined, b.tagline ?? null, b.defaultLocale ?? null, b.coverAssetId !== undefined, b.coverAssetId ?? null,
+          b.introVideoAssetId !== undefined, b.introVideoAssetId ?? null, b.buttons ? JSON.stringify(b.buttons) : null, b.bookingUrl !== undefined, b.bookingUrl ?? null]);
+      await audit(t, { actor: a.userId, action: 'page.update', targetType: 'business_page', targetId: req.params.businessId, businessId: req.params.businessId });
+      return { ok: true };
+    });
+  });
+
+  // Saves one story section. origin records whether the text was the member's own or an assistant draft the member approved.
+  app.put('/:businessId/sections/:key', { schema: { tags: ['pages'], params: z.object({ businessId: uuid, key: z.enum(SECTION_KEYS) }), body: z.object({
+    locale: z.enum(['en', 'es']), body: z.string().max(6000), visibility: z.enum(['public', 'members', 'private']).default('public'),
+    origin: z.enum(['member', 'ai_draft_approved', 'translation_approved']).default('member') }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      await t.query(`insert into story_sections(business_id, section_key, locale, body, visibility, origin, approved_by, approved_at, updated_at) values ($1,$2,$3,$4,$5,$6,$7, now(), now())
+        on conflict (business_id, section_key, locale) do update set body = excluded.body, visibility = excluded.visibility, origin = excluded.origin, approved_by = excluded.approved_by, approved_at = now(), updated_at = now()`,
+        [req.params.businessId, req.params.key, b.locale, b.body, b.visibility, b.origin, a.userId]);
+      await notifyChange(t, 'page', req.params.businessId, { public: true });
+      return { ok: true, updatedAt: new Date().toISOString() };
+    });
+  });
+
+  app.post('/:businessId/media', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), body: z.object({ assetId: uuid,
+    role: z.enum(['logo', 'cover', 'intro_video', 'gallery', 'brochure', 'audio', 'section']), sectionKey: z.enum(SECTION_KEYS).optional(), caption: z.string().max(300).optional(), sort: z.number().int().default(0) }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const own = (await t.query('select 1 from media_assets where id = $1 and business_id = $2', [req.body.assetId, req.params.businessId])).rowCount;
+      if (!own) throw bad('media_not_in_business');
+      await t.query(`insert into story_media(business_id, asset_id, role, section_key, caption, sort) values ($1,$2,$3,$4,$5,$6)
+        on conflict (business_id, asset_id, role) do update set section_key = excluded.section_key, caption = excluded.caption, sort = excluded.sort`,
+        [req.params.businessId, req.body.assetId, req.body.role, req.body.sectionKey ?? null, req.body.caption ?? null, req.body.sort]);
+      if (req.body.role === 'logo') await t.query('update businesses set logo_asset_id = $2 where id = $1', [req.params.businessId, req.body.assetId]);
+      return { ok: true };
+    });
+  });
+
+  app.delete('/:businessId/media/:assetId', { schema: { tags: ['pages'], params: z.object({ businessId: uuid, assetId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      await t.query('delete from story_media where business_id = $1 and asset_id = $2', [req.params.businessId, req.params.assetId]);
+      return { ok: true };
+    });
+  });
+
+  app.post('/:businessId/publish', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), body: z.object({ publish: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const listed = (await t.query('select app.biz_listed($1) as l', [req.params.businessId])).rows[0].l;
+      if (req.body.publish && !listed) throw bad('membership_not_active', 'Your business page can be published once your membership is active.');
+      const n = (await t.query(`select count(*)::int as n from story_sections where business_id = $1 and length(trim(body)) > 0`, [req.params.businessId])).rows[0].n;
+      if (req.body.publish && n === 0) throw bad('page_empty', 'Write at least one story section before publishing.');
+      await t.query(`insert into business_pages(business_id) values ($1) on conflict do nothing`, [req.params.businessId]);
+      const cur = (await t.query('select status from business_pages where business_id = $1', [req.params.businessId])).rows[0].status;
+      if (cur === 'removed') throw bad('page_removed_by_moderation', 'This page was removed by a moderator. You can appeal the decision.');
+      await t.query(`update business_pages set status = $2, published_at = case when $2 = 'published' then coalesce(published_at, now()) else published_at end where business_id = $1`,
+        [req.params.businessId, req.body.publish ? 'published' : 'unpublished']);
+      await audit(t, { actor: a.userId, action: req.body.publish ? 'page.publish' : 'page.unpublish', targetType: 'business_page', targetId: req.params.businessId, businessId: req.params.businessId });
+      await notifyChange(t, 'page', req.params.businessId, { public: true });
+      return { ok: true };
+    });
+  });
+
+  // Preview renders the exact public payload, including draft sections, for the business team only.
+  app.get('/:businessId/preview', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), querystring: z.object({ locale: z.enum(['en', 'es']).default('en') }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
+      return { preview: true, ...(await loadPage(t, req.params.businessId, req.query.locale)) };
+    });
+  });
+
+  app.get('/by-slug/:slug', { schema: { tags: ['pages'], params: z.object({ slug: z.string().max(80) }), querystring: z.object({ locale: z.enum(['en', 'es']).default('en') }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      const b = (await t.query(`select b.id from businesses b join business_pages p on p.business_id = b.id where b.slug = $1 and p.status = 'published' and app.biz_listed(b.id)`, [req.params.slug])).rows[0];
+      if (!b) throw notFound('business page');
+      return loadPage(t, b.id, req.query.locale);
+    });
+  });
+
+  app.get('/:businessId/qr.png', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }) } }, async (req, reply) => {
+    req.requireUser();
+    const slug = await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
+      return (await t.query('select slug from businesses where id = $1', [req.params.businessId])).rows[0].slug as string;
+    });
+    const url = `${app.cfg.PUBLIC_WEB_URL}/b/${slug}?src=qr`;
+    const png = await QRCode.toBuffer(url, { type: 'png', width: 1024, margin: 2, errorCorrectionLevel: 'M' });
+    return reply.header('content-type', 'image/png').header('content-disposition', `attachment; filename="${slug}-qr.png"`).send(png);
+  });
+
+  // Testimonials: submitted with documented consent, shown only after review.
+  app.post('/:businessId/testimonials', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), body: z.object({
+    giverName: z.string().min(1).max(120), relationship: z.enum(['customer', 'client', 'partner', 'member', 'employee', 'other']),
+    materialConnection: z.string().max(300).optional(), body: z.string().min(10).max(2000), consentEvidence: z.string().min(10).max(1000),
+    receivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if (['employee', 'partner'].includes(b.relationship) && !b.materialConnection) throw bad('material_connection_required', 'Describe the relationship so readers can see the connection.');
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const r = await t.query(`insert into testimonials(business_id, giver_name, relationship, material_connection, body, consent_evidence, received_at) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+        [req.params.businessId, b.giverName, b.relationship, b.materialConnection ?? null, b.body, b.consentEvidence, b.receivedAt]);
+      await audit(t, { actor: a.userId, action: 'testimonial.submit', targetType: 'testimonial', targetId: r.rows[0].id, businessId: req.params.businessId });
+      return { id: r.rows[0].id, status: 'pending' };
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.post('/testimonials/:id/review', { schema: { tags: ['admin'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(500).optional() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'stories.review');
+      const r = await t.query(`update testimonials set status = $2, reviewed_by = $3, reviewed_at = now() where id = $1 and status = 'pending' returning business_id`, [req.params.id, req.body.decision, a.userId]);
+      if (!r.rowCount) throw notFound('pending testimonial');
+      await audit(t, { actor: a.userId, action: 'testimonial.' + req.body.decision, targetType: 'testimonial', targetId: req.params.id, businessId: r.rows[0].business_id, detail: { note: req.body.note ?? null } });
+      return { ok: true };
+    });
+  });
+};

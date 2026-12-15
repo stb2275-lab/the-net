@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { Db } from '../src/db.js';
+import { RecordingQueue } from '../src/jobs/queue.js';
 import { totp } from '../src/security/totp.js';
 
 export const TEST_ENV = {
@@ -16,8 +17,9 @@ export const TEST_ENV = {
 export async function makeApp(extra: Record<string, string> = {}) {
   const cfg = loadConfig({ ...TEST_ENV, ...extra });
   const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER, 5);
-  const app = await buildApp(cfg, db);
-  return { app, db, cfg };
+  const jobs = new RecordingQueue();
+  const app = await buildApp(cfg, db, jobs);
+  return { app, db, cfg, jobs };
 }
 export type TestApp = Awaited<ReturnType<typeof makeApp>>;
 
@@ -28,7 +30,9 @@ export interface User { id: string; email: string; token: string; auth: { author
 
 export async function register(t: TestApp, name = 'Test Person'): Promise<User> {
   const email = `${uniq('m')}@example.org`;
-  const r = await t.app.inject({ method: 'POST', url: '/v1/auth/register', payload: { email, password: 'correct horse battery staple', displayName: name, client: 'mobile' } });
+  // Each fixture user registers from its own address so the per-IP signup limit (tested in auth.test.ts) is not tripped by setup.
+  const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`;
+  const r = await t.app.inject({ method: 'POST', url: '/v1/auth/register', remoteAddress: ip, payload: { email, password: 'correct horse battery staple', displayName: name, client: 'mobile' } });
   if (r.statusCode !== 201) throw new Error('register failed ' + r.body);
   const b = r.json();
   return { id: b.userId, email, token: b.token, auth: { authorization: `Bearer ${b.token}` } };

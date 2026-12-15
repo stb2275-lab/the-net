@@ -21,6 +21,12 @@ const schema = z.object({
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().optional(),
   S3_ENDPOINT: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  MEDIA_PUBLIC_BASE_URL: z.string().url().optional(),
+  CLAMAV_HOST: z.string().optional(),
+  CLAMAV_PORT: z.coerce.number().default(3310),
+  MALWARE_SCAN: z.enum(['required', 'skip_in_development']).default('required'),
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL: z.string().default('claude-sonnet-5-5'),
 });
@@ -38,5 +44,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('Live payments need a live Stripe secret key and webhook secret.');
   if (c.PAYMENTS_LIVE === 'test' && c.STRIPE_SECRET_KEY && !c.STRIPE_SECRET_KEY.startsWith('sk_test_'))
     throw new Error('PAYMENTS_LIVE=test requires a Stripe test key.');
+  if ((c.NODE_ENV === 'production' || c.NODE_ENV === 'staging') && c.MALWARE_SCAN !== 'required') throw new Error('Malware scanning cannot be skipped outside development.');
   return c;
 }

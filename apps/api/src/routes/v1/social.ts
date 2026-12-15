@@ -1,0 +1,352 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
+import { bad, notFound, forbidden } from '../../lib/errors.js';
+import { requireActiveMember } from '../../lib/guard.js';
+import { notify } from '../../lib/notify.js';
+import { notifyChange } from '../../lib/realtime.js';
+import type { Tx } from '../../db.js';
+
+const uuid = z.string().uuid();
+export const POST_KINDS = ['announcement', 'text', 'photo', 'video', 'product_demo', 'success_story', 'promotion', 'education', 'opportunity', 'collaboration',
+  'referral_request', 'job', 'community', 'poll', 'event', 'intro_video'] as const;
+const FILTERS = ['all', 'following', 'local', 'industry', 'opportunities', 'events', 'products', 'spotlights', 'trending', 'newest'] as const;
+
+export function parseHashtags(body: string) {
+  return [...new Set([...body.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{1,60})/gu)].map(m => m[1]!.toLowerCase()))].filter(t => /^[a-z0-9_áéíóúñü]{1,60}$/.test(t)).slice(0, 20);
+}
+export function parseBusinessMentions(body: string) {
+  return [...new Set([...body.matchAll(/(?:^|\s)@([a-z0-9]+(?:-[a-z0-9]+)*)/g)].map(m => m[1]!))].slice(0, 20);
+}
+
+/**
+ * Transparent feed ranking, documented for members in docs/feed-ranking.md:
+ *   score = (1 + ln(1 + reactions + 2*comments + 3*reposts)) * relevance / (hours_since_published + 2)^1.2
+ *   relevance = 1.5 if the viewer follows the author or the business, times 1.2 for the viewer's industry, times 1.2 for the viewer's city.
+ * Sponsorship never changes the score. Sponsored posts carry their label wherever they appear.
+ */
+export const RANK_SQL = `((1 + ln(1 + coalesce(ps.reactions,0) + 2*coalesce(ps.comments,0) + 3*coalesce(ps.reposts,0)))
+  * (case when f.follower_id is not null then 1.5 else 1 end) * (case when vb.industry_id is not null and p.industry_id = vb.industry_id then 1.2 else 1 end)
+  * (case when vb.city is not null and p.city ilike vb.city then 1.2 else 1 end)
+  / power(extract(epoch from (now() - p.published_at)) / 3600 + 2, 1.2))`;
+
+async function postView(t: Tx, rows: any[], viewer: string | null) {
+  if (!rows.length) return [];
+  const ids = rows.map(r => r.id);
+  const media = (await t.query('select post_id, asset_id from post_media where post_id = any($1) order by sort', [ids])).rows;
+  const tags = (await t.query('select post_id, tag from post_hashtags where post_id = any($1)', [ids])).rows;
+  const polls = (await t.query(`select o.post_id, o.id, o.label, (select count(*)::int from poll_votes v where v.option_id = o.id) as votes from poll_options o where o.post_id = any($1) order by o.sort`, [ids])).rows;
+  const mine = viewer ? (await t.query('select post_id, kind from reactions where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
+  const saved = viewer ? (await t.query('select post_id from saved_posts where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
+  const voted = viewer ? (await t.query('select post_id, option_id from poll_votes where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
+  return rows.map(p => ({
+    id: p.id, kind: p.kind, body: p.body, locale: p.locale, visibility: p.visibility, status: p.status, publishedAt: p.published_at, editedAt: p.edited_at, scheduledAt: p.scheduled_at,
+    author: { id: p.author_user_id, name: p.author_name, headline: p.author_headline, avatarAssetId: p.author_avatar },
+    business: p.business_id ? { id: p.business_id, name: p.business_name, slug: p.business_slug } : null,
+    repostOf: p.repost_of, quoteOf: p.quote_of, eventId: p.event_id, listingId: p.listing_id, linkUrl: p.link_url,
+    sponsored: p.sponsor_campaign_id ? { label: p.sponsored_label, campaignId: p.sponsor_campaign_id } : null,
+    counts: { reactions: p.reactions ?? 0, comments: p.comments ?? 0, reposts: p.reposts ?? 0 },
+    mediaAssetIds: media.filter(m => m.post_id === p.id).map(m => m.asset_id),
+    hashtags: tags.filter(x => x.post_id === p.id).map(x => x.tag),
+    poll: polls.some(o => o.post_id === p.id) ? { options: polls.filter(o => o.post_id === p.id).map(o => ({ id: o.id, label: o.label, votes: o.votes })), myVote: voted.find(v => v.post_id === p.id)?.option_id ?? null } : null,
+    myReaction: mine.find(m => m.post_id === p.id)?.kind ?? null, saved: saved.some(s => s.post_id === p.id),
+    permalink: `/social/p/${p.id}`,
+  }));
+}
+
+const BASE = `select p.*, u.display_name as author_name, u.headline as author_headline, u.avatar_asset_id as author_avatar, b.display_name as business_name, b.slug as business_slug,
+  ps.reactions, ps.comments, ps.reposts from posts p join public_people u on u.id = p.author_user_id left join businesses b on b.id = p.business_id left join post_stats ps on ps.post_id = p.id`;
+
+export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
+  const postBody = z.object({
+    kind: z.enum(POST_KINDS), body: z.string().max(5000).default(''), locale: z.enum(['en', 'es']).default('en'), visibility: z.enum(['public', 'members']).default('members'),
+    businessId: uuid.nullable().default(null), mediaAssetIds: z.array(uuid).max(10).default([]), pollOptions: z.array(z.string().min(1).max(120)).min(2).max(6).optional(),
+    mentionUserIds: z.array(uuid).max(20).default([]), linkUrl: z.string().regex(/^https:\/\//).max(500).optional(), listingId: uuid.optional(), eventId: uuid.optional(),
+    quoteOf: uuid.optional(), action: z.enum(['draft', 'publish', 'schedule']).default('publish'), scheduledAt: z.string().datetime().optional(),
+  });
+
+  async function writeChildren(t: Tx, id: string, b: z.infer<typeof postBody>, author: string, isNew: boolean) {
+    await t.query('delete from post_media where post_id = $1', [id]);
+    for (const [i, m] of b.mediaAssetIds.entries()) {
+      const ok = (await t.query('select 1 from media_assets where id = $1 and (uploaded_by = $2 or (business_id is not null and app.in_biz(business_id)))', [m, author])).rowCount;
+      if (!ok) throw bad('media_not_yours');
+      await t.query('insert into post_media(post_id, asset_id, sort) values ($1,$2,$3)', [id, m, i]);
+    }
+    await t.query('delete from post_hashtags where post_id = $1', [id]);
+    for (const tag of parseHashtags(b.body)) await t.query('insert into post_hashtags(post_id, tag) values ($1,$2) on conflict do nothing', [id, tag]);
+    await t.query('delete from post_mentions where post_id = $1', [id]);
+    const slugs = parseBusinessMentions(b.body);
+    const bizIds = slugs.length ? (await t.query('select id from businesses where slug = any($1) and app.biz_listed(id)', [slugs])).rows.map(r => r.id) : [];
+    for (const bid of bizIds) await t.query('insert into post_mentions(post_id, business_id) values ($1,$2) on conflict do nothing', [id, bid]);
+    for (const uid of b.mentionUserIds) await t.query('insert into post_mentions(post_id, user_id) select $1, id from public_people where id = $2 on conflict do nothing', [id, uid]);
+    if (isNew && b.kind === 'poll') {
+      if (!b.pollOptions) throw bad('poll_needs_options');
+      for (const [i, o] of b.pollOptions.entries()) await t.query('insert into poll_options(post_id, label, sort) values ($1,$2,$3)', [id, o, i]);
+    }
+    return { bizIds };
+  }
+
+  async function onPublished(t: Tx, id: string, author: string, b: { body: string; mentionUserIds: string[] }, bizIds: string[]) {
+    const authorName = (await t.query('select display_name from users where id = $1', [author])).rows[0]?.display_name ?? 'A member';
+    for (const uid of b.mentionUserIds) if (uid !== author) await notify(t, { userId: uid, event: 'post.mention', title: `${authorName} mentioned you in a post`, link: `/social/p/${id}`, dedupeKey: `mention:${id}:${uid}` });
+    if (bizIds.length) {
+      const owners = (await t.query(`select distinct user_id from business_members where business_id = any($1) and status = 'active' and role in ('owner','manager')`, [bizIds])).rows;
+      for (const o of owners) if (o.user_id !== author) await notify(t, { userId: o.user_id, event: 'post.mention', title: `${authorName} mentioned your business`, link: `/social/p/${id}`, dedupeKey: `bizmention:${id}:${o.user_id}` });
+    }
+    await notifyChange(t, 'post', id, { public: true });
+  }
+
+  app.post('/posts', { schema: { tags: ['social'], body: postBody } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if (b.action === 'schedule' && (!b.scheduledAt || new Date(b.scheduledAt) <= new Date())) throw bad('schedule_in_future', 'Choose a future time to schedule this post.');
+    if (b.kind === 'poll' && !b.pollOptions) throw bad('poll_needs_options');
+    if (['photo', 'video', 'intro_video', 'product_demo'].includes(b.kind) && !b.mediaAssetIds.length) throw bad('media_required', 'Add a photo or video for this kind of post.');
+    if (!b.body.trim() && !b.mediaAssetIds.length && !b.quoteOf) throw bad('empty_post');
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      if (b.visibility === 'public' && b.action === 'publish' && (await t.query(`select app.control('publishing.public_paused') as p`)).rows[0].p) throw bad('public_publishing_paused');
+      const biz = b.businessId ? (await t.query('select primary_industry_id, city from businesses where id = $1 and app.in_biz(id)', [b.businessId])).rows[0] : null;
+      if (b.businessId && !biz) throw forbidden();
+      const status = b.action === 'publish' ? 'published' : b.action === 'schedule' ? 'scheduled' : 'draft';
+      const r = await t.query(`insert into posts(author_user_id, business_id, kind, body, locale, visibility, status, scheduled_at, published_at, quote_of, event_id, listing_id, link_url, industry_id, city)
+        values ($1,$2,$3,$4,$5,$6,$7,$8, case when $7 = 'published' then now() end, $9,$10,$11,$12,$13,$14) returning id`,
+        [a.userId, b.businessId, b.kind, b.body, b.locale, b.visibility, status, b.scheduledAt ?? null, b.quoteOf ?? null, b.eventId ?? null, b.listingId ?? null, b.linkUrl ?? null, biz?.primary_industry_id ?? null, biz?.city ?? null]);
+      const id = r.rows[0].id as string;
+      const { bizIds } = await writeChildren(t, id, b, a.userId, true);
+      if (status === 'published') await onPublished(t, id, a.userId, b, bizIds);
+      return { id, status };
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.put('/posts/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: postBody.omit({ kind: true, pollOptions: true, quoteOf: true }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      const p = (await t.query('select * from posts where id = $1 and author_user_id = $2 for update', [req.params.id, a.userId])).rows[0];
+      if (!p) throw notFound('post');
+      if (['removed', 'deleted'].includes(p.status)) throw bad('post_not_editable');
+      let status = p.status;
+      if (p.status !== 'published') status = b.action === 'publish' ? 'published' : b.action === 'schedule' ? 'scheduled' : 'draft';
+      if (status === 'scheduled' && (!b.scheduledAt || new Date(b.scheduledAt) <= new Date())) throw bad('schedule_in_future');
+      await t.query(`update posts set body = $2, locale = $3, visibility = $4, link_url = $5, listing_id = $6, event_id = $7, status = $8, scheduled_at = $9,
+        published_at = case when $8 = 'published' then coalesce(published_at, now()) else null end, edited_at = case when status = 'published' then now() else edited_at end where id = $1`,
+        [p.id, b.body, b.locale, b.visibility, b.linkUrl ?? null, b.listingId ?? null, b.eventId ?? null, status, status === 'scheduled' ? b.scheduledAt : null]);
+      const { bizIds } = await writeChildren(t, p.id, { ...b, kind: p.kind, quoteOf: undefined, pollOptions: undefined }, a.userId, false);
+      if (status === 'published' && p.status !== 'published') await onPublished(t, p.id, a.userId, b, bizIds);
+      else await notifyChange(t, 'post', p.id, { public: true });
+      return { ok: true, status };
+    });
+  });
+
+  app.delete('/posts/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = await t.query(`update posts set status = 'deleted', deleted_at = now() where id = $1 and author_user_id = $2 and status <> 'deleted' returning id`, [req.params.id, a.userId]);
+      if (!r.rowCount) throw notFound('post');
+      await audit(t, { actor: a.userId, action: 'post.delete', targetType: 'post', targetId: req.params.id });
+      await notifyChange(t, 'post', req.params.id, { public: true });
+      return { ok: true };
+    });
+  });
+
+  app.post('/posts/:id/repost', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ businessId: uuid.nullable().default(null) }) } }, async (req, reply) => {
+    const a = req.requireUser();
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      const src = (await t.query(`select id, visibility, author_user_id from posts where id = $1 and status = 'published'`, [req.params.id])).rows[0];
+      if (!src) throw notFound('post');
+      const dup = (await t.query(`select id from posts where repost_of = $1 and author_user_id = $2 and status = 'published'`, [src.id, a.userId])).rows[0];
+      if (dup) return { id: dup.id, status: 'published' };
+      const r = await t.query(`insert into posts(author_user_id, business_id, kind, visibility, status, published_at, repost_of) values ($1,$2,'repost',$3,'published',now(),$4) returning id`,
+        [a.userId, req.body.businessId, src.visibility, src.id]);
+      await notifyChange(t, 'post', r.rows[0].id, { public: true });
+      return { id: r.rows[0].id, status: 'published' };
+    });
+    return reply.code(201).send(out);
+  });
+
+  // Feed. order=ranked uses the documented formula above; order=chronological is newest first with no ranking.
+  app.get('/feed', { schema: { tags: ['social'], querystring: z.object({ filter: z.enum(FILTERS).default('all'), order: z.enum(['ranked', 'chronological']).default('chronological'),
+    hashtag: z.string().max(60).optional(), q: z.string().max(120).optional(), businessId: uuid.optional(), authorId: uuid.optional(), industryId: z.coerce.number().int().optional(),
+    city: z.string().max(80).optional(), before: z.string().datetime().optional(), limit: z.coerce.number().int().min(1).max(50).default(20), offset: z.coerce.number().int().min(0).max(1000).default(0) }) } }, async (req) => {
+    const q = req.query; const viewer = req.auth?.userId ?? null;
+    return app.db.tx(req.ctx(), async t => {
+      const vb = viewer ? (await t.query(`select b.primary_industry_id as industry_id, b.city from business_members bm join businesses b on b.id = bm.business_id where bm.user_id = $1 and bm.status = 'active' limit 1`, [viewer])).rows[0] : null;
+      const v: unknown[] = [viewer, vb?.industry_id ?? null, vb?.city ?? null];
+      const w = [`p.status = 'published'`, `p.kind <> 'repost' or $1::uuid is not null`];
+      if (viewer) w.push(`not exists (select 1 from mutes m where m.user_id = $1 and ((m.target_type = 'user' and m.target_key = p.author_user_id::text) or (m.target_type = 'business' and m.target_key = p.business_id::text)
+        or (m.target_type = 'hashtag' and exists (select 1 from post_hashtags h where h.post_id = p.id and h.tag = m.target_key))))`);
+      const kinds = (k: string[]) => { v.push(k); w.push(`p.kind = any($${v.length})`); };
+      switch (q.filter) {
+        case 'following': if (!viewer) throw forbidden('sign_in_required'); w.push(`f.follower_id is not null`); break;
+        case 'local': { const c = q.city ?? vb?.city; if (!c) throw bad('city_required', 'Add a city to your business profile or choose one to see local posts.'); v.push(c); w.push(`p.city ilike $${v.length}`); break; }
+        case 'industry': { const i = q.industryId ?? vb?.industry_id; if (!i) throw bad('industry_required'); v.push(i); w.push(`p.industry_id = $${v.length}`); break; }
+        case 'opportunities': kinds(['opportunity', 'collaboration', 'referral_request', 'job']); break;
+        case 'events': kinds(['event']); break;
+        case 'products': kinds(['product_demo', 'promotion']); break;
+        case 'spotlights': kinds(['spotlight']); break;
+        case 'trending': w.push(`p.published_at > now() - interval '72 hours'`); break;
+      }
+      if (q.hashtag) { v.push(q.hashtag.toLowerCase().replace(/^#/, '')); w.push(`exists (select 1 from post_hashtags h where h.post_id = p.id and h.tag = $${v.length})`); }
+      if (q.q) { v.push(q.q); w.push(`(p.search @@ websearch_to_tsquery('simple', $${v.length}) or b.display_name ilike '%' || $${v.length} || '%')`); }
+      if (q.businessId) { v.push(q.businessId); w.push(`p.business_id = $${v.length}`); }
+      if (q.authorId) { v.push(q.authorId); w.push(`p.author_user_id = $${v.length}`); }
+      if (q.before) { v.push(q.before); w.push(`p.published_at < $${v.length}`); }
+      const ranked = q.order === 'ranked' || q.filter === 'trending';
+      const orderBy = q.filter === 'trending' ? `(coalesce(ps.reactions,0) + 2*coalesce(ps.comments,0) + 3*coalesce(ps.reposts,0)) desc, p.published_at desc`
+        : ranked ? `${RANK_SQL} desc, p.published_at desc` : `p.published_at desc, p.id desc`;
+      v.push(q.limit, q.offset);
+      const sql = `${BASE} left join follows f on f.follower_id = $1 and ((f.target_type = 'user' and f.target_id = p.author_user_id) or (f.target_type = 'business' and f.target_id = p.business_id))
+        left join (select $2::int as industry_id, $3::text as city) vb on true
+        where ${w.map(x => `(${x})`).join(' and ')} order by ${orderBy} limit $${v.length - 1} offset $${v.length}`;
+      const r = await t.query(sql, v);
+      // A post that matched two follow rows (author and business) is listed once.
+      const seen = new Set<string>(); const rows = r.rows.filter(x => !seen.has(x.id) && seen.add(x.id));
+      return { posts: await postView(t, rows, viewer), order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null };
+    });
+  });
+
+  app.get('/posts/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      const p = (await t.query(`${BASE} where p.id = $1 and p.status in ('published','draft','scheduled')`, [req.params.id])).rows[0];
+      if (!p) throw notFound('post');
+      const [view] = await postView(t, [p], req.auth?.userId ?? null);
+      const original = p.repost_of || p.quote_of ? (await t.query(`${BASE} where p.id = $1 and p.status = 'published'`, [p.repost_of ?? p.quote_of])).rows : [];
+      const desc = (p.body || '').replace(/\s+/g, ' ').slice(0, 200);
+      return { post: view, original: (await postView(t, original, req.auth?.userId ?? null))[0] ?? null,
+        meta: { title: `${p.business_name ?? p.author_name} on THE NET`, description: desc, indexable: app.cfg.PUBLIC_INDEXING === 'on' && p.visibility === 'public' && p.status === 'published',
+          canonical: `${app.cfg.PUBLIC_WEB_URL}/social/p/${p.id}`, imageAssetId: view!.mediaAssetIds[0] ?? null } };
+    });
+  });
+
+  app.post('/posts/:id/react', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ kind: z.enum(['like', 'celebrate', 'support', 'insightful', 'curious']).nullable() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      if (req.body.kind === null) await t.query('delete from reactions where post_id = $1 and user_id = $2', [req.params.id, a.userId]);
+      else await t.query(`insert into reactions(post_id, user_id, kind) values ($1,$2,$3) on conflict (post_id, user_id) do update set kind = excluded.kind`, [req.params.id, a.userId, req.body.kind]);
+      await notifyChange(t, 'post', req.params.id, { public: true });
+      return { ok: true };
+    });
+  });
+
+  app.get('/posts/:id/comments', { schema: { tags: ['social'], params: z.object({ id: uuid }) } }, async (req) => {
+    const r = await app.db.tx(req.ctx(), t => t.query(`select c.id, c.parent_id, c.body, c.status, c.created_at, c.edited_at, c.author_user_id, u.display_name, u.avatar_asset_id
+      from comments c join public_people u on u.id = c.author_user_id where c.post_id = $1 order by c.created_at`, [req.params.id]));
+    return { comments: r.rows.map(c => ({ id: c.id, parentId: c.parent_id, body: c.status === 'published' ? c.body : null, status: c.status, createdAt: c.created_at, editedAt: c.edited_at,
+      author: { id: c.author_user_id, name: c.display_name, avatarAssetId: c.avatar_asset_id } })) };
+  });
+
+  app.post('/posts/:id/comments', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ body: z.string().trim().min(1).max(3000), parentId: uuid.optional() }) } }, async (req, reply) => {
+    const a = req.requireUser();
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      const p = (await t.query(`select id, author_user_id from posts where id = $1 and status = 'published'`, [req.params.id])).rows[0];
+      if (!p) throw notFound('post');
+      let parentAuthor: string | null = null;
+      if (req.body.parentId) {
+        const par = (await t.query('select author_user_id from comments where id = $1 and post_id = $2', [req.body.parentId, p.id])).rows[0];
+        if (!par) throw bad('parent_not_on_post'); parentAuthor = par.author_user_id;
+      }
+      const r = await t.query('insert into comments(post_id, parent_id, author_user_id, body) values ($1,$2,$3,$4) returning id', [p.id, req.body.parentId ?? null, a.userId, req.body.body]);
+      const name = (await t.query('select display_name from users where id = $1', [a.userId])).rows[0].display_name;
+      const targets = new Set([p.author_user_id, parentAuthor].filter((x): x is string => !!x && x !== a.userId));
+      for (const u of targets) await notify(t, { userId: u, event: 'post.comment', title: `${name} ${u === parentAuthor ? 'replied to your comment' : 'commented on your post'}`, body: req.body.body.slice(0, 140), link: `/social/p/${p.id}`, dedupeKey: `comment:${r.rows[0].id}:${u}` });
+      await notifyChange(t, 'post', p.id, { public: true });
+      return { id: r.rows[0].id };
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.patch('/comments/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ body: z.string().trim().min(1).max(3000).optional(), delete: z.boolean().optional() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = req.body.delete
+        ? await t.query(`update comments set status = 'deleted' where id = $1 and author_user_id = $2 returning post_id`, [req.params.id, a.userId])
+        : await t.query(`update comments set body = $3, edited_at = now() where id = $1 and author_user_id = $2 and status = 'published' returning post_id`, [req.params.id, a.userId, req.body.body]);
+      if (!r.rowCount) throw notFound('comment');
+      await notifyChange(t, 'post', r.rows[0].post_id, { public: true });
+      return { ok: true };
+    });
+  });
+
+  app.post('/posts/:id/save', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ saved: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    await app.db.tx(req.ctx(), t => req.body.saved ? t.query('insert into saved_posts(user_id, post_id) values ($1,$2) on conflict do nothing', [a.userId, req.params.id])
+      : t.query('delete from saved_posts where user_id = $1 and post_id = $2', [a.userId, req.params.id]));
+    return { ok: true };
+  });
+
+  app.get('/saved', { schema: { tags: ['social'] } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = await t.query(`${BASE} join saved_posts s on s.post_id = p.id and s.user_id = $1 where p.status = 'published' order by s.saved_at desc limit 100`, [a.userId]);
+      return { posts: await postView(t, r.rows, a.userId) };
+    });
+  });
+
+  app.post('/posts/:id/vote', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ optionId: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      const ok = (await t.query('select 1 from poll_options where id = $1 and post_id = $2', [req.body.optionId, req.params.id])).rowCount;
+      if (!ok) throw bad('option_not_on_poll');
+      const r = await t.query('insert into poll_votes(post_id, option_id, user_id) values ($1,$2,$3) on conflict (post_id, user_id) do nothing', [req.params.id, req.body.optionId, a.userId]);
+      if (!r.rowCount) throw bad('already_voted');
+      await notifyChange(t, 'post', req.params.id, { public: true });
+      return { ok: true };
+    });
+  });
+
+  app.post('/follow', { schema: { tags: ['social'], body: z.object({ targetType: z.enum(['user', 'business']), targetId: uuid, follow: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      if (!b.follow) { await t.query('delete from follows where follower_id = $1 and target_type = $2 and target_id = $3', [a.userId, b.targetType, b.targetId]); return { ok: true }; }
+      await requireActiveMember(t);
+      if (b.targetType === 'user' && b.targetId === a.userId) throw bad('cannot_follow_self');
+      const exists = b.targetType === 'user' ? (await t.query('select 1 from public_people where id = $1', [b.targetId])).rowCount : (await t.query('select 1 from businesses where id = $1 and app.biz_listed(id)', [b.targetId])).rowCount;
+      if (!exists) throw notFound(b.targetType);
+      const r = await t.query('insert into follows(follower_id, target_type, target_id) values ($1,$2,$3) on conflict do nothing', [a.userId, b.targetType, b.targetId]);
+      if (r.rowCount) {
+        const name = (await t.query('select display_name from users where id = $1', [a.userId])).rows[0].display_name;
+        const recipients = b.targetType === 'user' ? [b.targetId] : (await t.query(`select user_id from business_members where business_id = $1 and status = 'active' and role in ('owner','manager')`, [b.targetId])).rows.map(x => x.user_id);
+        for (const u of recipients) await notify(t, { userId: u, event: 'follower.new', title: `${name} started following ${b.targetType === 'user' ? 'you' : 'your business'}`, link: `/m/${a.userId}`, dedupeKey: `follow:${a.userId}:${b.targetType}:${b.targetId}` });
+      }
+      return { ok: true };
+    });
+  });
+
+  app.post('/block', { schema: { tags: ['social'], body: z.object({ userId: uuid, block: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    if (req.body.userId === a.userId) throw bad('cannot_block_self');
+    await app.db.tx(req.ctx(), async t => {
+      if (req.body.block) {
+        await t.query('insert into blocks(user_id, blocked_user_id) values ($1,$2) on conflict do nothing', [a.userId, req.body.userId]);
+        await t.query(`delete from follows where follower_id = $1 and target_type = 'user' and target_id = $2`, [a.userId, req.body.userId]);
+      } else await t.query('delete from blocks where user_id = $1 and blocked_user_id = $2', [a.userId, req.body.userId]);
+    });
+    return { ok: true };
+  });
+
+  app.post('/mute', { schema: { tags: ['social'], body: z.object({ targetType: z.enum(['user', 'business', 'hashtag']), targetKey: z.string().min(1).max(60), mute: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    await app.db.tx(req.ctx(), t => req.body.mute ? t.query('insert into mutes(user_id, target_type, target_key) values ($1,$2,$3) on conflict do nothing', [a.userId, req.body.targetType, req.body.targetKey.toLowerCase()])
+      : t.query('delete from mutes where user_id = $1 and target_type = $2 and target_key = $3', [a.userId, req.body.targetType, req.body.targetKey.toLowerCase()]));
+    return { ok: true };
+  });
+
+  app.get('/hashtags/trending', { schema: { tags: ['social'] } }, async (req) => {
+    const r = await app.db.tx(req.ctx(), t => t.query(`select h.tag, count(*)::int as posts from post_hashtags h join posts p on p.id = h.post_id where p.status = 'published' and p.published_at > now() - interval '7 days' group by h.tag order by posts desc, h.tag limit 20`));
+    return { hashtags: r.rows };
+  });
+};
+
+/** Publishes scheduled posts whose time has come. Runs every minute from the worker. */
+export async function publishDuePosts(db: import('../../db.js').Db) {
+  return db.system(async t => {
+    const r = await t.query(`update posts set status = 'published', published_at = now() where status = 'scheduled' and scheduled_at <= now()
+      and (visibility = 'members' or not app.control('publishing.public_paused')) returning id`);
+    for (const row of r.rows) await notifyChange(t, 'post', row.id, { public: true });
+    return r.rowCount ?? 0;
+  });
+}

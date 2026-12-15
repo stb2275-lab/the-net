@@ -11,6 +11,8 @@ import { FieldCrypto } from './security/fieldcrypto.js';
 import { hashToken, safeEqual } from './security/tokens.js';
 import { ApiError, forbidden, unauthorized } from './lib/errors.js';
 import { registerRoutes } from './routes/index.js';
+import { Storage } from './lib/storage.js';
+import type { JobQueue } from './jobs/queue.js';
 
 export interface AuthState { userId: string; sessionId: string; mfa: boolean; client: 'web' | 'mobile'; via: 'cookie' | 'bearer' }
 
@@ -20,13 +22,13 @@ declare module 'fastify' {
     ctx(): Ctx;
     requireUser(): AuthState;
   }
-  interface FastifyInstance { db: Db; cfg: Config; crypto: FieldCrypto }
+  interface FastifyInstance { db: Db; cfg: Config; crypto: FieldCrypto; storage: Storage; jobs: JobQueue }
 }
 
 export const SESSION_COOKIE = 'thenet_session';
 export const CSRF_COOKIE = 'thenet_csrf';
 
-export async function buildApp(cfg: Config, db: Db): Promise<FastifyInstance> {
+export async function buildApp(cfg: Config, db: Db, jobs: JobQueue): Promise<FastifyInstance> {
   const app = Fastify({
     logger: cfg.NODE_ENV === 'test' ? false : { redact: ['req.headers.authorization', 'req.headers.cookie'] },
     trustProxy: true,
@@ -38,6 +40,8 @@ export async function buildApp(cfg: Config, db: Db): Promise<FastifyInstance> {
   app.decorate('db', db);
   app.decorate('cfg', cfg);
   app.decorate('crypto', new FieldCrypto(cfg.FIELD_ENCRYPTION_KEY));
+  app.decorate('storage', new Storage(cfg));
+  app.decorate('jobs', jobs);
 
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } } });
   await app.register(cookie);

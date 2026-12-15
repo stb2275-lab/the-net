@@ -153,17 +153,39 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- share scoreboard
   // A share counts when a member records the public link of the post. THE NET feed reposts of a member's post count automatically.
   app.post('/shares', { config: { rateLimit: { max: 60, timeWindow: '1 hour' } }, schema: { tags: ['spotlight'], body: z.object({ businessId: uuid, featuredBusinessId: uuid,
-    platform: z.enum(['linkedin', 'facebook', 'instagram', 'x', 'tiktok', 'youtube', 'email', 'other']), url: https, itemId: uuid.optional() }) } }, async (req, reply) => {
+    platform: z.enum(['linkedin', 'facebook', 'instagram', 'x', 'tiktok', 'youtube', 'email', 'other']), url: https, itemId: uuid.optional(),
+    reach: z.number().int().min(0).max(1_000_000_000).optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (b.businessId === b.featuredBusinessId) throw bad('own_business', 'Shares count when you feature another member.');
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t); await requireBizRole(t, b.businessId, ANY_ROLE);
       if ((await t.query('select 1 from shares where business_id = $1 and url = $2', [b.businessId, b.url])).rowCount) throw bad('already_recorded');
-      const s = (await t.query('insert into shares(business_id, user_id, featured_business_id, platform, url, item_id) values ($1,$2,$3,$4,$5,$6) returning id', [b.businessId, a.userId, b.featuredBusinessId, b.platform, b.url, b.itemId ?? null])).rows[0];
+      const s = (await t.query(`insert into shares(business_id, user_id, featured_business_id, platform, url, item_id, reach, reach_updated_at) values ($1,$2,$3,$4,$5,$6,$7, case when $7::int is null then null else now() end) returning id`,
+        [b.businessId, a.userId, b.featuredBusinessId, b.platform, b.url, b.itemId ?? null, b.reach ?? null])).rows[0];
       await award(t, a.userId, 'share_recorded', s.id);
       return s;
     });
     return reply.code(201).send(out);
+  });
+  // Reach is the number the platform shows on the post, entered by the member who posted it. It can be updated as the post keeps reaching people.
+  app.patch('/shares/:id', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ reach: z.number().int().min(0).max(1_000_000_000) }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = await t.query('update shares set reach = $2, reach_updated_at = now() where id = $1 returning id', [req.params.id, req.body.reach]);
+      if (!r.rowCount) throw notFound('share');
+      return { ok: true };
+    });
+  });
+  app.get('/shares', { schema: { tags: ['spotlight'], querystring: z.object({ businessId: uuid, direction: z.enum(['given', 'received']).default('given'), limit: z.coerce.number().int().min(1).max(100).default(50) }) } }, async (req) => {
+    req.requireUser(); const q = req.query;
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, q.businessId, ANY_ROLE);
+      const col = q.direction === 'given' ? 's.business_id' : 's.featured_business_id';
+      const r = (await t.query(`select s.*, gb.display_name giver, fb.display_name featured from shares s join businesses gb on gb.id = s.business_id join businesses fb on fb.id = s.featured_business_id
+        where ${col} = $1 order by s.created_at desc limit $2`, [q.businessId, q.limit])).rows;
+      return { shares: r.map(x => ({ id: x.id, giver: { businessId: x.business_id, name: x.giver }, featured: { businessId: x.featured_business_id, name: x.featured },
+        platform: x.platform, url: x.url, reach: x.reach, reachUpdatedAt: x.reach_updated_at, createdAt: x.created_at, mine: q.direction === 'given' })) };
+    });
   });
   app.get('/scoreboard', { schema: { tags: ['spotlight'], querystring: z.object({ month: month.optional(), businessId: uuid.optional() }) } }, async (req) => {
     req.requireUser(); const q = req.query;
@@ -182,11 +204,11 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       let mine = null;
       if (q.businessId) {
         await requireBizRole(t, q.businessId, ANY_ROLE);
-        const r = (await t.query(`select count(*)::int given, count(distinct featured_business_id)::int featured from shares where business_id = $1 and created_at >= $2::date and created_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
+        const r = (await t.query(`select count(*)::int given, count(distinct featured_business_id)::int featured, coalesce(sum(reach), 0)::bigint reach from shares where business_id = $1 and created_at >= $2::date and created_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
         const f = (await t.query(`select count(*)::int n from posts p join posts o on o.id = coalesce(p.repost_of, p.quote_of) where p.business_id = $1 and o.business_id is not null and o.business_id <> $1
           and p.published_at >= $2::date and p.published_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
-        const rec = (await t.query(`select count(*)::int n from shares where featured_business_id = $1 and created_at >= $2::date and created_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
-        mine = { given: r.given + f.n, membersFeatured: r.featured, received: rec.n, goal: 3 };
+        const rec = (await t.query(`select count(*)::int n, coalesce(sum(reach), 0)::bigint reach from shares where featured_business_id = $1 and created_at >= $2::date and created_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
+        mine = { given: r.given + f.n, membersFeatured: r.featured, received: rec.n, goal: 3, reachGiven: Number(r.reach), reachReceived: Number(rec.reach) };
       }
       return { month: m, leaders: rows.map(r => ({ businessId: r.id, name: r.display_name, slug: r.slug, given: r.given, membersFeatured: r.members_featured, received: r.received })), mine };
     });

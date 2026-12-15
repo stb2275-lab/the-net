@@ -178,7 +178,9 @@ describe('maintenance fee waiver', () => {
     const reset = await t.app.inject({ method: 'POST', url: `/v1/platform/associations/${f}/fee-terms`, headers: H(platform), payload: { activationDate: '2027-06-01', waiverMonths: 8, reason: 'Try to restart the clock' } });
     expect(reset.json().error).toBe('activation_locked');
     const hist = (await t.db.system(s => s.query('select reason from association_fee_term_changes where association_id = $1 order by id', [f]))).rows.map(r => r.reason);
-    expect(hist).toEqual(['Production activation approved', 'Board approved two more months']);
+    // Other test files write fee terms for the founding network at the same time (governance ledger basis), so check only this test's own entries, in order.
+    const mine = ['Production activation approved', 'Attempt to shorten', 'Board approved two more months', 'Try to restart the clock'];
+    expect(hist.filter(r => mine.includes(r))).toEqual(['Production activation approved', 'Board approved two more months']);
   });
 
   it('other networks need an explicit choice; association staff cannot change terms', async () => {

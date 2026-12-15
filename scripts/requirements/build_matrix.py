@@ -10,6 +10,12 @@ if dup: sys.exit('duplicate ids ' + ', '.join(dup))
 for r in ROWS:
     if r[4] == 'BUILT' and r[3] <= 2 and not r[7] and 'Release rule' not in r[8] and 'scheduled task' not in r[6] and 'config' not in r[6] and 'scripts/' not in r[6] and '.env' not in r[6]:
         print('warning: BUILT without test evidence', r[0])
+# Requirements are never dropped: refuse to write a matrix with fewer IDs than the last one.
+prev = os.path.join(out, 'traceability-matrix.csv')
+if os.path.exists(prev):
+    old = {r[0] for r in list(csv.reader(open(prev)))[1:]}
+    lost = sorted(old - set(ids))
+    if lost: sys.exit('requirements missing from matrix_data.py: ' + ', '.join(lost))
 H = ['ID', 'Source', 'Requirement', 'Phase', 'Status', 'Database', 'API or code', 'Tests', 'Notes']
 with open(os.path.join(out, 'traceability-matrix.csv'), 'w', newline='') as f:
     w = csv.writer(f); w.writerow(H); w.writerows(ROWS)

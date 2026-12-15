@@ -31,9 +31,9 @@ describe('legal information voice agent', () => {
   });
 
   it('tells advice requests apart from general questions', () => {
-    for (const s of ['Should I sign this lease?', 'Do I have a case against my landlord?', 'Can I sue my contractor?', 'What should I do about my eviction?', 'Will I win?', 'Can I break my lease?', 'Am I allowed to withhold rent?', 'Do I have to pay this bill?', 'What happens if I stop paying my loan?'])
+    for (const s of ['Should I sign this lease?', 'Do I have a case against my landlord?', 'Can I sue my contractor?', 'What should I do about my eviction?', 'Will I win?', 'Can I break my lease?', 'Am I allowed to withhold rent?', 'Do I have to pay this bill?', 'What happens if I stop paying my loan?', 'Should I sign this contract with a THE NET member?', 'Can I sue a sponsor who broke our agreement?'])
       expect(isAdviceRequest(s), s).toBe(true);
-    for (const s of ['What is an LLC?', 'What does THE NET do?', 'What is the difference between a will and a trust?', 'When is the next event?', 'What is a lease?', 'How does small claims court work in general?'])
+    for (const s of ['What is an LLC?', 'What does THE NET do?', 'What is the difference between a will and a trust?', 'When is the next event?', 'What is a lease?', 'How does small claims court work in general?', 'Do I have to pay dues to join THE NET?', 'Can I end my membership?', 'What happens at a city council meeting?', 'What is small claims court?', 'How does THE NET verify businesses?', 'Should I renew my membership early?'])
       expect(isAdviceRequest(s), s).toBe(false);
   });
 

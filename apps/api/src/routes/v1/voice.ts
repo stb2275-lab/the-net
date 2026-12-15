@@ -36,7 +36,11 @@ const ADVICE_IN_REPLY: RegExp[] = [
 ];
 const HUMAN_PATTERN = /\b(speak|talk|connect|transfer|put me through)\b.{0,30}\b(human|person|someone|somebody|representative|operator|staff|agent)\b|\b(real|live) person\b/i;
 
-export const isAdviceRequest = (s: string) => ADVICE_PATTERNS.some(r => r.test(s));
+// Questions about THE NET itself (membership, dues, events, services) are answered, even when worded like "can I end" or "do I have to pay".
+// They stay declined when they also raise a personal legal matter such as a lease, contract, lawsuit or employer dispute.
+const ABOUT_NET = /\b(the net|thenet|membership|member(ship)? (fee|fees|plan|plans|type|types|dues)|dues|join|joining|sign up|renew|renewal|my account|my profile|event|events|sponsor|sponsors|spotlight|referral program|chapter)\b/i;
+const LEGAL_TOPIC = /\b(lease|landlord|tenant|rent|evict|eviction|contract|agreement|lawsuit|sue|suing|court|judge|attorney|lawyer|divorce|custody|will|estate|employer|employee|fired|wage|injury|accident|police|arrest|criminal|tax|irs|debt|loan|bankruptcy|copyright|trademark|patent|liable|liability|damages|settlement)\b/i;
+export const isAdviceRequest = (s: string) => ADVICE_PATTERNS.some(r => r.test(s)) && !(ABOUT_NET.test(s) && !LEGAL_TOPIC.test(s));
 export const replyGivesAdvice = (s: string) => ADVICE_IN_REPLY.some(r => r.test(s));
 
 type Settings = { enabled: boolean; provider: 'none' | 'twilio'; greeting: string; referralText: string; humanContact: string | null };

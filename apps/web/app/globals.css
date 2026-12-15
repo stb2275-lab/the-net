@@ -219,13 +219,6 @@ input[type='checkbox'], input[type='radio'] { width: auto; padding: 0; margin-ri
 .bubble.user { align-self: flex-end; background: var(--emerald-800); color: var(--ivory-100); }
 .bubble.assistant { align-self: flex-start; background: var(--ivory-200); }
 
-.frame.hero-photo { aspect-ratio: 4 / 4.2; background: var(--emerald-950); }
-.frame.hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 45%; }
-.frame.hero-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,20,15,0) 45%, rgba(4,20,15,.75) 100%); }
-.frame.hero-photo::before { z-index: 1; }
-.frame.hero-photo .cap { z-index: 2; }
-.frame .concept { position: absolute; top: 18px; right: 18px; z-index: 2; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ivory-100); background: rgba(4,20,15,.6); border: 1px solid rgba(201,169,110,.45); padding: 6px 10px; border-radius: 2px; }
-@media (max-width: 900px) { .frame.hero-photo { aspect-ratio: 4 / 3.4; } }
 
 /* Contact page */
 .contact-form .fld { margin-bottom: 12px; }

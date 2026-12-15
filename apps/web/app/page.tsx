@@ -27,9 +27,8 @@ export default async function Home() {
             </div>
           </div>
           <div>
-            <div className="frame hero-photo">
-              <img src="/img/dfw-club-concept.webp" alt="Members meeting in a Dallas club lounge at sunset, skyline behind them" width={900} height={900} />
-              <span className="concept">Concept image</span>
+            <div className="frame">
+              <div className="play"><Icon name="play" size={28} /></div>
               <div className="cap">{featured[0] ? <>Hi, my name is {featured[0].name}, and this is what I do.</> : 'The first Spotlight of the Month is introduced at the founding event.'}</div>
             </div>
           </div>

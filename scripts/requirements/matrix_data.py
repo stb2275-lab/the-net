@@ -78,6 +78,7 @@ ROWS = [
 ("M-13", "MBP 35", "Branded enrollment page from an invitation with full price and renewal disclosure; separate recurring-payment authorization saved with exact terms", 3, "PLANNED", "", "", "", ""),
 ("M-14", "AR dues", "Dues tracking with manual payments and paid-through dates", 1, "BUILT", "memberships.paid_through", "/v1/admin/memberships/:id/manual-payment", "membership.test.ts", ""),
 ("M-15", "C21 15", "Membership status synchronized with community permissions and CRM records", 3, "PARTIAL", "app.active_member()", "", "tenancy.test.ts", "Community side built; CRM link comes with the CRM"),
+("M-16", "CH free membership 2026-12-15", "In Steven's words: i need to be able to allow members in for free if needed. Administrator grants a complimentary membership with no dues, a required reason and an optional last day; history and audit for every grant, change and end", 1, "PLANNED", "", "", "", ""),
 
 # ---------------------------------------------------------------- directory, profiles, storefronts, story pages
 ("B-01", "S25 01; MBP 05; LP 4", "Business directory search and filters by industry, location and service; only published profiles", 1, "BUILT", "businesses (tsvector + trigram)", "/v1/businesses", "tenancy.test.ts", ""),

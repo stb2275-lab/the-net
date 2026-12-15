@@ -69,7 +69,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       if (['suspended'].includes(m.status)) throw conflict('membership_suspended', 'Reactivate the membership first.');
       if (new Date(req.body.paidThrough) <= new Date()) throw bad('paid_through_in_past');
       await t.query(`update memberships set plan_id = $2, status = 'active', paid_through = $3, current_period_end = ($3::date + 1)::timestamptz, started_at = coalesce(started_at, now()),
-        cancel_at_period_end = false, canceled_at = null where id = $1`, [m.id, req.body.planId, req.body.paidThrough]);
+        cancel_at_period_end = false, canceled_at = null, complimentary = false, comp_until = null where id = $1`, [m.id, req.body.planId, req.body.paidThrough]);
       await audit(t, { actor: a.userId, action: 'membership.manual_payment', targetType: 'membership', targetId: m.id, businessId: req.params.businessId, detail: { paidThrough: req.body.paidThrough, reference: req.body.reference } });
       return { ok: true };
     });

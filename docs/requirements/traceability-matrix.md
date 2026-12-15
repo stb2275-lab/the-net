@@ -6,7 +6,7 @@ Sources: EIE Economic Impact Engine spec, S25 Complete AI Development Prompts, C
 
 BUILT means implemented and covered by an automated test that ran and passed. PARTIAL, PLANNED and EXTERNAL rows say what is missing.
 
-Totals: 362 requirements. BUILT 166, PARTIAL 68, PLANNED 75, EXTERNAL 53.
+Totals: 363 requirements. BUILT 166, PARTIAL 68, PLANNED 76, EXTERNAL 53.
 
 | ID | Source | Requirement | Phase | Status | Database | API or code | Tests | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -54,6 +54,7 @@ Totals: 362 requirements. BUILT 166, PARTIAL 68, PLANNED 75, EXTERNAL 53.
 | M-13 | MBP 35 | Branded enrollment page from an invitation with full price and renewal disclosure; separate recurring-payment authorization saved with exact terms | 3 | PARTIAL |  | /join page; /v1/membership/program | membership-program.test.ts | Enrollment page shows the drive and the three membership types. Amounts are open by Steven's instruction; payment authorization waits on Stripe test keys |
 | M-14 | AR dues | Dues tracking with manual payments and paid-through dates | 1 | BUILT | memberships.paid_through | /v1/admin/memberships/:id/manual-payment | membership.test.ts |  |
 | M-15 | C21 15 | Membership status synchronized with community permissions and CRM records | 3 | PARTIAL | app.active_member() | app.can_use (0022); preHandler gate | membership-program.test.ts; membership.test.ts | Membership status controls community and product access. CRM record sync for the association side not built |
+| M-16 | CH free membership 2026-12-15 | In Steven's words: i need to be able to allow members in for free if needed. Administrator grants a complimentary membership with no dues, a required reason and an optional last day; history and audit for every grant, change and end | 1 | PLANNED |  |  |  |  |
 | B-01 | S25 01; MBP 05; LP 4 | Business directory search and filters by industry, location and service; only published profiles | 1 | BUILT | businesses (tsvector + trigram) | /v1/businesses | tenancy.test.ts |  |
 | B-02 | MBP 05; MBP 37 | Per-field contact visibility: private, network, or after accepted introduction; personal contact data private by default | 3 | PARTIAL |  |  |  | Directory hides contact fields today; per-field choices come with referrals |
 | B-03 | MBP 06 | Industry catalog with stable IDs, synonyms, multiple trades, specialties, request for missing trade; admin add, merge, rename, retire | 1 | PARTIAL | industries (29 top level, en/es, subcategories) | industries (0002); /v1/industries |  | Catalog with stable IDs and synonyms built. Merge, rename, retire tools and member trade requests not built |

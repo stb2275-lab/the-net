@@ -39,10 +39,11 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.query.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
-      const m = (await t.query(`select m.*, p.name_en, p.price_cents, p.billing_interval from memberships m left join membership_plans p on p.id = m.plan_id where m.business_id = $1`, [req.query.businessId])).rows[0];
+      const m = (await t.query(`select m.*, to_char(m.comp_until, 'YYYY-MM-DD') comp_until_s, p.name_en, p.price_cents, p.billing_interval from memberships m left join membership_plans p on p.id = m.plan_id where m.business_id = $1`, [req.query.businessId])).rows[0];
       const apps = (await t.query(`select id, status, submitted_at, reviewed_at, decision_note from membership_applications where business_id = $1 order by submitted_at desc`, [req.query.businessId])).rows;
       return { membership: m ? { id: m.id, status: m.status, plan: m.plan_id ? { id: m.plan_id, name: m.name_en, priceCents: m.price_cents, interval: m.billing_interval } : null,
-        currentPeriodEnd: m.current_period_end, paidThrough: m.paid_through, graceUntil: m.grace_until, cancelAtPeriodEnd: m.cancel_at_period_end, canceledAt: m.canceled_at } : null,
+        currentPeriodEnd: m.current_period_end, paidThrough: m.paid_through, graceUntil: m.grace_until, cancelAtPeriodEnd: m.cancel_at_period_end, canceledAt: m.canceled_at,
+        complimentary: m.complimentary ? { until: m.comp_until_s ?? null, duesCharged: false } : null } : null,
         applications: apps.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, reviewedAt: x.reviewed_at, decisionNote: x.decision_note })) };
     });
   });

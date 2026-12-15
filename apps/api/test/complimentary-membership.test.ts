@@ -33,12 +33,12 @@ describe('complimentary membership', () => {
     expect(g.statusCode, g.body).toBe(200);
     expect(await isActive(owner)).toBe(true);
     const st = (await inj(owner, 'GET', `/v1/membership/status?businessId=${biz.id}`)).json().membership;
-    expect(st).toMatchObject({ status: 'active', complimentary: { until: null, duesCharged: false } });
+    expect(st).toMatchObject({ status: 'active', complimentary: { until: null, access: 'complete', duesCharged: false, renewalReminders: false } });
     const acc = (await inj(owner, 'GET', `/v1/membership/access?businessId=${biz.id}`)).json();
-    expect(acc.complimentary).toEqual({ until: null });
+    expect(acc.complimentary).toEqual({ until: null, access: 'complete' });
     expect(acc.products.every((p: any) => p.reason !== 'membership_not_active')).toBe(true);
     const list = (await inj(admin, 'GET', '/v1/admin/membership')).json().members;
-    expect(list.find((x: any) => x.businessId === biz.id)).toMatchObject({ status: 'active', complimentary: { reason: 'Community partner admitted at no charge', until: null } });
+    expect(list.find((x: any) => x.businessId === biz.id)).toMatchObject({ status: 'active', duesStatus: 'Complimentary', renewalReminders: false, complimentary: { reason: 'Community partner admitted at no charge', until: null, access: 'complete' } });
   });
 
   it('keeps a history and an audit entry for each grant, change and end', async () => {
@@ -73,5 +73,61 @@ describe('complimentary membership', () => {
     const paid = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
     expect((await inj(admin, 'POST', `/v1/admin/memberships/${biz.id}/manual-payment`, { planId: plan, paidThrough: paid, reference: 'Check 2001' })).statusCode).toBe(200);
     expect((await inj(owner, 'GET', `/v1/membership/status?businessId=${biz.id}`)).json().membership).toMatchObject({ status: 'active', complimentary: null });
+  });
+
+  describe('matches the member app', () => {
+    let typeOne: string; let typeTwo: string; let paidOwner: User; let paidBiz: { id: string }; let ownPlan: string; let paused: string[] = [];
+    const access = async (u: User, b: string) => (await inj(u, 'GET', `/v1/membership/access?businessId=${b}`)).json();
+    beforeAll(async () => {
+      // Tier access must be on and no membership drive running, or every member has complete access anyway.
+      paused = (await t.db.system(s => s.query(`update membership_drives set status = 'draft' where status = 'active' returning id`))).rows.map(r => r.id);
+      expect((await inj(admin, 'POST', '/v1/admin/membership/settings', { tiersEnforced: true })).statusCode).toBe(200);
+      typeOne = (await inj(admin, 'POST', '/v1/admin/membership/types', { tierRank: 1, nameEn: 'Comp parity one', products: ['messages'] })).json().id;
+      typeTwo = (await inj(admin, 'POST', '/v1/admin/membership/types', { tierRank: 2, nameEn: 'Comp parity two', products: ['messages', 'crm'] })).json().id;
+      paidOwner = await register(t, 'Paying Member Owner');
+      paidBiz = await makeBusiness(t, paidOwner, 'Paying Member Co');
+      const ap = await inj(paidOwner, 'POST', '/v1/membership/applications', { businessId: paidBiz.id, attest: true });
+      await inj(admin, 'POST', `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve' });
+      const paid = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+      expect((await inj(admin, 'POST', `/v1/admin/memberships/${paidBiz.id}/manual-payment`, { planId: typeOne, paidThrough: paid, reference: 'Check 3001' })).statusCode).toBe(200);
+      ownPlan = typeOne;
+    });
+    afterAll(async () => {
+      await inj(admin, 'POST', '/v1/admin/membership/settings', { tiersEnforced: false });
+      if (paused.length) await t.db.system(s => s.query(`update membership_drives set status = 'active' where id = any($1::uuid[])`, [paused]));
+    });
+
+    it('the administrator chooses complete access or one membership type', async () => {
+      expect((await inj(admin, 'POST', `/v1/admin/membership/complimentary/${paidBiz.id}`, { reason: 'Type without a type chosen', access: 'type' })).statusCode).toBe(400);
+      expect((await access(paidOwner, paidBiz.id)).products.find((p: any) => p.key === 'crm').allowed).toBe(false);
+      expect((await inj(admin, 'POST', `/v1/admin/membership/complimentary/${paidBiz.id}`, { reason: 'Free with complete access', access: 'complete' })).statusCode).toBe(200);
+      const full = await access(paidOwner, paidBiz.id);
+      expect(full.products.every((p: any) => p.allowed && p.reason === 'complimentary_complete_access')).toBe(true);
+      expect((await inj(admin, 'POST', `/v1/admin/membership/complimentary/${paidBiz.id}`, { reason: 'Free as type two', access: 'type', planId: typeTwo })).statusCode).toBe(200);
+      const two = await access(paidOwner, paidBiz.id);
+      expect(two.complimentary.access).toBe('type');
+      expect(two.type.id).toBe(typeTwo);
+      expect(two.products.filter((p: any) => p.allowed).map((p: any) => p.key).sort()).toEqual(['crm', 'messages']);
+    });
+
+    it('shows Complimentary on the dues roster and leaves complimentary members out of renewal reminders', async () => {
+      const row = (await inj(admin, 'GET', '/v1/admin/membership')).json().members.find((x: any) => x.businessId === paidBiz.id);
+      expect(row).toMatchObject({ duesStatus: 'Complimentary', renewalReminders: false, complimentary: { access: 'type', ownPlanId: ownPlan } });
+      const assoc = (await t.db.system(s => s.query(`select id from associations where slug = 'the-net'`))).rows[0].id;
+      const due = (await t.db.tx({ userId: admin.id, mfa: true, associationId: assoc }, s => s.query('select business_id from app.renewal_due(400)'))).rows.map(r => r.business_id);
+      expect(due).not.toContain(paidBiz.id);
+    });
+
+    it('returns the member to their own type and paid standing when the free period ends', async () => {
+      expect((await inj(admin, 'POST', `/v1/admin/membership/complimentary/${paidBiz.id}/end`, { reason: 'Free period finished' })).json().status).toBe('active');
+      const st = (await inj(paidOwner, 'GET', `/v1/membership/status?businessId=${paidBiz.id}`)).json().membership;
+      expect(st).toMatchObject({ status: 'active', complimentary: null, plan: { id: ownPlan } });
+      expect(String(st.paidThrough).slice(0, 10)).toBe(new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10));
+      const a = await access(paidOwner, paidBiz.id);
+      expect(a.products.filter((p: any) => p.allowed).map((p: any) => p.key)).toEqual(['messages']);
+      const assoc = (await t.db.system(s => s.query(`select id from associations where slug = 'the-net'`))).rows[0].id;
+      const due = (await t.db.tx({ userId: admin.id, mfa: true, associationId: assoc }, s => s.query('select business_id from app.renewal_due(400)'))).rows.map(r => r.business_id);
+      expect(due).toContain(paidBiz.id);
+    });
   });
 });

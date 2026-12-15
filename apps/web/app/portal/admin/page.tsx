@@ -361,15 +361,16 @@ async function MembershipAdmin({ back }: { back: string }) {
       </div>
 
       <div className="panel"><h2>Members</h2>
-        <p className="small muted">Record drive dues received by check, cash or bank transfer. Card payments stay off until approved. Let in for free gives a member full standing with no dues; enter the reason, and a last free day if there is one. A free membership ends on its own after that day.</p>
+        <p className="small muted">Record drive dues received by check, cash or bank transfer. Card payments stay off until approved. Let in for free gives a member standing with no dues and no renewal reminders, with complete access or the access of one membership type. Enter the reason, and a last free day if there is one. When the free period ends, on that day or when ended here, the member returns to their own type, and to paid standing if dues they paid still run.</p>
         {members.length ? members.map((m: any) => (
-          <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Free membership</Tag> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>
+          <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Complimentary</Tag> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.access === 'complete' ? 'complete access' : `access of ${typeName.get(m.planId) ?? 'the chosen type'}`} · no renewal reminders · ${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>
             {m.complimentary ? (
               <Act path={`/v1/admin/membership/complimentary/${m.businessId}/end`} back={back} inline><input name="reason" required minLength={5} aria-label="Reason for ending the free membership" /> <Btn kind="quiet">End free membership</Btn></Act>
             ) : m.status !== 'suspended' ? (
               <Act path={`/v1/admin/membership/complimentary/${m.businessId}`} back={back} inline>
                 <input name="reason" required minLength={5} aria-label="Reason for letting this member in for free" /> <input type="date" name="until" aria-label="Last free day (blank for no end date)" />
-                <select name="planId" defaultValue={m.planId ?? ''} aria-label="Membership type"><option value="">Keep current type</option>{types.filter((x: any) => x.active).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> <Btn kind="quiet">Let in for free</Btn></Act>) : null}</div>
+                <select name="access" defaultValue="complete" aria-label="Access while free"><option value="complete">Complete access</option><option value="type">Access of a membership type</option></select>
+                <select name="planId" defaultValue="" aria-label="Membership type for type access"><option value="">Membership type</option>{types.filter((x: any) => x.tierRank).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> <Btn kind="quiet">Let in for free</Btn></Act>) : null}</div>
             {open?.running ? (
               <Act path={`/v1/admin/membership/enroll/${m.businessId}`} back={back} inline>
                 <input type="date" name="paidThrough" required aria-label="Paid through" /> <input name="reference" required placeholder="Check or receipt number" aria-label="Reference" />

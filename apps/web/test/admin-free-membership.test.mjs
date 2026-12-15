@@ -21,13 +21,15 @@ test('an administrator lets an approved member in for free from the Membership t
 
   const page = await (await fetch(WEB + '/portal/admin?tab=membership', { headers: { cookie } })).text();
   assert.match(page, /Let in for free/);
+  assert.match(page, /Complete access/);
+  assert.match(page, /Access of a membership type/);
   assert.match(page, new RegExp(`/v1/admin/membership/complimentary/${ap.business.id}"`));
 
   const g = await fetch(API + `/v1/admin/membership/complimentary/${ap.business.id}`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Website test free entry' }) });
   assert.equal(g.status, 200, await g.clone().text());
   const after = await (await fetch(WEB + '/portal/admin?tab=membership', { headers: { cookie } })).text();
-  assert.match(after, /Free membership/);
-  assert.match(after, /no dues(<!-- -->)? until ended(<!-- -->)? · (<!-- -->)?Website test free entry/);
+  assert.match(after, />Complimentary</);
+  assert.match(after, /no dues(<!-- -->)? until ended(<!-- -->)? · (<!-- -->)?complete access(<!-- -->)? · no renewal reminders · (<!-- -->)?Website test free entry/);
   assert.match(after, /End free membership/);
   assert.ok((await fetch(API + `/v1/admin/membership/complimentary/${ap.business.id}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Website test finished' }) })).status < 300);
 });

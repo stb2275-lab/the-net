@@ -43,7 +43,7 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
       const apps = (await t.query(`select id, status, submitted_at, reviewed_at, decision_note from membership_applications where business_id = $1 order by submitted_at desc`, [req.query.businessId])).rows;
       return { membership: m ? { id: m.id, status: m.status, plan: m.plan_id ? { id: m.plan_id, name: m.name_en, priceCents: m.price_cents, interval: m.billing_interval } : null,
         currentPeriodEnd: m.current_period_end, paidThrough: m.paid_through, graceUntil: m.grace_until, cancelAtPeriodEnd: m.cancel_at_period_end, canceledAt: m.canceled_at,
-        complimentary: m.complimentary ? { until: m.comp_until_s ?? null, duesCharged: false } : null } : null,
+        complimentary: m.complimentary ? { until: m.comp_until_s ?? null, access: m.comp_full_access ? 'complete' : 'type', duesCharged: false, renewalReminders: false } : null } : null,
         applications: apps.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, reviewedAt: x.reviewed_at, decisionNote: x.decision_note })) };
     });
   });

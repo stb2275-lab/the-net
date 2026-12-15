@@ -265,3 +265,8 @@ input[type='checkbox'], input[type='radio'] { width: auto; padding: 0; margin-ri
 .step summary { cursor: pointer; }
 .ok-panel { border-color: var(--gold-500); }
 .swatches { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 6px; } .swatches span { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; }
+/* Dark feature panel (membership drive) */
+.panel.dark { background: radial-gradient(900px 400px at 90% -20%, rgba(201,169,110,.16), transparent 60%), linear-gradient(180deg, var(--emerald-900), var(--emerald-950)); border-color: rgba(201,169,110,.32); color: var(--ivory-100); }
+.panel.dark h2, .panel.dark h3, .panel.dark b { color: var(--ivory-100); }
+.panel.dark p, .panel.dark .row span { color: var(--ivory-200); }
+.panel.dark .row { border-color: rgba(201,169,110,.18); }

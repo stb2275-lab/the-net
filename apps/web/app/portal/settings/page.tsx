@@ -49,15 +49,22 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
 }
 
 async function Membership({ bizId, bizName, back, isOwner }: { bizId: string; bizName: string; back: string; isOwner: boolean }) {
-  const r = await api<{ membership: any; applications: any[] }>(`/v1/membership/status?businessId=${bizId}`);
+  const [r, acc, prog] = await Promise.all([api<{ membership: any; applications: any[] }>(`/v1/membership/status?businessId=${bizId}`),
+    api<any>(`/v1/membership/access?businessId=${bizId}`), api<any>('/v1/membership/program')]);
   if (!r.ok) return <ApiNotice error={r} />;
   const m = r.data.membership;
+  const a = acc.ok ? acc.data : null; const pg = prog.ok ? prog.data : null;
+  const amt = (c: number | null, i: string | null) => c == null ? 'amount to be announced' : `${money(c)} ${i === 'year' ? 'a year' : i === 'month' ? 'a month' : 'one time'}`;
   return (
+    <>
+    {pg?.drive?.running ? <div className="panel dark"><div className="eyebrow">Membership drive</div><h2>{pg.drive.name}</h2>
+      <p>Through {dateParts(pg.drive.lastDay + 'T12:00:00').full}, every active member has complete access to everything THE NET offers. {pg.drive.amountOpen ? 'The membership office will confirm the drive amount.' : <>Drive membership is {amt(pg.drive.priceCents, pg.drive.interval)}.</>}</p>
+      {a?.inDrive ? <Tag gold>You joined in the drive</Tag> : null}</div> : null}
     <div className="grid g2">
       <div className="panel"><h2>{bizName}</h2>
         {m ? <>
           <div className="row"><span>Status</span><Tag gold>{human(m.status)}</Tag></div>
-          <div className="row"><span>Plan</span><span>{m.plan ? `${m.plan.name} · ${money(m.plan.priceCents)} per ${m.plan.interval}` : 'No plan assigned yet'}</span></div>
+          <div className="row"><span>Membership type</span><span>{m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : 'Not chosen yet'}</span></div>
           {m.paidThrough ? <div className="row"><span>Paid through</span><span>{dateParts(m.paidThrough).long}</span></div> : null}
           {m.currentPeriodEnd ? <div className="row"><span>Current period ends</span><span>{dateParts(m.currentPeriodEnd).long}</span></div> : null}
           {m.cancelAtPeriodEnd ? <p className="small">This membership is set to end at the close of the current period.</p> : null}
@@ -75,8 +82,17 @@ async function Membership({ bizId, bizName, back, isOwner }: { bizId: string; bi
             <label className="small chk"><input type="checkbox" required /> I understand my listing and member access end with the current period.</label>
             <div style={{ marginTop: 10 }}><Btn kind="line">Cancel at period end</Btn></div></Act>
         )}
+        {isOwner && m && pg?.types?.length && !['canceled', 'suspended', 'expired'].includes(m.status) ? (
+          <Act path="/v1/membership/choose-type" back={back}><h3 style={{ marginTop: 18 }}>Membership type</h3><input type="hidden" name="businessId" value={bizId} />
+            <select name="planId" defaultValue={m.plan?.id ?? ''} required aria-label="Membership type"><option value="" disabled>Choose a type</option>
+              {pg.types.map((x: any) => <option key={x.id} value={x.id}>{x.name}, {amt(x.priceCents, x.interval)}</option>)}</select>
+            <p className="small muted">No payment is taken here. The membership office confirms dues with you.</p><Btn kind="line">Save membership type</Btn></Act>) : null}
       </div>
     </div>
+    {a ? <div className="panel"><h2>What your membership includes</h2>
+      <p className="small muted">{a.driveOn ? 'The membership drive is running, so everything is included.' : !a.tiersEnforced ? 'Every product is open to active members right now.' : 'These follow your membership type.'}</p>
+      <div className="grid g2">{a.products.map((p: any) => <div key={p.key} className="check"><span>{p.allowed ? 'Included' : 'Not in your type'}</span> <span>{p.label}</span></div>)}</div></div> : null}
+    </>
   );
 }
 

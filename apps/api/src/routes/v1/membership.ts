@@ -8,10 +8,10 @@ import { requireBizRole } from '../../lib/guard.js';
 export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/plans', { schema: { tags: ['membership'], querystring: z.object({ locale: z.enum(['en', 'es']).default('en') }) } }, async (req) => {
     const r = await app.db.tx(req.ctx(), t => t.query(`select p.*, coalesce(json_agg(json_build_object('feature', e.feature_key, 'limit', e.limit_value)) filter (where e.feature_key is not null), '[]') as entitlements
-      from membership_plans p left join plan_entitlements e on e.plan_id = p.id where p.active group by p.id order by p.price_cents`));
+      from membership_plans p left join plan_entitlements e on e.plan_id = p.id where p.active group by p.id order by p.tier_rank nulls last, p.price_cents nulls last`));
     const es = req.query.locale === 'es';
     return { plans: r.rows.map(p => ({ id: p.id, key: p.key, name: es ? p.name_es : p.name_en, description: es ? p.description_es : p.description_en,
-      priceCents: p.price_cents, currency: p.currency, interval: p.billing_interval, graceDays: p.grace_days, entitlements: p.entitlements })) };
+      tierRank: p.tier_rank, priceCents: p.price_cents, amountOpen: p.price_cents == null, currency: p.currency, interval: p.billing_interval, graceDays: p.grace_days, entitlements: p.entitlements })) };
   });
 
   app.post('/applications', { schema: { tags: ['membership'], body: z.object({ businessId: z.string().uuid(),

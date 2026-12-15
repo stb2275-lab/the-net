@@ -7,6 +7,7 @@ export const dateParts = (iso: string, tz = 'America/Chicago') => {
     day: new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: tz }).format(d),
     time: new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(d),
     long: new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: tz }).format(d),
+    full: new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: tz }).format(d),
   };
 };
 export const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]!.toUpperCase()).join('');

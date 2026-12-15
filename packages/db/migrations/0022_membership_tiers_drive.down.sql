@@ -1,0 +1,10 @@
+drop function if exists app.can_use(text);
+drop function if exists app.drive_on();
+alter table memberships drop column if exists drive_id;
+drop table if exists membership_settings, membership_drive_extensions, membership_drives;
+drop index if exists one_active_tier;
+alter table membership_plans drop column if exists tier_rank;
+update membership_plans set price_cents = 0 where price_cents is null;
+update membership_plans set billing_interval = 'month' where billing_interval is null;
+alter table membership_plans alter column price_cents set not null;
+alter table membership_plans alter column billing_interval set not null;

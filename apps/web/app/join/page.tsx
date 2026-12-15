@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import { money } from '@/lib/format';
+import { dateParts, money } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 import { JoinForm } from './JoinForm';
 
@@ -7,15 +7,23 @@ export const metadata = { title: 'Apply for membership' };
 export const dynamic = 'force-dynamic';
 
 export default async function Join() {
-  const [plans, inds] = await Promise.all([api<{ plans: any[] }>('/v1/membership/plans', { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
-  const plan = plans.ok ? plans.data.plans[0] : null;
+  const [prog, inds] = await Promise.all([api<any>('/v1/membership/program', { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
+  const drive = prog.ok && prog.data.drive?.running ? prog.data.drive : null;
+  const types: any[] = prog.ok ? prog.data.types : [];
+  const amt = (c: number | null, i: string | null) => c == null ? 'Amount to be announced' : `${money(c)} ${i === 'year' ? 'a year' : i === 'month' ? 'a month' : 'one time'}`;
   const industries = inds.ok ? inds.data.industries.filter(i => !i.parentId).map(i => ({ id: i.id, name: i.name })) : [];
   return (
     <section className="section">
       <div className="wrap narrow">
         <div className="eyebrow">Membership</div>
         <h1>Apply for membership</h1>
-        <p className="lede">{plan ? <>{money(plan.priceCents, plan.currency)} a {plan.interval}, cancel any time.</> : 'Membership pricing is confirmed by the membership office when your application is approved.'}</p>
+        <p className="lede">{drive ? <>Our membership drive is open through {dateParts(drive.lastDay + 'T12:00:00').full}. Members who join now get complete access to everything THE NET offers.</> : 'Membership dues are confirmed by the membership office when your application is approved.'}</p>
+        {drive ? <div className="panel dark"><div className="eyebrow">Membership drive</div><h2>{drive.name}</h2>
+          <p>Complete access for every member, {drive.amountOpen ? 'at one set amount the membership office will confirm' : amt(drive.priceCents, drive.interval)}.</p></div> : null}
+        {types.length ? <div className="grid g3">{types.map(x => (
+          <div key={x.id} className="panel"><div className="eyebrow">Membership type {x.tierRank}</div><h3>{x.name}</h3>
+            <p className="small">{amt(x.priceCents, x.interval)}</p>{x.description ? <p className="small muted">{x.description}</p> : null}
+            {x.products.map((p: any) => <div key={p.key} className="check"><Icon name="check" size={16} /><span className="small">{p.label}</span></div>)}</div>))}</div> : null}
         <div className="panel">
           <h2>What you get</h2>
           {['A story page, storefront and a place in the member directory', 'Referrals, collaboration rooms and the Bring Three network', 'A private CRM with automations for your business', 'Events with one-tap RSVP, the Academy and the community', 'My Numbers: business generated, confirmed by both sides'].map(x =>

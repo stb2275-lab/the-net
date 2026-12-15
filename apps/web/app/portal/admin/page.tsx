@@ -5,7 +5,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
-const TABS: [string, string][] = [['applications', 'Applications'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
+const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
   ['agents', 'AI agents'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -23,6 +23,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       <Flash sp={sp} />
       <Tabs base="/portal/admin" current={tab} tabs={TABS} />
       {tab === 'applications' && <Applications back={back} status={sp.status ?? 'submitted'} />}
+      {tab === 'membership' && <MembershipAdmin back={back} />}
       {tab === 'courses' && <Courses back={back} />}
       {tab === 'eic' && <Eic back={back} />}
       {tab === 'stats' && <Stats back={back} />}
@@ -208,6 +209,126 @@ async function ContactInbox({ back, status }: { back: string; status: string }) 
           <Act path={`/v1/club/contact/${m.id}`} back={here}><div className="grid g3"><Field label="Staff note" name="staffNote" />
             <Pick label="Mark as" name="status" required options={[['handled', 'Handled'], ['spam', 'Spam'], ['new', 'New']]} /><div style={{ alignSelf: 'end' }}><Btn kind="line">Save</Btn></div></div></Act>
         </div>)) : <Empty title="No messages here" />}
+    </>
+  );
+}
+
+const INTERVAL: Record<string, string> = { month: 'a month', year: 'a year', one_time: 'one time' };
+const amount = (cents: number | null, interval: string | null) => cents == null ? 'Amount not set' : `${money(cents)} ${INTERVAL[interval ?? ''] ?? ''}`.trim();
+const longDate = (iso: string | null) => iso ? dateParts(iso + 'T12:00:00').full : '';
+
+async function MembershipAdmin({ back }: { back: string }) {
+  const r = await api<any>('/v1/admin/membership');
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const { types, drives, extensions, products, members, tiersEnforced } = r.data;
+  const open = drives.find((x: any) => x.status !== 'ended');
+  const pastDrives = drives.filter((x: any) => x.status === 'ended');
+  const typeName = new Map<string, string>(types.map((x: any) => [x.id, x.name]));
+  const Products = ({ chosen }: { chosen: string[] }) => (
+    <div className="grid g2"><input type="hidden" name="products:j" value="[]" />
+      {products.map((p: any) => <label key={p.key} className="small chk"><input type="checkbox" name="products:a" value={p.key} defaultChecked={chosen.includes(p.key)} /> {p.label}</label>)}</div>);
+  return (
+    <>
+      <div className="panel dark"><h2>Membership drive</h2>
+        {open ? <>
+          <p><b>{open.name}</b> <Tag gold>{open.status === 'active' ? (open.running ? 'Running' : 'Scheduled') : 'Draft'}</Tag></p>
+          <div className="row"><span>Runs</span><span>{longDate(open.startsOn)} through {longDate(open.lastDay)}</span></div>
+          <div className="row"><span>Length</span><span>{open.months} months{extensions.filter((e: any) => e.driveId === open.id).length ? `, extended ${extensions.filter((e: any) => e.driveId === open.id).length === 1 ? 'once' : extensions.filter((e: any) => e.driveId === open.id).length + ' times'}` : ''}</span></div>
+          <div className="row"><span>Drive amount</span><span>{amount(open.priceCents, open.interval)}</span></div>
+          <div className="row"><span>Access</span><span>Complete access to every product for every active member</span></div>
+          <div className="row"><span>Members enrolled in the drive</span><span>{open.members}</span></div>
+        </> : <p>No drive is set up. Set one up below. It runs 8 months unless you choose another length.</p>}
+      </div>
+      <div className="grid g2">
+        {!open ? (
+          <Act path="/v1/admin/membership/drives" back={back} className="panel"><h2>Set up the drive</h2>
+            <Field label="Drive name" name="name" required defaultValue="Membership drive" />
+            <div className="grid g2"><Field label="First day" name="startsOn" type="date" required /><Field label="Months" name="months:n" type="number" min={1} max={60} defaultValue={8} /></div>
+            <div className="grid g2"><Field label="Drive amount in dollars (leave blank to keep it open)" name="priceCents:c" /><Pick label="Charged" name="interval" options={[['one_time', 'One time'], ['month', 'Monthly'], ['year', 'Yearly']]} /></div>
+            <p className="small muted">Saving creates a draft. Members get complete access only once you start it, from the first day.</p>
+            <Btn>Save the drive</Btn></Act>
+        ) : (
+          <div className="panel"><h2>Manage the drive</h2>
+            {open.status === 'draft' ? <>
+              <Act path={`/v1/admin/membership/drives/${open.id}`} back={back}>
+                <Field label="Drive name" name="name" defaultValue={open.name} />
+                <div className="grid g2"><Field label="First day" name="startsOn" type="date" defaultValue={open.startsOn} /><Field label="Months" name="months:n" type="number" min={1} max={60} defaultValue={open.months} /></div>
+                <div className="grid g2"><Field label="Drive amount in dollars (blank keeps it open)" name="priceCents:c" defaultValue={open.priceCents == null ? '' : (open.priceCents / 100).toFixed(2)} /><Pick label="Charged" name="interval" defaultValue={open.interval ?? ''} options={[['one_time', 'One time'], ['month', 'Monthly'], ['year', 'Yearly']]} /></div>
+                <Btn kind="line">Save changes</Btn></Act>
+              <Act path={`/v1/admin/membership/drives/${open.id}/start`} back={back}><p className="small">Starting the drive gives every active member complete access from {longDate(open.startsOn)} through {longDate(open.lastDay)}.</p><Btn>Start the drive</Btn></Act>
+            </> : <>
+              {open.priceCents == null ? (
+                <Act path={`/v1/admin/membership/drives/${open.id}`} back={back}><h3 style={{ marginTop: 18 }}>Set the drive amount</h3>
+                  <div className="grid g2"><Field label="Amount in dollars" name="priceCents:c" required /><Pick label="Charged" name="interval" required options={[['one_time', 'One time'], ['month', 'Monthly'], ['year', 'Yearly']]} /></div>
+                  <p className="small muted">Once set, the drive amount cannot be changed while the drive runs.</p><Btn kind="line">Set amount</Btn></Act>) : null}
+              <Act path={`/v1/admin/membership/drives/${open.id}/extend`} back={back}><h3 style={{ marginTop: 18 }}>Extend the drive</h3>
+                <p className="small muted">Add months, or pick a new last day. Fill in one of the two.</p>
+                <div className="grid g2"><Pick label="Add months" name="months:n" options={[...[1, 2, 3, 4, 6, 8, 12].map(n => [String(n), `${n} month${n > 1 ? 's' : ''}`] as [string, string])]} /><Field label="Or new last day" name="lastDay" type="date" /></div>
+                <Field label="Reason" name="reason" required placeholder="For example, approved by the board on its meeting date" />
+                <Btn>Extend</Btn></Act>
+              <Act path={`/v1/admin/membership/drives/${open.id}/end`} back={back}><h3 style={{ marginTop: 18 }}>End the drive</h3>
+                <p className="small muted">Ending the drive returns members to the access of their membership type when tier access is on.</p>
+                <Field label="Reason" name="reason" required />
+                <label className="small chk"><input type="checkbox" required /> I understand complete access ends today.</label>
+                <div style={{ marginTop: 10 }}><Btn kind="line">End the drive</Btn></div></Act>
+            </>}
+          </div>
+        )}
+        <div className="panel"><h2>Extension history</h2>
+          {extensions.length ? extensions.map((e: any) => (
+            <div key={e.id} className="row"><div><b>{longDate(e.oldEndsOn ? new Date(Date.parse(e.oldEndsOn) - 864e5).toISOString().slice(0, 10) : null)} to {longDate(new Date(Date.parse(e.newEndsOn) - 864e5).toISOString().slice(0, 10))}</b><div className="small muted">{e.reason} · {e.by} · {dateParts(e.at).long}</div></div></div>
+          )) : <p className="muted">No extensions yet.</p>}
+          {pastDrives.length ? <><h3 style={{ marginTop: 18 }}>Past drives</h3>{pastDrives.map((x: any) => <div key={x.id} className="row"><span>{x.name}, {longDate(x.startsOn)} through {longDate(x.lastDay)}</span><Tag>Ended</Tag></div>)}</> : null}
+        </div>
+      </div>
+
+      <div className="panel"><h2>Membership types</h2>
+        <div className="row"><div><b>Tier access</b><div className="small muted">{tiersEnforced ? 'On. Outside a drive, members use only the products their type includes.' : 'Off. Every active member can use every product. Turn it on once the three types and their products are final.'}</div></div>
+          <Act path="/v1/admin/membership/settings" back={back} bools={['tiersEnforced']}>{tiersEnforced ? null : <input type="hidden" name="tiersEnforced:b" value="true" />}<Btn kind={tiersEnforced ? 'line' : 'gold'}>{tiersEnforced ? 'Turn tier access off' : 'Turn tier access on'}</Btn></Act></div>
+        <p className="small muted">Up to three types are offered at once. Amounts stay open until you enter them, and an open amount is never charged. Payments stay off until they are approved.</p>
+      </div>
+      <div className="grid g3">
+        {[1, 2, 3].map(rank => {
+          const list = types.filter((x: any) => x.tierRank === rank);
+          const cur = list.find((x: any) => x.active) ?? list[0];
+          return (
+            <div key={rank} className="panel"><div className="eyebrow">Membership type {rank}</div>
+              {cur ? <>
+                <h3>{cur.name} {cur.active ? <Tag gold>Offered</Tag> : <Tag>Not offered</Tag>}</h3>
+                <div className="small muted">{amount(cur.priceCents, cur.interval)} · {cur.members} members</div>
+                <Act path={`/v1/admin/membership/types/${cur.id}`} back={back}>
+                  <Field label="Name" name="nameEn" defaultValue={cur.name} />
+                  <Field label="Name in Spanish" name="nameEs" defaultValue={cur.nameEs ?? ''} />
+                  <Field label="Description" name="descriptionEn" type="textarea" rows={2} defaultValue={cur.description ?? ''} />
+                  {cur.amountOpen ? <div className="grid g2"><Field label="Amount in dollars (blank keeps it open)" name="priceCents:c" /><Pick label="Charged" name="interval" options={[['month', 'Monthly'], ['year', 'Yearly']]} /></div> : null}
+                  <h3 style={{ marginTop: 10 }}>Products included</h3>
+                  <Products chosen={cur.products.map((p: any) => p.key)} />
+                  <div style={{ marginTop: 10 }}><Btn kind="line">Save type {rank}</Btn></div></Act>
+                <Act path={`/v1/admin/membership/types/${cur.id}/offer`} back={back} bools={['active']}>{cur.active ? null : <input type="hidden" name="active:b" value="true" />}<Btn kind={cur.active ? 'quiet' : 'gold'}>{cur.active ? 'Stop offering' : 'Offer this type'}</Btn></Act>
+              </> : (
+                <Act path="/v1/admin/membership/types" back={back}><input type="hidden" name="tierRank:n" value={rank} />
+                  <Field label="Name" name="nameEn" required />
+                  <Field label="Name in Spanish" name="nameEs" />
+                  <Field label="Description" name="descriptionEn" type="textarea" rows={2} />
+                  <div className="grid g2"><Field label="Amount in dollars (blank keeps it open)" name="priceCents:c" /><Pick label="Charged" name="interval" options={[['month', 'Monthly'], ['year', 'Yearly']]} /></div>
+                  <h3 style={{ marginTop: 10 }}>Products included</h3>
+                  <Products chosen={[]} />
+                  <div style={{ marginTop: 10 }}><Btn>Save type {rank}</Btn></div></Act>)}
+            </div>);
+        })}
+      </div>
+
+      <div className="panel"><h2>Members</h2>
+        <p className="small muted">Record drive dues received by check, cash or bank transfer. Card payments stay off until approved.</p>
+        {members.length ? members.map((m: any) => (
+          <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div></div>
+            {open?.running ? (
+              <Act path={`/v1/admin/membership/enroll/${m.businessId}`} back={back} inline>
+                <input type="date" name="paidThrough" required aria-label="Paid through" /> <input name="reference" required placeholder="Check or receipt number" aria-label="Reference" />
+                <select name="planId" defaultValue={m.planId ?? ''} aria-label="Membership type"><option value="">Type after the drive</option>{types.filter((x: any) => x.active).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> <Btn kind="quiet">Record drive dues</Btn></Act>) : null}
+          </div>)) : <p className="muted">No members yet.</p>}
+      </div>
     </>
   );
 }

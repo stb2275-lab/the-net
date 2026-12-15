@@ -14,6 +14,9 @@ import { governanceRoutes } from './v1/governance.js';
 import { grantRoutes } from './v1/grants.js';
 import { agentRoutes } from './v1/agents.js';
 import { clubRoutes } from './v1/club.js';
+import { membershipProgramRoutes } from './v1/membership-program.js';
+import { productFor } from '../lib/access.js';
+import { forbidden } from '../lib/errors.js';
 import { mediaRoutes } from './v1/media.js';
 import { pageRoutes } from './v1/pages.js';
 import { listingRoutes } from './v1/listings.js';
@@ -28,6 +31,15 @@ import { crmPublicRoutes, platformWebhookRoutes, workflowRoutes } from './v1/wor
 
 export async function registerRoutes(app: FastifyInstance) {
   await app.register(async v1 => {
+    // Membership type access. Applies only to member tools listed in lib/access.ts, and only limits a member when the
+    // association has turned tier access on and no membership drive is running (see app.can_use).
+    v1.addHook('preHandler', async (req) => {
+      if (!req.auth) return;
+      const p = productFor(req.method, req.url);
+      if (!p) return;
+      const ok = await app.db.tx(req.ctx(), async t => (await t.query('select app.can_use($1) as ok', [p.key])).rows[0]?.ok);
+      if (!ok) throw forbidden('not_in_membership_type', `Your membership type does not include ${p.label}. The membership office can tell you which type does.`);
+    });
     await v1.register(metaRoutes);
     await v1.register(streamRoutes);
     await v1.register(authRoutes, { prefix: '/auth' });
@@ -58,5 +70,6 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(grantRoutes, { prefix: '/grants' });
     await v1.register(agentRoutes, { prefix: '/agents' });
     await v1.register(clubRoutes, { prefix: '/club' });
+    await v1.register(membershipProgramRoutes);
   }, { prefix: '/v1' });
 }

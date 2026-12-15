@@ -10,9 +10,10 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-04 | F-08, F-04 categories part | 1 | 2d0d83e | VERIFIED after owner approval; F-04 channels and groups still open |
 | RR-05 | F-07 | 1 | ae97f99 | VERIFIED |
 | RR-06 | F-13 | 1 | f4ebf87 | VERIFIED |
-| RR-07 | F-11 | 1 | a1ac74e | Ready for verification |
-| RR-08 | F-12 | 1 | 661210f | Ready for verification |
-| RR-09 | F-10 | 1 | c2309a4 | Ready for verification |
-| RR-10 | F-05 | 1 | ec8aea0 | Ready for verification |
+| RR-07 | F-11 | 1 | a1ac74e | VERIFIED |
+| RR-08 | F-12 | 1 | 661210f | VERIFIED |
+| RR-09 | F-10 | 1 | c2309a4 | VERIFIED |
+| RR-10 | F-05 | 1 | ec8aea0 | VERIFIED with limitation |
+| RR-11 | I-09 | 1 | 02c0567 | Ready for verification |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

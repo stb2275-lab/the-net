@@ -8,7 +8,7 @@ F-05 Spanish story sections cannot be edited on the website
 
 ## Status
 
-READY FOR VERIFICATION
+VERIFIED by the verifier with one limitation: the locale field was checked by reading the code
 
 ## Commit
 

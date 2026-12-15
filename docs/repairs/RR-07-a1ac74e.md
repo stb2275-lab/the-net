@@ -8,7 +8,7 @@ F-11 Share log has no reach field
 
 ## Status
 
-READY FOR VERIFICATION
+VERIFIED by the verifier
 
 ## Commit
 

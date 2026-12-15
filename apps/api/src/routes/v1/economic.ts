@@ -215,6 +215,22 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- My Numbers
+  app.post('/visibility-log', { schema: { tags: ['economic'], body: z.object({ businessId: uuid, kind: z.enum(['inquiry', 'customer']), who: z.string().trim().min(2).max(160), source: z.string().trim().min(2).max(120) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, b.businessId, ANY_ROLE);
+      return (await t.query('insert into visibility_log(business_id, user_id, kind, who, source) values ($1,$2,$3,$4,$5) returning id', [b.businessId, a.userId, b.kind, b.who, b.source])).rows[0];
+    });
+    return reply.code(201).send(out);
+  });
+  app.get('/visibility-log', { schema: { tags: ['economic'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.query.businessId, ANY_ROLE);
+      const r = (await t.query('select id, kind, who, source, logged_on from visibility_log where business_id = $1 order by logged_on desc, created_at desc limit 100', [req.query.businessId])).rows;
+      return { entries: r.map(x => ({ id: x.id, kind: x.kind, who: x.who, source: x.source, loggedOn: x.logged_on instanceof Date ? x.logged_on.toISOString().slice(0, 10) : String(x.logged_on) })) };
+    });
+  });
   app.get('/my-numbers', { schema: { tags: ['economic'], querystring: z.object({ businessId: uuid, from: day.optional(), to: day.optional() }) } }, async (req) => {
     req.requireUser(); const q = req.query;
     return app.db.tx(req.ctx(), async t => {
@@ -236,8 +252,24 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
       const refs = (await t.query(`select count(*) filter (where referring_business_id = $1)::int given, count(*) filter (where receiving_business_id = $1)::int received,
         count(*) filter (where referring_business_id = $1 and stage in ('contract_executed','payment_received','completed'))::int given_closed from referrals where (referring_business_id = $1 or receiving_business_id = $1) and created_at::date between $2 and $3`, v)).rows[0];
       const credit = (await t.query(`select t.currency, coalesce(sum(${CONF_AMT}),0)::text amt, count(*)::int n from econ_transactions t where t.referring_business_id = $1 and t.occurred_on between $2 and $3 and ${COUNTS} group by t.currency`, v)).rows;
+      // F-10 visibility tiles, from shares, feed posts, follows and the member's own log. Reach is what members entered from the platforms.
+      const vis = (await t.query(`select
+          (select count(*) from shares s where s.featured_business_id = $1 and s.created_at::date between $2 and $3)
+          + (select count(distinct p.id) from posts p where p.status = 'published' and p.published_at::date between $2 and $3 and coalesce(p.business_id, '00000000-0000-0000-0000-000000000000') <> $1
+               and (exists (select 1 from post_mentions m where m.post_id = p.id and m.business_id = $1)
+                    or exists (select 1 from posts o where o.id = coalesce(p.repost_of, p.quote_of) and o.business_id = $1)))::int posts_featuring,
+          (select coalesce(sum(reach), 0) from shares s where s.featured_business_id = $1 and s.created_at::date between $2 and $3)::bigint reached,
+          (select count(*) from shares s where s.featured_business_id = $1 and s.reach is not null and s.created_at::date between $2 and $3)::int reach_entries,
+          (select count(*) from follows f where f.target_type = 'business' and f.target_id = $1 and f.created_at::date between $2 and $3)::int new_followers,
+          (select count(*) from visibility_log l where l.business_id = $1 and l.kind = 'inquiry' and l.logged_on between $2 and $3)
+          + (select count(*) from listing_inquiries i where i.business_id = $1 and i.created_at::date between $2 and $3)::int inquiries,
+          (select count(*) from visibility_log l where l.business_id = $1 and l.kind = 'customer' and l.logged_on between $2 and $3)::int customers`, v)).rows[0];
+      const weeks = (await t.query(`select to_char(date_trunc('week', s.created_at at time zone 'America/Chicago'), 'YYYY-MM-DD') wk, coalesce(sum(s.reach), 0)::bigint reach, count(*)::int shares
+        from shares s where s.featured_business_id = $1 and s.created_at::date between $2 and $3 and s.created_at > now() - interval '12 weeks' group by 1 order by 1`, v)).rows;
       return {
         period: { from: q.from ?? null, to: q.to ?? null },
+        visibility: { postsFeaturingYou: Number(vis.posts_featuring), peopleReached: Number(vis.reached), reachEntries: vis.reach_entries, newFollowers: vis.new_followers,
+          inquiriesLogged: Number(vis.inquiries), customersLogged: vis.customers, reachByWeek: weeks.map(w => ({ weekOf: w.wk, reach: Number(w.reach), shares: w.shares })) },
         totals: tot.map(x => ({ currency: x.currency, pipelineEstimateCents: Number(x.pipeline), contractedCents: Number(x.contracted), collectedCents: Number(x.collected), confirmedCollectedCents: Number(x.confirmed),
           networkCollectedCents: Number(x.network_collected), nonCommercialCents: Number(x.non_commercial), reports: x.reports, confirmedReports: x.confirmed_reports, disputed: x.disputed })),
         bySource: bySource.map(x => ({ source: x.source, currency: x.currency, collectedCents: Number(x.collected), reports: x.n })),

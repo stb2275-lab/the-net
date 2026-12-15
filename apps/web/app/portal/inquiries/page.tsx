@@ -1,0 +1,77 @@
+import Link from 'next/link';
+import { api } from '@/lib/api';
+import { portalContext, type SP } from '@/lib/portal';
+import { dateParts } from '@/lib/format';
+import { Title, Stat } from '@/components/portal/Title';
+import { ApiNotice, Empty } from '@/components/Bits';
+import { Act, Btn, Field, Pick, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+
+type Inq = { id: string; kind: string; status: string; message: string; preferredAt: string | null; quantity: number | null; sellerReply: string | null; createdAt: string;
+  listing: { id: string; name: string; kind: string }; seller: { businessId: string; name: string }; from: { userId: string; name: string; businessId: string | null; business: string | null } };
+
+export default async function Inquiries({ searchParams }: { searchParams: Promise<Awaited<SP> & { listing?: string }> }) {
+  const sp = await searchParams;
+  const { biz } = await portalContext('/portal/inquiries');
+  if (sp.listing) return <NewInquiry listingId={sp.listing} bizId={biz?.id ?? null} sp={sp} />;
+  const tab = sp.tab ?? (biz ? 'received' : 'sent');
+  const back = `/portal/inquiries?tab=${tab}`;
+  const r = await api<{ sent: Inq[]; received: Inq[] | null }>(`/v1/club/inquiries${biz ? `?businessId=${biz.id}` : ''}`);
+  if (!r.ok) return <><Title>Inquiries and bookings</Title><ApiNotice error={r} /></>;
+  const recv = r.data.received ?? [];
+  return (
+    <>
+      <Title sub="Questions and booking requests sent through member storefronts. Requests need the sender's consent, and bookings are for services at a future time.">Inquiries and bookings</Title>
+      <Flash sp={sp} />
+      <div className="grid g4" style={{ marginBottom: 18 }}>
+        <Stat n={recv.filter(x => x.status === 'new').length} label="New for my business" gold />
+        <Stat n={recv.filter(x => x.status === 'booked').length} label="Bookings confirmed" />
+        <Stat n={r.data.sent.length} label="Sent by me" />
+        <Stat n={r.data.sent.filter(x => ['replied', 'booked'].includes(x.status)).length} label="Answered" gold />
+      </div>
+      <Tabs base="/portal/inquiries" current={tab} tabs={[['received', 'For my business'], ['sent', 'Sent by me']]} />
+      {tab === 'received' ? (!recv.length ? <Empty title="No inquiries yet" action={{ href: '/portal/storefront', label: 'Open my storefront' }}>Members can ask about or book anything published in your storefront.</Empty>
+        : recv.map(q => (
+          <div key={q.id} className="panel"><h3>{q.listing.name} <Tag gold>{human(q.status)}</Tag> <Tag>{q.kind === 'booking' ? 'Booking request' : 'Inquiry'}</Tag></h3>
+            <div className="small muted">From {q.from.name}{q.from.business ? `, ${q.from.business}` : ''} · {dateParts(q.createdAt).long}{q.preferredAt ? ` · requested for ${dateParts(q.preferredAt).long} ${dateParts(q.preferredAt).time}` : ''}{q.quantity ? ` · quantity ${q.quantity}` : ''}</div>
+            <p>{q.message}</p>{q.sellerReply ? <p className="small">Your reply: {q.sellerReply}</p> : null}
+            {!['closed', 'withdrawn'].includes(q.status) ? <Act path={`/v1/club/inquiries/${q.id}`} back={back}>
+              <Field label="Reply" name="reply" type="textarea" rows={2} />
+              <div className="btns"><button className="btn btn-gold" name="action" value="reply">Send reply</button>
+                {q.kind === 'booking' && q.status !== 'booked' ? <button className="btn btn-line" name="action" value="book">Confirm booking</button> : null}
+                <button className="btn btn-quiet" name="action" value="decline">Decline</button><button className="btn btn-quiet" name="action" value="close">Close</button>
+                {q.from.businessId ? <Link className="btn btn-quiet" href={`/portal/messages?biz=${q.from.businessId}`}>Message</Link> : null}</div>
+            </Act> : null}
+          </div>)))
+        : (!r.data.sent.length ? <Empty title="You have not sent any inquiries" action={{ href: '/members', label: 'Browse member storefronts' }} /> : r.data.sent.map(q => (
+          <div key={q.id} className="row panel"><div><b>{q.listing.name}</b> · {q.seller.name} <Tag gold>{human(q.status)}</Tag>
+            <div className="small muted">{q.kind === 'booking' ? 'Booking request' : 'Inquiry'} · {dateParts(q.createdAt).long}</div>{q.sellerReply ? <p className="small">Reply: {q.sellerReply}</p> : null}</div>
+            {['new', 'replied'].includes(q.status) ? <Act path={`/v1/club/inquiries/${q.id}`} back={back}><input type="hidden" name="action" value="withdraw" /><Btn kind="quiet">Withdraw</Btn></Act> : null}</div>)))}
+    </>
+  );
+}
+
+async function NewInquiry({ listingId, bizId, sp }: { listingId: string; bizId: string | null; sp: { err?: string; ok?: string } }) {
+  const r = await api<{ listing: { id: string; name: string; kind: string; businessName: string; businessId: string; description?: string } }>(`/v1/listings/${listingId}`);
+  if (!r.ok) return <><Title>Ask or book</Title><ApiNotice error={r} /></>;
+  const l = r.data.listing;
+  const bookable = ['service', 'consultation'].includes(l.kind);
+  const back = `/portal/inquiries?listing=${listingId}`;
+  return (
+    <>
+      <Title sub={`${l.businessName} · ${human(l.kind)}`}>{l.name}</Title>
+      <Flash sp={sp} />
+      <Act path={`/v1/club/listings/${listingId}/inquiries`} back={back} next="/portal/inquiries?tab=sent" className="panel">
+        <h2>{bookable ? 'Ask a question or request a booking' : 'Ask a question'}</h2>
+        {bizId ? <input type="hidden" name="fromBusinessId" value={bizId} /> : null}
+        <div className="grid g3">
+          <Pick label="Type" name="kind" required options={bookable ? [['inquiry', 'Question'], ['booking', 'Booking request']] : [['inquiry', 'Question']]} />
+          {bookable ? <Field label="Preferred date and time (Central)" name="preferredAt:dt" type="datetime-local" /> : null}
+          <Field label="Quantity (optional)" name="quantity:n" type="number" min={1} />
+        </div>
+        <Field label="Message" name="message" type="textarea" required rows={4} />
+        <label className="small chk"><input type="checkbox" name="consent:b" required /> {l.businessName} may contact me about this request.</label>
+        <div style={{ marginTop: 12 }}><Btn>Send</Btn></div>
+      </Act>
+    </>
+  );
+}

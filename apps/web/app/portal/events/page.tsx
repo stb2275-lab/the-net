@@ -103,7 +103,9 @@ async function Manage({ id, sp }: { id: string; sp: { err?: string; ok?: string 
         : (<>
           <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={sum.data.invited} label="Invited" /><Stat n={sum.data.going} label="Going" gold /><Stat n={sum.data.declined} label="Can’t make it" /><Stat n={sum.data.noResponse} label="No answer yet" /></div>
           <div className="btns">{e.status === 'draft' ? <Act path={`/v1/events/${id}/publish`} back={back}><Btn>Publish</Btn></Act> : null}
-            {att.ok && att.data.attendees.length ? <a className="btn btn-line" href={`/api/events/${id}/attendees`}>Download RSVP list, CSV</a> : null}</div>
+            {att.ok && att.data.attendees.length ? <a className="btn btn-line" href={`/api/events/${id}/attendees`}>Download RSVP list, CSV</a> : null}
+            {e.status === 'published' && sum.data.noResponse > 0 ? <Act path={`/v1/club/events/${id}/remind`} back={back}><Btn kind="line">Remind the {sum.data.noResponse} who have not answered</Btn></Act> : null}</div>
+          {e.status === 'published' && sum.data.noResponse > 0 ? <p className="small muted">Reminders go to members' notifications. One a day, three per event at most.</p> : null}
           <div className="grid g2">
             <Act path={`/v1/events/${id}/invites`} back={back} className="panel"><h2>Send instant invites</h2><Pick label="Invite" name="audience" options={AUD} required />
               <div className="grid g2"><Field label="City, when inviting one city" name="city" /><Pick label="Industry, when inviting one industry" name="industryId:n" options={ind.ok ? ind.data.industries.filter((x: any) => !x.parentId).map((x: any) => [String(x.id), x.name] as [string, string]) : []} /></div>

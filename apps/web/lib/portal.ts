@@ -13,7 +13,7 @@ export async function portalContext(next = '/portal') {
 /** Member businesses for pickers: id and name, the member's own business left out. */
 export async function directory(excludeId?: string | null) {
   const { api } = await import('./api');
-  const r = await api<{ businesses: { id: string; name: string }[] }>('/v1/businesses?limit=60');
+  const r = await api<{ businesses: { id: string; name: string }[] }>('/v1/businesses?limit=50');
   return r.ok ? r.data.businesses.filter(b => b.id !== excludeId).map(b => [b.id, b.name] as [string, string]) : [];
 }
 export type SP = Promise<{ tab?: string; err?: string; ok?: string; id?: string; q?: string }>;

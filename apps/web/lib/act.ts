@@ -44,6 +44,6 @@ export async function formAction(form: FormData) {
   revalidatePath(back.split('?')[0]!);
   const sep = back.includes('?') ? '&' : '?';
   if (!r.ok) redirect(`${back}${sep}err=${encodeURIComponent(r.message ?? r.error)}`);
-  const dest = next ? next.replace('{id}', String(r.data?.id ?? r.data?.runId ?? '')) : back;
+  const dest = next ? next.replace('{id}', String(r.data?.id ?? r.data?.workflow?.id ?? r.data?.runId ?? '')) : back;
   redirect(`${dest}${dest.includes('?') ? '&' : '?'}ok=1`);
 }

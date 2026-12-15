@@ -5,6 +5,8 @@ import { portalContext } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
+import { Tabs, Flash } from '@/components/portal/Kit';
+import { SocialTab, FormsTab } from './tabs';
 
 async function addContact(form: FormData) {
   'use server';
@@ -26,10 +28,15 @@ async function doneTask(form: FormData) {
   revalidatePath('/portal/crm');
 }
 
-export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string }> }) {
   const { biz } = await portalContext('/portal/crm');
   if (!biz) return (<><Title>CRM</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>The CRM belongs to a business on your account.</Empty></>);
-  const { q = '' } = await searchParams;
+  const sp = await searchParams;
+  const { q = '' } = sp;
+  const tab = sp.tab ?? 'contacts';
+  const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms']]} />;
+  if (tab === 'social') return <><Title sub={`Private to ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} /></>;
+  if (tab === 'forms') return <><Title sub={`Private to ${biz.name}. Build a form, share its link, and every submission becomes a contact.`}>CRM</Title><Flash sp={sp} />{tabs}<FormsTab bizId={biz.id} /></>;
   const base = `/v1/crm/${biz.id}`;
   const [contacts, opps, tasks] = await Promise.all([
     api<{ contacts: any[] }>(`${base}/contacts?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`),
@@ -40,6 +47,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   return (
     <>
       <Title sub={`Private to ${biz.name}. Contacts, deals and follow-ups.`}>CRM</Title>
+      {tabs}
       <div className="grid g4" style={{ marginBottom: 20 }}>
         <Stat n={contacts.ok ? contacts.data.contacts.length : '—'} label={q ? 'Matching contacts' : 'Recent contacts'} />
         <Stat n={opps.ok ? opps.data.opportunities.length : '—'} label="Open deals" gold />

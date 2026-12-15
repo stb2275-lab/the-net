@@ -9,7 +9,7 @@ export function Footer() {
             <Wordmark />
             <p className="small" style={{ marginTop: 16, maxWidth: 320 }}>A private business club for Dallas and Fort Worth. Members are seen, referred and recorded by the business they generate together.</p>
           </div>
-          <div><h4>The club</h4><Link href="/about">About THE NET</Link><Link href="/members">Member directory</Link><Link href="/events">Events</Link><Link href="/join">Apply</Link></div>
+          <div><h4>The club</h4><Link href="/about">About THE NET</Link><Link href="/members">Member directory</Link><Link href="/events">Events</Link><Link href="/join">Apply</Link><Link href="/contact">Contact</Link></div>
           <div><h4>Grow</h4><Link href="/community">Community</Link><Link href="/academy">Academy</Link><Link href="/exchange">Business Exchange</Link><Link href="/impact">Economic impact</Link></div>
           <div><h4>Visibility</h4><Link href="/spotlight">Spotlight</Link><Link href="/media">Media</Link><Link href="/sponsors">Sponsors</Link><Link href="/login">Member login</Link></div>
         </div>

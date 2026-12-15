@@ -1,0 +1,60 @@
+import Link from 'next/link';
+import { api } from '@/lib/api';
+import { initials } from '@/lib/format';
+import { Icon } from '@/components/Icon';
+import { ApiNotice, Empty, PageHead } from '@/components/Bits';
+
+export const metadata = { title: 'Member directory' };
+export const dynamic = 'force-dynamic';
+
+export default async function Members({ searchParams }: { searchParams: Promise<{ q?: string; industry?: string }> }) {
+  const sp = await searchParams;
+  const qs = new URLSearchParams({ limit: '48' });
+  if (sp.q) qs.set('q', sp.q.slice(0, 120));
+  if (sp.industry && /^\d+$/.test(sp.industry)) qs.set('industryId', sp.industry);
+  const [list, inds] = await Promise.all([api<{ businesses: any[] }>(`/v1/businesses?${qs}`, { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
+  const top = inds.ok ? inds.data.industries.filter(i => !i.parentId) : [];
+  const indName = (id: number) => inds.ok ? inds.data.industries.find(i => i.id === id)?.name : undefined;
+  const chip = (id?: string) => { const p = new URLSearchParams(); if (sp.q) p.set('q', sp.q); if (id) p.set('industry', id); const s = p.toString(); return `/members${s ? `?${s}` : ''}`; };
+  return (
+    <>
+      <PageHead eyebrow="Member directory" title="Find a member by what you need" lede="Not by name. Search the services, stories and industries of every active member business." />
+      <section className="section tight">
+        <div className="wrap">
+          <form className="search" action="/members" role="search">
+            <input name="q" defaultValue={sp.q ?? ''} placeholder="What do you need? Try roof, insurance, catering" aria-label="What do you need" />
+            {sp.industry ? <input type="hidden" name="industry" value={sp.industry} /> : null}
+            <button className="btn btn-dark" type="submit"><Icon name="search" size={16} />Search</button>
+          </form>
+          <div className="chips" aria-label="Industries">
+            <Link className="chip" href={chip()} aria-current={!sp.industry ? 'true' : undefined}>All industries</Link>
+            {top.map(i => <Link key={i.id} className="chip" href={chip(String(i.id))} aria-current={sp.industry === String(i.id) ? 'true' : undefined}>{i.name}</Link>)}
+          </div>
+          {!list.ok ? <ApiNotice error={list} /> : list.data.businesses.length === 0 ? (
+            <Empty title={sp.q || sp.industry ? 'No member matches that yet' : 'The directory opens with the founding members'} action={{ href: '/join', label: 'Apply for membership' }}>
+              Only approved, active members are listed. Try a broader word or another industry.
+            </Empty>
+          ) : (
+            <div className="grid g2">
+              {list.data.businesses.map(b => (
+                <Link key={b.id} href={`/m/${b.slug}`} className="card member">
+                  <div className="avatar">{initials(b.name)}</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <b>{b.name}</b>
+                    <div className="small muted">{[b.city, b.region].filter(Boolean).join(', ')}</div>
+                    <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {indName(b.primaryIndustryId) ? <span className="tag">{indName(b.primaryIndustryId)}</span> : null}
+                      {b.verified ? <span className="tag gold">Verified</span> : null}
+                    </div>
+                  </div>
+                  <span className="avatar" style={{ width: 40, height: 40, background: 'transparent', color: 'var(--gold-700)' }}><Icon name="play" size={16} /></span>
+                </Link>
+              ))}
+            </div>
+          )}
+          <p className="small muted" style={{ marginTop: 24 }}>Members who give the most shares sort to the top of their industry.</p>
+        </div>
+      </section>
+    </>
+  );
+}

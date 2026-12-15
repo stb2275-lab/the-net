@@ -1,0 +1,22 @@
+import { api } from '@/lib/api';
+import { ApiNotice, Empty, PageHead } from '@/components/Bits';
+import { EventRow } from '@/components/EventRow';
+
+export const metadata = { title: 'Events' };
+export const dynamic = 'force-dynamic';
+
+export default async function Events() {
+  const r = await api<{ events: any[] }>('/v1/events?limit=50', { auth: false });
+  return (
+    <>
+      <PageHead eyebrow="Events" title="Rooms worth being in" lede="Mixers, showcases, ribbon cuttings, grand openings and workshops hosted by THE NET and its member businesses." />
+      <section className="section tight">
+        <div className="wrap" style={{ display: 'grid', gap: 14 }}>
+          {!r.ok ? <ApiNotice error={r} /> : r.data.events.length ? r.data.events.map(e => <EventRow key={e.id} e={e} />)
+            : <Empty title="No events are scheduled yet">Published events from THE NET and from member hosts appear here, with one-tap RSVP for members.</Empty>}
+          <div className="notice" style={{ marginTop: 12 }}>At every event, 45 seconds on camera for every member, a filming spot at every table, and everyone posts before they leave.</div>
+        </div>
+      </section>
+    </>
+  );
+}

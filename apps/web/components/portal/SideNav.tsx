@@ -1,0 +1,39 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Icon, type IconName } from '../Icon';
+
+export const PORTAL: { group: string; links: { href: string; label: string; icon: IconName }[] }[] = [
+  { group: 'My club', links: [
+    { href: '/portal', label: 'Home', icon: 'home' }, { href: '/portal/profile', label: 'My Profile', icon: 'user' },
+    { href: '/portal/database', label: 'Member Database', icon: 'database' }, { href: '/portal/rooms', label: 'Collaboration Rooms', icon: 'rooms' },
+    { href: '/portal/scoreboard', label: 'Share Scoreboard', icon: 'share' }, { href: '/portal/library', label: 'Content Library', icon: 'library' },
+    { href: '/portal/interviews', label: 'Interviews', icon: 'mic' }, { href: '/portal/events', label: 'Events', icon: 'calendar' },
+    { href: '/portal/sponsors', label: 'Sponsors', icon: 'sponsor' }, { href: '/portal/numbers', label: 'My Numbers', icon: 'chart' } ] },
+  { group: 'My business', links: [
+    { href: '/portal/feed', label: 'THE NET Feed', icon: 'feed' }, { href: '/portal/crm', label: 'CRM', icon: 'crm' },
+    { href: '/portal/workflows', label: 'Automations', icon: 'workflow' }, { href: '/portal/storefront', label: 'Storefront', icon: 'store' },
+    { href: '/portal/agents', label: 'AI Agents', icon: 'ai' }, { href: '/portal/community', label: 'Community', icon: 'community' } ] },
+];
+
+export function SideNav({ name, business }: { name: string; business: string | null }) {
+  const path = usePathname();
+  return (
+    <aside className="side" aria-label="Member portal">
+      <div className="who"><b>{name}</b><span className="small">{business ?? 'No business yet'}</span></div>
+      <nav>
+        {PORTAL.map(g => (
+          <div key={g.group} style={{ display: 'contents' }}>
+            <div className="grp">{g.group}</div>
+            {g.links.map(l => (
+              <Link key={l.href} href={l.href} aria-current={(l.href === '/portal' ? path === '/portal' : path.startsWith(l.href)) ? 'page' : undefined}>
+                <Icon name={l.icon} size={18} />{l.label}
+              </Link>
+            ))}
+          </div>
+        ))}
+        <a href="#" onClick={async e => { e.preventDefault(); await fetch('/api/session', { method: 'DELETE' }); window.location.href = '/'; }}><Icon name="logout" size={18} />Sign out</a>
+      </nav>
+    </aside>
+  );
+}

@@ -1,0 +1,43 @@
+import { api } from '@/lib/api';
+import { portalContext } from '@/lib/portal';
+import { dateParts } from '@/lib/format';
+import { Title } from '@/components/portal/Title';
+import { ApiNotice, Empty } from '@/components/Bits';
+
+type Entry = { kind: string; ghlCategory: string; ghl: string; key: string; status: 'built' | 'partial' | 'planned' | 'external'; note: string };
+const LABEL = { built: 'Ready', partial: 'Ready with a limit', planned: 'Coming in a later phase', external: 'Needs an outside account' } as const;
+
+function Catalog({ title, items }: { title: string; items: Entry[] }) {
+  const counts = items.reduce<Record<string, number>>((m, x) => ({ ...m, [x.status]: (m[x.status] ?? 0) + 1 }), {});
+  return (
+    <div className="panel">
+      <h2>{title}</h2>
+      <p className="small muted">{(['built', 'partial', 'planned', 'external'] as const).map(s => `${LABEL[s]} ${counts[s] ?? 0}`).join(' · ')}</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="table"><thead><tr><th>Category</th><th>Name</th><th>Status</th><th>Detail</th></tr></thead>
+          <tbody>{items.map(x => <tr key={x.key + x.ghl}><td>{x.ghlCategory}</td><td>{x.ghl}</td><td><span className={`tag${x.status === 'built' ? ' gold' : ''}`}>{LABEL[x.status]}</span></td><td className="small muted">{x.note}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export default async function Workflows() {
+  const { biz } = await portalContext('/portal/workflows');
+  const [cat, flows] = await Promise.all([
+    api<{ triggers: Entry[]; actions: Entry[] }>('/v1/crm/workflow-catalog'),
+    biz ? api<{ workflows: any[] }>(`/v1/crm/${biz.id}/workflows`) : Promise.resolve(null),
+  ]);
+  return (
+    <>
+      <Title sub="Triggers and actions that run on your CRM. Email and texts go only to contacts who gave permission.">Automations</Title>
+      <div className="panel">
+        <h2>Your automations</h2>
+        {!biz ? <p className="muted">Add your business to create automations.</p> : !flows ? null : !flows.ok ? <ApiNotice error={flows} /> : flows.data.workflows.length ? flows.data.workflows.map(w => (
+          <div key={w.id} className="row"><div><b>{w.name}</b><div className="small muted">Updated {dateParts(w.updatedAt).long} · {w.activeEnrollments} running · {w.completedEnrollments} finished</div></div><span className={`tag${w.status === 'published' ? ' gold' : ''}`}>{w.status}</span></div>
+        )) : <Empty title="No automations yet">Automations are built from the triggers and actions below.</Empty>}
+      </div>
+      {!cat.ok ? <ApiNotice error={cat} /> : <><Catalog title="Triggers" items={cat.data.triggers} /><Catalog title="Actions" items={cat.data.actions} /></>}
+    </>
+  );
+}

@@ -1,0 +1,88 @@
+import { revalidatePath } from 'next/cache';
+import Link from 'next/link';
+import { api } from '@/lib/api';
+import { portalContext } from '@/lib/portal';
+import { dateParts, money } from '@/lib/format';
+import { Stat, Title } from '@/components/portal/Title';
+import { ApiNotice, Empty } from '@/components/Bits';
+
+async function addContact(form: FormData) {
+  'use server';
+  const b = String(form.get('businessId'));
+  const v = (k: string) => { const x = String(form.get(k) ?? '').trim(); return x || undefined; };
+  await api(`/v1/crm/${b}/contacts`, { method: 'POST', body: { firstName: v('firstName'), lastName: v('lastName'), email: v('email'), phone: v('phone'), source: 'manual',
+    emailOk: form.get('emailOk') === 'on', smsOk: form.get('smsOk') === 'on' } });
+  revalidatePath('/portal/crm');
+}
+async function addTask(form: FormData) {
+  'use server';
+  const title = String(form.get('title') ?? '').trim();
+  if (title) await api(`/v1/crm/${String(form.get('businessId'))}/tasks`, { method: 'POST', body: { title } });
+  revalidatePath('/portal/crm');
+}
+async function doneTask(form: FormData) {
+  'use server';
+  await api(`/v1/crm/${String(form.get('businessId'))}/tasks/${String(form.get('id'))}`, { method: 'PATCH', body: { status: 'done' } });
+  revalidatePath('/portal/crm');
+}
+
+export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { biz } = await portalContext('/portal/crm');
+  if (!biz) return (<><Title>CRM</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>The CRM belongs to a business on your account.</Empty></>);
+  const { q = '' } = await searchParams;
+  const base = `/v1/crm/${biz.id}`;
+  const [contacts, opps, tasks] = await Promise.all([
+    api<{ contacts: any[] }>(`${base}/contacts?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+    api<{ opportunities: any[] }>(`${base}/opportunities?status=open`),
+    api<{ tasks: any[] }>(`${base}/tasks`),
+  ]);
+  const openValue = opps.ok ? opps.data.opportunities.reduce((s, o) => s + (o.valueCents ?? 0), 0) : 0;
+  return (
+    <>
+      <Title sub={`Private to ${biz.name}. Contacts, deals and follow-ups.`}>CRM</Title>
+      <div className="grid g4" style={{ marginBottom: 20 }}>
+        <Stat n={contacts.ok ? contacts.data.contacts.length : '—'} label={q ? 'Matching contacts' : 'Recent contacts'} />
+        <Stat n={opps.ok ? opps.data.opportunities.length : '—'} label="Open deals" gold />
+        <Stat n={opps.ok ? money(openValue) : '—'} label="Open deal value (estimate)" />
+        <Stat n={tasks.ok ? tasks.data.tasks.length : '—'} label="Open tasks" gold />
+      </div>
+      <div className="grid g2">
+        <div className="panel">
+          <h2>Contacts</h2>
+          <form className="search" action="/portal/crm" style={{ marginBottom: 10 }}><input name="q" defaultValue={q} placeholder="Search name, email or company" aria-label="Search contacts" /><button className="btn btn-line">Search</button></form>
+          {!contacts.ok ? <ApiNotice error={contacts} /> : contacts.data.contacts.length ? contacts.data.contacts.map(c => (
+            <div key={c.id} className="row"><div><b>{[c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone}</b>
+              <div className="small muted">{[c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}</div></div>
+              <span className="small muted">{c.doNotContact ? 'Do not contact' : c.emailOk ? 'Email allowed' : 'No permission'}</span></div>
+          )) : <p className="muted">No contacts yet.</p>}
+        </div>
+        <form action={addContact} className="panel">
+          <h2>Add a contact</h2>
+          <input type="hidden" name="businessId" value={biz.id} />
+          <div className="grid g2"><input name="firstName" placeholder="First name" aria-label="First name" /><input name="lastName" placeholder="Last name" aria-label="Last name" /></div>
+          <div className="grid g2" style={{ marginTop: 8 }}><input name="email" type="email" placeholder="Email" aria-label="Email" /><input name="phone" placeholder="Phone" aria-label="Phone" /></div>
+          <label className="small" style={{ display: 'block', marginTop: 10 }}><input type="checkbox" name="emailOk" /> This person agreed to receive email</label>
+          <label className="small" style={{ display: 'block', marginTop: 4 }}><input type="checkbox" name="smsOk" /> This person agreed to receive texts</label>
+          <button className="btn btn-gold" style={{ marginTop: 12 }}>Save contact</button>
+        </form>
+      </div>
+      <div className="grid g2">
+        <div className="panel">
+          <h2>Open deals</h2>
+          {!opps.ok ? <ApiNotice error={opps} /> : opps.data.opportunities.length ? opps.data.opportunities.slice(0, 20).map(o => (
+            <div key={o.id} className="row"><div><b>{o.name}</b><div className="small muted">Stage {o.stage}{o.expectedClose ? ` · expected ${dateParts(o.expectedClose).long}` : ''}</div></div><span>{o.valueCents != null ? money(o.valueCents) : ''}</span></div>
+          )) : <p className="muted">No open deals.</p>}
+        </div>
+        <div className="panel">
+          <h2>Tasks</h2>
+          <form action={addTask} className="search" style={{ marginBottom: 10 }}><input type="hidden" name="businessId" value={biz.id} /><input name="title" placeholder="New task" aria-label="New task" /><button className="btn btn-line">Add</button></form>
+          {!tasks.ok ? <ApiNotice error={tasks} /> : tasks.data.tasks.length ? tasks.data.tasks.slice(0, 20).map(t => (
+            <div key={t.id} className="row"><div><b>{t.title}</b><div className="small muted">{t.dueAt ? `Due ${dateParts(t.dueAt).long}` : 'No due date'}{t.origin === 'workflow' ? ' · from an automation' : ''}</div></div>
+              <form action={doneTask}><input type="hidden" name="businessId" value={biz.id} /><input type="hidden" name="id" value={t.id} /><button className="btn btn-quiet">Done</button></form></div>
+          )) : <p className="muted">No open tasks.</p>}
+        </div>
+      </div>
+      <p className="small muted">Automations for this CRM are under <Link href="/portal/workflows">Automations</Link>. Messages go out only to contacts who gave permission.</p>
+    </>
+  );
+}

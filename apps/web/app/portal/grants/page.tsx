@@ -40,7 +40,7 @@ export default async function Grants({ searchParams }: { searchParams: SP }) {
 async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { err?: string; ok?: string }; ref_: any }) {
   const r = await api<any>(`/v1/grants/projects/${id}`);
   if (!r.ok) return (<><Title>Grant agent</Title><ApiNotice error={r} /></>);
-  const { project: g, sources, stages, budget, releaseIssues } = r.data;
+  const { project: g, sources, stages, budget, releaseIssues, changes = [], packages = [] } = r.data;
   const back = `/portal/grants?id=${id}&tab=${tab}`;
   const done = stages.filter((s: any) => s.content).length;
   return (
@@ -58,6 +58,7 @@ async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { e
             <Field label="Fixed match in dollars" name="matchFixedCents:c" type="number" step="0.01" min={0} /></div>
           <Field label="Summary" name="summary" type="textarea" rows={3} defaultValue={g.summary ?? ''} />
           <div className="grid g3"><Field label="Submitted on" name="submittedAt:dt" type="datetime-local" /><Field label="Receipt reference" name="receiptRef" defaultValue={g.receiptRef ?? ''} /><Pick label="Decision" name="decision" options={[['pending', 'Pending'], ['awarded', 'Awarded'], ['declined', 'Declined']]} defaultValue={g.decision ?? ''} /></div>
+          <div className="grid g2"><Field label="Submission route" name="submissionRoute" defaultValue={g.submissionRoute ?? ''} placeholder="Grants.gov Workspace, funder portal or email address in the notice" /><Field label="Final owner" name="finalOwner" defaultValue={g.finalOwner ?? ''} /></div>
           <Btn>Save</Btn></Act>)}
       {tab === 'sources' && (
         <div className="grid g2">
@@ -69,14 +70,16 @@ async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { e
             <Field label="Link" name="url" type="url" placeholder="https://" /><div className="grid g2"><Field label="Version" name="version" /><Field label="Retrieved on" name="retrievedOn" type="date" /></div>
             <Field label="Text of the source, if no link" name="excerpt" type="textarea" rows={3} /><Btn>Add source</Btn></Act>
         </div>)}
+      {tab === 'stages' && (<details className="panel"><summary><b>Grant writing agent instructions and industry adaptation guide</b></summary>
+        <p className="small" style={{ marginTop: 10 }}>{ref_?.instructions}</p><p className="small">{ref_?.industryGuide}</p></details>)}
       {tab === 'stages' && stages.map((s: any) => (
         <details key={s.n} className="panel" open={!s.content && s.n === (stages.find((x: any) => !x.content)?.n)}>
-          <summary><b>Stage {s.n}. {s.title}</b> {s.content ? (s.stale ? <Tag>Out of date</Tag> : s.approved ? <Tag gold>Approved</Tag> : <Tag>Waiting for approval</Tag>) : <Tag>Not started</Tag>}{s.decision === 'blocked' ? <Tag>Blocked</Tag> : null}</summary>
+          <summary><b>Stage {s.n}. {s.title}</b> {s.content ? (s.stale ? <Tag>Out of date</Tag> : s.approved ? <Tag gold>Approved</Tag> : <Tag>Waiting for approval</Tag>) : <Tag>Not started</Tag>}{s.decision === 'blocked' ? <Tag>Blocked</Tag> : s.decision === 'needs_evidence' ? <Tag>Needs evidence</Tag> : null}</summary>
           <p className="small muted" style={{ marginTop: 10 }}>{s.instructions}</p>
           <Act path={`/v1/grants/projects/${id}/stages/${s.n}`} method="PUT" back={`${back}#s${s.n}`}>
             <Field label="Stage text" name="content" type="textarea" rows={8} required defaultValue={s.content ?? ''} />
             <div className="grid g2">{s.n === 3 ? <Pick label="Eligibility result" name="eligibility" options={[['pass', 'Eligible'], ['fail', 'Not eligible'], ['unresolved', 'Unresolved']]} required defaultValue={s.eligibility ?? ''} /> : null}
-              <Pick label="Stage status" name="decision" options={[['ready', 'Ready'], ['blocked', 'Blocked']]} required defaultValue={s.decision ?? 'ready'} /></div>
+              <Pick label="Decision" name="decision" options={[['ready_for_review', 'Ready for review'], ['needs_evidence', 'Needs evidence'], ['blocked', 'Blocked']]} required defaultValue={s.decision ?? 'ready_for_review'} /></div>
             <Btn kind="line">Save stage</Btn></Act>
           {(s.openItems ?? []).map((o: any) => <div key={o.item} className="row small"><span>{o.mandatory ? 'Mandatory' : 'Optional'}: {o.item}</span>{o.cleared ? <Tag gold>Cleared</Tag> : <Act path={`/v1/grants/projects/${id}/stages/${s.n}/clear`} back={back}><input type="hidden" name="item" value={o.item} /><input name="note" placeholder="How it was resolved" required aria-label="Resolution" /><Btn kind="quiet">Clear</Btn></Act>}</div>)}
           {s.content && !s.approved && !s.stale ? <Act path={`/v1/grants/projects/${id}/stages/${s.n}/approve`} back={back}><Btn>Approve stage {s.n}</Btn></Act> : null}
@@ -101,6 +104,11 @@ async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { e
             {!releaseIssues.length ? <><a className="btn btn-gold" href={`/api/grants/${id}/package?format=docx`}>Application, Word</a><a className="btn btn-gold" href={`/api/grants/${id}/package?format=pdf`}>Application, PDF</a></> : null}
             <a className="btn btn-line" href={`/api/grants/${id}/readiness?format=docx`}>Readiness report, Word</a><a className="btn btn-line" href={`/api/grants/${id}/readiness?format=pdf`}>Readiness report, PDF</a>
           </div>
+          {!releaseIssues.length ? <Act path={`/v1/grants/projects/${id}/package/release`} back={back} className="btns" ><Btn>Generate the release package</Btn></Act> : null}
+          {packages.map((k: any) => <div key={k.revision} style={{ marginTop: 14 }}><h3>Revision {k.revision}</h3><div className="small muted">{dateParts(k.createdAt).long} · {g.submissionRoute ?? ''} · {g.closeTz} · final owner {g.finalOwner ?? ''}</div>
+            {k.manifest.map((m: any) => <div key={m.file} className="row small"><a href={`/api/grants/${id}/file?rev=${k.revision}&name=${encodeURIComponent(m.file)}`}>{m.file}</a><span className="muted">{m.bytes.toLocaleString()} bytes · SHA-256 {m.sha256}</span></div>)}</div>)}
+          {changes.length ? <><h3 style={{ marginTop: 18 }}>Changes and conflicts</h3>{changes.map((c: any) => <div key={c.id} className="row small"><span>{c.kind === 'conflict' ? 'Conflict' : 'Change'}: {c.summary}{c.affectedStages?.length ? ` · stages to rerun ${c.affectedStages.join(', ')}` : ''}</span>
+            {c.kind === 'conflict' && !c.cleared ? <Act path={`/v1/grants/projects/${id}/changes/${c.id}/clear`} back={back}><Btn kind="quiet">Mark reviewed</Btn></Act> : c.kind === 'conflict' ? <Tag gold>Reviewed</Tag> : null}</div>)}</> : null}
           <p className="small muted" style={{ marginTop: 12 }}>The platform never submits an application. The business files it through the funder’s own system.</p></div>)}
       <p className="small"><a href="/portal/grants">All grant projects</a></p>
     </>

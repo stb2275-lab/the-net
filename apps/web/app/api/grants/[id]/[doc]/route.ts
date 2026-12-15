@@ -6,10 +6,15 @@ const ASSOC = process.env.THENET_ASSOCIATION ?? 'the-net';
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; doc: string }> }) {
   const { id, doc } = await params;
   const format = new URL(req.url).searchParams.get('format') === 'pdf' ? 'pdf' : 'docx';
-  if (!/^[0-9a-f-]{36}$/.test(id) || !['package', 'readiness'].includes(doc)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (!/^[0-9a-f-]{36}$/.test(id) || !['package', 'readiness', 'file'].includes(doc)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   const token = (await cookies()).get('thenet_session')?.value;
   if (!token) return NextResponse.redirect(new URL('/login', req.url));
-  const r = await fetch(`${BASE}/v1/grants/projects/${id}/${doc}?format=${format}`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': ASSOC } });
+  const q = new URL(req.url).searchParams; const rev = q.get('rev') ?? '';
+  // A released revision is served exactly as stored, so its SHA-256 checksum matches the manifest.
+  const target = doc === 'file' ? (/^\d{1,6}$/.test(rev) ? `${BASE}/v1/grants/projects/${id}/package/${rev}/file?name=${encodeURIComponent(q.get('name') ?? '')}` : '')
+    : `${BASE}/v1/grants/projects/${id}/${doc}?format=${format}`;
+  if (!target) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const r = await fetch(target, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': ASSOC } });
   if (!r.ok) return NextResponse.redirect(new URL(`/portal/grants?id=${id}&tab=release&err=${encodeURIComponent('Release is on hold. Clear the listed items first.')}`, req.url));
   return new NextResponse(r.body, { headers: { 'content-type': r.headers.get('content-type') ?? 'application/octet-stream', 'content-disposition': r.headers.get('content-disposition') ?? 'attachment' } });
 }

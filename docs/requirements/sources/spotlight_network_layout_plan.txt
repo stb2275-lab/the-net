@@ -1,0 +1,403 @@
+[]
+
+THE SPOTLIGHT NETWORK
+
+WEBSITE LAYOUT PLAN
+
+Companion to the Visibility Platform Presentation: Page by Page, Block
+by Block
+
+Consolidated Board Working Document | November 2, 2026
+
+1. What This Plan Is
+
+The Visibility Platform presentation shows what the website does. This
+plan shows how each page is laid out so a builder can put it on screen
+without guessing: what sits at the top, what comes next, what every
+block holds, and how it changes on a phone. The site belongs to The
+Spotlight Network, the organization. The site itself is the visibility
+platform the organization runs; it does not carry a separate name.
+
+Two rules shape every page. A visitor sees a member business within two
+seconds of landing anywhere. A member can find someone, feature someone
+or pick up a clip in under a minute. Most use will be on a phone
+standing in a room at an event, so every layout below is described phone
+first, then desktop.
+
+2. The Frame Every Page Shares
+
+  ------------------------------------------------------------------------
+  Element     Layout                          Content
+  ----------- ------------------------------- ----------------------------
+  Top bar     Sticky at the top of every      Left: THE SPOTLIGHT NETWORK
+              page. 58 pixels tall. White     wordmark, Spotlight in gold.
+              with a thin grey line under it. Right: Members, Events,
+                                              Media, Sponsors, Member
+                                              Login, then a gold Join for
+                                              $99 button.
+
+  Phone top   Wordmark left, menu icon right. Same links, same order.
+  bar         Menu drops down with the same   
+              five links. Join button moves   
+              to the bottom of the menu.      
+
+  Page width  Content sits in a column no     
+              wider than 1100 pixels,         
+              centered, with 16 pixels of     
+              side padding on a phone.        
+
+  Sponsor     A light grey band across the    The word Sponsors, then each
+  strip       full width, near the bottom of  sponsor name or logo as a
+              every public page.              small white tile. Platinum
+                                              tiles carry a gold border.
+
+  Footer      Navy band at the bottom of      Wordmark and the line
+              every public page.              Visibility first,
+                                              Dallas–Fort Worth. The five
+                                              links. The founding hosts.
+                                              No other text.
+
+  Colors      Navy 0F2A47 for headings, bars  One gold button per screen.
+              and primary buttons. Gold       Everything else navy or
+              B08D3C for the main action on   grey.
+              each page and for small labels. 
+              Light grey F3F5F8 for panels.   
+              White page background.          
+
+  Type        Inter. Page titles 20 to 30     Headings never end with a
+              pixels bold. Body 14 pixels.    period. Labels in plain
+              Small labels 12 pixels.         words, no jargon.
+  ------------------------------------------------------------------------
+
+3. Home Page
+
+  ------------------------------------------------------------------------
+  Block in Order What It Holds                       Size and Behavior
+  -------------- ----------------------------------- ---------------------
+  1. Spotlight   Navy background. Left: the label    Full width. On
+  hero           This Week on the Spotlight, the     desktop two columns,
+                 line Hi, my name is [first name],   text left and video
+                 and this is what I do, two          right. On a phone the
+                 sentences of explanation, a gold    text stacks above the
+                 button to the member’s page and a   video.
+                 grey button Find a member. Right:   
+                 the featured member’s 45-second     
+                 clip with a play button and a       
+                 caption bar.                        
+
+  2. Latest      Heading Latest member clips. Three  Three across on
+  member clips   clip cards, each with the           desktop, one per row
+                 thumbnail, a play button, the       on a phone. Newest
+                 business name and the member’s      first.
+                 name.                               
+
+  3. Next up     Heading Next up. The next two       Two across on
+                 events as rows: date tile on the    desktop, stacked on a
+                 left, event name and place, a Sign  phone.
+                 up button on the right.             
+
+  4. Sponsor     As described in the shared frame.   Full width.
+  strip                                              
+
+  5. How it      Heading How it works. The twelve    Four across on
+  works          step cards in order, each one a     desktop, two across
+                 picture only.                       on a phone. Tapping
+                                                     any card opens the
+                                                     Join page.
+
+  6. Join        Centered: Join for $99 a month, the Full width, short.
+                 line Bring three. Share audiences.  
+                 Get seen., and the gold Become a    
+                 member button.                      
+  ------------------------------------------------------------------------
+
+4. Member Directory
+
+  ------------------------------------------------------------------------
+  Block in Order What It Holds                       Size and Behavior
+  -------------- ----------------------------------- ---------------------
+  1. Title       Member Directory, with the line     
+                 Find a member by what you need, not 
+                 by name.                            
+
+  2. Search      One wide search box with the prompt Searches business
+                 What do you need? Try roof,         name, member name,
+                 insurance, catering, and a navy     story and industry as
+                 Search button.                      you type.
+
+  3. Industry    All industries first, then the      Wrap across as many
+  chips          twelve industry names as small      rows as needed. One
+                 white buttons. The selected one     tap filters the list.
+                 turns navy.                         
+
+  4. Member      Each card: round avatar or photo on Two across on
+  cards          the left, business name in bold,    desktop, one per row
+                 member name and city, an industry   on a phone. Members
+                 tag, and a small play button on the who gave the most
+                 right.                              shares sort to the
+                                                     top of their
+                                                     industry. Tapping a
+                                                     card opens the member
+                                                     page.
+
+  5. Note        One grey line: Members who give the 
+                 most shares sort to the top of      
+                 their industry.                     
+  ------------------------------------------------------------------------
+
+5. Member Page
+
+  -------------------------------------------------------------------------
+  Block in Order What It Holds                        Size and Behavior
+  -------------- ------------------------------------ ---------------------
+  Left column,   The member’s 45-second story clip    Widest block on the
+  top            with a play button and a caption:    page. On a phone it
+                 name, my 45-second story, and the    is first.
+                 signature line.                      
+
+  Left column,   Two cards side by side: Podcast clip Two across, even on a
+  below          with show name and length, and Event phone.
+                 photos with the event date.          
+
+  Right column,  Panel: avatar, business name, member On a phone this panel
+  top            name and city, the story in two or   comes right after the
+                 three sentences, an industry tag and clip, before the
+                 Member since. Then four buttons in a podcast and photo
+                 two by two grid: Call with the       cards.
+                 number, Email, Website, Social. Call 
+                 is gold.                             
+
+  Right column,  Button: Book me on a podcast. Sends  Full width of the
+  middle         an interview request to the hosts.   column, grey.
+
+  Right column,  Panel Featured by: the line Every    Pills wrap. Tapping a
+  lower          post other members made about this   pill opens that
+                 business, then small pills with each member’s page.
+                 member’s avatar and first name, and  
+                 a + more count.                      
+
+  Right column,  Light blue panel: This page is the   Same code is printed
+  bottom         QR code target at the exhibit table, for the member’s
+                 the QR code, and the short address   banner and table.
+                 spotlight.network/m/business-name.   
+  -------------------------------------------------------------------------
+
+6. Events, Media, Sponsors and Join
+
+  ------------------------------------------------------------------------
+  Page       Layout                           Content
+  ---------- -------------------------------- ----------------------------
+  Events     Title, one line under it, then   The note reads: At every
+             every event as a row: date tile  event, 45 seconds on camera
+             left, event name in bold, place  for every member, a filming
+             and time, one line on what       spot at every table, and
+             happens, Sign up button right. A everyone posts before they
+             light blue note at the bottom.   leave.
+
+  Media      Title, then clip cards three     The panel names the Beyond
+             across, newest first. Below, a   Potential Podcast hosted by
+             panel Participating shows.       Steven Brewer, the Joseph
+                                              Jones Podcast, and member
+                                              shows in the guest swap
+                                              rotation, with the line
+                                              Hosts decide their own
+                                              guests.
+
+  Sponsors   Title, then each sponsor as a    Platinum $10,000, Gold
+             row: name tile left, tier in     $5,000, Silver $2,500,
+             bold, the line Recognized at     Bronze $1,000 per year.
+             every event and in every podcast 
+             interview. Below, a panel Become 
+             a sponsor with the four tiers    
+             and a gold button Request the    
+             sponsor package.                 
+
+  Join       Narrow centered column. Title    Payment is the next screen,
+             and $99 a month, cancel any      handled by the payment
+             time. Panel What you get. Panel  processor. After payment,
+             What you commit to. Panel Your   the login link is emailed.
+             details with name, business,     
+             email, phone, an industry        
+             dropdown, and one gold button    
+             Continue to payment, $99/month.  
+  ------------------------------------------------------------------------
+
+7. The Member Portal Frame
+
+  ------------------------------------------------------------------------
+  Element     Layout                          Content
+  ----------- ------------------------------- ----------------------------
+  Side menu,  Navy column on the left, 230    Home, My Profile, Member
+  desktop     pixels wide, full height.       Database, Collaboration
+              Member name and business at the Rooms, Share Scoreboard,
+              top. Ten links below.           Content Library, Interviews,
+                                              Events, Sponsors, My
+                                              Numbers. The current page is
+                                              highlighted with a gold
+                                              edge.
+
+  Side menu,  The same ten links as a single  Current tab highlighted.
+  phone       row of tabs across the top that Member name hidden to save
+              scrolls sideways.               space.
+
+  Main area   Light grey background. Page     Panels are white with a thin
+              title and one gold line under   grey border and rounded
+              it. Then panels and rows.       corners. Rows are white, one
+                                              per item, with the action
+                                              buttons on the right.
+
+  Numbers     Stat tiles: a big number on     Two across on a phone, four
+              top, a small label under it.    across on desktop.
+              Navy tile for given, gold tile  
+              for received.                   
+
+  Buttons     Gold for the one main action on Button words are verbs:
+              a screen. Navy for a secondary  Support, Message, I’m in,
+              action. Light blue for a quiet  Log it, Download, Post as
+              action.                         collab.
+
+  Toast       A small navy message at the     Examples: Share logged. You
+              bottom of the screen that       are in. They have been told.
+              confirms an action for two      Downloading clip.
+              seconds.                        
+  ------------------------------------------------------------------------
+
+8. Portal Screens
+
+  ---------------------------------------------------------------------------
+  Screen          Blocks in Order                         Notes
+  --------------- --------------------------------------- -------------------
+  Portal Home     Greeting with first name and Here is    Nothing on this
+                  your week. Two stat tiles: shares       screen needs
+                  given, members who featured you. Light  scrolling on a
+                  blue notice with this month’s pairing   phone except the
+                  and an Open pairing link. Two panels:   last panel.
+                  Next event with your job, and New clip  
+                  ready in gold with a Get it button.     
+                  Panel: requests that match your         
+                  industry with a button to the rooms.    
+
+  My Profile      Fields two across: name, business,      Saving updates the
+                  industry, city. Story text box. Heading public member page
+                  Handles, so members tag the right       at once.
+                  account, then four handle fields. Save  
+                  button and View my public page link.    
+
+  Member Database Search box. One row per member: avatar, Support adds the
+                  name and business in bold, industry and member to your
+                  phone and email and socials in small    three. Message
+                  text, Support and Message buttons.      opens a direct
+                  Notice at the bottom: Your three this   note.
+                  month.                                  
+
+  Collaboration   Three tabs: My industry,                A request is one or
+  Rooms           Cross-industry, and a gold Post a       two sentences. No
+                  request. One row per request: the       threads, no
+                  request in bold, who posted and replies comments; I’m in is
+                  in small text, an I’m in button. Panel  the reply.
+                  Your pairing this month with the paired 
+                  member, what each posts and when, and a 
+                  Confirm button. Notice: 12 industry     
+                  rooms, 1 cross-industry room, pairings  
+                  posted the 1st.                         
+
+  Share           Two stat tiles: given, received. Panel  Reach is entered
+  Scoreboard      Log a share: paste the post link, pick  from the platform
+                  the member, Log it. Then one row per    on the post.
+                  share, newest first: what happened in   
+                  bold, platform, date and reach in small 
+                  text. Notice on how reach is measured.  
+
+  Content Library Tabs: My clips, Event photos, and a     Post as collab
+                  gold Upload and tag. Clip cards two     downloads the clip,
+                  across: thumbnail with play button,     copies the caption
+                  clip name, length and tags, then        with tags and opens
+                  Download and Post as collab buttons.    the social app.
+                  Notice explaining what Post as collab   
+                  does.                                   
+
+  Interviews      Two panels side by side: Request an     
+                  interview with a gold Request button,   
+                  and Your episode in light blue with the 
+                  show, record date, release date, clip   
+                  dates and the three sharers. Panel Prep 
+                  sheet. Panel Guest swap for members     
+                  with shows.                             
+
+  Events          One row per event: date and name in     Showcase rows also
+                  bold, your status and job in small      show the
+                  text, a button that reads Signed up or  stand-and-tell slot
+                  I’m in. Panel Request support for my    and exhibit table.
+                  event with a gold button.               
+
+  Sponsors        One panel per sponsor: name tile, tier  Contact shows name,
+                  in bold, a line on what they buy and    title and direct
+                  how to get on their vendor list, then   line.
+                  Contact and Open programs buttons.      
+
+  My Numbers      Four stat tiles: posts that featured    Figures come from
+                  you, people reached, new followers,     the platforms and
+                  inquiries logged. Panel Reach by week   the member’s own
+                  with a simple bar chart. Panel Log an   log, never
+                  inquiry or customer with two fields and estimated.
+                  a Log it button.                        
+  ---------------------------------------------------------------------------
+
+9. Phone Behavior
+
+Everything stacks into one column on a phone. The top bar keeps the
+wordmark and a menu icon. In the portal, the side menu becomes a row of
+tabs that scrolls sideways under the top bar. Stat tiles sit two across.
+Clip cards and member cards sit one per row so the play button and the
+action buttons are big enough for a thumb. Every main action button runs
+the full width of its panel. Nothing important is hidden in a hover; if
+it matters, it is a button you can see.
+
+10. Images and Video
+
+  -----------------------------------------------------------------------
+  Item            Standard
+  --------------- -------------------------------------------------------
+  Member photo    Square, at least 600 by 600 pixels. Face or clean logo.
+                  Shown as a circle everywhere.
+
+  Clip thumbnail  16 by 10. Taken from the clip at the moment the member
+                  says their name. Name and handle burned into the clip
+                  itself.
+
+  Step cards      The twelve Spotlight Network cards, 16 by 10, used on
+                  the home page and as thumbnails where no clip exists
+                  yet.
+
+  Video hosting   Clips are stored on a video service built for playback
+                  and embedded on the page. The site never serves video
+                  files directly.
+
+  Cover artwork   The Spotlight Network illustration is used on the Join
+                  page and in print, not as a home page background; the
+                  home page leads with a member, not with art.
+  -----------------------------------------------------------------------
+
+11. Build Order
+
+  -----------------------------------------------------------------------
+  Phase     Pages Built                         Done When
+  --------- ----------------------------------- -------------------------
+  Phase 1   Shared frame, Home, Member          A member can join,
+            Directory, Member Page, Events,     complete a profile, be
+            Media, Sponsors, Join and payment,  found and be contacted.
+            My Profile.                         
+
+  Phase 2   Portal Home, Member Database,       Members run give three,
+            Collaboration Rooms, Share          get three and pick up
+            Scoreboard, Content Library,        clips without staff.
+            Interviews, Events in the portal.   
+
+  Phase 3   Sponsors in the portal, sponsor     The numbers that renew
+            login, My Numbers, notifications,   sponsors and support the
+            newsletter, board dashboard.        next tier prices are on
+                                                screen.
+  -----------------------------------------------------------------------
+
+  A member in two seconds. A clip in one minute. One gold button per
+  screen.

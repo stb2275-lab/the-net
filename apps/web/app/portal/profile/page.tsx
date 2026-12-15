@@ -18,12 +18,13 @@ const SECTION_LABELS: Record<string, string> = { who_i_am: 'Who I am', how_start
   what_makes_different: 'What makes us different', accomplishments: 'Accomplishments', community_involvement: 'Community involvement', business_goals: 'Business goals', how_members_help_me: 'How members can help me', how_i_help_members: 'How I help members' };
 const BUTTONS = ['contact', 'quote', 'meeting', 'products', 'refer', 'share', 'follow', 'story'];
 
-export default async function Profile({ searchParams }: { searchParams: SP }) {
+export default async function Profile({ searchParams }: { searchParams: Promise<Awaited<SP> & { lang?: string }> }) {
   const sp = await searchParams;
+  const lang: 'en' | 'es' = sp.lang === 'es' ? 'es' : 'en';
   const { me, biz } = await portalContext('/portal/profile');
   if (!biz) return (<><Title>My Profile</Title><Empty title="No business on your account yet" action={{ href: '/join', label: 'Apply for membership' }} /></>);
   const [b, pg] = await Promise.all([api<any>(`/v1/businesses/by-slug/${biz.slug}`), api<any>(`/v1/pages/${biz.id}/edit`)]);
-  const back = '/portal/profile';
+  const back = lang === 'es' ? '/portal/profile?lang=es' : '/portal/profile';
   return (
     <>
       <Title sub="Saving updates your public member page.">My Profile</Title>
@@ -42,15 +43,16 @@ export default async function Profile({ searchParams }: { searchParams: SP }) {
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-gold">Save</button><Link className="btn btn-quiet" href={`/m/${biz.slug}`}>View my public page</Link></div>
         </form>
       )}
-      {pg.ok ? <Story biz={biz} data={pg.data} back={back} /> : <ApiNotice error={pg} />}
+      {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} /> : <ApiNotice error={pg} />}
     </>
   );
 }
 
-function Story({ biz, data, back }: { biz: { id: string; slug: string }; data: any; back: string }) {
+function Story({ biz, data, back, lang }: { biz: { id: string; slug: string }; data: any; back: string; lang: 'en' | 'es' }) {
   const p = data.page ?? {};
   const live = p.status === 'published';
-  const sec = (k: string) => data.sections.find((x: any) => x.section_key === k && x.locale === 'en');
+  const sec = (k: string) => data.sections.find((x: any) => x.section_key === k && x.locale === lang);
+  const other = (k: string) => data.sections.find((x: any) => x.section_key === k && x.locale !== lang && x.body);
   return (
     <>
       <div className="grid g2">
@@ -62,10 +64,13 @@ function Story({ biz, data, back }: { biz: { id: string; slug: string }; data: a
           <div className="btns"><Act path={`/v1/pages/${biz.id}/publish`} back={back} bools={live ? ['publish'] : []}>{live ? null : <input type="hidden" name="publish:b" value="true" />}<Btn>{live ? 'Unpublish my page' : 'Publish my page'}</Btn></Act>
             <a className="btn btn-line" href={`/api/pages/${biz.id}/qr`}>Download my QR code</a><a className="btn btn-quiet" href={`/m/${biz.slug}`}>View my page</a></div></div>
       </div>
-      <div className="panel"><h2>Story sections</h2><p className="small muted">Write each part in your own words. Sections left empty are not shown.</p>
+      <div className="panel"><h2>Story sections</h2><p className="small muted">Write each part in your own words, in English and in Spanish. Sections left empty are not shown.</p>
+        <div className="chips" style={{ margin: '10px 0' }}><a className="chip" aria-current={lang === 'en' ? 'true' : undefined} href="/portal/profile">English</a><a className="chip" aria-current={lang === 'es' ? 'true' : undefined} href="/portal/profile?lang=es">Español</a></div>
+        <p className="small"><b>{lang === 'es' ? 'Editing the Spanish version' : 'Editing the English version'}</b></p>
         {data.sectionKeys.map((k: string) => { const s = sec(k); return (
           <details key={k} className="row" style={{ display: 'block' }}><summary><b>{SECTION_LABELS[k] ?? human(k)}</b> {s?.body ? <Tag gold>{human(s.visibility)}</Tag> : <Tag>Empty</Tag>}</summary>
-            <Act path={`/v1/pages/${biz.id}/sections/${k}`} method="PUT" back={back}><input type="hidden" name="locale" value="en" /><Field label="Text" name="body" type="textarea" rows={5} defaultValue={s?.body ?? ''} />
+            {other(k) ? <p className="small muted">{lang === 'es' ? 'English version' : 'Spanish version'}: {other(k).body}</p> : null}
+            <Act path={`/v1/pages/${biz.id}/sections/${k}`} method="PUT" back={back}><input type="hidden" name="locale" value={lang} /><Field label={lang === 'es' ? 'Text in Spanish' : 'Text in English'} name="body" type="textarea" rows={5} defaultValue={s?.body ?? ''} />
               <Pick label="Who can read it" name="visibility" options={[['public', 'Everyone'], ['members', 'Members only'], ['private', 'Only me']]} required defaultValue={s?.visibility ?? 'public'} /><Btn kind="line">Save section</Btn></Act></details>); })}</div>
       <div className="grid g2">
         <div className="panel"><h2>Testimonials</h2>{data.testimonials.length ? data.testimonials.map((x: any) => <div key={x.id} className="row" style={{ display: 'block' }}><b>{x.giver_name}</b> <Tag gold={x.status === 'approved'}>{human(x.status)}</Tag><p className="small">{x.body}</p></div>) : <p className="muted">No testimonials yet.</p>}</div>

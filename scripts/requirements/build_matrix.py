@@ -2,6 +2,15 @@
 import csv, os, sys, collections
 sys.path.insert(0, os.path.dirname(__file__))
 from matrix_data import ROWS
+from audit_updates import UPDATES
+_ix = {r[0]: i for i, r in enumerate(ROWS)}
+missing = [k for k in UPDATES if k not in _ix]
+if missing: sys.exit('audit update for unknown id ' + ', '.join(missing))
+ROWS = list(ROWS)
+for k, (st, code, tests, notes) in UPDATES.items():
+    r = list(ROWS[_ix[k]]); r[4] = st
+    if code: r[6] = code
+    r[7] = tests; r[8] = notes; ROWS[_ix[k]] = tuple(r)
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 out = os.path.join(root, 'docs', 'requirements'); os.makedirs(out, exist_ok=True)
 ids = [r[0] for r in ROWS]

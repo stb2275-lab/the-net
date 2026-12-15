@@ -38,6 +38,9 @@ describe('storefront listings', () => {
     const held = await listing({ name: 'Business coaching', description: 'Guaranteed returns in 30 days.' });
     expect(held.status).toBe('pending_review');
     expect((await t.app.inject({ method: 'GET', url: `/v1/listings?businessId=${seller.business.id}&q=coaching` })).json().listings).toHaveLength(0);
+    const own = (await t.app.inject({ method: 'GET', url: `/v1/listings?businessId=${seller.business.id}&manage=true&q=coaching`, headers: seller.user.auth })).json().listings;
+    expect(own.map((x: any) => x.status)).toContain('pending_review');
+    expect((await t.app.inject({ method: 'GET', url: `/v1/listings?businessId=${seller.business.id}&manage=true&q=coaching`, headers: buyer.user.auth })).json().listings).toHaveLength(0);
     const queue = (await t.app.inject({ method: 'GET', url: '/v1/listings/moderation/queue', headers: admin.auth })).json().listings;
     expect(queue.some((x: { id: string }) => x.id === held.id)).toBe(true);
     const m = await t.app.inject({ method: 'POST', url: `/v1/listings/${held.id}/moderate`, headers: admin.auth, payload: { decision: 'reject', note: 'Earnings claims need substantiation.' } });

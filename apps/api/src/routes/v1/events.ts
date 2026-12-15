@@ -14,7 +14,7 @@ import type { Tx } from '../../db.js';
 
 import { award } from './classroom.js';
 const uuid = z.string().uuid();
-const KINDS = ['networking', 'grand_opening', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community',
+const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community',
   'member_appreciation', 'virtual_meeting', 'industry'] as const;
 const eventBody = z.object({
   organizerBusinessId: uuid, kind: z.enum(KINDS), title: z.string().trim().min(3).max(160), description: z.string().max(8000).default(''),
@@ -196,11 +196,11 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.get('/', { schema: { tags: ['events'], querystring: z.object({ from: z.string().datetime({ offset: true }).optional(), to: z.string().datetime({ offset: true }).optional(),
-    kind: z.enum(KINDS).optional(), industryId: z.coerce.number().int().optional(), businessId: uuid.optional(), q: z.string().max(120).optional(), mine: z.coerce.boolean().optional(),
+    kind: z.enum(KINDS).optional(), industryId: z.coerce.number().int().optional(), businessId: uuid.optional(), q: z.string().max(120).optional(), mine: z.coerce.boolean().optional(), hosting: z.coerce.boolean().optional(),
     limit: z.coerce.number().int().min(1).max(100).default(30) }) } }, async (req) => {
     const q = req.query;
     return app.db.tx(req.ctx(), async t => {
-      const w = [`e.status in ('published','canceled')`]; const v: unknown[] = [];
+      const w = [q.hosting ? `app.event_owner(e.id)` : `e.status in ('published','canceled')`]; const v: unknown[] = [];
       v.push(q.from ?? new Date().toISOString()); w.push(`e.ends_at >= $${v.length}`);
       if (q.to) { v.push(q.to); w.push(`e.starts_at <= $${v.length}`); }
       if (q.kind) { v.push(q.kind); w.push(`e.kind = $${v.length}`); }
@@ -388,6 +388,16 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // One-tap RSVP from the invite notification. Going registers immediately (or waitlists when full).
+  // The member's own invites, newest first, for one-tap answers on the website and in the apps.
+  app.get('/invites/mine', { schema: { tags: ['events'] } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = (await t.query(`select i.id, i.response, i.sent_at, e.id event_id, e.title, e.starts_at, e.time_zone, e.venue_name, e.status, b.display_name organizer, p.display_name inviter
+        from event_invites i join events e on e.id = i.event_id join businesses b on b.id = e.organizer_business_id left join public_people p on p.id = i.invited_by
+        where i.user_id = $1 and e.ends_at > now() - interval '1 day' order by e.starts_at limit 100`, [a.userId])).rows;
+      return { invites: r.map(x => ({ id: x.id, response: x.response, eventId: x.event_id, title: x.title, startsAt: x.starts_at, timeZone: x.time_zone, venueName: x.venue_name, status: x.status, organizer: x.organizer, invitedBy: x.inviter, invitedAt: x.sent_at })) };
+    });
+  });
   app.post('/invites/:inviteId/respond', { schema: { tags: ['events'], params: z.object({ inviteId: uuid }), body: z.object({ response: z.enum(['going', 'maybe', 'declined']) }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {

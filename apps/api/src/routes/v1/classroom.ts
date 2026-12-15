@@ -166,6 +166,20 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
     const rules = (await t.query('select event_key, points, daily_cap from point_rules where association_id = app.cur_assoc() order by event_key')).rows;
     return { levels: lv.map(l => ({ level: l.level, name: l.name, minPoints: l.min_points })), rules: rules.map(r => ({ event: r.event_key, points: r.points, dailyCap: r.daily_cap })) };
   }));
+  // Members tab, member map and people pickers. Active members only; nothing private is returned.
+  app.get('/members', { schema: { tags: ['community'], querystring: z.object({ q: z.string().max(80).optional() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const ok = (await t.query(`select app.active_member() or app.has_perm('members.read') or app.has_perm('board.manage') or app.has_perm('awards.manage') or app.has_perm('committees.manage') x`)).rows[0].x;
+      if (!ok) throw forbidden('membership_required', 'The member list is open to active members.');
+      const q = req.query.q ? `%${req.query.q.toLowerCase()}%` : null;
+      const rows = (await t.query(`select * from app.member_people() where $1::text is null or lower(display_name || ' ' || business_name || ' ' || coalesce(city,'') || ' ' || coalesce(industry,'')) like $1`, [q])).rows;
+      const cities = new Map<string, number>();
+      for (const r of rows) { const k = [r.city, r.region].filter(Boolean).join(', ') || 'Location not listed'; cities.set(k, (cities.get(k) ?? 0) + 1); }
+      return { members: rows.map(r => ({ userId: r.user_id, name: r.display_name, headline: r.headline, businessId: r.business_id, business: r.business_name, slug: r.business_slug, city: r.city, region: r.region, industry: r.industry })),
+        byCity: [...cities.entries()].map(([place, count]) => ({ place, count })).sort((a, b) => b.count - a.count) };
+    });
+  });
   app.get('/leaderboard', { schema: { tags: ['classroom'], querystring: z.object({ period: z.enum(['week', 'month', 'all']).default('month') }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {

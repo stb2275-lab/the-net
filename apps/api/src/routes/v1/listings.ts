@@ -127,12 +127,13 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
-  app.get('/', { schema: { tags: ['storefront'], querystring: z.object({ q: z.string().max(120).optional(), businessId: uuid.optional(), kind: z.string().optional(),
+  app.get('/', { schema: { tags: ['storefront'], querystring: z.object({ q: z.string().max(120).optional(), businessId: uuid.optional(), manage: z.coerce.boolean().optional(), kind: z.string().optional(),
     category: z.string().max(80).optional(), featured: z.coerce.boolean().optional(), minCents: z.coerce.number().int().optional(), maxCents: z.coerce.number().int().optional(),
     collectionId: uuid.optional(), saved: z.coerce.boolean().optional(), limit: z.coerce.number().int().min(1).max(60).default(24), offset: z.coerce.number().int().min(0).max(5000).default(0) }) } }, async (req) => {
     const q = req.query;
     return app.db.tx(req.ctx(), async t => {
-      const w = [`l.status = 'published'`, `app.biz_listed(l.business_id)`]; const v: unknown[] = [];
+      // manage=true lets a member's own team see every listing of theirs, drafts included.
+      const w = q.manage && q.businessId ? [`app.in_biz(l.business_id)`] : [`l.status = 'published'`, `app.biz_listed(l.business_id)`]; const v: unknown[] = [];
       if (q.q) { v.push(q.q); w.push(`l.search @@ websearch_to_tsquery('simple', $${v.length})`); }
       if (q.businessId) { v.push(q.businessId); w.push(`l.business_id = $${v.length}`); }
       if (q.kind) { v.push(q.kind.split(',')); w.push(`l.kind = any($${v.length})`); }

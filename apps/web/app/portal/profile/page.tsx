@@ -4,6 +4,8 @@ import { api } from '@/lib/api';
 import { portalContext } from '@/lib/portal';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
+import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
+import type { SP } from '@/lib/portal';
 
 async function save(form: FormData) {
   'use server';
@@ -12,13 +14,20 @@ async function save(form: FormData) {
   revalidatePath('/portal/profile');
 }
 
-export default async function Profile() {
+const SECTION_LABELS: Record<string, string> = { who_i_am: 'Who I am', how_started: 'How I started', why_started: 'Why I started', problem_solved: 'The problem I solve', products_services: 'Products and services',
+  what_makes_different: 'What makes us different', accomplishments: 'Accomplishments', community_involvement: 'Community involvement', business_goals: 'Business goals', how_members_help_me: 'How members can help me', how_i_help_members: 'How I help members' };
+const BUTTONS = ['contact', 'quote', 'meeting', 'products', 'refer', 'share', 'follow', 'story'];
+
+export default async function Profile({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
   const { me, biz } = await portalContext('/portal/profile');
   if (!biz) return (<><Title>My Profile</Title><Empty title="No business on your account yet" action={{ href: '/join', label: 'Apply for membership' }} /></>);
-  const b = await api<any>(`/v1/businesses/by-slug/${biz.slug}`);
+  const [b, pg] = await Promise.all([api<any>(`/v1/businesses/by-slug/${biz.slug}`), api<any>(`/v1/pages/${biz.id}/edit`)]);
+  const back = '/portal/profile';
   return (
     <>
       <Title sub="Saving updates your public member page.">My Profile</Title>
+      <Flash sp={sp} />
       {!b.ok ? <ApiNotice error={b} /> : (
         <form action={save} className="panel">
           <input type="hidden" name="id" value={biz.id} />
@@ -33,6 +42,39 @@ export default async function Profile() {
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-gold">Save</button><Link className="btn btn-quiet" href={`/m/${biz.slug}`}>View my public page</Link></div>
         </form>
       )}
+      {pg.ok ? <Story biz={biz} data={pg.data} back={back} /> : <ApiNotice error={pg} />}
+    </>
+  );
+}
+
+function Story({ biz, data, back }: { biz: { id: string; slug: string }; data: any; back: string }) {
+  const p = data.page ?? {};
+  const live = p.status === 'published';
+  const sec = (k: string) => data.sections.find((x: any) => x.section_key === k && x.locale === 'en');
+  return (
+    <>
+      <div className="grid g2">
+        <Act path={`/v1/pages/${biz.id}`} method="PUT" back={back} className="panel"><h2>My story page</h2>
+          <Field label="Tagline" name="tagline" defaultValue={p.tagline ?? ''} /><Field label="Booking link" name="bookingUrl" type="url" placeholder="https://" defaultValue={p.booking_url ?? ''} />
+          <Field label={`Buttons on my page, separated by commas (${BUTTONS.join(', ')})`} name="buttons:a" defaultValue={(p.buttons ?? []).join(', ')} />
+          <Pick label="Default language" name="defaultLocale" options={[['en', 'English'], ['es', 'Spanish']]} defaultValue={p.default_locale ?? 'en'} /><Btn kind="line">Save page settings</Btn></Act>
+        <div className="panel"><h2>Publish and share</h2><p className="small">Status: <Tag gold={live}>{live ? 'Published' : 'Not published'}</Tag></p>
+          <div className="btns"><Act path={`/v1/pages/${biz.id}/publish`} back={back} bools={live ? ['publish'] : []}>{live ? null : <input type="hidden" name="publish:b" value="true" />}<Btn>{live ? 'Unpublish my page' : 'Publish my page'}</Btn></Act>
+            <a className="btn btn-line" href={`/api/pages/${biz.id}/qr`}>Download my QR code</a><a className="btn btn-quiet" href={`/m/${biz.slug}`}>View my page</a></div></div>
+      </div>
+      <div className="panel"><h2>Story sections</h2><p className="small muted">Write each part in your own words. Sections left empty are not shown.</p>
+        {data.sectionKeys.map((k: string) => { const s = sec(k); return (
+          <details key={k} className="row" style={{ display: 'block' }}><summary><b>{SECTION_LABELS[k] ?? human(k)}</b> {s?.body ? <Tag gold>{human(s.visibility)}</Tag> : <Tag>Empty</Tag>}</summary>
+            <Act path={`/v1/pages/${biz.id}/sections/${k}`} method="PUT" back={back}><input type="hidden" name="locale" value="en" /><Field label="Text" name="body" type="textarea" rows={5} defaultValue={s?.body ?? ''} />
+              <Pick label="Who can read it" name="visibility" options={[['public', 'Everyone'], ['members', 'Members only'], ['private', 'Only me']]} required defaultValue={s?.visibility ?? 'public'} /><Btn kind="line">Save section</Btn></Act></details>); })}</div>
+      <div className="grid g2">
+        <div className="panel"><h2>Testimonials</h2>{data.testimonials.length ? data.testimonials.map((x: any) => <div key={x.id} className="row" style={{ display: 'block' }}><b>{x.giver_name}</b> <Tag gold={x.status === 'approved'}>{human(x.status)}</Tag><p className="small">{x.body}</p></div>) : <p className="muted">No testimonials yet.</p>}</div>
+        <Act path={`/v1/pages/${biz.id}/testimonials`} back={back} className="panel"><h2>Add a testimonial</h2>
+          <div className="grid g2"><Field label="Name of the person" name="giverName" required /><Pick label="Relationship" name="relationship" options={['customer', 'client', 'partner', 'member', 'employee', 'other'].map(k => [k, human(k)] as [string, string])} required /></div>
+          <Field label="What they said" name="body" type="textarea" rows={3} required /><Field label="Any material connection, such as a discount or family tie" name="materialConnection" />
+          <div className="grid g2"><Field label="Date received" name="receivedAt" type="date" required /><Field label="How they gave permission to publish it" name="consentEvidence" required /></div>
+          <p className="small muted">Testimonials are reviewed before they appear and must be real. Material connections are disclosed under the FTC Endorsement Guides, 16 CFR Part 255.</p><Btn kind="line">Submit for review</Btn></Act>
+      </div>
     </>
   );
 }

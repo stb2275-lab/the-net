@@ -5,7 +5,12 @@ import assert from 'node:assert/strict';
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const PUBLIC = ['/', '/about', '/members', '/events', '/spotlight', '/media', '/sponsors', '/community', '/academy', '/exchange', '/impact', '/join', '/login'];
 const PORTAL = ['/portal', '/portal/profile', '/portal/database', '/portal/rooms', '/portal/scoreboard', '/portal/library', '/portal/interviews', '/portal/events',
-  '/portal/sponsors', '/portal/numbers', '/portal/feed', '/portal/crm', '/portal/workflows', '/portal/storefront', '/portal/agents', '/portal/community'];
+  '/portal/sponsors', '/portal/numbers', '/portal/feed', '/portal/crm', '/portal/workflows', '/portal/storefront', '/portal/agents', '/portal/community',
+  '/portal/messages', '/portal/members', '/portal/members?tab=map', '/portal/referrals', '/portal/network', '/portal/classroom', '/portal/impact', '/portal/grants',
+  '/portal/governance', '/portal/admin', '/portal/events?tab=invites', '/portal/events?tab=host', '/portal/events?tab=hosting', '/portal/agents?tab=runs',
+  ...['board', 'committees', 'recognition', 'credentials', 'policy', 'groupbuy', 'ads'].map(t => `/portal/governance?tab=${t}`),
+  ...['applications', 'courses', 'eic', 'stats', 'ledger', 'agents', 'spotlight', 'controls'].map(t => `/portal/admin?tab=${t}`),
+  ...['meetings', 'quotes', 'jobs', 'discussions', 'resources', 'wanted', 'barter'].map(t => `/portal/network?tab=${t}`)];
 const get = (p, h = {}) => fetch(WEB + p, { redirect: 'manual', headers: h });
 
 test('every public page answers 200 with the site header and footer', async () => {

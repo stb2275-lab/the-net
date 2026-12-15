@@ -1,0 +1,104 @@
+import { api } from '@/lib/api';
+import { portalContext, directory, type SP } from '@/lib/portal';
+import { dateParts, money } from '@/lib/format';
+import { Stat, Title } from '@/components/portal/Title';
+import { ApiNotice, Empty } from '@/components/Bits';
+import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+
+const SOURCES = ['direct', 'directory', 'request', 'event', 'matchmaker', 'social', 'spotlight', 'storefront', 'qr', 'email_campaign', 'introduction', 'bid', 'grant', 'website', 'sponsor'];
+const NEXT: Record<string, string[]> = { submitted: ['accepted'], accepted: ['contact_established'], contact_established: ['opportunity_qualified', 'lost'], opportunity_qualified: ['meeting_scheduled', 'lost'],
+  meeting_scheduled: ['proposal_submitted', 'lost'], proposal_submitted: ['contract_executed', 'lost'], contract_executed: ['payment_received'], payment_received: ['completed'] };
+
+export default async function Referrals({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams; const tab = sp.tab ?? 'received';
+  const { biz } = await portalContext('/portal/referrals');
+  if (!biz) return (<><Title>Referrals</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Referrals are sent and received by member businesses.</Empty></>);
+  const back = `/portal/referrals?tab=${tab}`;
+  const [list, b3, dir] = await Promise.all([api<{ referrals: any[]; counts: any }>(`/v1/referrals?businessId=${biz.id}&box=all`), api<{ invites: any[]; goal: number; credited: number }>(`/v1/referrals/bring-three/${biz.id}`), directory(biz.id)]);
+  const refs = list.ok ? list.data.referrals : [];
+  const shown = refs.filter(r => tab === 'sent' ? r.party === 'referrer' : r.party === 'receiver');
+  return (
+    <>
+      <Title sub="Introductions between member businesses. Contact details reach the receiver only after acceptance and only with the prospect's permission.">Referrals</Title>
+      <Flash sp={sp} />
+      <div className="grid g4" style={{ marginBottom: 20 }}>
+        <Stat n={list.ok ? list.data.counts.received : '—'} label="Received" gold /><Stat n={list.ok ? list.data.counts.sent : '—'} label="Sent" />
+        <Stat n={list.ok ? list.data.counts.sentThatClosed : '—'} label="Sent that closed" gold /><Stat n={b3.ok ? `${b3.data.credited} of ${b3.data.goal}` : '—'} label="Bring Three credited" />
+      </div>
+      <Tabs base="/portal/referrals" current={tab} tabs={[['received', 'Received'], ['sent', 'Sent'], ['new', 'Send a referral'], ['three', 'Bring Three']]} />
+      {!list.ok ? <ApiNotice error={list} /> : null}
+      {(tab === 'received' || tab === 'sent') && (
+        <div className="panel">
+          {shown.length ? shown.map(r => (
+            <div key={r.id} className="row" style={{ alignItems: 'flex-start' }}>
+              <div style={{ flex: 1 }}>
+                <b>{r.prospectLabel}</b> <Tag gold>{human(r.stage)}</Tag>
+                <div className="small muted">{r.number} · {tab === 'sent' ? `to ${r.to.name}` : `from ${r.from.name}`} · {dateParts(r.createdAt).long}{r.estimatedValueCents != null ? ` · estimate ${money(r.estimatedValueCents)}` : ''}</div>
+                <p className="small" style={{ margin: '6px 0' }}>{r.summary}</p>
+                {r.prospectContact ? <p className="small"><b>Contact:</b> {r.prospectContact}</p> : null}
+                {r.declineReason ? <p className="small muted">Declined: {r.declineReason}</p> : null}
+              </div>
+              <div className="btns">
+                {r.party === 'receiver' && (NEXT[r.stage] ?? []).map(s => (
+                  <Act key={s} path={`/v1/referrals/${r.id}/stage`} back={back}><input type="hidden" name="stage" value={s} /><Btn kind={s === 'lost' ? 'quiet' : 'line'}>{human(s)}</Btn></Act>
+                ))}
+                {r.party === 'receiver' && r.stage === 'submitted' && (
+                  <Act path={`/v1/referrals/${r.id}/stage`} back={back}><input type="hidden" name="stage" value="declined" /><input name="declineReason" placeholder="Reason for declining" required aria-label="Reason for declining" /><Btn kind="quiet">Decline</Btn></Act>
+                )}
+                {r.party === 'referrer' && !['completed', 'declined', 'lost', 'withdrawn'].includes(r.stage) && (
+                  <Act path={`/v1/referrals/${r.id}/stage`} back={back}><input type="hidden" name="stage" value="withdrawn" /><Btn kind="quiet">Withdraw</Btn></Act>
+                )}
+              </div>
+            </div>
+          )) : <p className="muted">{tab === 'sent' ? 'You have not sent a referral yet.' : 'No referrals received yet.'}</p>}
+        </div>
+      )}
+      {tab === 'new' && (
+        <Act path="/v1/referrals" back="/portal/referrals?tab=sent" className="panel" bools={['prospectPermission', 'confidential']}>
+          <h2>Send a referral</h2>
+          <input type="hidden" name="fromBusinessId" value={biz.id} />
+          <div className="grid g2">
+            <Pick label="Member business receiving it" name="toBusinessId" options={dir} required />
+            <Field label="Prospect (name or company)" name="prospectLabel" required />
+          </div>
+          <Field label="What they need" name="summary" type="textarea" required />
+          <div className="grid g3">
+            <Field label="Service requested" name="requestedService" />
+            <Field label="Estimated value in dollars" name="estimatedValueCents:c" type="number" step="0.01" min={0} />
+            <Field label="Follow up on" name="followUpDate" type="date" />
+          </div>
+          <div className="grid g2">
+            <Pick label="How the lead came to you" name="source" options={SOURCES.map(s => [s, human(s)] as [string, string])} required defaultValue="direct" />
+            <Field label="Prospect contact details" name="prospectContact" placeholder="Phone or email" />
+          </div>
+          <Check name="prospectPermission:b" label="The prospect gave permission to share their contact details" />
+          <Field label="How permission was given" name="permissionNote" />
+          <Check name="confidential:b" label="Keep this referral confidential" />
+          <Btn>Send referral</Btn>
+        </Act>
+      )}
+      {tab === 'three' && (
+        <div className="grid g2">
+          <div className="panel">
+            <h2>Your Bring Three list</h2>
+            <p className="small muted">Credit comes only from the membership records when an invited business joins. You record interest by hand.</p>
+            {!b3.ok ? <ApiNotice error={b3} /> : b3.data.invites.length ? b3.data.invites.map(i => (
+              <div key={i.id} className="row"><div><b>{i.businessName}</b> <Tag gold={i.credited}>{i.credited ? 'Credited' : human(i.status)}</Tag>
+                <div className="small muted">{[i.contactName, i.contactEmail, i.contactPhone].filter(Boolean).join(' · ')}{i.nextStep ? ` · next: ${i.nextStep}` : ''}</div></div>
+                <div className="btns">{['interested', 'declined'].map(s => <Act key={s} path={`/v1/referrals/bring-three/${biz.id}/${i.id}/status`} back={back}><input type="hidden" name="status" value={s} /><Btn kind="quiet">{human(s)}</Btn></Act>)}</div></div>
+            )) : <p className="muted">No invitations yet.</p>}
+          </div>
+          <Act path={`/v1/referrals/bring-three/${biz.id}`} back={back} className="panel">
+            <h2>Invite a business</h2>
+            <Field label="Business name" name="businessName" required />
+            <div className="grid g2"><Field label="Contact name" name="contactName" /><Field label="Contact email" name="contactEmail" type="email" /></div>
+            <div className="grid g2"><Field label="Contact phone" name="contactPhone" /><Pick label="Preferred channel" name="preferredChannel" options={[['email', 'Email'], ['sms', 'Text'], ['in_person', 'In person'], ['phone', 'Phone']]} /></div>
+            <Field label="How you know them" name="relationship" />
+            <Field label="Next step" name="nextStep" />
+            <Btn>Add to my list</Btn>
+          </Act>
+        </div>
+      )}
+    </>
+  );
+}

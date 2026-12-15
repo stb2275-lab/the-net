@@ -201,3 +201,20 @@ td { padding: 12px 8px; border-bottom: 1px solid var(--ivory-200); vertical-alig
 .ok { color: #1f6b47; font-size: 14px; margin-top: 8px; }
 input[type='checkbox'], input[type='radio'] { width: auto; padding: 0; margin-right: 6px; accent-color: var(--emerald-800); }
 .portal > * { min-width: 0; }
+
+/* portal forms */
+.fld { display: block; margin: 0 0 12px; }
+.fld > span { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 6px; }
+.fld textarea, .fld select { width: 100%; }
+.chk { display: block; margin: 6px 0 10px; }
+.flash { border-radius: var(--radius); padding: 12px 16px; margin: 0 0 18px; font-size: 14px; }
+.flash.bad { background: #f7e4df; color: #7a2a1a; border: 1px solid #e7c2b8; }
+.flash.ok { background: #e4f1ea; color: #1d5a3c; border: 1px solid #bfdccb; }
+.pre { white-space: pre-wrap; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btns form { display: inline; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 14px; }
+.chat { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow: auto; }
+.bubble { padding: 12px 14px; border-radius: 14px; max-width: 85%; white-space: pre-wrap; font-size: 14px; }
+.bubble.user { align-self: flex-end; background: var(--emerald-800); color: var(--ivory-100); }
+.bubble.assistant { align-self: flex-start; background: var(--ivory-200); }

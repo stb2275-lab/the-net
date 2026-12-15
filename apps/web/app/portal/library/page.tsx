@@ -1,13 +1,27 @@
-import { portalContext } from '@/lib/portal';
+import { api } from '@/lib/api';
+import { portalContext, type SP } from '@/lib/portal';
 import { Title } from '@/components/portal/Title';
-import { ModuleStatus } from '@/components/Bits';
+import { ApiNotice } from '@/components/Bits';
+import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
 
-export default async function Page() {
-  await portalContext('/portal/library');
+export default async function Library({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const { biz } = await portalContext('/portal/library');
+  const r = await api<{ items: any[] }>(`/v1/spotlight/library${biz ? `?businessId=${biz.id}` : ''}`);
   return (
     <>
-      <Title sub="Clips, photos and stories ready to share.">Content Library</Title>
-      <ModuleStatus name="Content Library service" detail="Approved clips and photos from Spotlight interviews appear here with share links. Media upload uses signed storage links that are switched on when storage is approved." />
+      <Title sub="Clips, photos, stories and graphics about member businesses. Items the network team adds wait for the business to approve them.">Content Library</Title>
+      <Flash sp={sp} />
+      <div className="grid g2">
+        <div className="panel"><h2>Library</h2>{!r.ok ? <ApiNotice error={r} /> : (r.data.items ?? []).length ? r.data.items.map(i => (
+          <div key={i.id} className="row"><div><a href={i.url} target="_blank" rel="noopener noreferrer"><b>{i.title}</b></a> <Tag>{human(i.kind)}</Tag> {!i.approved ? <Tag gold>Waiting for approval</Tag> : null}
+            <div className="small muted">{i.business.name}{i.caption ? ` · ${i.caption}` : ''}</div></div>
+            {!i.approved && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/approve`} back="/portal/library"><input type="hidden" name="approve:b" value="true" /><Btn kind="line">Approve</Btn></Act> : null}</div>
+        )) : <p className="muted">Nothing in the library yet.</p>}</div>
+        {biz ? <Act path="/v1/spotlight/library" back="/portal/library" className="panel"><h2>Add to your library</h2><input type="hidden" name="businessId" value={biz.id} />
+          <Field label="Title" name="title" required /><Pick label="Type" name="kind" options={['clip', 'photo', 'story', 'quote', 'graphic'].map(k => [k, human(k)] as [string, string])} required />
+          <Field label="Link" name="url" type="url" required placeholder="https://" /><Field label="Caption" name="caption" /><Btn>Add</Btn></Act> : null}
+      </div>
     </>
   );
 }

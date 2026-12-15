@@ -325,6 +325,15 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
+  app.get('/public-stats/drafts', { schema: { tags: ['economic'] } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'finance.read');
+      const r = (await t.query(`select s.id, to_char(s.period_start,'YYYY-MM-DD') f, to_char(s.period_end,'YYYY-MM-DD') e, s.payload, s.prepared_by, s.approved_at, p.display_name preparer from econ_public_stats s
+        left join public_people p on p.id = s.prepared_by order by s.created_at desc limit 20`)).rows;
+      return { drafts: r.map(x => ({ id: x.id, from: x.f, to: x.e, preparedBy: x.preparer, preparedByMe: x.prepared_by === a.userId, approvedAt: x.approved_at, ...x.payload })) };
+    });
+  });
   app.post('/public-stats/:id/approve', { schema: { tags: ['economic'], params: z.object({ id: uuid }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {

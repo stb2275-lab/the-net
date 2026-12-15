@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, register, type TestApp, type User } from './helpers.js';
 
 type M = { user: User; business: { id: string } };
 let t: TestApp; let admin: User; let a: M; let b: M; let c: M;
@@ -91,5 +91,15 @@ describe('mentorship', () => {
     const mine = (await inj(b.user, 'GET', '/mentorships')).json().mentorships[0];
     expect(mine).toMatchObject({ role: 'mentee', myNotes: 'Ask about bonding', milestones: [{ title: 'Register in SAM', done: false }] });
     expect((await inj(a.user, 'GET', '/mentorships')).json().mentorships[0].myNotes).toBeNull();
+  });
+  it('the member list shows active members only, with a city summary, and is closed to non-members', async () => {
+    const r = await inj(a.user, 'GET', '/members');
+    expect(r.statusCode, r.body).toBe(200);
+    const names = r.json().members.map((m: any) => m.business);
+    expect(names).toEqual(expect.arrayContaining(['Alpha Teaching', 'Beta Learning', 'Gamma Liking']));
+    expect(r.json().byCity.length).toBeGreaterThan(0);
+    expect((await inj(a.user, 'GET', '/members?q=beta')).json().members.every((m: any) => /beta/i.test(m.business + m.name))).toBe(true);
+    const outsider = await register(t, 'Outside Person');
+    expect((await inj(outsider, 'GET', '/members')).statusCode).toBe(403);
   });
 });

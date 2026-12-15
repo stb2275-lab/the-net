@@ -156,6 +156,8 @@ describe('instant invites and one-tap RSVP', () => {
     expect(maybe.response).toBe('declined');
     const reg = (await t.db.system(s => s.query(`select status from event_registrations where event_id = $1 and user_id = $2`, [e.id, m1.user.id]))).rows[0].status;
     expect(reg).toBe('canceled');
+    const mineRes = await t.app.inject({ method: 'GET', url: '/v1/events/invites/mine', headers: m1.user.auth }); const mineInv = mineRes.json(); expect(mineRes.statusCode, mineRes.body).toBe(200);
+    expect(mineInv.invites.find((i: any) => i.id === n1.data.inviteId)).toMatchObject({ eventId: e.id, response: 'declined' });
     const sum = (await t.app.inject({ method: 'GET', url: `/v1/events/${e.id}/invites/summary`, headers: host.user.auth })).json();
     expect(sum.declined).toBe(1);
     expect((await t.app.inject({ method: 'POST', url: `/v1/events/${e.id}/invites`, headers: m1.user.auth, payload: { audience: 'network' } })).statusCode).toBe(403);

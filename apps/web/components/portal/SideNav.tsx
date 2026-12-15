@@ -6,14 +6,20 @@ import { Icon, type IconName } from '../Icon';
 export const PORTAL: { group: string; links: { href: string; label: string; icon: IconName }[] }[] = [
   { group: 'My club', links: [
     { href: '/portal', label: 'Home', icon: 'home' }, { href: '/portal/profile', label: 'My Profile', icon: 'user' },
-    { href: '/portal/database', label: 'Member Database', icon: 'database' }, { href: '/portal/rooms', label: 'Collaboration Rooms', icon: 'rooms' },
-    { href: '/portal/scoreboard', label: 'Share Scoreboard', icon: 'share' }, { href: '/portal/library', label: 'Content Library', icon: 'library' },
-    { href: '/portal/interviews', label: 'Interviews', icon: 'mic' }, { href: '/portal/events', label: 'Events', icon: 'calendar' },
-    { href: '/portal/sponsors', label: 'Sponsors', icon: 'sponsor' }, { href: '/portal/numbers', label: 'My Numbers', icon: 'chart' } ] },
+    { href: '/portal/messages', label: 'Messages', icon: 'mail' }, { href: '/portal/members', label: 'Members and Map', icon: 'members' },
+    { href: '/portal/database', label: 'Member Database', icon: 'database' }, { href: '/portal/referrals', label: 'Referrals', icon: 'exchange' },
+    { href: '/portal/network', label: 'Business Exchange', icon: 'share' }, { href: '/portal/rooms', label: 'Collaboration Rooms', icon: 'rooms' },
+    { href: '/portal/events', label: 'Events', icon: 'calendar' }, { href: '/portal/community', label: 'Community', icon: 'community' },
+    { href: '/portal/classroom', label: 'Classroom', icon: 'academy' }, { href: '/portal/scoreboard', label: 'Share Scoreboard', icon: 'chart' },
+    { href: '/portal/library', label: 'Content Library', icon: 'library' }, { href: '/portal/interviews', label: 'Interviews', icon: 'mic' },
+    { href: '/portal/sponsors', label: 'Sponsors', icon: 'sponsor' } ] },
   { group: 'My business', links: [
     { href: '/portal/feed', label: 'THE NET Feed', icon: 'feed' }, { href: '/portal/crm', label: 'CRM', icon: 'crm' },
     { href: '/portal/workflows', label: 'Automations', icon: 'workflow' }, { href: '/portal/storefront', label: 'Storefront', icon: 'store' },
-    { href: '/portal/agents', label: 'AI Agents', icon: 'ai' }, { href: '/portal/community', label: 'Community', icon: 'community' } ] },
+    { href: '/portal/numbers', label: 'My Numbers', icon: 'chart' }, { href: '/portal/impact', label: 'Business Impact', icon: 'impact' },
+    { href: '/portal/grants', label: 'Grant Agent', icon: 'award' }, { href: '/portal/agents', label: 'AI Agents', icon: 'ai' } ] },
+  { group: 'Association', links: [
+    { href: '/portal/governance', label: 'Governance', icon: 'crest' }, { href: '/portal/admin', label: 'Admin Console', icon: 'lock' } ] },
 ];
 
 export function SideNav({ name, business }: { name: string; business: string | null }) {

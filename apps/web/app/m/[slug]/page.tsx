@@ -54,6 +54,7 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
               {biz.website ? <a className="btn btn-dark btn-block" href={biz.website} rel="noopener"><Icon name="globe" size={16} />Website</a> : null}
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/database"><Icon name="mail" size={16} />Message</Link>
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/interviews"><Icon name="mic" size={16} />Book me on a podcast</Link>
+              <Link className="btn btn-line btn-block" href={`/like-this?kind=business&id=${biz.id}`}><Icon name="members" size={16} />Find me someone like this</Link>
             </div>
           </div>
           <div className="panel" style={{ background: 'var(--emerald-900)', color: 'var(--ivory-100)', borderColor: 'var(--gold-500)' }}>

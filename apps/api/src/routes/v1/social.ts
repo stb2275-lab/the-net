@@ -44,6 +44,7 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
     id: p.id, kind: p.kind, body: p.body, locale: p.locale, visibility: p.visibility, status: p.status, publishedAt: p.published_at, editedAt: p.edited_at, scheduledAt: p.scheduled_at,
     author: { id: p.author_user_id, name: p.author_name, headline: p.author_headline, avatarAssetId: p.author_avatar },
     business: p.business_id ? { id: p.business_id, name: p.business_name, slug: p.business_slug } : null,
+    category: p.category_id ? { id: p.category_id, key: p.category_key, name: p.category_en, nameEs: p.category_es } : null,
     repostOf: p.repost_of, quoteOf: p.quote_of, eventId: p.event_id, listingId: p.listing_id, linkUrl: p.link_url,
     sponsored: p.sponsor_campaign_id ? { label: p.sponsored_label, campaignId: p.sponsor_campaign_id } : null,
     counts: { reactions: p.reactions ?? 0, comments: p.comments ?? 0, reposts: p.reposts ?? 0 },
@@ -55,8 +56,9 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
   }));
 }
 
-const BASE = `select p.*, u.display_name as author_name, u.headline as author_headline, u.avatar_asset_id as author_avatar, b.display_name as business_name, b.slug as business_slug,
-  ps.reactions, ps.comments, ps.reposts from posts p join public_people u on u.id = p.author_user_id left join businesses b on b.id = p.business_id left join post_stats ps on ps.post_id = p.id`;
+const BASE = `select p.*, pcat.key as category_key, pcat.name_en as category_en, pcat.name_es as category_es, u.display_name as author_name, u.headline as author_headline, u.avatar_asset_id as author_avatar, b.display_name as business_name, b.slug as business_slug,
+  ps.reactions, ps.comments, ps.reposts from posts p join public_people u on u.id = p.author_user_id left join businesses b on b.id = p.business_id left join post_stats ps on ps.post_id = p.id
+  left join post_categories pcat on pcat.id = p.category_id`;
 
 export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
   const postBody = z.object({
@@ -64,7 +66,15 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     businessId: uuid.nullable().default(null), mediaAssetIds: z.array(uuid).max(10).default([]), pollOptions: z.array(z.string().min(1).max(120)).min(2).max(6).optional(),
     mentionUserIds: z.array(uuid).max(20).default([]), linkUrl: z.string().regex(/^https:\/\//).max(500).optional(), listingId: uuid.optional(), eventId: uuid.optional(),
     quoteOf: uuid.optional(), action: z.enum(['draft', 'publish', 'schedule']).default('publish'), scheduledAt: z.string().datetime().optional(),
+    categoryId: uuid.nullable().optional(),
   });
+
+  async function checkCategory(t: Tx, id: string | null | undefined) {
+    if (!id) return null;
+    const ok = (await t.query('select 1 from post_categories where id = $1 and archived_at is null', [id])).rowCount;
+    if (!ok) throw bad('category_not_found', 'Choose one of the community categories.');
+    return id;
+  }
 
   async function writeChildren(t: Tx, id: string, b: z.infer<typeof postBody>, author: string, isNew: boolean) {
     await t.query('delete from post_media where post_id = $1', [id]);
@@ -109,9 +119,10 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       const biz = b.businessId ? (await t.query('select primary_industry_id, city from businesses where id = $1 and app.in_biz(id)', [b.businessId])).rows[0] : null;
       if (b.businessId && !biz) throw forbidden();
       const status = b.action === 'publish' ? 'published' : b.action === 'schedule' ? 'scheduled' : 'draft';
-      const r = await t.query(`insert into posts(author_user_id, business_id, kind, body, locale, visibility, status, scheduled_at, published_at, quote_of, event_id, listing_id, link_url, industry_id, city)
-        values ($1,$2,$3,$4,$5,$6,$7,$8, case when $7 = 'published' then now() end, $9,$10,$11,$12,$13,$14) returning id`,
-        [a.userId, b.businessId, b.kind, b.body, b.locale, b.visibility, status, b.scheduledAt ?? null, b.quoteOf ?? null, b.eventId ?? null, b.listingId ?? null, b.linkUrl ?? null, biz?.primary_industry_id ?? null, biz?.city ?? null]);
+      const categoryId = await checkCategory(t, b.categoryId);
+      const r = await t.query(`insert into posts(author_user_id, business_id, kind, body, locale, visibility, status, scheduled_at, published_at, quote_of, event_id, listing_id, link_url, industry_id, city, category_id)
+        values ($1,$2,$3,$4,$5,$6,$7,$8, case when $7 = 'published' then now() end, $9,$10,$11,$12,$13,$14,$15) returning id`,
+        [a.userId, b.businessId, b.kind, b.body, b.locale, b.visibility, status, b.scheduledAt ?? null, b.quoteOf ?? null, b.eventId ?? null, b.listingId ?? null, b.linkUrl ?? null, biz?.primary_industry_id ?? null, biz?.city ?? null, categoryId]);
       const id = r.rows[0].id as string;
       const { bizIds } = await writeChildren(t, id, b, a.userId, true);
       if (status === 'published') await onPublished(t, id, a.userId, b, bizIds);
@@ -129,9 +140,10 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       let status = p.status;
       if (p.status !== 'published') status = b.action === 'publish' ? 'published' : b.action === 'schedule' ? 'scheduled' : 'draft';
       if (status === 'scheduled' && (!b.scheduledAt || new Date(b.scheduledAt) <= new Date())) throw bad('schedule_in_future');
+      const categoryId = b.categoryId === undefined ? p.category_id : await checkCategory(t, b.categoryId);
       await t.query(`update posts set body = $2, locale = $3, visibility = $4, link_url = $5, listing_id = $6, event_id = $7, status = $8, scheduled_at = $9,
-        published_at = case when $8 = 'published' then coalesce(published_at, now()) else null end, edited_at = case when status = 'published' then now() else edited_at end where id = $1`,
-        [p.id, b.body, b.locale, b.visibility, b.linkUrl ?? null, b.listingId ?? null, b.eventId ?? null, status, status === 'scheduled' ? b.scheduledAt : null]);
+        published_at = case when $8 = 'published' then coalesce(published_at, now()) else null end, edited_at = case when status = 'published' then now() else edited_at end, category_id = $10 where id = $1`,
+        [p.id, b.body, b.locale, b.visibility, b.linkUrl ?? null, b.listingId ?? null, b.eventId ?? null, status, status === 'scheduled' ? b.scheduledAt : null, categoryId]);
       const { bizIds } = await writeChildren(t, p.id, { ...b, kind: p.kind, quoteOf: undefined, pollOptions: undefined }, a.userId, false);
       if (status === 'published' && p.status !== 'published') await onPublished(t, p.id, a.userId, b, bizIds);
       else await notifyChange(t, 'post', p.id, { public: true });
@@ -168,7 +180,7 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // Feed. order=ranked uses the documented formula above; order=chronological is newest first with no ranking.
   app.get('/feed', { schema: { tags: ['social'], querystring: z.object({ filter: z.enum(FILTERS).default('all'), order: z.enum(['ranked', 'chronological']).default('chronological'),
-    hashtag: z.string().max(60).optional(), q: z.string().max(120).optional(), businessId: uuid.optional(), authorId: uuid.optional(), industryId: z.coerce.number().int().optional(),
+    hashtag: z.string().max(60).optional(), category: z.string().max(60).optional(), q: z.string().max(120).optional(), businessId: uuid.optional(), authorId: uuid.optional(), industryId: z.coerce.number().int().optional(),
     city: z.string().max(80).optional(), before: z.string().datetime().optional(), limit: z.coerce.number().int().min(1).max(50).default(20), offset: z.coerce.number().int().min(0).max(1000).default(0) }) } }, async (req) => {
     const q = req.query; const viewer = req.auth?.userId ?? null;
     return app.db.tx(req.ctx(), async t => {
@@ -189,6 +201,7 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
         case 'trending': w.push(`p.published_at > now() - interval '72 hours'`); break;
       }
       if (q.hashtag) { v.push(q.hashtag.toLowerCase().replace(/^#/, '')); w.push(`exists (select 1 from post_hashtags h where h.post_id = p.id and h.tag = $${v.length})`); }
+      if (q.category) { v.push(q.category); w.push(`exists (select 1 from post_categories pc where pc.id = p.category_id and (pc.key = $${v.length} or pc.id::text = $${v.length}))`); }
       if (q.q) { v.push(q.q); w.push(`(p.search @@ websearch_to_tsquery('simple', $${v.length}) or b.display_name ilike '%' || $${v.length} || '%')`); }
       if (q.businessId) { v.push(q.businessId); w.push(`p.business_id = $${v.length}`); }
       if (q.authorId) { v.push(q.authorId); w.push(`p.author_user_id = $${v.length}`); }
@@ -338,6 +351,42 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     await app.db.tx(req.ctx(), t => req.body.mute ? t.query('insert into mutes(user_id, target_type, target_key) values ($1,$2,$3) on conflict do nothing', [a.userId, req.body.targetType, req.body.targetKey.toLowerCase()])
       : t.query('delete from mutes where user_id = $1 and target_type = $2 and target_key = $3', [a.userId, req.body.targetType, req.body.targetKey.toLowerCase()]));
     return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- community categories
+  // Nine founding categories are seeded for every association; administrators with communities.manage add, rename, reorder and archive their own.
+  app.get('/categories', { schema: { tags: ['social'], querystring: z.object({ includeArchived: z.coerce.boolean().default(false) }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      const r = (await t.query(`select c.*, (select count(*)::int from posts p where p.category_id = c.id and p.status = 'published') as posts from post_categories c
+        where ($1 or c.archived_at is null) order by c.sort, c.name_en`, [req.query.includeArchived])).rows;
+      return { categories: r.map(c => ({ id: c.id, key: c.key, name: c.name_en, nameEs: c.name_es, sort: c.sort, isDefault: c.is_default, archived: !!c.archived_at, posts: c.posts })) };
+    });
+  });
+  app.post('/categories', { schema: { tags: ['social'], body: z.object({ name: z.string().trim().min(2).max(80), nameEs: z.string().trim().min(2).max(80).optional(), sort: z.number().int().min(0).max(10000).default(500) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const key = b.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+    if (key.length < 2) throw bad('category_name');
+    const out = await app.db.tx(req.ctx(), async t => {
+      if (!(await t.query(`select app.has_perm('communities.manage') ok`)).rows[0].ok) throw forbidden();
+      if ((await t.query('select 1 from post_categories where key = $1', [key])).rowCount) throw bad('category_exists', 'A category with that name already exists.');
+      const r = await t.query(`insert into post_categories(key, name_en, name_es, sort, created_by) values ($1,$2,$3,$4,$5) returning id`, [key, b.name, b.nameEs ?? null, b.sort, a.userId]);
+      await audit(t, { actor: a.userId, action: 'post_category.create', targetType: 'post_category', targetId: r.rows[0].id, detail: { name: b.name } });
+      return { id: r.rows[0].id, key };
+    });
+    return reply.code(201).send(out);
+  });
+  app.patch('/categories/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ name: z.string().trim().min(2).max(80).optional(), nameEs: z.string().trim().min(2).max(80).nullable().optional(),
+    sort: z.number().int().min(0).max(10000).optional(), archived: z.boolean().optional() }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      if (!(await t.query(`select app.has_perm('communities.manage') ok`)).rows[0].ok) throw forbidden();
+      const r = await t.query(`update post_categories set name_en = coalesce($2, name_en), name_es = case when $3::boolean then $4 else name_es end, sort = coalesce($5, sort),
+        archived_at = case when $6::boolean is null then archived_at when $6 then coalesce(archived_at, now()) else null end where id = $1 returning id`,
+        [req.params.id, b.name ?? null, b.nameEs !== undefined, b.nameEs ?? null, b.sort ?? null, b.archived ?? null]);
+      if (!r.rowCount) throw notFound('category');
+      await audit(t, { actor: a.userId, action: 'post_category.update', targetType: 'post_category', targetId: req.params.id, detail: b });
+      return { ok: true };
+    });
   });
 
   app.get('/hashtags/trending', { schema: { tags: ['social'] } }, async (req) => {

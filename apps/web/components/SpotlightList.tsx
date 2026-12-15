@@ -15,6 +15,7 @@ export async function SpotlightList({home=false}:{home?:boolean}) {
         <h2>{x.headline}</h2>
         <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{home?x.story.slice(0,280)+(x.story.length>280?'…':''):x.story}</p>
         <div className="actions"><Link className="btn" href={'/m/'+encodeURIComponent(x.business.slug)}>Meet {x.business.name}</Link>
+        <Link className="btn" href={'/like-this?kind=spotlight&id='+x.id}>Find me someone like this</Link>
         {home?<Link className="btn" href="/spotlight">Read all stories</Link>:x.videoUrl?.startsWith('https://')&&<a href={x.videoUrl}>Watch the interview</a>}</div>
       </article>)}
   </div></section>;

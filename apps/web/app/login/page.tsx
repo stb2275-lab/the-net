@@ -2,7 +2,7 @@ import { LoginForm } from './LoginForm';
 export const metadata = { title: 'Member login' };
 export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
-  const safe = next && next.startsWith('/portal') ? next : '/portal';
+  const safe = next && (next.startsWith('/portal') || next.startsWith('/like-this?')) ? next : '/portal';
   return (
     <section className="section dark" style={{ minHeight: '70vh' }}>
       <div className="wrap narrow">

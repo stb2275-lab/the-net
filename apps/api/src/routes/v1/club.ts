@@ -5,6 +5,7 @@ import { bad, notFound, forbidden } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
+import { ensurePipeline } from './crm.js';
 
 // Club extras: contact page, saved items, introductions and matches, storefront inquiries, whiteboards, government bids,
 // industry report, publishing calendar, white label branding, chapters, partner associations and event invite reminders.
@@ -125,9 +126,18 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       await t.query('insert into intro_requests(id, business_id, requester_user_id, target_business_id, connector_business_id, reason) values ($1,$2,$3,$4,$5,$6)',
         [id, b.businessId, a.userId, b.targetBusinessId, b.connectorBusinessId ?? null, b.reason]);
       const me = await bizName(t, b.businessId), target = await bizName(t, b.targetBusinessId);
+      // S25 07: an authorized introduction request opens a CRM opportunity for the requesting business, owned by the requester.
+      const role = (await t.query('select app.biz_role($1) r', [b.businessId])).rows[0].r as string | null;
+      let crmOpportunityId: string | null = null;
+      if (role && ['owner', 'manager', 'sales_rep'].includes(role)) {
+        const pipe = ['owner', 'manager'].includes(role) ? await ensurePipeline(t, b.businessId, 'prospecting')
+          : (await t.query(`select * from crm_pipelines where business_id = $1 and kind = 'prospecting' and archived_at is null order by created_at limit 1`, [b.businessId])).rows[0];
+        if (pipe) crmOpportunityId = (await t.query(`insert into crm_opportunities(business_id, pipeline_id, stage_key, name, owner_user_id, created_by, source)
+          values ($1,$2,$3,$4,$5,$5,'introduction') returning id`, [b.businessId, pipe.id, (pipe.stages as { key: string }[])[0]!.key, `Introduction to ${target}`.slice(0, 200), a.userId])).rows[0].id;
+      }
       if (b.connectorBusinessId) for (const u of await leadsOf(t, b.connectorBusinessId))
         await notify(t, { userId: u, event: 'intro.request', title: `${me} asked you to introduce them to ${target}`, link: '/portal/introductions', dedupeKey: 'intro:' + id + ':' + u });
-      return { id };
+      return { id, crmOpportunityId };
     });
     return reply.code(201).send(out);
   });

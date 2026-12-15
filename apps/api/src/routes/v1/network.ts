@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { bad, notFound, forbidden } from '../../lib/errors.js';
+import { audit } from '../../lib/audit.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
@@ -244,22 +245,46 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- resource library
-  app.get('/resources', { schema: { tags: ['network'], querystring: z.object({ category: z.string().max(60).optional() }) } }, async (req) => {
-    req.requireUser();
+  // Each resource carries its source, owner, usage rights, version and the date it is due for review (MBP 23).
+  const RIGHTS = ['member_use', 'internal_only', 'public_domain', 'licensed', 'permission_on_file'] as const;
+  const resView = (r: any, uid: string) => ({ id: r.id, title: r.title, kind: r.kind, category: r.category, url: r.url, description: r.description, addedBy: r.added_by,
+    source: r.source_name, owner: { id: r.owner_user_id, name: r.owner_name }, usageRights: r.usage_rights, version: r.version,
+    reviewOn: r.review_on ? (r.review_on instanceof Date ? r.review_on.toISOString().slice(0, 10) : String(r.review_on)) : null,
+    reviewDue: !!r.review_due, mine: r.user_id === uid || r.owner_user_id === uid, createdAt: r.created_at, updatedAt: r.updated_at });
+  app.get('/resources', { schema: { tags: ['network'], querystring: z.object({ category: z.string().max(60).optional(), reviewDue: z.coerce.boolean().optional() }) } }, async (req) => {
+    const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
-      const rows = (await t.query(`select r.*, p.display_name added_by from resources r join public_people p on p.id = r.user_id where ($1::text is null or r.category = $1) order by r.category, r.title limit 500`, [req.query.category ?? null])).rows;
-      return { resources: rows.map(r => ({ id: r.id, title: r.title, kind: r.kind, category: r.category, url: r.url, description: r.description, addedBy: r.added_by, mine: false, createdAt: r.created_at })) };
+      const rows = (await t.query(`select r.*, p.display_name added_by, o.display_name owner_name, (r.review_on is not null and r.review_on <= (now() at time zone 'America/Chicago')::date) review_due
+        from resources r join public_people p on p.id = r.user_id left join public_people o on o.id = r.owner_user_id
+        where ($1::text is null or r.category = $1) and (not coalesce($2, false) or (r.review_on is not null and r.review_on <= (now() at time zone 'America/Chicago')::date))
+        order by r.category, r.title limit 500`, [req.query.category ?? null, req.query.reviewDue ?? null])).rows;
+      return { resources: rows.map(r => resView(r, a.userId)) };
     });
   });
-  app.post('/resources', { config: { rateLimit: { max: 30, timeWindow: '1 hour' } }, schema: { tags: ['network'], body: z.object({ title: z.string().trim().min(3).max(160),
-    kind: z.enum(['guide', 'template', 'checklist', 'video', 'tool', 'article', 'official_source']), category: z.string().trim().min(2).max(60), url: https, description: z.string().max(2000).optional() }) } }, async (req, reply) => {
+  const resBody = z.object({ title: z.string().trim().min(3).max(160), kind: z.enum(['guide', 'template', 'checklist', 'video', 'tool', 'article', 'official_source']),
+    category: z.string().trim().min(2).max(60), url: https, description: z.string().max(2000).optional(), source: z.string().trim().min(2).max(200),
+    usageRights: z.enum(RIGHTS), version: z.string().trim().min(1).max(40).optional(), reviewOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+  app.post('/resources', { config: { rateLimit: { max: 30, timeWindow: '1 hour' } }, schema: { tags: ['network'], body: resBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
-      return (await t.query(`insert into resources(user_id, title, kind, category, url, description) values ($1,$2,$3,$4,$5,$6) returning id`, [a.userId, b.title, b.kind, b.category, b.url, b.description ?? null])).rows[0];
+      return (await t.query(`insert into resources(user_id, owner_user_id, title, kind, category, url, description, source_name, usage_rights, version, review_on)
+        values ($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`, [a.userId, b.title, b.kind, b.category, b.url, b.description ?? null, b.source, b.usageRights, b.version ?? null, b.reviewOn])).rows[0];
     });
     return reply.code(201).send(out);
+  });
+  app.patch('/resources/:id', { schema: { tags: ['network'], params: z.object({ id: uuid }), body: resBody.partial() } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      const r = await t.query(`update resources set title = coalesce($2, title), kind = coalesce($3, kind), category = coalesce($4, category), url = coalesce($5, url),
+        description = coalesce($6, description), source_name = coalesce($7, source_name), usage_rights = coalesce($8, usage_rights), version = coalesce($9, version),
+        review_on = coalesce($10::date, review_on), updated_at = now() where id = $1 returning id`,
+        [req.params.id, b.title ?? null, b.kind ?? null, b.category ?? null, b.url ?? null, b.description ?? null, b.source ?? null, b.usageRights ?? null, b.version ?? null, b.reviewOn ?? null]);
+      if (!r.rowCount) throw notFound('resource');
+      await audit(t, { actor: a.userId, action: 'resource.update', targetType: 'resource', targetId: req.params.id, detail: b });
+      return { ok: true };
+    });
   });
   app.delete('/resources/:id', { schema: { tags: ['network'], params: z.object({ id: uuid }) } }, async (req) => {
     req.requireUser();

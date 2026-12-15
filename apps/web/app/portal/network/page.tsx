@@ -8,6 +8,7 @@ import { Act, Btn, Field, Pick, Flash, Tag, Tabs, human } from '@/components/por
 const CATS = ['general', 'referrals', 'marketing', 'finance', 'operations', 'hiring', 'technology', 'legal', 'events', 'wins'];
 const JOB_KINDS: [string, string][] = [['full_time', 'Full time'], ['part_time', 'Part time'], ['contract', 'Contract'], ['internship', 'Internship'], ['apprenticeship', 'Apprenticeship']];
 const RES_KINDS = ['guide', 'template', 'checklist', 'video', 'tool', 'article', 'official_source'];
+const RIGHTS: [string, string][] = [['member_use', 'Members may use'], ['internal_only', 'Internal use only'], ['public_domain', 'Public domain'], ['licensed', 'Licensed'], ['permission_on_file', 'Permission on file']];
 const TABS: [string, string][] = [['meetings', 'One-to-ones'], ['quotes', 'Quotes'], ['jobs', 'Jobs'], ['discussions', 'Discussions'], ['resources', 'Resources'], ['wanted', 'Business Wanted'], ['barter', 'Bartering']];
 
 export default async function Network({ searchParams }: { searchParams: SP }) {
@@ -21,8 +22,8 @@ export default async function Network({ searchParams }: { searchParams: SP }) {
       <Title sub="Meet members, ask for quotes, post jobs, talk shop, share resources and trade.">Member network</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/network" current={tab} tabs={TABS} />
-      {tab === 'meetings' && <Meetings bizId={biz.id} back={back} dir={dir} />}
-      {tab === 'quotes' && <Quotes bizId={biz.id} back={back} dir={dir} id={sp.id} />}
+      {tab === 'meetings' && <Meetings bizId={biz.id} back={back} dir={dir} to={sp.to} />}
+      {tab === 'quotes' && <Quotes bizId={biz.id} back={back} dir={dir} id={sp.id} to={sp.to} />}
       {tab === 'jobs' && <Jobs bizId={biz.id} back={back} />}
       {tab === 'discussions' && <Discussions back={back} id={sp.id} />}
       {tab === 'resources' && <Resources back={back} />}
@@ -31,7 +32,7 @@ export default async function Network({ searchParams }: { searchParams: SP }) {
   );
 }
 
-async function Meetings({ bizId, back, dir }: { bizId: string; back: string; dir: [string, string][] }) {
+async function Meetings({ bizId, back, dir, to }: { bizId: string; back: string; dir: [string, string][]; to?: string }) {
   const r = await api<{ oneToOnes: any[] }>(`/v1/network/one-to-ones?businessId=${bizId}`);
   return (
     <div className="grid g2">
@@ -51,7 +52,7 @@ async function Meetings({ bizId, back, dir }: { bizId: string; back: string; dir
       </div>
       <Act path="/v1/network/one-to-ones" back={back} className="panel"><h2>Request a one-to-one</h2>
         <input type="hidden" name="businessId" value={bizId} />
-        <Pick label="Member to meet" name="partnerBusinessId" options={dir} required />
+        <Pick label="Member to meet" name="partnerBusinessId" options={dir} required defaultValue={to} />
         <div className="grid g3"><Field label="First time" name="proposedTimes:dt" type="datetime-local" required /><Field label="Second time" name="proposedTimes:dt" type="datetime-local" /><Field label="Third time" name="proposedTimes:dt" type="datetime-local" /></div>
         <Field label="Where" name="location" placeholder="Coffee shop, office or video link" />
         <Field label="What you want to cover" name="agenda" type="textarea" />
@@ -61,7 +62,7 @@ async function Meetings({ bizId, back, dir }: { bizId: string; back: string; dir
   );
 }
 
-async function Quotes({ bizId, back, dir, id }: { bizId: string; back: string; dir: [string, string][]; id?: string }) {
+async function Quotes({ bizId, back, dir, id, to }: { bizId: string; back: string; dir: [string, string][]; id?: string; to?: string }) {
   if (id) {
     const q = await api<{ quote: any; responses: any[] }>(`/v1/network/quotes/${id}`);
     if (!q.ok) return <ApiNotice error={q} />;
@@ -86,7 +87,7 @@ async function Quotes({ bizId, back, dir, id }: { bizId: string; back: string; d
       </div>
       <Act path="/v1/network/quotes" back={back} className="panel"><h2>Ask for a quote</h2>
         <input type="hidden" name="businessId" value={bizId} />
-        <Pick label="Send to one member, or leave open to your industry" name="providerBusinessId" options={dir} />
+        <Pick label="Send to one member, or leave open to your industry" name="providerBusinessId" options={dir} defaultValue={to} />
         <Field label="What you need" name="title" required /><Field label="Details" name="details" type="textarea" required />
         <div className="grid g2"><Field label="Budget in dollars" name="budgetCents:c" type="number" step="0.01" min={0} /><Field label="Needed by" name="neededBy" type="date" /></div>
         <Btn>Ask for quotes</Btn>
@@ -142,11 +143,17 @@ async function Resources({ back }: { back: string }) {
   return (
     <div className="grid g2">
       <div className="panel"><h2>Resource library</h2>{!r.ok ? <ApiNotice error={r} /> : r.data.resources.length ? r.data.resources.map(x => (
-        <div key={x.id} className="row"><div><a href={x.url} target="_blank" rel="noopener noreferrer"><b>{x.title}</b></a> <Tag>{human(x.kind)}</Tag><div className="small muted">{x.category}{x.description ? ` · ${x.description}` : ''}</div></div></div>
+        <div key={x.id} className="row"><div><a href={x.url} target="_blank" rel="noopener noreferrer"><b>{x.title}</b></a> <Tag>{human(x.kind)}</Tag>{x.reviewDue ? <> <Tag gold>Review due</Tag></> : null}
+          <div className="small muted">{x.category}{x.description ? ` · ${x.description}` : ''}</div>
+          <div className="small muted">{[x.source ? `Source: ${x.source}` : '', x.owner?.name ? `Owner: ${x.owner.name}` : '', x.usageRights ? RIGHTS.find(r => r[0] === x.usageRights)?.[1] ?? '' : '',
+            x.version ? `Version ${x.version}` : '', x.reviewOn ? `Review by ${dateParts(x.reviewOn + 'T12:00:00Z').long}` : ''].filter(Boolean).join(' · ')}</div>
+          {x.mine ? <Act path={`/v1/network/resources/${x.id}`} method="PATCH" back={back} inline><Field label="New review date" name="reviewOn" type="date" required /><Btn kind="line">Save</Btn></Act> : null}</div></div>
       )) : <p className="muted">No resources yet.</p>}</div>
       <Act path="/v1/network/resources" back={back} className="panel"><h2>Share a resource</h2>
         <Field label="Title" name="title" required /><div className="grid g2"><Pick label="Type" name="kind" options={RES_KINDS.map(k => [k, human(k)] as [string, string])} required /><Field label="Category" name="category" required /></div>
-        <Field label="Link" name="url" type="url" required placeholder="https://" /><Field label="Description" name="description" type="textarea" /><Btn>Share</Btn>
+        <Field label="Link" name="url" type="url" required placeholder="https://" /><Field label="Description" name="description" type="textarea" />
+        <div className="grid g2"><Field label="Source" name="source" required /><Pick label="Usage rights" name="usageRights" options={RIGHTS} required /></div>
+        <div className="grid g2"><Field label="Version" name="version" /><Field label="Review date" name="reviewOn" type="date" required /></div><Btn>Share</Btn>
       </Act>
     </div>
   );

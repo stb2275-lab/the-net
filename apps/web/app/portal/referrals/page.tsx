@@ -58,7 +58,7 @@ export default async function Referrals({ searchParams }: { searchParams: SP }) 
           <h2>Send a referral</h2>
           <input type="hidden" name="fromBusinessId" value={biz.id} />
           <div className="grid g2">
-            <Pick label="Member business receiving it" name="toBusinessId" options={dir} required />
+            <Pick label="Member business receiving it" name="toBusinessId" options={dir} required defaultValue={sp.to} />
             <Field label="Prospect (name or company)" name="prospectLabel" required />
           </div>
           <Field label="What they need" name="summary" type="textarea" required />

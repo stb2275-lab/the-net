@@ -9,6 +9,7 @@ export function EventRow({ e }: { e: any }) {
       <div>
         <b>{e.title}</b>
         <div className="small muted">{[e.venueName, d.time].filter(Boolean).join(' · ')}{e.organizerName ? ` · Hosted by ${e.organizerName}` : ''}</div>
+        {e.organizerName ? <Link className="small" href={`/like-this?kind=event&id=${e.id}`}>Find someone like this host</Link> : null}
       </div>
       {e.status === 'canceled' ? <span className="tag">Canceled</span> : <Link className="btn btn-dark" href={`/login?next=/portal/events`}>Sign up</Link>}
     </div>

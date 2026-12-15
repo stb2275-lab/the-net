@@ -16,7 +16,7 @@ export async function directory(excludeId?: string | null) {
   const r = await api<{ businesses: { id: string; name: string }[] }>('/v1/businesses?limit=50');
   return r.ok ? r.data.businesses.filter(b => b.id !== excludeId).map(b => [b.id, b.name] as [string, string]) : [];
 }
-export type SP = Promise<{ tab?: string; err?: string; ok?: string; id?: string; q?: string }>;
+export type SP = Promise<{ tab?: string; err?: string; ok?: string; id?: string; q?: string; to?: string }>;
 
 /** Active members for people pickers: user id and "Name, Business". */
 export async function people() {

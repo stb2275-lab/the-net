@@ -76,8 +76,14 @@ describe('jobs, discussions and resources', () => {
   });
   it('resources must link to https and only the owner removes one', async () => {
     expect((await inj(a.user, 'POST', '/resources', { title: 'SBA guide', kind: 'official_source', category: 'Funding', url: 'http://sba.gov' })).statusCode).toBe(400);
-    const r = await inj(a.user, 'POST', '/resources', { title: 'SBA guide', kind: 'official_source', category: 'Funding', url: 'https://www.sba.gov/funding-programs' });
+    expect((await inj(a.user, 'POST', '/resources', { title: 'SBA guide', kind: 'official_source', category: 'Funding', url: 'https://www.sba.gov/funding-programs' })).statusCode).toBe(400);
+    const r = await inj(a.user, 'POST', '/resources', { title: 'SBA guide', kind: 'official_source', category: 'Funding', url: 'https://www.sba.gov/funding-programs',
+      source: 'U.S. Small Business Administration', usageRights: 'public_domain', version: '2026', reviewOn: '2026-01-01' });
     expect(r.statusCode).toBe(201);
+    const listed = (await inj(a.user, 'GET', '/resources?reviewDue=true')).json().resources.find((x: any) => x.id === r.json().id);
+    expect(listed).toMatchObject({ source: 'U.S. Small Business Administration', usageRights: 'public_domain', version: '2026', reviewOn: '2026-01-01', reviewDue: true, mine: true });
+    expect((await inj(b.user, 'PATCH', `/resources/${r.json().id}`, { version: 'x' })).statusCode).toBe(404);
+    expect((await inj(a.user, 'PATCH', `/resources/${r.json().id}`, { reviewOn: '2099-01-01' })).statusCode).toBe(200);
     expect((await inj(b.user, 'DELETE', `/resources/${r.json().id}`)).statusCode).toBe(404);
     expect((await inj(a.user, 'DELETE', `/resources/${r.json().id}`)).statusCode).toBe(200);
   });

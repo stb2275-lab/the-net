@@ -11,14 +11,19 @@ async function post(form: FormData) {
   const body = String(form.get('body') ?? '').trim();
   if (!body) return;
   const businessId = String(form.get('businessId') ?? '') || undefined;
-  await api('/v1/social/posts', { method: 'POST', body: { kind: 'text', body, visibility: 'members', businessId, action: 'publish' } });
+  const categoryId = String(form.get('categoryId') ?? '') || undefined;
+  await api('/v1/social/posts', { method: 'POST', body: { kind: 'text', body, visibility: 'members', businessId, categoryId, action: 'publish' } });
   revalidatePath('/portal/feed');
 }
 
-export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string; category?: string }> }) {
   const { biz } = await portalContext('/portal/feed');
-  const { filter = 'all' } = await searchParams;
-  const feed = await api<{ posts: any[] }>(`/v1/social/feed?filter=${encodeURIComponent(filter)}&limit=30`);
+  const { filter = 'all', category } = await searchParams;
+  const [feed, cats] = await Promise.all([
+    api<{ posts: any[] }>(`/v1/social/feed?filter=${encodeURIComponent(filter)}${category ? `&category=${encodeURIComponent(category)}` : ''}&limit=30`),
+    api<{ categories: { id: string; key: string; name: string; posts: number }[] }>('/v1/social/categories'),
+  ]);
+  const categories = cats.ok ? cats.data.categories : [];
   const filters = [['all', 'All'], ['following', 'Following'], ['opportunities', 'Opportunities'], ['events', 'Events'], ['products', 'Products'], ['spotlights', 'Spotlights'], ['trending', 'Trending']];
   return (
     <>
@@ -27,17 +32,23 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
         <label className="small muted" htmlFor="body">Share an update</label>
         <textarea id="body" name="body" rows={3} maxLength={3000} required style={{ width: '100%', marginTop: 6 }} />
         {biz ? <input type="hidden" name="businessId" value={biz.id} /> : null}
-        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-gold">Post to members</button></div>
+        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+          <label className="small muted">Category <select name="categoryId" defaultValue=""><option value="">None</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <button className="btn btn-gold">Post to members</button></div>
       </form>
       <div className="chips" style={{ margin: '14px 0' }}>
-        {filters.map(([k, l]) => <Link key={k} className="chip" aria-current={filter === k ? 'true' : undefined} href={`/portal/feed?filter=${k}`}>{l}</Link>)}
+        {filters.map(([k, l]) => <Link key={k} className="chip" aria-current={filter === k && !category ? 'true' : undefined} href={`/portal/feed?filter=${k}`}>{l}</Link>)}
       </div>
+      {categories.length ? <div className="chips" style={{ margin: '0 0 14px' }}>
+        {categories.map(c => <Link key={c.key} className="chip" aria-current={category === c.key ? 'true' : undefined} href={`/portal/feed?category=${c.key}`}>{c.name}</Link>)}
+      </div> : null}
       {!feed.ok ? <ApiNotice error={feed} /> : feed.data.posts.length ? feed.data.posts.map(p => (
         <article key={p.id} className="panel">
-          <div className="small muted">{p.author.name}{p.business ? <> · <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link></> : null} · {dateParts(p.publishedAt).long}</div>
+          <div className="small muted">{p.author.name}{p.business ? <> · <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link></> : null} · {dateParts(p.publishedAt).long}{p.category ? <> · <Link href={`/portal/feed?category=${p.category.key}`}>{p.category.name}</Link></> : null}</div>
           <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{p.body}</p>
           {p.hashtags.length ? <div className="small">{p.hashtags.map((h: string) => <span key={h} className="tag" style={{ marginRight: 6 }}>#{h}</span>)}</div> : null}
-          <div className="small muted" style={{ marginTop: 8 }}>{p.counts.reactions} likes · {p.counts.comments} comments · {p.counts.reposts} reposts</div>
+          <div className="small muted" style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{p.counts.reactions} likes · {p.counts.comments} comments · {p.counts.reposts} reposts</span>
+            <Link href={`/like-this?kind=post&id=${p.id}`}>Find me someone like this</Link></div>
         </article>
       )) : <Empty title="No posts yet">Be the first member to share an update.</Empty>}
     </>

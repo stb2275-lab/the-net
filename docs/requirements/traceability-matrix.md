@@ -6,7 +6,7 @@ Sources: EIE Economic Impact Engine spec, S25 Complete AI Development Prompts, C
 
 BUILT means implemented and covered by an automated test that ran and passed. PARTIAL, PLANNED and EXTERNAL rows say what is missing.
 
-Totals: 232 requirements. BUILT 49, PARTIAL 23, PLANNED 154, EXTERNAL 6.
+Totals: 233 requirements. BUILT 50, PARTIAL 23, PLANNED 154, EXTERNAL 6.
 
 | ID | Source | Requirement | Phase | Status | Database | API or code | Tests | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -15,6 +15,7 @@ Totals: 232 requirements. BUILT 49, PARTIAL 23, PLANNED 154, EXTERNAL 6.
 | F-03 | S25 20; C21 18 | Secure registration and sign-in with strong password hashing, lockout and session revocation | 1 | BUILT | users, sessions, auth_tokens | /v1/auth/* | auth.test.ts | argon2id, 10-failure lockout |
 | F-04 | S25 20; C21 18; MBP 02 | Multifactor sign-in required for privileged roles, with recovery codes | 1 | BUILT | user_mfa | /v1/auth/mfa/* | auth.test.ts; security.test.ts | TOTP per RFC 6238 |
 | F-05 | S25 18; C21 18; MBP 01 | Role-based access with restricted administrator roles (finance, membership, marketing, education, support, compliance) | 1 | BUILT | admin_roles (17 roles incl. marketing, education, compliance, platform and association owner) | /v1/admin/roles; /v1/associations/staff-invites | security.test.ts; associations.test.ts |  |
+| F-06 | S25 20; MBP 01 | Object-level authorization on every private route; row level security on every private table | 1 | BUILT | RLS policies in every migration | db.tx(ctx) | tenancy.test.ts; associations.test.ts |  |
 | F-07 | MBP 01 | Suspended member loses access on an existing session | 1 | BUILT | memberships, sessions | /v1/admin/memberships/:id/suspend | membership.test.ts |  |
 | F-08 | S25 18; C21 18; MBP 18 | Tamper-evident audit log for sensitive administrative actions | 1 | BUILT | audit_log (hash chained, append-only) | /v1/admin/audit, /v1/admin/audit/verify | security.test.ts |  |
 | F-09 | S25 18 | Break-glass administrator access to private business data, time limited and logged | 1 | BUILT | admin_access_grants | /v1/admin/access-grants | tenancy.test.ts | 24 hour maximum |

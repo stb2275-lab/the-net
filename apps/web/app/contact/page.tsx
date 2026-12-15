@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { PageHead } from '@/components/Bits';
 
-export const metadata = { title: 'Contact the club' };
+export const metadata = { title: 'Contact THE NET' };
 const TOPICS: [string, string][] = [['membership', 'Membership'], ['events', 'Events'], ['sponsorship', 'Sponsorship'], ['spotlight', 'Spotlight and interviews'], ['media', 'Media'], ['support', 'Member support'], ['other', 'Something else']];
 
 async function send(form: FormData) {
@@ -18,7 +18,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   return (
     <>
-      <PageHead eyebrow="The membership office" title="Speak with the club" lede="Questions about membership, events, sponsorship or a Spotlight feature come straight to the membership office. A member of staff replies personally." />
+      <PageHead eyebrow="The membership office" title="Speak with THE NET" lede="Questions about membership, events, sponsorship or a Spotlight feature come straight to the membership office. A member of staff replies personally." />
       <section className="section">
         <div className="wrap grid g2" style={{ alignItems: 'start' }}>
           {sp.sent ? (
@@ -35,13 +35,13 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
               <label className="fld"><span>Topic</span><select name="topic" required defaultValue="membership">{TOPICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
               <label className="fld"><span>Message</span><textarea name="message" rows={6} required minLength={10} maxLength={4000} /></label>
               <label className="hp" aria-hidden="true">Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
-              <label className="small chk"><input type="checkbox" name="consentReply" required /> The club may reply to me about this message.</label>
+              <label className="small chk"><input type="checkbox" name="consentReply" required /> THE NET may reply to me about this message.</label>
               <button className="btn btn-gold" style={{ marginTop: 14 }}>Send to the membership office</button>
             </form>
           )}
           <div className="panel dark-panel">
             <div className="eyebrow">TheNetDFW.com</div>
-            <h3>Visiting the club</h3>
+            <h3>Joining THE NET</h3>
             <p>Membership is by application. If you already know you would like to join, the application takes about ten minutes and is reviewed by the membership office.</p>
             <a className="btn btn-line" href="/join">Apply for membership</a>
             <h3 style={{ marginTop: 28 }}>Members</h3>

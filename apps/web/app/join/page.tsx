@@ -35,7 +35,7 @@ export default async function Join() {
             <div key={x} className="check"><Icon name="check" size={18} /><span>{x}</span></div>)}
         </div>
         <div className="panel"><h2>Your details</h2><JoinForm industries={industries} /></div>
-        <p className="small muted">Payment is set up after approval through the club&apos;s payment processor. No card is taken on this page.</p>
+        <p className="small muted">Payment is set up after approval through THE NET&apos;s payment processor. No card is taken on this page.</p>
       </div>
     </section>
   );

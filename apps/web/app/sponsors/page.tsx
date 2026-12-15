@@ -7,7 +7,7 @@ export const metadata = { title: 'Sponsors' };
 export default function Sponsors() {
   return (
     <>
-      <PageHead eyebrow="Sponsors" title="Partners of the club" lede="Sponsors are recognized at every event and in every podcast interview." />
+      <PageHead eyebrow="Sponsors" title="Partners of THE NET" lede="Sponsors are recognized at every event and in every podcast interview." />
       <section className="section">
         <div className="wrap grid g2">
           <div className="panel">
@@ -16,7 +16,7 @@ export default function Sponsors() {
               <div key={t} className="row"><span className="member"><span className="ico" style={{ width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'var(--emerald-900)', color: 'var(--gold-400)' }}><Icon name="sponsor" size={18} /></span><b>{t}</b></span>
                 <span className="small muted">Annual</span></div>
             ))}
-            <p className="small muted" style={{ marginTop: 12 }}>Tier prices are published in the sponsor package set by the club.</p>
+            <p className="small muted" style={{ marginTop: 12 }}>Tier prices are published in the sponsor package set by THE NET.</p>
           </div>
           <div className="panel" style={{ background: 'var(--emerald-900)', color: 'var(--ivory-100)', borderColor: 'var(--gold-500)' }}>
             <div className="eyebrow">Become a sponsor</div>

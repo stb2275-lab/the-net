@@ -10,8 +10,8 @@ const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'https://thenetdfw.com'),
-  title: { default: 'THE NET | A private business club for Dallas–Fort Worth', template: '%s | THE NET' },
-  description: 'A private business club where Dallas–Fort Worth owners are seen, referred and measured by the business they generate together.',
+  title: { default: 'THE NET | The Dallas–Fort Worth business network ecosystem', template: '%s | THE NET' },
+  description: 'A business network ecosystem where Dallas–Fort Worth members place each other on their platforms and in front of each other\'s audiences.',
   robots: process.env.PUBLIC_INDEXING === 'on' ? undefined : { index: false, follow: false },
 };
 export const viewport: Viewport = { themeColor: '#04140f', width: 'device-width', initialScale: 1 };
@@ -31,7 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   );
 }
 
-// White label: when an administrator makes a brand version live, its checked colors and fonts replace the club defaults.
+// White label: when an administrator makes a brand version live, its checked colors and fonts replace the default design.
 type Brand = { live: boolean; colors: { dark: string; accent: string; light: string; ink: string }; headingFont: string; bodyFont: string };
 const HEX = /^#[0-9a-f]{6}$/i;
 async function liveBrand() {

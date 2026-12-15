@@ -41,7 +41,7 @@ async function Chapters({ bizId, sp }: { bizId: string | null; sp: { err?: strin
       <Title sub="Local chapters meet in their own part of Dallas Fort Worth and share one membership, one directory and one referral network.">Members and map</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/members" current="chapters" tabs={[['members', 'Members'], ['map', 'Member map'], ['chapters', 'Chapters']]} />
-      {!r.ok ? <ApiNotice error={r} /> : !r.data.chapters.length ? <Empty title="No chapters yet">The membership office opens chapters as the club grows.</Empty> : (
+      {!r.ok ? <ApiNotice error={r} /> : !r.data.chapters.length ? <Empty title="No chapters yet">The membership office opens chapters as the network grows.</Empty> : (
         <div className="grid g3">{r.data.chapters.map(c => (
           <div key={c.id} className="card"><h3>{c.name} <Tag gold={c.status === 'active'}>{c.status === 'forming' ? 'Forming' : c.status === 'active' ? 'Active' : c.status === 'paused' ? 'Paused' : 'Closed'}</Tag></h3>
             <div className="small muted">{[c.city, c.region].filter(Boolean).join(', ')}{c.meets ? ` · ${c.meets}` : ''}</div>

@@ -342,12 +342,12 @@ async function Branding({ back }: { back: string }) {
   return (
     <>
       <div className="panel"><h2>Live brand</h2>
-        <p>{live ? <>Version {live.version}, {live.brandName}, {human(live.preset)} <Sw c={live.colors} /></> : 'The club default: black emerald, champagne gold and ivory, with Cormorant Garamond headings.'}</p>
-        {live ? <Act path="/v1/club/branding/reset" back={back}><Btn kind="quiet">Return to the club default</Btn></Act> : null}</div>
+        <p>{live ? <>Version {live.version}, {live.brandName}, {human(live.preset)} <Sw c={live.colors} /></> : 'The default design: black emerald, champagne gold and ivory, with Cormorant Garamond headings.'}</p>
+        {live ? <Act path="/v1/club/branding/reset" back={back}><Btn kind="quiet">Return to the default design</Btn></Act> : null}</div>
       <div className="grid g2">
         <Act path="/v1/club/branding/versions" back={back} className="panel"><h2>Save a new version</h2>
           <p className="small muted">Start from a preset and change any color. Colors are checked for readable contrast before they can be saved. Saving does not change the site until you make the version live.</p>
-          <Pick label="Start from" name="preset" required options={[['club', 'THE NET club (emerald and gold)'], ['spotlight', 'Spotlight Network (navy and gold)']]} />
+          <Pick label="Start from" name="preset" required options={[['club', 'THE NET (emerald and gold)'], ['spotlight', 'Spotlight Network (navy and gold)']]} />
           <div className="grid g2"><Field label="Brand name" name="brandName" /><Field label="Tagline" name="tagline" /></div>
           <div className="grid g4"><Field label="Dark" name="colors.dark" placeholder="#04140f" /><Field label="Accent" name="colors.accent" placeholder="#c9a96e" /><Field label="Light" name="colors.light" placeholder="#f6f1e7" /><Field label="Text" name="colors.ink" placeholder="#15201b" /></div>
           <div className="grid g2"><Pick label="Heading font" name="headingFont" options={[['Cormorant Garamond', 'Cormorant Garamond'], ['Inter', 'Inter'], ['Georgia', 'Georgia']]} /><Pick label="Body font" name="bodyFont" options={[['Inter', 'Inter'], ['Georgia', 'Georgia'], ['system', 'Device default']]} /></div>

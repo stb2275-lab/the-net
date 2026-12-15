@@ -16,7 +16,7 @@ export default async function Notifications({ searchParams }: { searchParams: SP
   const r = await api<{ notifications: N[] }>(`/v1/notifications?limit=100${tab === 'unread' ? '&unread=true' : ''}`);
   return (
     <>
-      <Title sub="Invites, introductions, referrals, inquiries and club news. Choose how each one reaches you under Membership and settings.">Notifications</Title>
+      <Title sub="Invites, introductions, referrals, inquiries and network news. Choose how each one reaches you under Membership and settings.">Notifications</Title>
       <Flash sp={sp} />
       <div className="btns" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <Tabs base="/portal/notifications" current={tab} tabs={[['all', 'All'], ['unread', 'Unread']]} />

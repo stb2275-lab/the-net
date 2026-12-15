@@ -26,7 +26,7 @@ function lum(h: string) {
 }
 export function contrast(a: string, b: string) { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m) as [number, number]; return (x + 0.05) / (y + 0.05); }
 export const PRESETS = {
-  club: { brandName: 'THE NET', tagline: 'The private business club of Dallas Fort Worth', colors: { dark: '#04140f', accent: '#c9a96e', light: '#f6f1e7', ink: '#15201b' }, headingFont: 'Cormorant Garamond', bodyFont: 'Inter' },
+  club: { brandName: 'THE NET', tagline: 'The Dallas Fort Worth business network ecosystem', colors: { dark: '#04140f', accent: '#c9a96e', light: '#f6f1e7', ink: '#15201b' }, headingFont: 'Cormorant Garamond', bodyFont: 'Inter' },
   spotlight: { brandName: 'THE NET', tagline: 'Spotlight Network', colors: { dark: '#0f2a47', accent: '#b08d3c', light: '#f7f5f0', ink: '#1a2433' }, headingFont: 'Inter', bodyFont: 'Inter' },
 } as const;
 export function brandProblems(c: { dark: string; accent: string; light: string; ink: string }) {

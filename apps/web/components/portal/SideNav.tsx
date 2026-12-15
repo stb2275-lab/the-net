@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '../Icon';
 
 export const PORTAL: { group: string; links: { href: string; label: string; icon: IconName }[] }[] = [
-  { group: 'My club', links: [
+  { group: 'My network', links: [
     { href: '/portal', label: 'Home', icon: 'home' }, { href: '/portal/profile', label: 'My Profile', icon: 'user' },
     { href: '/portal/notifications', label: 'Notifications', icon: 'bell' }, { href: '/portal/saved', label: 'Saved', icon: 'check' },
     { href: '/portal/messages', label: 'Messages', icon: 'mail' }, { href: '/portal/introductions', label: 'Introductions', icon: 'join' }, { href: '/portal/members', label: 'Members and Map', icon: 'members' },

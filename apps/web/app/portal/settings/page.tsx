@@ -31,7 +31,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
   const back = `/portal/settings?tab=${tab}`;
   return (
     <>
-      <Title sub="Your membership, how the club reaches you, and your account.">Membership and settings</Title>
+      <Title sub="Your membership, how THE NET reaches you, and your account.">Membership and settings</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/settings" current={tab} tabs={[['membership', 'Membership'], ['notifications', 'Notifications'], ['account', 'Account']]} />
       {tab === 'membership' && (biz ? <Membership bizId={biz.id} bizName={biz.name} back={back} isOwner={biz.role === 'owner'} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Membership belongs to a business.</Empty>)}
@@ -102,8 +102,8 @@ async function Notifications() {
   const s = r.data.settings;
   return (
     <form action={savePrefs} className="panel">
-      <h2>How the club reaches you</h2>
-      <p className="small muted">Email, text and phone alerts are delivered only once the club turns those services on. Your choices are saved now and apply from then.</p>
+      <h2>How THE NET reaches you</h2>
+      <p className="small muted">Email, text and phone alerts are delivered only once THE NET turns those services on. Your choices are saved now and apply from then.</p>
       <div className="grid g3" style={{ marginBottom: 12 }}>
         <Field label="Quiet hours start" name="quietStart" type="time" defaultValue={s?.quiet_start?.slice(0, 5) ?? ''} />
         <Field label="Quiet hours end" name="quietEnd" type="time" defaultValue={s?.quiet_end?.slice(0, 5) ?? ''} />

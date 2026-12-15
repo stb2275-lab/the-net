@@ -23,7 +23,7 @@ export default async function Home() {
               <h1>Where Dallas–Fort Worth business is <em>seen, referred</em> and recorded.</h1>
             </div>
             <div>
-              <p className="lede">THE NET is a private club for owners who would rather be introduced than advertised. Every member gets a story page, a seat in the referral network and a record of the business it brings them.</p>
+              <p className="lede">THE NET is a business network ecosystem. Members place each other on their own platforms and put each other in front of their audiences, with story pages, shared features, referrals and events, and a record of the business it brings them.</p>
               <div className="actions">
                 <Link className="btn btn-gold" href="/join">Apply for membership <Icon name="arrow" size={16} /></Link>
                 <Link className="btn btn-line" href="/members">Find a member</Link>
@@ -32,8 +32,7 @@ export default async function Home() {
           </div>
           <figure className="hero-photo">
             <img src="/img/the-net-networking-event.webp" srcSet="/img/the-net-networking-event-960.webp 960w, /img/the-net-networking-event.webp 1680w" sizes="(max-width: 900px) 100vw, 1200px"
-              alt="Members shake hands at a THE NET business networking event in a lounge overlooking the Dallas skyline at night" width={1680} height={944} fetchPriority="high" />
-            <figcaption className="ai-label">AI-generated image</figcaption>
+              alt="Members shake hands at a THE NET business networking evening event overlooking the Dallas skyline at night" width={1680} height={944} fetchPriority="high" />
           </figure>
         </div>
       </section>
@@ -81,7 +80,7 @@ export default async function Home() {
 
       <section className="section ivory">
         <div className="wrap">
-          <div className="eyebrow">Inside the club</div>
+          <div className="eyebrow">Inside the network</div>
           <h2 style={{ marginBottom: 32 }}>Everything a member uses, in one place</h2>
           <div className="grid g3">
             <Feature icon="members" title="Member directory" href="/members">Search by what you need, not by name. Every listing links to a story page.</Feature>

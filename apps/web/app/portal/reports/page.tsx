@@ -17,7 +17,7 @@ export default async function Reports() {
   const rows = r.data.industries;
   return (
     <>
-      <Title sub="Where the club is strong and where it needs members, drawn from live member records. Nothing here is estimated.">Industry reports</Title>
+      <Title sub="Where the network is strong and where it needs members, drawn from live member records. Nothing here is estimated.">Industry reports</Title>
       <div className="grid g4" style={{ marginBottom: 18 }}>
         <Stat n={rows.length} label="Industries represented" gold />
         <Stat n={rows.reduce((s, x) => s + num(x.members), 0)} label="Member businesses counted" />

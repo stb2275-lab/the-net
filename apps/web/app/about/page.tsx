@@ -6,7 +6,7 @@ export const metadata = { title: 'About' };
 export default function About() {
   return (
     <>
-      <PageHead eyebrow="The club" title="A private club for the people who build Dallas–Fort Worth" lede="THE NET brings owners together in a room, on a story page and in a referral network, then keeps an honest record of the business that comes from it." />
+      <PageHead eyebrow="About THE NET" title="A business network ecosystem for the people who build Dallas–Fort Worth" lede="Members place each other on their own platforms and in front of each other's audiences. THE NET connects them through story pages, shared features, referrals and events, then keeps an honest record of the business that comes from it." />
       <section className="section">
         <div className="wrap grid g3">
           <Feature icon="crest" title="By application">Every business is reviewed by the membership office before it is listed. Members see who they are dealing with.</Feature>

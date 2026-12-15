@@ -16,7 +16,7 @@ export default async function PortalEvents({ searchParams }: { searchParams: SP 
   if (sp.id) return <Manage id={sp.id} sp={sp} />;
   return (
     <>
-      <Title sub="Club events and member-hosted events. Any active member can host, send instant invites and collect one-tap RSVPs.">Events</Title>
+      <Title sub="THE NET events and member-hosted events. Any active member can host, send instant invites and collect one-tap RSVPs.">Events</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Host an event'], ['hosting', 'Events I host']]} />
       {tab === 'calendar' && <Calendar back={back} />}

@@ -15,23 +15,26 @@ export default async function Home() {
   const featured = members.ok ? members.data.businesses : [];
   return (
     <>
-      <section className="dark hero">
-        <div className="wrap hero-grid">
-          <div>
-            <div className="eyebrow">This week on the Spotlight</div>
-            <h1>Where Dallas–Fort Worth business is <em>seen, referred</em> and recorded.</h1>
-            <p className="lede">THE NET is a private club for owners who would rather be introduced than advertised. Every member gets a story page, a seat in the referral network and a record of the business it brings them.</p>
-            <div className="actions">
-              <Link className="btn btn-gold" href="/join">Apply for membership <Icon name="arrow" size={16} /></Link>
-              <Link className="btn btn-line" href="/members">Find a member</Link>
+      <section className="dark hero hero-event">
+        <div className="wrap">
+          <div className="hero-copy">
+            <div>
+              <div className="eyebrow">This week on the Spotlight</div>
+              <h1>Where Dallas–Fort Worth business is <em>seen, referred</em> and recorded.</h1>
+            </div>
+            <div>
+              <p className="lede">THE NET is a private club for owners who would rather be introduced than advertised. Every member gets a story page, a seat in the referral network and a record of the business it brings them.</p>
+              <div className="actions">
+                <Link className="btn btn-gold" href="/join">Apply for membership <Icon name="arrow" size={16} /></Link>
+                <Link className="btn btn-line" href="/members">Find a member</Link>
+              </div>
             </div>
           </div>
-          <div>
-            <div className="frame">
-              <div className="play"><Icon name="play" size={28} /></div>
-              <div className="cap">{featured[0] ? <>Hi, my name is {featured[0].name}, and this is what I do.</> : 'The first Spotlight of the Month is introduced at the founding event.'}</div>
-            </div>
-          </div>
+          <figure className="hero-photo">
+            <img src="/img/the-net-networking-event.webp" srcSet="/img/the-net-networking-event-960.webp 960w, /img/the-net-networking-event.webp 1680w" sizes="(max-width: 900px) 100vw, 1200px"
+              alt="Members shake hands at a THE NET business networking event in a lounge overlooking the Dallas skyline at night" width={1680} height={944} fetchPriority="high" />
+            <figcaption className="ai-label">AI-generated image</figcaption>
+          </figure>
         </div>
       </section>
 

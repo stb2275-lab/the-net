@@ -8,7 +8,7 @@ import { award } from './classroom.js';
 
 // Spotlight interviews and Spotlight of the Month, the content library, the share scoreboard, sponsors, collaboration rooms and monthly pairings.
 const uuid = z.string().uuid();
-const month = z.string().regex(/^\d{4}-\d{2}-01$/);
+const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])(-01)?$/).transform(v => v.length === 7 ? v + '-01' : v);
 const https = z.string().regex(/^https:\/\//).max(500);
 const ANY_ROLE = ['owner', 'manager', 'sales_rep', 'assistant'];
 async function leadsOf(t: Tx, b: string) { return (await t.query('select * from app.biz_leads($1) as u', [b])).rows.map(r => r.u as string); }
@@ -40,7 +40,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     scheduledAt: z.string().datetime({ offset: true }).optional(), location: z.string().max(300).optional(), prepNotes: z.string().max(4000).optional() }) } }, async (req) => {
     req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
-      const i = (await t.query('select * from spotlight_interviews where id = $1', [req.params.id])).rows[0];
+      const i = (await t.query('select * from spotlight_interviews where id = $1 for update', [req.params.id])).rows[0];
       if (!i) throw notFound('interview');
       if (b.action === 'consent' || b.action === 'cancel') {
         await requireBizRole(t, i.business_id, ['owner']);
@@ -49,6 +49,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
         return { ok: true };
       }
       await requirePerm(req, t, 'spotlight.manage');
+      if (!['requested','scheduled'].includes(i.status)) throw bad('not_open');
       if (b.action === 'schedule') {
         if (!b.scheduledAt) throw bad('time_required');
         await t.query(`update spotlight_interviews set status = 'scheduled', scheduled_at = $2, location = $3, prep_notes = coalesce($4, prep_notes) where id = $1`, [i.id, b.scheduledAt, b.location ?? null, b.prepNotes ?? null]);
@@ -64,7 +65,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     business: { id: f.business_id, name: f.display_name, slug: f.slug, city: f.city } });
   app.get('/features', { schema: { tags: ['spotlight'], querystring: z.object({ limit: z.coerce.number().int().min(1).max(60).default(12) }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {
-      const rows = (await t.query(`select f.*, b.display_name, b.slug, b.city from spotlight_features f join businesses b on b.id = f.business_id where f.status = 'published' order by f.month desc limit $1`, [req.query.limit])).rows;
+      const rows = (await t.query(`select f.*, b.display_name, b.slug, b.city from spotlight_features f join businesses b on b.id = f.business_id where f.status = 'published' and f.interview_id is not null and app.biz_listed(f.business_id) and f.month <= date_trunc('month',now() at time zone 'America/Chicago')::date order by f.month desc limit $1`, [req.query.limit])).rows;
       return { features: rows.map(fView) };
     });
   });
@@ -75,6 +76,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'spotlight.manage');
       if (!(await t.query('select app.biz_listed($1) x', [b.businessId])).rows[0].x) throw bad('not_active_member', 'Spotlight of the Month goes to an active member business.');
       if ((await t.query('select 1 from spotlight_features where month = $1', [b.month])).rowCount) throw bad('month_taken', 'That month already has a Spotlight.');
+      if (!b.interviewId || !(await t.query('select 1 from spotlight_interviews where id=$1 and business_id=$2',[b.interviewId,b.businessId])).rowCount) throw bad('interview_required');
       return (await t.query(`insert into spotlight_features(month, business_id, interview_id, headline, story, video_url, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
         [b.month, b.businessId, b.interviewId ?? null, b.headline, b.story, b.videoUrl ?? null, a.userId])).rows[0];
     });
@@ -86,8 +88,9 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'spotlight.publish');
       const f = (await t.query('select * from spotlight_features where id = $1', [req.params.id])).rows[0];
       if (!f) throw notFound('feature');
-      if (req.body.publish && f.interview_id) {
-        const iv = (await t.query('select honoree_consent_at from spotlight_interviews where id = $1', [f.interview_id])).rows[0];
+      if (req.body.publish) {
+        if (!f.interview_id) throw bad('consent_required');
+        const iv = (await t.query("select honoree_consent_at from spotlight_interviews where id = $1 and business_id = $2 and status = 'approved' for update", [f.interview_id, f.business_id])).rows[0];
         if (!iv?.honoree_consent_at) throw bad('consent_required', 'The member has not approved the recorded interview yet.');
       }
       await t.query(`update spotlight_features set status = $2, published_at = case when $2 = 'published' then now() else published_at end where id = $1`, [f.id, req.body.publish ? 'published' : 'withdrawn']);

@@ -36,7 +36,7 @@ describe('Spotlight', () => {
     expect((await inj(a.user, 'POST', `/interviews/${interview}`, { action: 'consent' })).statusCode).toBe(200);
     expect((await inj(admin, 'POST', `/features/${feature}/publish`, { publish: true })).statusCode).toBe(200);
     const pub = (await inj(null, 'GET', '/features')).json().features;
-    expect(pub[0]).toMatchObject({ headline: 'Alpha Roofing keeps Dallas dry', business: { name: 'Alpha Roofing' } });
+    expect(pub.some((x: {id:string}) => x.id === feature)).toBe(false); // future month
     expect((await inj(admin, 'POST', '/features', { month: nextMonth(), businessId: b.business.id, headline: 'Another one', story: 'This month is already taken by another member.' })).json().error).toBe('month_taken');
   });
 });

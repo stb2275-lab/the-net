@@ -155,14 +155,16 @@ async function Agents({ back }: { back: string }) {
 }
 
 async function Spotlight({ back, feature }: { back: string; feature?: string }) {
+  const interviews = await api<{interviews:any[]}>('/v1/spotlight/interviews?status=approved');
+  const approved: [string,string][] = interviews.ok ? interviews.data.interviews.map((i):[string,string]=>[i.id, i.business.name+' · '+String(i.preferredMonth).slice(0,7)]) : [];
   const [apps, tiers, biz] = await Promise.all([api<{ applications: any[] }>('/v1/spotlight/sponsors/applications'), api<{ tiers: any[] }>('/v1/spotlight/sponsors/tiers'), directory(null)]);
   return (
     <>
       <div className="grid g2">
         <Act path="/v1/spotlight/features" back={back} next={`${back}&feature={id}`} className="panel"><h2>Spotlight of the Month</h2>
           <div className="grid g2"><Field label="Month" name="month" type="month" required /><Pick label="Featured member" name="businessId" options={biz} required /></div>
-          <Field label="Headline" name="headline" required /><Field label="Story" name="story" type="textarea" rows={5} required /><Field label="Video link" name="videoUrl" type="url" placeholder="https://" /><Btn>Save draft feature</Btn></Act>
-        <div className="panel"><h2>Publish</h2>{feature ? <><p className="small">The draft feature is saved. Publishing puts it on the public Spotlight page.</p>
+          <Pick label="Approved interview for this business" name="interviewId" options={approved} required /><Field label="Headline" name="headline" required /><Field label="Story" name="story" type="textarea" rows={5} required /><Field label="Video link" name="videoUrl" type="url" placeholder="https://" /><Btn>Save draft feature</Btn></Act>
+        <div className="panel"><h2>Publish</h2>{feature ? <><p className="small">The draft feature is saved. Publishing makes it visible starting in the selected month.</p>
           <Act path={`/v1/spotlight/features/${feature}/publish`} back={back}><input type="hidden" name="publish:b" value="true" /><Btn>Publish this feature</Btn></Act></> : <p className="muted">Save a draft feature first. The member must have consented in their interview.</p>}
           <h3 style={{ marginTop: 16 }}>Monthly pairings</h3><Act path="/v1/spotlight/pairings/generate" back={back}><Field label="Month" name="month" type="month" required /><Btn kind="line">Generate pairings</Btn></Act></div>
       </div>

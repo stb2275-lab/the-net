@@ -1,3 +1,4 @@
+import { SpotlightList } from '@/components/SpotlightList';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Icon } from '@/components/Icon';
@@ -19,7 +20,7 @@ export default async function Home() {
         <div className="wrap">
           <div className="hero-copy">
             <div>
-              <div className="eyebrow">This week on the Spotlight</div>
+              <div className="eyebrow">Dallas–Fort Worth</div>
               <h1>Where Dallas–Fort Worth business is <em>seen, referred</em> and recorded.</h1>
             </div>
             <div>
@@ -36,15 +37,15 @@ export default async function Home() {
           </figure>
         </div>
       </section>
+      <SpotlightList home />
 
       <section className="section ivory">
         <div className="wrap">
-          <div className="head"><div><div className="eyebrow">The Spotlight</div><h2>Latest member stories</h2></div><Link className="btn btn-line" href="/members">All members</Link></div>
+          <div className="head"><div><div className="eyebrow">Directory</div><h2>Our members</h2></div><Link className="btn btn-line" href="/members">All members</Link></div>
           {featured.length ? (
             <div className="grid g3">
               {featured.map(b => (
                 <Link key={b.id} className="card" href={`/m/${b.slug}`}>
-                  <div className="frame" style={{ marginBottom: 16 }}><div className="play"><Icon name="play" size={22} /></div></div>
                   <h3>{b.name}</h3><p className="small muted" style={{ margin: 0 }}>{[b.city, b.region].filter(Boolean).join(', ')}</p>
                 </Link>
               ))}

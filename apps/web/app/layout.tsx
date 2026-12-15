@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 type Brand = { live: boolean; colors: { dark: string; accent: string; light: string; ink: string }; headingFont: string; bodyFont: string };
 const HEX = /^#[0-9a-f]{6}$/i;
 async function liveBrand() {
-  const r = await api<{ brand: Brand }>('/v1/club/branding', { auth: false });
+  const r = await api<{ brand: Brand }>('/v1/ecosystem/branding', { auth: false });
   if (!r.ok || !r.data.brand.live) return null;
   const { colors: c, headingFont, bodyFont } = r.data.brand;
   if (![c.dark, c.accent, c.light, c.ink].every(x => HEX.test(x))) return null;

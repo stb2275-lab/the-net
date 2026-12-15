@@ -17,7 +17,7 @@ export default async function Publishing({ searchParams }: { searchParams: Promi
   if (!biz) return <><Title>Publishing calendar</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }} /></>;
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? '') ? sp.month! : dayKey(new Date().toISOString()).slice(0, 7);
   const back = `/portal/publishing?month=${month}`;
-  const r = await api<{ items: Item[]; drafts: { id: string; kind: string; body: string; createdAt: string }[] }>(`/v1/club/publishing?businessId=${biz.id}&month=${month}`);
+  const r = await api<{ items: Item[]; drafts: { id: string; kind: string; body: string; createdAt: string }[] }>(`/v1/ecosystem/publishing?businessId=${biz.id}&month=${month}`);
   const [y, m] = month.split('-').map(Number) as [number, number];
   const first = new Date(Date.UTC(y, m - 1, 1)), days = new Date(Date.UTC(y, m, 0)).getUTCDate(), lead = first.getUTCDay();
   const shift = (d: number) => { const x = new Date(Date.UTC(y, m - 1 + d, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };

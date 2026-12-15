@@ -66,7 +66,7 @@ describe('sponsors', () => {
     const tier = await inj(admin, 'POST', '/sponsors/tiers', { key: 'founding', name: 'Founding sponsor', rank: 1, benefits: ['Logo on every page'] });
     expect(tier.statusCode).toBe(201);
     expect((await inj(a.user, 'POST', '/sponsors/tiers', { key: 'x1', name: 'Nope' })).statusCode).toBe(403);
-    const app1 = await inj(c.user, 'POST', '/sponsors/applications', { businessId: c.business.id, tierId: tier.json().id, message: 'We would like to support the club' });
+    const app1 = await inj(c.user, 'POST', '/sponsors/applications', { businessId: c.business.id, tierId: tier.json().id, message: 'We would like to support the network' });
     expect(app1.statusCode).toBe(201);
     expect((await inj(null, 'GET', '/sponsors/current')).json().sponsors.length).toBe(0);
     expect((await inj(admin, 'POST', `/sponsors/applications/${app1.json().id}/decision`, { decision: 'approved', note: 'Welcome aboard' })).statusCode).toBe(200);

@@ -15,7 +15,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   if (sp.listing) return <NewInquiry listingId={sp.listing} bizId={biz?.id ?? null} sp={sp} />;
   const tab = sp.tab ?? (biz ? 'received' : 'sent');
   const back = `/portal/inquiries?tab=${tab}`;
-  const r = await api<{ sent: Inq[]; received: Inq[] | null }>(`/v1/club/inquiries${biz ? `?businessId=${biz.id}` : ''}`);
+  const r = await api<{ sent: Inq[]; received: Inq[] | null }>(`/v1/ecosystem/inquiries${biz ? `?businessId=${biz.id}` : ''}`);
   if (!r.ok) return <><Title>Inquiries and bookings</Title><ApiNotice error={r} /></>;
   const recv = r.data.received ?? [];
   return (
@@ -34,7 +34,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
           <div key={q.id} className="panel"><h3>{q.listing.name} <Tag gold>{human(q.status)}</Tag> <Tag>{q.kind === 'booking' ? 'Booking request' : 'Inquiry'}</Tag></h3>
             <div className="small muted">From {q.from.name}{q.from.business ? `, ${q.from.business}` : ''} · {dateParts(q.createdAt).long}{q.preferredAt ? ` · requested for ${dateParts(q.preferredAt).long} ${dateParts(q.preferredAt).time}` : ''}{q.quantity ? ` · quantity ${q.quantity}` : ''}</div>
             <p>{q.message}</p>{q.sellerReply ? <p className="small">Your reply: {q.sellerReply}</p> : null}
-            {!['closed', 'withdrawn'].includes(q.status) ? <Act path={`/v1/club/inquiries/${q.id}`} back={back}>
+            {!['closed', 'withdrawn'].includes(q.status) ? <Act path={`/v1/ecosystem/inquiries/${q.id}`} back={back}>
               <Field label="Reply" name="reply" type="textarea" rows={2} />
               <div className="btns"><button className="btn btn-gold" name="action" value="reply">Send reply</button>
                 {q.kind === 'booking' && q.status !== 'booked' ? <button className="btn btn-line" name="action" value="book">Confirm booking</button> : null}
@@ -45,7 +45,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         : (!r.data.sent.length ? <Empty title="You have not sent any inquiries" action={{ href: '/members', label: 'Browse member storefronts' }} /> : r.data.sent.map(q => (
           <div key={q.id} className="row panel"><div><b>{q.listing.name}</b> · {q.seller.name} <Tag gold>{human(q.status)}</Tag>
             <div className="small muted">{q.kind === 'booking' ? 'Booking request' : 'Inquiry'} · {dateParts(q.createdAt).long}</div>{q.sellerReply ? <p className="small">Reply: {q.sellerReply}</p> : null}</div>
-            {['new', 'replied'].includes(q.status) ? <Act path={`/v1/club/inquiries/${q.id}`} back={back}><input type="hidden" name="action" value="withdraw" /><Btn kind="quiet">Withdraw</Btn></Act> : null}</div>)))}
+            {['new', 'replied'].includes(q.status) ? <Act path={`/v1/ecosystem/inquiries/${q.id}`} back={back}><input type="hidden" name="action" value="withdraw" /><Btn kind="quiet">Withdraw</Btn></Act> : null}</div>)))}
     </>
   );
 }
@@ -60,7 +60,7 @@ async function NewInquiry({ listingId, bizId, sp }: { listingId: string; bizId: 
     <>
       <Title sub={`${l.businessName} · ${human(l.kind)}`}>{l.name}</Title>
       <Flash sp={sp} />
-      <Act path={`/v1/club/listings/${listingId}/inquiries`} back={back} next="/portal/inquiries?tab=sent" className="panel">
+      <Act path={`/v1/ecosystem/listings/${listingId}/inquiries`} back={back} next="/portal/inquiries?tab=sent" className="panel">
         <h2>{bookable ? 'Ask a question or request a booking' : 'Ask a question'}</h2>
         {bizId ? <input type="hidden" name="fromBusinessId" value={bizId} /> : null}
         <div className="grid g3">

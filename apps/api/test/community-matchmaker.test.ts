@@ -78,7 +78,7 @@ describe('Find Me Someone Like This', () => {
     expect(r.external.available).toBe(false);
   });
   it('opens a CRM opportunity when an introduction is requested', async () => {
-    const r = await inj(ins.user, 'POST', '/club/intros', { businessId: ins.business.id, targetBusinessId: roof.business.id, reason: 'We refer storm damage claims to roofers.' });
+    const r = await inj(ins.user, 'POST', '/ecosystem/intros', { businessId: ins.business.id, targetBusinessId: roof.business.id, reason: 'We refer storm damage claims to roofers.' });
     expect(r.statusCode).toBe(201);
     const opp = (await t.db.system(s => s.query('select name, source, business_id from crm_opportunities where id = $1', [r.json().crmOpportunityId]))).rows[0];
     expect(opp).toMatchObject({ name: 'Introduction to Lone Star Roofing', source: 'introduction', business_id: ins.business.id });

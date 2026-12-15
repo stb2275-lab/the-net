@@ -7,7 +7,7 @@ import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
 import { ensurePipeline } from './crm.js';
 
-// Club extras: contact page, saved items, introductions and matches, storefront inquiries, whiteboards, government bids,
+// Network ecosystem extras: contact page, saved items, introductions and matches, storefront inquiries, whiteboards, government bids,
 // industry report, publishing calendar, white label branding, chapters, partner associations and event invite reminders.
 const uuid = z.string().uuid();
 const https = z.string().regex(/^https:\/\//).max(500);
@@ -27,7 +27,7 @@ function lum(h: string) {
 }
 export function contrast(a: string, b: string) { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m) as [number, number]; return (x + 0.05) / (y + 0.05); }
 export const PRESETS = {
-  club: { brandName: 'THE NET', tagline: 'The Dallas Fort Worth business network ecosystem', colors: { dark: '#04140f', accent: '#c9a96e', light: '#f6f1e7', ink: '#15201b' }, headingFont: 'Cormorant Garamond', bodyFont: 'Inter' },
+  ecosystem: { brandName: 'THE NET', tagline: 'The Dallas Fort Worth business network ecosystem', colors: { dark: '#04140f', accent: '#c9a96e', light: '#f6f1e7', ink: '#15201b' }, headingFont: 'Cormorant Garamond', bodyFont: 'Inter' },
   spotlight: { brandName: 'THE NET', tagline: 'Spotlight Network', colors: { dark: '#0f2a47', accent: '#b08d3c', light: '#f7f5f0', ink: '#1a2433' }, headingFont: 'Inter', bodyFont: 'Inter' },
 } as const;
 export function brandProblems(c: { dark: string; accent: string; light: string; ink: string }) {
@@ -41,9 +41,9 @@ export const BID_CHECKLIST = ['Registration current where the agency requires it
   'Questions sent before the question deadline', 'Pricing prepared and reviewed', 'Past performance and references ready', 'Required forms and certifications completed',
   'Submission sent and confirmation saved'];
 
-export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
+export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- contact page (public, nothing is emailed)
-  app.post('/contact', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, schema: { tags: ['club'], body: z.object({
+  app.post('/contact', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, schema: { tags: ['ecosystem'], body: z.object({
     name: z.string().trim().min(2).max(120), email: z.string().trim().email().max(254), phone: z.string().trim().max(40).optional(), businessName: z.string().trim().max(160).optional(),
     topic: z.enum(['membership', 'events', 'sponsorship', 'spotlight', 'media', 'support', 'other']), message: z.string().trim().min(10).max(4000), consentReply: z.literal(true),
     website: z.string().max(0).optional() }) } }, async (req, reply) => {
@@ -53,7 +53,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       [id, b.name, b.email, b.phone ?? null, b.businessName ?? null, b.topic, b.message]));
     return reply.code(201).send({ id, received: true });
   });
-  app.get('/contact', { schema: { tags: ['club'], querystring: z.object({ status: z.enum(['new', 'handled', 'spam']).default('new') }) } }, async (req) => {
+  app.get('/contact', { schema: { tags: ['ecosystem'], querystring: z.object({ status: z.enum(['new', 'handled', 'spam']).default('new') }) } }, async (req) => {
     const a = req.requireUser(); if (!a.mfa) throw forbidden('mfa_required');
     return app.db.tx(req.ctx(), async t => {
       if (!(await perm(t, 'support.manage')) && !(await perm(t, 'members.approve'))) throw forbidden();
@@ -61,7 +61,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { messages: r.rows.map(m => ({ id: m.id, name: m.name, email: m.email, phone: m.phone, businessName: m.business_name, topic: m.topic, message: m.message, status: m.status, staffNote: m.staff_note, createdAt: m.created_at, handledAt: m.handled_at })) };
     });
   });
-  app.post('/contact/:id', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['new', 'handled', 'spam']), staffNote: z.string().max(2000).optional() }) } }, async (req) => {
+  app.post('/contact/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['new', 'handled', 'spam']), staffNote: z.string().max(2000).optional() }) } }, async (req) => {
     const a = req.requireUser(); if (!a.mfa) throw forbidden('mfa_required');
     return app.db.tx(req.ctx(), async t => {
       const r = await t.query(`update contact_messages set status = $2, staff_note = coalesce($3, staff_note), handled_by = case when $2 = 'new' then null else $4::uuid end, handled_at = case when $2 = 'new' then null else now() end where id = $1`,
@@ -73,7 +73,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------- saved items
   const SAVED_KINDS = ['business', 'event', 'job', 'resource', 'exchange', 'discussion', 'course'] as const;
-  app.post('/saved', { schema: { tags: ['club'], body: z.object({ kind: z.enum(SAVED_KINDS), refId: uuid, note: z.string().max(300).optional(), saved: z.boolean().default(true) }) } }, async (req) => {
+  app.post('/saved', { schema: { tags: ['ecosystem'], body: z.object({ kind: z.enum(SAVED_KINDS), refId: uuid, note: z.string().max(300).optional(), saved: z.boolean().default(true) }) } }, async (req) => {
     const a = req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       if (!b.saved) { await t.query('delete from saved_items where user_id = $1 and kind = $2 and ref_id = $3', [a.userId, b.kind, b.refId]); return { saved: false }; }
@@ -82,7 +82,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { saved: true };
     });
   });
-  app.get('/saved', { schema: { tags: ['club'] } }, async (req) => {
+  app.get('/saved', { schema: { tags: ['ecosystem'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       // Names come through each table's own policies, so an item the member can no longer see drops out.
@@ -114,7 +114,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- introductions and matches
-  app.post('/intros', { schema: { tags: ['club'], body: z.object({ businessId: uuid, targetBusinessId: uuid, connectorBusinessId: uuid.optional(), reason: z.string().trim().min(10).max(1500) }) } }, async (req, reply) => {
+  app.post('/intros', { schema: { tags: ['ecosystem'], body: z.object({ businessId: uuid, targetBusinessId: uuid, connectorBusinessId: uuid.optional(), reason: z.string().trim().min(10).max(1500) }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (b.businessId === b.targetBusinessId) throw bad('same_business', 'Choose another business to be introduced to.');
     if (b.connectorBusinessId && [b.businessId, b.targetBusinessId].includes(b.connectorBusinessId)) throw bad('connector_is_party', 'The member making the introduction must be a third business.');
@@ -146,7 +146,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   const irView = (r: any) => ({ id: r.id, status: r.status, reason: r.reason, connectorNote: r.connector_note, targetNote: r.target_note, createdAt: r.created_at, updatedAt: r.updated_at,
     requester: { businessId: r.business_id, name: r.req_name, slug: r.req_slug }, target: { businessId: r.target_business_id, name: r.tgt_name, slug: r.tgt_slug },
     connector: r.connector_business_id ? { businessId: r.connector_business_id, name: r.con_name } : null });
-  app.get('/intros', { schema: { tags: ['club'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+  app.get('/intros', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
     const a = req.requireUser(); const b = req.query.businessId;
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, b, ANY_ROLE);
@@ -161,7 +161,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       };
     });
   });
-  app.post('/intros/:id', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['introduce', 'decline', 'accept', 'pass', 'withdraw']), note: z.string().max(1500).optional() }) } }, async (req) => {
+  app.post('/intros/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['introduce', 'decline', 'accept', 'pass', 'withdraw']), note: z.string().max(1500).optional() }) } }, async (req) => {
     const a = req.requireUser(); const { action, note } = req.body;
     return app.db.tx(req.ctx(), async t => {
       const i = (await t.query('select * from intro_requests where id = $1 for update', [req.params.id])).rows[0];
@@ -194,7 +194,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
   // Suggestions are drawn from the member directory only: businesses in the same industry, and businesses in the same city in other industries.
-  app.get('/matches', { schema: { tags: ['club'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+  app.get('/matches', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t); await requireBizRole(t, req.query.businessId, ANY_ROLE);
@@ -210,7 +210,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- storefront inquiries and bookings
-  app.post('/listings/:id/inquiries', { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({
+  app.post('/listings/:id/inquiries', { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({
     kind: z.enum(['inquiry', 'booking']), message: z.string().trim().min(5).max(2000), preferredAt: iso.optional(), quantity: z.number().int().min(1).max(10000).optional(),
     fromBusinessId: uuid.optional(), consent: z.literal(true) }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
@@ -237,7 +237,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     from listing_inquiries q join listings l on l.id = q.listing_id join businesses sb on sb.id = q.business_id left join businesses fb on fb.id = q.from_business_id left join public_people pp on pp.id = q.from_user_id`;
   const inqView = (q: any) => ({ id: q.id, kind: q.kind, status: q.status, message: q.message, preferredAt: q.preferred_at, quantity: q.quantity, sellerReply: q.seller_reply, createdAt: q.created_at,
     listing: { id: q.listing_id, name: q.listing_name, kind: q.listing_kind }, seller: { businessId: q.business_id, name: q.seller }, from: { userId: q.from_user_id, name: q.from_name, businessId: q.from_business_id, business: q.from_biz } });
-  app.get('/inquiries', { schema: { tags: ['club'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
+  app.get('/inquiries', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const sent = (await t.query(`${INQ} where q.from_user_id = $1 order by q.created_at desc limit 200`, [a.userId])).rows.map(inqView);
@@ -246,7 +246,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { sent, received };
     });
   });
-  app.post('/inquiries/:id', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['reply', 'book', 'decline', 'close', 'withdraw']), reply: z.string().trim().max(2000).optional() }) } }, async (req) => {
+  app.post('/inquiries/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['reply', 'book', 'decline', 'close', 'withdraw']), reply: z.string().trim().max(2000).optional() }) } }, async (req) => {
     const a = req.requireUser(); const { action, reply } = req.body;
     return app.db.tx(req.ctx(), async t => {
       const q = (await t.query(`${INQ} where q.id = $1`, [req.params.id])).rows[0];
@@ -271,7 +271,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- whiteboards
   const LANES = ['ideas', 'doing', 'done', 'questions', 'decisions'] as const;
   const COLORS = ['ivory', 'gold', 'emerald', 'rose', 'slate'] as const;
-  app.get('/whiteboards', { schema: { tags: ['club'], querystring: z.object({ businessId: uuid.optional(), roomId: uuid.optional() }) } }, async (req) => {
+  app.get('/whiteboards', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid.optional(), roomId: uuid.optional() }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const r = await t.query(`select w.*, (select count(*)::int from whiteboard_notes n where n.board_id = w.id) notes, cr.name room_name from whiteboards w left join collab_rooms cr on cr.id = w.room_id
@@ -279,7 +279,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { boards: r.rows.map(w => ({ id: w.id, title: w.title, businessId: w.business_id, roomId: w.room_id, roomName: w.room_name, notes: w.notes, updatedAt: w.updated_at })) };
     });
   });
-  app.post('/whiteboards', { schema: { tags: ['club'], body: z.object({ title: z.string().trim().min(1).max(120), businessId: uuid.optional(), roomId: uuid.optional() }) } }, async (req, reply) => {
+  app.post('/whiteboards', { schema: { tags: ['ecosystem'], body: z.object({ title: z.string().trim().min(1).max(120), businessId: uuid.optional(), roomId: uuid.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (!b.businessId === !b.roomId) throw bad('board_owner', 'A board belongs to your business or to one collaboration room.');
     const out = await app.db.tx(req.ctx(), async t => {
@@ -292,7 +292,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
-  app.get('/whiteboards/:id', { schema: { tags: ['club'], params: z.object({ id: uuid }) } }, async (req) => {
+  app.get('/whiteboards/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const w = (await t.query('select * from whiteboards where id = $1', [req.params.id])).rows[0];
@@ -302,7 +302,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
         lanes: LANES, notes: n.rows.map(x => ({ id: x.id, lane: x.lane, body: x.body, color: x.color, linkUrl: x.link_url, author: x.author, mine: x.author_user_id === a.userId, updatedAt: x.updated_at })) };
     });
   });
-  app.post('/whiteboards/:id/notes', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ lane: z.enum(LANES).default('ideas'), body: z.string().trim().min(1).max(1000),
+  app.post('/whiteboards/:id/notes', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ lane: z.enum(LANES).default('ideas'), body: z.string().trim().min(1).max(1000),
     color: z.enum(COLORS).default('ivory'), linkUrl: https.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
@@ -316,7 +316,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
-  app.post('/whiteboards/notes/:nid', { schema: { tags: ['club'], params: z.object({ nid: uuid }), body: z.object({ lane: z.enum(LANES).optional(), body: z.string().trim().min(1).max(1000).optional(),
+  app.post('/whiteboards/notes/:nid', { schema: { tags: ['ecosystem'], params: z.object({ nid: uuid }), body: z.object({ lane: z.enum(LANES).optional(), body: z.string().trim().min(1).max(1000).optional(),
     color: z.enum(COLORS).optional(), remove: z.boolean().optional() }) } }, async (req) => {
     req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
@@ -327,7 +327,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { ok: true };
     });
   });
-  app.post('/whiteboards/:id/archive', { schema: { tags: ['club'], params: z.object({ id: uuid }) } }, async (req) => {
+  app.post('/whiteboards/:id/archive', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const r = await t.query('update whiteboards set archived = true where id = $1 and created_by = $2', [req.params.id, a.userId]);
@@ -344,7 +344,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   const bidView = (r: any) => ({ id: r.id, title: r.title, agency: r.agency, level: r.level, solicitationNo: r.solicitation_no, sourceUrl: r.source_url, naics: r.naics, setAside: r.set_aside,
     dueAt: r.due_at, questionsDueAt: r.questions_due_at, estValueCents: r.est_value_cents == null ? null : Number(r.est_value_cents), status: r.status,
     awardValueCents: r.award_value_cents == null ? null : Number(r.award_value_cents), notes: r.notes, checklist: r.checklist, updatedAt: r.updated_at });
-  app.get('/bids', { schema: { tags: ['club'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+  app.get('/bids', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.query.businessId, ANY_ROLE);
@@ -352,7 +352,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { bids: r.rows.map(bidView), checklistItems: BID_CHECKLIST };
     });
   });
-  app.post('/bids', { schema: { tags: ['club'], body: bidBody.extend({ businessId: uuid }) } }, async (req, reply) => {
+  app.post('/bids', { schema: { tags: ['ecosystem'], body: bidBody.extend({ businessId: uuid }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t); await requireBizRole(t, b.businessId, ANY_ROLE);
@@ -364,7 +364,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
-  app.post('/bids/:id', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['watching', 'preparing', 'submitted', 'awarded', 'not_awarded', 'no_bid', 'canceled']).optional(),
+  app.post('/bids/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['watching', 'preparing', 'submitted', 'awarded', 'not_awarded', 'no_bid', 'canceled']).optional(),
     awardValueCents: z.number().int().min(0).optional(), notes: z.string().max(4000).optional(), done: z.array(z.string()).max(20).optional(), dueAt: iso.optional() }) } }, async (req) => {
     req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
@@ -379,7 +379,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- industry report
-  app.get('/industry-report', { schema: { tags: ['club'] } }, async (req) => {
+  app.get('/industry-report', { schema: { tags: ['ecosystem'] } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
@@ -391,7 +391,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- publishing calendar
-  app.get('/publishing', { schema: { tags: ['club'], querystring: z.object({ businessId: uuid, month: z.string().regex(/^\d{4}-\d{2}$/) }) } }, async (req) => {
+  app.get('/publishing', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid, month: z.string().regex(/^\d{4}-\d{2}$/) }) } }, async (req) => {
     const a = req.requireUser(); const { businessId, month } = req.query;
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, businessId, ANY_ROLE);
@@ -410,18 +410,18 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- white label branding
-  app.get('/branding', { schema: { tags: ['club'] } }, async (req) => {
-    if (!req.association) return { brand: { ...PRESETS.club, preset: 'club', version: 0, live: false } };
+  app.get('/branding', { schema: { tags: ['ecosystem'] } }, async (req) => {
+    if (!req.association) return { brand: { ...PRESETS.ecosystem, preset: 'ecosystem', version: 0, live: false } };
     const r = await app.db.tx(req.ctx(), t => t.query('select * from app.live_brand()'));
     const v = r.rows[0];
     return { brand: v ? { brandName: v.brand_name, tagline: v.tagline, preset: v.preset, colors: v.colors, headingFont: v.heading_font, bodyFont: v.body_font, version: v.version, live: true }
-      : { ...PRESETS.club, preset: 'club', version: 0, live: false } };
+      : { ...PRESETS.ecosystem, preset: 'ecosystem', version: 0, live: false } };
   });
   async function brandAdmin(t: Tx, mfa: boolean) {
     if (!mfa) throw forbidden('mfa_required', 'Verify with your authenticator app to change branding.');
     if (!(await perm(t, 'association.manage')) && !(await perm(t, 'platform.associations.manage'))) throw forbidden();
   }
-  app.get('/branding/versions', { schema: { tags: ['club'] } }, async (req) => {
+  app.get('/branding/versions', { schema: { tags: ['ecosystem'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await brandAdmin(t, a.mfa);
@@ -430,11 +430,11 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
         bodyFont: v.body_font, supportEmail: v.support_email, live: v.live, createdBy: v.by_name, createdAt: v.created_at, madeLiveAt: v.made_live_at, problems: brandProblems(v.colors) })) };
     });
   });
-  app.post('/branding/versions', { schema: { tags: ['club'], body: z.object({ preset: z.enum(['club', 'spotlight', 'custom']), brandName: z.string().trim().min(2).max(80).optional(),
+  app.post('/branding/versions', { schema: { tags: ['ecosystem'], body: z.object({ preset: z.enum(['ecosystem', 'spotlight', 'custom']), brandName: z.string().trim().min(2).max(80).optional(),
     tagline: z.string().trim().max(160).optional(), colors: z.object({ dark: hex, accent: hex, light: hex, ink: hex }).partial().optional(),
     headingFont: z.enum(['Cormorant Garamond', 'Inter', 'Georgia']).optional(), bodyFont: z.enum(['Inter', 'Georgia', 'system']).optional(), supportEmail: z.string().email().optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
-    const base = b.preset === 'spotlight' ? PRESETS.spotlight : PRESETS.club;
+    const base = b.preset === 'spotlight' ? PRESETS.spotlight : PRESETS.ecosystem;
     const colors = { ...base.colors, ...(b.colors ?? {}) };
     for (const k of Object.keys(colors) as (keyof typeof colors)[]) colors[k] = colors[k].toLowerCase() as never;
     const problems = brandProblems(colors);
@@ -450,7 +450,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(out);
   });
   // Making a version live is also how a rollback is done: choose an older version.
-  app.post('/branding/versions/:id/live', { schema: { tags: ['club'], params: z.object({ id: uuid }) } }, async (req) => {
+  app.post('/branding/versions/:id/live', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await brandAdmin(t, a.mfa);
@@ -461,13 +461,13 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { ok: true };
     });
   });
-  app.post('/branding/reset', { schema: { tags: ['club'] } }, async (req) => {
+  app.post('/branding/reset', { schema: { tags: ['ecosystem'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => { await brandAdmin(t, a.mfa); await t.query('update association_brand_versions set live = false where live'); return { ok: true }; });
   });
 
   // ---------------------------------------------------------------- chapters
-  app.get('/chapters', { schema: { tags: ['club'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
+  app.get('/chapters', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const r = await t.query(`select c.*, pp.display_name lead_name, (select count(*)::int from chapter_members m where m.chapter_id = c.id) members,
@@ -476,7 +476,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { chapters: r.rows.map(c => ({ id: c.id, name: c.name, city: c.city, region: c.region, meets: c.meets, status: c.status, lead: c.lead_name, leadUserId: c.lead_user_id, members: c.members, joined: c.joined })) };
     });
   });
-  app.post('/chapters', { schema: { tags: ['club'], body: z.object({ name: z.string().trim().min(2).max(120), city: z.string().trim().max(120).optional(), region: z.string().trim().max(120).optional(),
+  app.post('/chapters', { schema: { tags: ['ecosystem'], body: z.object({ name: z.string().trim().min(2).max(120), city: z.string().trim().max(120).optional(), region: z.string().trim().max(120).optional(),
     meets: z.string().trim().max(200).optional(), leadUserId: uuid.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (!a.mfa) throw forbidden('mfa_required');
@@ -489,7 +489,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
-  app.post('/chapters/:id', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['forming', 'active', 'paused', 'closed']).optional(), meets: z.string().trim().max(200).optional(), leadUserId: uuid.optional() }) } }, async (req) => {
+  app.post('/chapters/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['forming', 'active', 'paused', 'closed']).optional(), meets: z.string().trim().max(200).optional(), leadUserId: uuid.optional() }) } }, async (req) => {
     req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       const r = await t.query('update chapters set status = coalesce($2, status), meets = coalesce($3, meets), lead_user_id = coalesce($4, lead_user_id) where id = $1', [req.params.id, b.status ?? null, b.meets ?? null, b.leadUserId ?? null]);
@@ -497,7 +497,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
       return { ok: true };
     });
   });
-  app.post('/chapters/:id/membership', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ businessId: uuid, join: z.boolean() }) } }, async (req) => {
+  app.post('/chapters/:id/membership', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ businessId: uuid, join: z.boolean() }) } }, async (req) => {
     const a = req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, b.businessId, ['owner', 'manager']);
@@ -508,7 +508,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- partner associations
-  app.get('/partnerships', { schema: { tags: ['club'] } }, async (req) => {
+  app.get('/partnerships', { schema: { tags: ['ecosystem'] } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const r = await t.query(`select p.*, fa.name from_name, fa.slug from_slug, ta.name to_name, ta.slug to_slug, (p.to_association_id = app.cur_assoc()) incoming
@@ -517,7 +517,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
         createdAt: p.created_at, decidedAt: p.decided_at })) };
     });
   });
-  app.post('/partnerships', { schema: { tags: ['club'], body: z.object({ toSlug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60),
+  app.post('/partnerships', { schema: { tags: ['ecosystem'], body: z.object({ toSlug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60),
     scope: z.array(z.enum(['events', 'referrals', 'directory_listing', 'spotlight', 'sponsors'])).min(1).max(5), message: z.string().max(1000).optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (!a.mfa) throw forbidden('mfa_required');
@@ -534,7 +534,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
-  app.post('/partnerships/:id', { schema: { tags: ['club'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['accept', 'decline', 'end']) }) } }, async (req) => {
+  app.post('/partnerships/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['accept', 'decline', 'end']) }) } }, async (req) => {
     const a = req.requireUser();
     if (!a.mfa) throw forbidden('mfa_required');
     return app.db.tx(req.ctx(), async t => {
@@ -551,7 +551,7 @@ export const clubRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------- event invite reminders
   // Hosts may remind people who have not answered: once a day, three times per event at most. Reminders go to in-app notifications only.
-  app.post('/events/:id/remind', { schema: { tags: ['club'], params: z.object({ id: uuid }) } }, async (req) => {
+  app.post('/events/:id/remind', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const e = (await t.query('select id, title, status, starts_at, invite_reminders, last_invite_reminder_at from events where id = $1', [req.params.id])).rows[0];

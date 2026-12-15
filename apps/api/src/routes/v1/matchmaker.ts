@@ -129,7 +129,7 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
           requestIntroduction: viewer ? `/portal/introductions?to=${m.businessId}` : null,
           sendMessage: viewer ? `/portal/messages?biz=${m.businessId}` : null,
           requestQuote: viewer ? `/portal/network?tab=quotes&to=${m.businessId}` : null,
-          saveBusiness: viewer ? { method: 'POST', path: '/v1/club/saved', body: { kind: 'business', refId: m.businessId } } : null,
+          saveBusiness: viewer ? { method: 'POST', path: '/v1/ecosystem/saved', body: { kind: 'business', refId: m.businessId } } : null,
           createReferral: viewer ? `/portal/referrals?tab=new&to=${m.businessId}` : null,
           inviteToCollaborate: viewer ? `/portal/network?tab=meetings&to=${m.businessId}` : null,
         } })),

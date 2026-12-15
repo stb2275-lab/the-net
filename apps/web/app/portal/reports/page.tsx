@@ -9,7 +9,7 @@ type Row = { industryId: number; industry: string; members: number | string; lis
 export default async function Reports() {
   await portalContext('/portal/reports');
   const [r, stats] = await Promise.all([
-    api<{ generatedAt: string; suppression: string; industries: Row[] }>('/v1/club/industry-report'),
+    api<{ generatedAt: string; suppression: string; industries: Row[] }>('/v1/ecosystem/industry-report'),
     api<{ stats: any }>('/v1/economic/public-stats'),
   ]);
   if (!r.ok) return <><Title>Industry reports</Title><ApiNotice error={r} /></>;

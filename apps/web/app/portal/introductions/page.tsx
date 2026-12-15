@@ -28,7 +28,7 @@ export default async function Introductions({ searchParams }: { searchParams: Pr
 }
 
 async function Matches({ bizId }: { bizId: string }) {
-  const r = await api<{ matches: { businessId: string; name: string; slug: string; city: string | null; industry: string | null; why: string }[] }>(`/v1/club/matches?businessId=${bizId}`);
+  const r = await api<{ matches: { businessId: string; name: string; slug: string; city: string | null; industry: string | null; why: string }[] }>(`/v1/ecosystem/matches?businessId=${bizId}`);
   if (!r.ok) return <ApiNotice error={r} />;
   if (!r.data.matches.length) return <Empty title="No suggestions yet">Suggestions come from member businesses in your industry or your city. They appear as more members join.</Empty>;
   return <div className="grid g3">{r.data.matches.map(m => (
@@ -40,7 +40,7 @@ async function Matches({ bizId }: { bizId: string }) {
 async function Ask({ bizId, back, to }: { bizId: string; back: string; to?: string }) {
   const dir = await directory(bizId);
   return (
-    <Act path="/v1/club/intros" back={back} next="/portal/introductions?tab=mine" className="panel">
+    <Act path="/v1/ecosystem/intros" back={back} next="/portal/introductions?tab=mine" className="panel">
       <h2>Ask for an introduction</h2>
       <input type="hidden" name="businessId" value={bizId} />
       <div className="grid g2">
@@ -55,10 +55,10 @@ async function Ask({ bizId, back, to }: { bizId: string; back: string; to?: stri
 }
 
 async function Lists({ bizId, back, tab }: { bizId: string; back: string; tab: string }) {
-  const r = await api<{ sent: Intro[]; toIntroduce: Intro[]; received: Intro[]; staffQueue: Intro[] | null }>(`/v1/club/intros?businessId=${bizId}`);
+  const r = await api<{ sent: Intro[]; toIntroduce: Intro[]; received: Intro[]; staffQueue: Intro[] | null }>(`/v1/ecosystem/intros?businessId=${bizId}`);
   if (!r.ok) return <ApiNotice error={r} />;
   const act = (i: Intro, action: string, label: string, kind: 'gold' | 'quiet' | 'line' = 'gold', note = false) => (
-    <Act key={action} path={`/v1/club/intros/${i.id}`} back={back}><input type="hidden" name="action" value={action} />{note ? <input name="note" placeholder="A short note (optional)" aria-label="Note" /> : null}<Btn kind={kind}>{label}</Btn></Act>);
+    <Act key={action} path={`/v1/ecosystem/intros/${i.id}`} back={back}><input type="hidden" name="action" value={action} />{note ? <input name="note" placeholder="A short note (optional)" aria-label="Note" /> : null}<Btn kind={kind}>{label}</Btn></Act>);
   const card = (i: Intro, buttons: React.ReactNode) => (
     <div key={i.id} className="panel"><h3>{i.requester.name} to {i.target.name} <Tag gold>{human(i.status)}</Tag></h3>
       <p className="small">{i.reason}</p>

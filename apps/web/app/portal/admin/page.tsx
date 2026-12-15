@@ -196,7 +196,7 @@ async function Controls({ back }: { back: string }) {
 }
 
 async function ContactInbox({ back, status }: { back: string; status: string }) {
-  const r = await api<{ messages: any[] }>(`/v1/club/contact?status=${status}`);
+  const r = await api<{ messages: any[] }>(`/v1/ecosystem/contact?status=${status}`);
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   const here = `${back}&status=${status}`;
@@ -208,7 +208,7 @@ async function ContactInbox({ back, status }: { back: string; status: string }) 
         <div key={m.id} className="panel"><h3>{m.name} <Tag gold>{human(m.topic)}</Tag></h3>
           <div className="small muted">{m.email}{m.phone ? ` · ${m.phone}` : ''}{m.businessName ? ` · ${m.businessName}` : ''} · {dateParts(m.createdAt).long} {dateParts(m.createdAt).time}</div>
           <p>{m.message}</p>{m.staffNote ? <p className="small">Staff note: {m.staffNote}</p> : null}
-          <Act path={`/v1/club/contact/${m.id}`} back={here}><div className="grid g3"><Field label="Staff note" name="staffNote" />
+          <Act path={`/v1/ecosystem/contact/${m.id}`} back={here}><div className="grid g3"><Field label="Staff note" name="staffNote" />
             <Pick label="Mark as" name="status" required options={[['handled', 'Handled'], ['spam', 'Spam'], ['new', 'New']]} /><div style={{ alignSelf: 'end' }}><Btn kind="line">Save</Btn></div></div></Act>
         </div>)) : <Empty title="No messages here" />}
     </>
@@ -336,7 +336,7 @@ async function MembershipAdmin({ back }: { back: string }) {
 }
 
 async function Branding({ back }: { back: string }) {
-  const r = await api<{ versions: any[] }>('/v1/club/branding/versions');
+  const r = await api<{ versions: any[] }>('/v1/ecosystem/branding/versions');
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   const live = r.data.versions.find(v => v.live);
@@ -345,11 +345,11 @@ async function Branding({ back }: { back: string }) {
     <>
       <div className="panel"><h2>Live brand</h2>
         <p>{live ? <>Version {live.version}, {live.brandName}, {human(live.preset)} <Sw c={live.colors} /></> : 'The default design: black emerald, champagne gold and ivory, with Cormorant Garamond headings.'}</p>
-        {live ? <Act path="/v1/club/branding/reset" back={back}><Btn kind="quiet">Return to the default design</Btn></Act> : null}</div>
+        {live ? <Act path="/v1/ecosystem/branding/reset" back={back}><Btn kind="quiet">Return to the default design</Btn></Act> : null}</div>
       <div className="grid g2">
-        <Act path="/v1/club/branding/versions" back={back} className="panel"><h2>Save a new version</h2>
+        <Act path="/v1/ecosystem/branding/versions" back={back} className="panel"><h2>Save a new version</h2>
           <p className="small muted">Start from a preset and change any color. Colors are checked for readable contrast before they can be saved. Saving does not change the site until you make the version live.</p>
-          <Pick label="Start from" name="preset" required options={[['club', 'THE NET (emerald and gold)'], ['spotlight', 'Spotlight Network (navy and gold)']]} />
+          <Pick label="Start from" name="preset" required options={[['ecosystem', 'THE NET (emerald and gold)'], ['spotlight', 'Spotlight Network (navy and gold)']]} />
           <div className="grid g2"><Field label="Brand name" name="brandName" /><Field label="Tagline" name="tagline" /></div>
           <div className="grid g4"><Field label="Dark" name="colors.dark" placeholder="#04140f" /><Field label="Accent" name="colors.accent" placeholder="#c9a96e" /><Field label="Light" name="colors.light" placeholder="#f6f1e7" /><Field label="Text" name="colors.ink" placeholder="#15201b" /></div>
           <div className="grid g2"><Pick label="Heading font" name="headingFont" options={[['Cormorant Garamond', 'Cormorant Garamond'], ['Inter', 'Inter'], ['Georgia', 'Georgia']]} /><Pick label="Body font" name="bodyFont" options={[['Inter', 'Inter'], ['Georgia', 'Georgia'], ['system', 'Device default']]} /></div>
@@ -357,7 +357,7 @@ async function Branding({ back }: { back: string }) {
         <div className="panel"><h2>Versions</h2>
           {r.data.versions.length ? r.data.versions.map(v => (
             <div key={v.id} className="row"><div><b>Version {v.version}</b> {v.live ? <Tag gold>Live</Tag> : null} <Sw c={v.colors} /><div className="small muted">{v.brandName} · {v.headingFont} and {v.bodyFont} · saved {dateParts(v.createdAt).long} by {v.createdBy}</div></div>
-              {!v.live ? <Act path={`/v1/club/branding/versions/${v.id}/live`} back={back}><Btn kind="line">{live && v.version < live.version ? 'Roll back to this' : 'Make live'}</Btn></Act> : null}</div>
+              {!v.live ? <Act path={`/v1/ecosystem/branding/versions/${v.id}/live`} back={back}><Btn kind="line">{live && v.version < live.version ? 'Roll back to this' : 'Make live'}</Btn></Act> : null}</div>
           )) : <p className="muted">No versions saved yet.</p>}
           <p className="small muted">A custom domain and branded sign-in emails need the hosted platform and are not part of this setting.</p></div>
       </div>
@@ -366,7 +366,7 @@ async function Branding({ back }: { back: string }) {
 }
 
 async function ChaptersAdmin({ back }: { back: string }) {
-  const [ch, ps, ppl] = await Promise.all([api<{ chapters: any[] }>('/v1/club/chapters'), api<{ partnerships: any[] }>('/v1/club/partnerships'), import('@/lib/portal').then(m => m.people())]);
+  const [ch, ps, ppl] = await Promise.all([api<{ chapters: any[] }>('/v1/ecosystem/chapters'), api<{ partnerships: any[] }>('/v1/ecosystem/partnerships'), import('@/lib/portal').then(m => m.people())]);
   if (!ch.ok) return <ApiNotice error={ch} />;
   const SCOPE: [string, string][] = [['events', 'Shared events'], ['referrals', 'Cross referrals'], ['directory_listing', 'Listing in each other\'s directory'], ['spotlight', 'Spotlight features'], ['sponsors', 'Shared sponsors']];
   return (
@@ -375,9 +375,9 @@ async function ChaptersAdmin({ back }: { back: string }) {
         <div className="panel"><h2>Chapters</h2>
           {ch.data.chapters.length ? ch.data.chapters.map(c => (
             <div key={c.id} className="row"><div><b>{c.name}</b> <Tag>{human(c.status)}</Tag><div className="small muted">{[c.city, c.region].filter(Boolean).join(', ')} · {c.members} businesses{c.lead ? ` · lead ${c.lead}` : ''}</div></div>
-              <Act path={`/v1/club/chapters/${c.id}`} back={back}><select name="status" defaultValue={c.status} aria-label="Status">{['forming', 'active', 'paused', 'closed'].map(s => <option key={s} value={s}>{human(s)}</option>)}</select> <Btn kind="quiet">Update</Btn></Act></div>
+              <Act path={`/v1/ecosystem/chapters/${c.id}`} back={back}><select name="status" defaultValue={c.status} aria-label="Status">{['forming', 'active', 'paused', 'closed'].map(s => <option key={s} value={s}>{human(s)}</option>)}</select> <Btn kind="quiet">Update</Btn></Act></div>
           )) : <p className="muted">No chapters yet.</p>}</div>
-        <Act path="/v1/club/chapters" back={back} className="panel"><h2>Open a chapter</h2>
+        <Act path="/v1/ecosystem/chapters" back={back} className="panel"><h2>Open a chapter</h2>
           <Field label="Chapter name" name="name" required /><div className="grid g2"><Field label="City" name="city" /><Field label="Region or state" name="region" /></div>
           <Field label="When it meets" name="meets" placeholder="Second Tuesday, 7:30 AM" /><Pick label="Chapter lead" name="leadUserId" options={ppl} /><Btn>Open chapter</Btn></Act>
       </div>
@@ -385,11 +385,11 @@ async function ChaptersAdmin({ back }: { back: string }) {
         <div className="panel"><h2>Partner associations</h2>
           {!ps.ok ? <ApiNotice error={ps} /> : ps.data.partnerships.length ? ps.data.partnerships.map(p => (
             <div key={p.id} className="row"><div><b>{p.partner.name}</b> <Tag gold={p.status === 'active'}>{human(p.status)}</Tag><div className="small muted">{p.incoming ? 'Proposed to us' : 'Proposed by us'} · {p.scope.map((x: string) => SCOPE.find(s => s[0] === x)?.[1] ?? x).join(', ')}</div>{p.message ? <p className="small">{p.message}</p> : null}</div>
-              <div className="btns">{p.status === 'proposed' && p.incoming ? <><Act path={`/v1/club/partnerships/${p.id}`} back={back}><input type="hidden" name="action" value="accept" /><Btn>Accept</Btn></Act>
-                <Act path={`/v1/club/partnerships/${p.id}`} back={back}><input type="hidden" name="action" value="decline" /><Btn kind="quiet">Decline</Btn></Act></> : null}
-                {['proposed', 'active'].includes(p.status) && !(p.status === 'proposed' && p.incoming) ? <Act path={`/v1/club/partnerships/${p.id}`} back={back}><input type="hidden" name="action" value="end" /><Btn kind="quiet">{p.status === 'active' ? 'End partnership' : 'Withdraw'}</Btn></Act> : null}</div></div>
+              <div className="btns">{p.status === 'proposed' && p.incoming ? <><Act path={`/v1/ecosystem/partnerships/${p.id}`} back={back}><input type="hidden" name="action" value="accept" /><Btn>Accept</Btn></Act>
+                <Act path={`/v1/ecosystem/partnerships/${p.id}`} back={back}><input type="hidden" name="action" value="decline" /><Btn kind="quiet">Decline</Btn></Act></> : null}
+                {['proposed', 'active'].includes(p.status) && !(p.status === 'proposed' && p.incoming) ? <Act path={`/v1/ecosystem/partnerships/${p.id}`} back={back}><input type="hidden" name="action" value="end" /><Btn kind="quiet">{p.status === 'active' ? 'End partnership' : 'Withdraw'}</Btn></Act> : null}</div></div>
           )) : <p className="muted">No partner associations yet.</p>}</div>
-        <Act path="/v1/club/partnerships" back={back} className="panel"><h2>Propose a partnership</h2>
+        <Act path="/v1/ecosystem/partnerships" back={back} className="panel"><h2>Propose a partnership</h2>
           <p className="small muted">The other association's administrator accepts or declines. Nothing is shared until both sides agree.</p>
           <Field label="The other association's address name (slug)" name="toSlug" required />
           <div className="checks">{SCOPE.map(([k, l]) => <label key={k} className="small chk"><input type="checkbox" name="scope:a" value={k} /> {l}</label>)}</div>

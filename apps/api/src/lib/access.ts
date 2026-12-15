@@ -13,17 +13,17 @@ export const PRODUCTS: Product[] = [
   { key: 'network', label: 'One-to-ones, quotes, jobs, discussions, resources, Business Wanted and bartering', match: under('/v1/network') },
   { key: 'crm', label: 'CRM, social leads, lead forms and automations', match: under('/v1/crm') },
   { key: 'storefront', label: 'Storefront and Business Exchange selling', match: writes('/v1/listings') },
-  { key: 'event_hosting', label: 'Hosting events and sending instant invites', match: (m, p) => m === 'POST' && (p === '/v1/events' || /^\/v1\/events\/[0-9a-f-]{36}\/invites$/.test(p) || /^\/v1\/club\/events\/[0-9a-f-]{36}\/remind$/.test(p)) },
+  { key: 'event_hosting', label: 'Hosting events and sending instant invites', match: (m, p) => m === 'POST' && (p === '/v1/events' || /^\/v1\/events\/[0-9a-f-]{36}\/invites$/.test(p) || /^\/v1\/ecosystem\/events\/[0-9a-f-]{36}\/remind$/.test(p)) },
   { key: 'impact', label: 'My Numbers and the Economic Impact Engine', match: under('/v1/economic') },
   { key: 'spotlight', label: 'Spotlight media, Content Library, Scoreboard and Collaboration Rooms', match: writes('/v1/spotlight') },
   { key: 'classroom', label: 'Classroom courses and certificates', match: under('/v1/classroom') },
   { key: 'grants', label: 'Grant agent', match: under('/v1/grants') },
   { key: 'agents', label: 'AI agents', match: under('/v1/agents') },
-  { key: 'introductions', label: 'Introductions and suggested matches', match: (m, p) => under('/v1/club/intros', '/v1/club/matches')(m, p) },
-  { key: 'whiteboard', label: 'Whiteboard', match: under('/v1/club/whiteboards') },
-  { key: 'bids', label: 'Government bids workspace', match: under('/v1/club/bids') },
-  { key: 'reports', label: 'Industry reports', match: under('/v1/club/industry-report') },
-  { key: 'publishing', label: 'Publishing calendar', match: under('/v1/club/publishing') },
+  { key: 'introductions', label: 'Introductions and suggested matches', match: (m, p) => under('/v1/ecosystem/intros', '/v1/ecosystem/matches')(m, p) },
+  { key: 'whiteboard', label: 'Whiteboard', match: under('/v1/ecosystem/whiteboards') },
+  { key: 'bids', label: 'Government bids workspace', match: under('/v1/ecosystem/bids') },
+  { key: 'reports', label: 'Industry reports', match: under('/v1/ecosystem/industry-report') },
+  { key: 'publishing', label: 'Publishing calendar', match: under('/v1/ecosystem/publishing') },
 ];
 export const PRODUCT_KEYS = PRODUCTS.map(p => p.key);
 

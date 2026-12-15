@@ -12,7 +12,7 @@ type Saved = { items: { kind: string; refId: string; title: string; href: string
 export default async function SavedPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   await portalContext('/portal/saved');
-  const r = await api<Saved>('/v1/club/saved');
+  const r = await api<Saved>('/v1/ecosystem/saved');
   const back = '/portal/saved';
   if (!r.ok) return <><Title>Saved</Title><ApiNotice error={r} /></>;
   const { items, listings, posts } = r.data;
@@ -25,7 +25,7 @@ export default async function SavedPage({ searchParams }: { searchParams: SP }) 
       {items.length ? <div className="panel"><h2>Members, events and opportunities</h2>{items.map(i => (
         <div key={i.kind + i.refId} className="row"><div><Tag>{human(i.kind)}</Tag> <Link href={i.href}><b>{i.title}</b></Link>
           <div className="small muted">{i.startsAt ? `${dateParts(i.startsAt).long} · ` : ''}Saved {dateParts(i.savedAt).long}{i.note ? ` · ${i.note}` : ''}</div></div>
-          <Act path="/v1/club/saved" back={back}><input type="hidden" name="kind" value={i.kind} /><input type="hidden" name="refId" value={i.refId} /><input type="hidden" name="saved:b" value="false" /><Btn kind="quiet">Remove</Btn></Act></div>
+          <Act path="/v1/ecosystem/saved" back={back}><input type="hidden" name="kind" value={i.kind} /><input type="hidden" name="refId" value={i.refId} /><input type="hidden" name="saved:b" value="false" /><Btn kind="quiet">Remove</Btn></Act></div>
       ))}</div> : null}
       {listings.length ? <div className="panel"><h2>Storefront items</h2>{listings.map(l => (
         <div key={l.id} className="row"><div><b>{l.name}</b> <Tag>{human(l.kind)}</Tag><div className="small muted">{l.business} · saved {dateParts(l.savedAt).long}</div></div>

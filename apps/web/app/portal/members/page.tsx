@@ -34,7 +34,7 @@ export default async function Members({ searchParams }: { searchParams: SP }) {
 }
 
 async function Chapters({ bizId, sp }: { bizId: string | null; sp: { err?: string; ok?: string } }) {
-  const r = await api<{ chapters: { id: string; name: string; city: string | null; region: string | null; meets: string | null; status: string; lead: string | null; members: number; joined: boolean }[] }>(`/v1/club/chapters${bizId ? `?businessId=${bizId}` : ''}`);
+  const r = await api<{ chapters: { id: string; name: string; city: string | null; region: string | null; meets: string | null; status: string; lead: string | null; members: number; joined: boolean }[] }>(`/v1/ecosystem/chapters${bizId ? `?businessId=${bizId}` : ''}`);
   const back = '/portal/members?tab=chapters';
   return (
     <>
@@ -46,7 +46,7 @@ async function Chapters({ bizId, sp }: { bizId: string | null; sp: { err?: strin
           <div key={c.id} className="card"><h3>{c.name} <Tag gold={c.status === 'active'}>{c.status === 'forming' ? 'Forming' : c.status === 'active' ? 'Active' : c.status === 'paused' ? 'Paused' : 'Closed'}</Tag></h3>
             <div className="small muted">{[c.city, c.region].filter(Boolean).join(', ')}{c.meets ? ` · ${c.meets}` : ''}</div>
             <div className="small">{c.members} member {c.members === 1 ? 'business' : 'businesses'}{c.lead ? ` · led by ${c.lead}` : ''}</div>
-            {bizId && ['forming', 'active'].includes(c.status) ? <Act path={`/v1/club/chapters/${c.id}/membership`} back={back}><input type="hidden" name="businessId" value={bizId} /><input type="hidden" name="join:b" value={c.joined ? 'false' : 'true'} /><Btn kind={c.joined ? 'quiet' : 'gold'}>{c.joined ? 'Leave chapter' : 'Join chapter'}</Btn></Act> : null}
+            {bizId && ['forming', 'active'].includes(c.status) ? <Act path={`/v1/ecosystem/chapters/${c.id}/membership`} back={back}><input type="hidden" name="businessId" value={bizId} /><input type="hidden" name="join:b" value={c.joined ? 'false' : 'true'} /><Btn kind={c.joined ? 'quiet' : 'gold'}>{c.joined ? 'Leave chapter' : 'Join chapter'}</Btn></Act> : null}
           </div>))}</div>)}
     </>
   );

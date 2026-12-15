@@ -58,7 +58,7 @@ export default async function LikeThis({ searchParams }: { searchParams: Promise
                     <Link className="btn btn-quiet" href={m.actions.createReferral!}>Create referral</Link>
                     <Link className="btn btn-quiet" href={m.actions.inviteToCollaborate!}>Invite to collaborate</Link>
                     <form action={formAction} style={{ display: 'inline' }}>
-                      <input type="hidden" name="_path" value="/v1/club/saved" /><input type="hidden" name="_back" value={back} />
+                      <input type="hidden" name="_path" value="/v1/ecosystem/saved" /><input type="hidden" name="_back" value={back} />
                       <input type="hidden" name="kind" value="business" /><input type="hidden" name="refId" value={m.businessId} />
                       <button className="btn btn-line">Save business</button>
                     </form>

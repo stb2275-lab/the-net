@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { makeApp, makeAdmin, makeActiveMember, register, type TestApp, type User } from './helpers.js';
-import { contrast, brandProblems, PRESETS } from '../src/routes/v1/club.js';
+import { contrast, brandProblems, PRESETS } from '../src/routes/v1/ecosystem.js';
 
 type M = { user: User; business: { id: string } };
 let t: TestApp; let admin: User; let a: M; let b: M; let c: M; let outsider: User;
-const inj = (u: User | null, method: string, url: string, payload?: unknown) => t.app.inject({ method: method as any, url: '/v1/club' + url, headers: u ? u.auth : {}, payload: payload as any });
+const inj = (u: User | null, method: string, url: string, payload?: unknown) => t.app.inject({ method: method as any, url: '/v1/ecosystem' + url, headers: u ? u.auth : {}, payload: payload as any });
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
 
 beforeAll(async () => {
@@ -130,19 +130,19 @@ describe('reports, calendar and reminders', () => {
 
 describe('white label, chapters and partners', () => {
   it('both presets pass contrast checks and a low contrast custom brand is refused', () => {
-    expect(brandProblems(PRESETS.club.colors)).toEqual([]);
+    expect(brandProblems(PRESETS.ecosystem.colors)).toEqual([]);
     expect(brandProblems(PRESETS.spotlight.colors)).toEqual([]);
     expect(contrast('#ffffff', '#000000')).toBeCloseTo(21, 0);
   });
   it('saves versions, makes one live, rolls back, and members cannot change it', async () => {
     expect((await inj(a.user, 'POST', '/branding/versions', { preset: 'spotlight' })).statusCode).toBe(403);
     expect((await inj(admin, 'POST', '/branding/versions', { preset: 'custom', colors: { light: '#eeeeee', ink: '#dddddd' } })).json().error).toBe('brand_contrast');
-    const v1 = (await inj(admin, 'POST', '/branding/versions', { preset: 'club' })).json();
+    const v1 = (await inj(admin, 'POST', '/branding/versions', { preset: 'ecosystem' })).json();
     const v2 = (await inj(admin, 'POST', '/branding/versions', { preset: 'spotlight' })).json();
     await inj(admin, 'POST', `/branding/versions/${v2.id}/live`);
     expect((await inj(null, 'GET', '/branding')).json().brand).toMatchObject({ preset: 'spotlight', version: v2.version });
     await inj(admin, 'POST', `/branding/versions/${v1.id}/live`);
-    expect((await inj(null, 'GET', '/branding')).json().brand).toMatchObject({ preset: 'club', version: v1.version });
+    expect((await inj(null, 'GET', '/branding')).json().brand).toMatchObject({ preset: 'ecosystem', version: v1.version });
     await inj(admin, 'POST', '/branding/reset');
     expect((await inj(null, 'GET', '/branding')).json().brand.live).toBe(false);
   });
@@ -156,7 +156,7 @@ describe('white label, chapters and partners', () => {
   });
   it('partnership proposals need another active association', async () => {
     expect((await inj(admin, 'POST', '/partnerships', { toSlug: 'the-net', scope: ['events'] })).json().error).toBe('same_association');
-    expect((await inj(admin, 'POST', '/partnerships', { toSlug: 'no-such-club', scope: ['events'] })).statusCode).toBe(404);
-    expect((await inj(a.user, 'POST', '/partnerships', { toSlug: 'no-such-club', scope: ['events'] })).statusCode).toBe(403);
+    expect((await inj(admin, 'POST', '/partnerships', { toSlug: 'no-such-network', scope: ['events'] })).statusCode).toBe(404);
+    expect((await inj(a.user, 'POST', '/partnerships', { toSlug: 'no-such-network', scope: ['events'] })).statusCode).toBe(403);
   });
 });

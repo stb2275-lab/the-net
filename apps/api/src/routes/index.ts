@@ -13,7 +13,7 @@ import { classroomRoutes } from './v1/classroom.js';
 import { governanceRoutes } from './v1/governance.js';
 import { grantRoutes } from './v1/grants.js';
 import { agentRoutes } from './v1/agents.js';
-import { clubRoutes } from './v1/club.js';
+import { ecosystemRoutes } from './v1/ecosystem.js';
 import { matchmakerRoutes } from './v1/matchmaker.js';
 import { membershipProgramRoutes } from './v1/membership-program.js';
 import { productFor } from '../lib/access.js';
@@ -70,7 +70,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(governanceRoutes, { prefix: '/governance' });
     await v1.register(grantRoutes, { prefix: '/grants' });
     await v1.register(agentRoutes, { prefix: '/agents' });
-    await v1.register(clubRoutes, { prefix: '/club' });
+    await v1.register(ecosystemRoutes, { prefix: '/ecosystem' });
     await v1.register(matchmakerRoutes, { prefix: '/matchmaker' });
     await v1.register(membershipProgramRoutes);
   }, { prefix: '/v1' });

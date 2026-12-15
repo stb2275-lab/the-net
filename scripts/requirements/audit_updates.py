@@ -4,10 +4,10 @@
 
 UPDATES = {
 # tenancy, branding, identity
-"T-06": ("PARTIAL", "association_brand_versions (0021); /v1/club/branding", "club.test.ts", "Name, tagline, logo, colors, support email, preview, versions and rollback built. Verified sender and custom domain need DNS and an email provider (EXTERNAL)"),
-"T-07": ("PARTIAL", "apps/web layout and portal", "club.test.ts", "Brand shows on website pages, portal, directory and event pages. Branded sign-in emails, invitations and social previews wait on email delivery and hosting"),
-"T-09": ("BUILT", "/v1/club/branding presets", "club.test.ts (both presets pass contrast checks)", "Spotlight preset navy 0F2A47, gold B08D3C, Inter"),
-"T-10": ("BUILT", "apps/web/app/globals.css", "apps/web test/site.test.mjs", "Black emerald, champagne gold, soft ivory, Cormorant Garamond and Inter on every page. Wording is business network ecosystem, never club"),
+"T-06": ("PARTIAL", "association_brand_versions (0021); /v1/ecosystem/branding", "ecosystem.test.ts", "Name, tagline, logo, colors, support email, preview, versions and rollback built. Verified sender and custom domain need DNS and an email provider (EXTERNAL)"),
+"T-07": ("PARTIAL", "apps/web layout and portal", "ecosystem.test.ts", "Brand shows on website pages, portal, directory and event pages. Branded sign-in emails, invitations and social previews wait on email delivery and hosting"),
+"T-09": ("BUILT", "/v1/ecosystem/branding presets", "ecosystem.test.ts (both presets pass contrast checks)", "Spotlight preset navy 0F2A47, gold B08D3C, Inter"),
+"T-10": ("BUILT", "apps/web/app/globals.css", "apps/web test/site.test.mjs", "Black emerald, champagne gold, soft ivory, Cormorant Garamond and Inter on every page. Wording is business network ecosystem throughout"),
 # membership and money
 "M-04": ("EXTERNAL", "", "", "Testing mode. Stripe checkout code waits on Stripe test keys from Steven; nothing charges"),
 "M-05": ("EXTERNAL", "", "", "Testing mode. Depends on Stripe test keys"),
@@ -32,7 +32,7 @@ UPDATES = {
 "X-06": ("PARTIAL", "crm_opportunities (0011); econ_transactions (0015)", "crm.test.ts; economic.test.ts", "Deals tracked as opportunities with one transaction ID each. A separate deals board not built"),
 "X-07": ("BUILT", "discussions, discussion_replies, resources (0013)", "network.test.ts", ""),
 # social
-"S-06": ("PARTIAL", "/v1/club/matches", "club.test.ts", "Match suggestions on the Introductions page. Launch from any post not built"),
+"S-06": ("PARTIAL", "/v1/ecosystem/matches", "ecosystem.test.ts", "Match suggestions on the Introductions page. Launch from any post not built"),
 "S-07": ("PLANNED", "", "", "Feed categories not built in the hosted platform"),
 "S-12": ("BUILT", "courses, lesson_progress, point_ledger, level_thresholds (0016); /portal/community, /portal/classroom", "classroom.test.ts; apps/web test/site.test.mjs", "Feed, classroom, calendar, members, map and leaderboards"),
 "S-13": ("PLANNED", "", "", "Not built"),
@@ -50,7 +50,7 @@ UPDATES = {
 "R-07": ("BUILT", "one_to_ones (0013)", "network.test.ts", ""),
 # events
 "E-07": ("PARTIAL", "/portal/events", "events.test.ts", "Month list and ICS built. Day and week views not built"),
-"E-08": ("BUILT", "whiteboards, whiteboard_notes (0021)", "club.test.ts", ""),
+"E-08": ("BUILT", "whiteboards, whiteboard_notes (0021)", "ecosystem.test.ts", ""),
 "E-09": ("PLANNED", "", "", "Not built"),
 "E-12": ("PARTIAL", "event kind ribbon_cutting (0020)", "", "Ribbon cutting and grand opening event types built. Request form with staff calendar and ambassadors not built"),
 # spotlight, sponsors, media
@@ -81,7 +81,7 @@ UPDATES = {
 # social connections
 "O-01": ("PLANNED", "", "", "Not built in the hosted platform"),
 "O-03": ("PLANNED", "", "", "Not built"),
-"O-05": ("PARTIAL", "/portal/publishing; CRM Social tab", "club.test.ts", "Publishing calendar and campaigns built. AI captions wait on an AI key"),
+"O-05": ("PARTIAL", "/portal/publishing; CRM Social tab", "ecosystem.test.ts", "Publishing calendar and campaigns built. AI captions wait on an AI key"),
 "O-06": ("BUILT", "Counts come only from recorded reactions", "social.test.ts", "Design rule held"),
 # academy and community
 "L-01": ("PARTIAL", "courses, course_modules, course_lessons, quiz_questions (0016)", "classroom.test.ts", "Courses, modules, lessons and quizzes built. Video and audio lessons wait on video hosting; assignments not built"),
@@ -95,14 +95,14 @@ UPDATES = {
 "L-10": ("BUILT", "point_ledger (0016)", "classroom.test.ts (never for your own post)", "Daily caps, no self-points, no cash value, every award recorded"),
 "L-11": ("PARTIAL", "resources (0013); library_items (0014)", "network.test.ts", "Resource library built. Usage rights, version and review date fields not built"),
 "L-12": ("BUILT", "mentorships, mentor_notes, mentor_profiles (0016)", "classroom.test.ts", ""),
-"L-13": ("BUILT", "/portal/members map tab; /portal/community calendar", "club.test.ts", ""),
+"L-13": ("BUILT", "/portal/members map tab; /portal/community calendar", "ecosystem.test.ts", ""),
 # matchmaking
-"N-01": ("PARTIAL", "/v1/club/matches", "club.test.ts", "Matches from profile data with a reason. Eligibility filters partial"),
-"N-02": ("PARTIAL", "intro_requests (0021)", "club.test.ts", "Request, accept or decline an introduction built. Weekly recommendation report not built"),
+"N-01": ("PARTIAL", "/v1/ecosystem/matches", "ecosystem.test.ts", "Matches from profile data with a reason. Eligibility filters partial"),
+"N-02": ("PARTIAL", "intro_requests (0021)", "ecosystem.test.ts", "Request, accept or decline an introduction built. Weekly recommendation report not built"),
 # government and grants
 "G-01": ("PLANNED", "", "", "Private RFP work packages and sealed bids not built"),
 "G-02": ("EXTERNAL", "gov_bids (0021); grant_sources (0018)", "grants.test.ts", "Testing mode. Source registry built. Live SAM.gov needs an API key; Grants.gov search needs hosting"),
-"G-03": ("PARTIAL", "gov_bids (0021)", "club.test.ts", "My Bids with checklist built. Saved searches, teaming and pricing versions not built"),
+"G-03": ("PARTIAL", "gov_bids (0021)", "ecosystem.test.ts", "My Bids with checklist built. Saved searches, teaming and pricing versions not built"),
 "G-04": ("PARTIAL", "grant_sources (0018)", "grants.test.ts", "Official source list built. Last-checked dates and retirement of stale listings not built"),
 "G-05": ("BUILT", "policy_items, policy_follows (0017)", "governance.test.ts", ""),
 "G-06": ("BUILT", "grant_projects, grant_stages, grant_budget_lines (0018)", "grants.test.ts", "23 stages, release gate, Word and PDF"),
@@ -118,9 +118,9 @@ UPDATES = {
 "I-07": ("EXTERNAL", "agent_chat (0019)", "agents.test.ts", "Testing mode. Chat stored; answers need an AI key"),
 "I-08": ("EXTERNAL", "", "", "Testing mode. Needs an AI key"),
 # hierarchy
-"H-01": ("PARTIAL", "chapters, chapter_members (0021)", "club.test.ts", "Chapters with members built. Leaders, calendars and reports per chapter not built"),
+"H-01": ("PARTIAL", "chapters, chapter_members (0021)", "ecosystem.test.ts", "Chapters with members built. Leaders, calendars and reports per chapter not built"),
 "H-02": ("BUILT", "board_seats, board_meetings, motions, motion_ballots, committees (0017)", "governance.test.ts", ""),
-"H-03": ("PARTIAL", "association_partnerships (0021)", "club.test.ts", "Partnership proposals built. Per-record sharing between associations not built"),
+"H-03": ("PARTIAL", "association_partnerships (0021)", "ecosystem.test.ts", "Partnership proposals built. Per-record sharing between associations not built"),
 # admin, web, mobile
 "Z-01": ("BUILT", "/portal/admin", "apps/web test/site.test.mjs", "Admin console with members, roles, controls, branding, chapters, membership and statistics"),
 "Z-02": ("BUILT", "apps/web public pages", "apps/web test/site.test.mjs", "16 public pages"),
@@ -155,7 +155,7 @@ UPDATES = {
 "EI-22": ("PARTIAL", "econ_cases (0015)", "economic.test.ts", "Duplicate detection and review cases built. Full suspicious pattern rules not built"),
 "EI-23": ("BUILT", "econ_transactions class, lifecycle, integer cents (0015)", "economic.test.ts", ""),
 "EI-24": ("PLANNED", "", "", "Recurring agreements not built"),
-"EI-25": ("PARTIAL", "gov_bids (0021); grant_projects (0018)", "club.test.ts; grants.test.ts", "Award needs an amount; submission is not an award. Ceiling separate from revenue"),
+"EI-25": ("PARTIAL", "gov_bids (0021); grant_projects (0018)", "ecosystem.test.ts; grants.test.ts", "Award needs an amount; submission is not an award. Ceiling separate from revenue"),
 "EI-26": ("PLANNED", "", "", "Sponsor performance dashboards not built"),
 "EI-27": ("BUILT", "0015_economic_impact", "economic.test.ts", ""),
 "EI-28": ("EXTERNAL", "lib/agents-data.ts", "agents.test.ts", "Testing mode. Eight agents defined; off until an AI key is approved"),

@@ -8,7 +8,7 @@ const TOPICS: [string, string][] = [['membership', 'Membership'], ['events', 'Ev
 async function send(form: FormData) {
   'use server';
   const v = (k: string) => { const x = String(form.get(k) ?? '').trim(); return x || undefined; };
-  const r = await api<{ id: string }>('/v1/club/contact', { method: 'POST', auth: false, body: {
+  const r = await api<{ id: string }>('/v1/ecosystem/contact', { method: 'POST', auth: false, body: {
     name: v('name'), email: v('email'), phone: v('phone'), businessName: v('businessName'), topic: v('topic'), message: v('message'),
     consentReply: form.get('consentReply') === 'on', website: String(form.get('website') ?? '') } });
   redirect(r.ok ? '/contact?sent=1' : `/contact?err=${encodeURIComponent(r.message ?? 'Please check each field and try again.')}`);

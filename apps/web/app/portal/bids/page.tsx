@@ -21,7 +21,7 @@ export default async function Bids({ searchParams }: { searchParams: SP }) {
   if (!biz) return <><Title>Government bids</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Bids are tracked for a member business.</Empty></>;
   const tab = sp.tab ?? 'open';
   const back = `/portal/bids?tab=${tab}`;
-  const r = await api<{ bids: Bid[]; checklistItems: string[] }>(`/v1/club/bids?businessId=${biz.id}`);
+  const r = await api<{ bids: Bid[]; checklistItems: string[] }>(`/v1/ecosystem/bids?businessId=${biz.id}`);
   if (!r.ok) return <><Title>Government bids</Title><ApiNotice error={r} /></>;
   const open = r.data.bids.filter(b => ['watching', 'preparing'].includes(b.status));
   const shown = tab === 'open' ? open : tab === 'closed' ? r.data.bids.filter(b => !['watching', 'preparing'].includes(b.status)) : [];
@@ -38,7 +38,7 @@ export default async function Bids({ searchParams }: { searchParams: SP }) {
       </div>
       <Tabs base="/portal/bids" current={tab} tabs={[['open', 'Open pursuits'], ['closed', 'Closed'], ['add', 'Add an opportunity'], ['sources', 'Where to find bids']]} />
       {tab === 'add' && (
-        <Act path="/v1/club/bids" back={back} next="/portal/bids?tab=open" className="panel"><h2>Add an opportunity</h2><input type="hidden" name="businessId" value={biz.id} />
+        <Act path="/v1/ecosystem/bids" back={back} next="/portal/bids?tab=open" className="panel"><h2>Add an opportunity</h2><input type="hidden" name="businessId" value={biz.id} />
           <div className="grid g2"><Field label="Title" name="title" required /><Field label="Agency" name="agency" required /></div>
           <div className="grid g3"><Pick label="Level" name="level" options={LEVELS} required /><Field label="Solicitation number" name="solicitationNo" /><Field label="NAICS code" name="naics" /></div>
           <div className="grid g3"><Pick label="Set-aside" name="setAside" options={SET} /><Field label="Response due (Central)" name="dueAt:dt" type="datetime-local" /><Field label="Questions due (Central)" name="questionsDueAt:dt" type="datetime-local" /></div>
@@ -52,7 +52,7 @@ export default async function Bids({ searchParams }: { searchParams: SP }) {
           <div className="small">{b.dueAt ? `Response due ${dateParts(b.dueAt).long} ${dateParts(b.dueAt).time}` : 'No due date entered'}{b.questionsDueAt ? ` · questions due ${dateParts(b.questionsDueAt).long}` : ''}{b.estValueCents != null ? ` · estimated ${money(b.estValueCents)}` : ''}{b.awardValueCents != null ? ` · awarded ${money(b.awardValueCents)}` : ''}</div>
           {b.sourceUrl ? <a className="small" href={b.sourceUrl} target="_blank" rel="noopener noreferrer">Open the solicitation</a> : null}
           {b.notes ? <p className="small">{b.notes}</p> : null}
-          <Act path={`/v1/club/bids/${b.id}`} back={back}>
+          <Act path={`/v1/ecosystem/bids/${b.id}`} back={back}>
             <input type="hidden" name="done:a" value="none" /><div className="checks">{b.checklist.map(c => <label key={c.label} className="small chk"><input type="checkbox" name="done:a" value={c.label} defaultChecked={c.done} /> {c.label}</label>)}</div>
             <div className="grid g3"><Pick label="Status" name="status" options={STATUS} required defaultValue={b.status} /><Field label="Award amount in dollars (if awarded)" name="awardValueCents:c" /><div style={{ alignSelf: 'end' }}><Btn kind="line">Update</Btn></div></div>
           </Act>

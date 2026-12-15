@@ -57,7 +57,7 @@ ROWS = [
 ("T-07", "MBP 03", "Brand applied to sign-in, recovery, invitations, dashboards, directories, event pages, embeds, social previews, checkout, receipts, email and reports", 5, "PLANNED", "", "", "", ""),
 ("T-08", "MBP 03", "Domain verification, duplicate claim blocking, retired domain routing removed", 5, "EXTERNAL", "", "", "", "Needs DNS and hosting"),
 ("T-09", "CH; memory", "Spotlight branding preset (navy 0F2A47, gold B08D3C, Inter) alongside THE NET identity", 4, "PLANNED", "", "", "", "Steven kept THE NET name; Spotlight look is a preset"),
-("T-10", "C21 01; EIE 01", "Luxury private club identity: black emerald, champagne gold, soft ivory, editorial typography, generous spacing (EIE palette supersedes the earlier black, ivory and champagne wording)", 5, "PLANNED", "", "apps/web", "", ""),
+("T-10", "C21 01; EIE 01", "Luxury business network ecosystem identity: black emerald, champagne gold, soft ivory, editorial typography, generous spacing (EIE palette supersedes the earlier black, ivory and champagne wording)", 5, "PLANNED", "", "apps/web", "", ""),
 
 # ---------------------------------------------------------------- membership, plans, payments, waiver
 ("M-01", "S25 17; C21 15; MBP 16", "Configurable membership tiers, monthly and annual plans, promotional periods, founding privileges; no hardcoded prices", 1, "BUILT",

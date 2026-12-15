@@ -100,13 +100,21 @@ describe('audit trail', () => {
 
   it('detects a forged row', async () => {
     // Simulates an attacker with owner access who disables the trigger and edits history.
-    await t.db.system(async s => {
+    const row = (await t.db.system(s => s.query('select id, detail from audit_log order by id offset 1 limit 1'))).rows[0];
+    const edit = (detail: string) => t.db.system(async s => {
       await s.query('alter table audit_log disable trigger audit_no_update');
-      await s.query(`update audit_log set detail = '{"forged":true}' where id = (select min(id) + 1 from audit_log)`);
+      await s.query('update audit_log set detail = $2::jsonb where id = $1', [row.id, detail]);
       await s.query('alter table audit_log enable trigger audit_no_update');
     });
-    const v = (await t.app.inject({ method: 'GET', url: '/v1/admin/audit/verify', headers: admin.auth })).json();
-    expect(v.intact).toBe(false);
-    expect(v.firstBadId).toBeGreaterThan(0);
+    await edit('{"forged":true}');
+    try {
+      const v = (await t.app.inject({ method: 'GET', url: '/v1/admin/audit/verify', headers: admin.auth })).json();
+      expect(v.intact).toBe(false);
+      expect(v.firstBadId).toBe(Number(row.id));
+    } finally {
+      // Put the original row back so later test files see an intact chain whatever order they run in.
+      await edit(JSON.stringify(row.detail));
+    }
+    expect((await t.app.inject({ method: 'GET', url: '/v1/admin/audit/verify', headers: admin.auth })).json().intact).toBe(true);
   });
 });

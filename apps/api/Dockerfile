@@ -4,7 +4,7 @@
 # Worker: docker run --env-file api.env thenet-api pnpm --filter @thenet/api worker
 FROM node:22-alpine
 WORKDIR /repo
-RUN corepack enable && apk add --no-cache python3 make g++
+RUN corepack enable
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
 COPY packages/db/package.json packages/db/

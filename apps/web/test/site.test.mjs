@@ -9,7 +9,7 @@ const PORTAL = ['/portal', '/portal/profile', '/portal/database', '/portal/rooms
   '/portal/messages', '/portal/members', '/portal/members?tab=map', '/portal/referrals', '/portal/network', '/portal/classroom', '/portal/impact', '/portal/grants',
   '/portal/governance', '/portal/admin', '/portal/events?tab=invites', '/portal/events?tab=host', '/portal/events?tab=hosting', '/portal/agents?tab=runs',
   ...['board', 'committees', 'recognition', 'credentials', 'policy', 'groupbuy', 'ads'].map(t => `/portal/governance?tab=${t}`),
-  ...['applications', 'membership', 'courses', 'eic', 'stats', 'ledger', 'agents', 'spotlight', 'contact', 'branding', 'chapters', 'controls'].map(t => `/portal/admin?tab=${t}`),
+  ...['applications', 'membership', 'courses', 'eic', 'stats', 'ledger', 'agents', 'calls', 'spotlight', 'contact', 'branding', 'chapters', 'controls'].map(t => `/portal/admin?tab=${t}`),
   '/portal/saved', '/portal/notifications', '/portal/settings', '/portal/settings?tab=notifications', '/portal/settings?tab=account',
   '/portal/introductions', '/portal/introductions?tab=ask', '/portal/introductions?tab=mine', '/portal/introductions?tab=make', '/portal/inquiries', '/portal/inquiries?tab=sent',
   '/portal/bids', '/portal/bids?tab=add', '/portal/bids?tab=sources', '/portal/reports', '/portal/publishing', '/portal/whiteboard', '/portal/moderation',

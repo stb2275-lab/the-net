@@ -6,13 +6,13 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
 const guard = (r: { ok: boolean; status?: number }) => !r.ok && (r.status === 403 || r.status === 401);
 
-export default async function Admin({ searchParams }: { searchParams: Promise<Awaited<SP> & { month?: string; feature?: string; status?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<Awaited<SP> & { month?: string; feature?: string; status?: string; call?: string }> }) {
   const sp = await searchParams;
   await portalContext('/portal/admin');
   const tab = sp.tab ?? 'applications';
@@ -29,6 +29,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'stats' && <Stats back={back} />}
       {tab === 'ledger' && <Ledger back={back} month={sp.month ?? thisMonth()} />}
       {tab === 'agents' && <Agents back={back} />}
+      {tab === 'calls' && <Calls back={back} call={sp.call} />}
       {tab === 'spotlight' && <Spotlight back={back} feature={sp.feature} />}
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
@@ -150,6 +151,44 @@ async function Agents({ back }: { back: string }) {
             <Act path={`/v1/agents/${a.key}/enabled`} method="PUT" back={back} bools={a.enabled ? ['enabled'] : []}>{a.enabled ? null : <input type="hidden" name="enabled:b" value="true" />}<Btn kind="quiet">{a.enabled ? 'Switch off' : 'Switch on'}</Btn></Act></div>))}</div>
       </div>
       <div className="panel"><h2>Agent log</h2>{guard(runs) ? <p className="muted">The full log needs the agent log permission.</p> : !runs.ok ? <ApiNotice error={runs} /> : runs.data.runs.length ? runs.data.runs.map(x => <div key={x.id} className="row small"><span>{dateParts(x.createdAt).long} · {x.agent} · {x.title}</span><Tag>{human(x.status)}</Tag></div>) : <p className="muted">No agent activity.</p>}</div>
+    </>
+  );
+}
+
+const OUTCOME: Record<string, string> = { answered: 'Answered', referred_attorney: 'Advice declined, attorney referral offered', transferred_human: 'Asked for a person', agent_unavailable: 'Agent unavailable' };
+const FLAG: Record<string, string> = { disclaimer: 'Opening disclaimer', advice_request: 'Legal advice request declined', advice_blocked: 'Drafted answer held back and replaced with the referral', human_requested: 'Asked for a person', unavailable: 'Agent unavailable' };
+async function Calls({ back, call }: { back: string; call?: string }) {
+  const [s, list, one] = await Promise.all([api<any>('/v1/voice/settings'), api<{ calls: any[] }>('/v1/voice/calls'), call ? api<{ call: any; turns: any[] }>(`/v1/voice/calls/${call}`) : Promise.resolve(null)]);
+  if (guard(s) || guard(list)) return <Denied />;
+  if (!s.ok) return <ApiNotice error={s} />;
+  if (!list.ok) return <ApiNotice error={list} />;
+  const here = call ? `${back}&call=${call}` : back;
+  return (
+    <>
+      <p className="small muted">The Legal Information Voice Agent takes calls and answers questions about THE NET and general legal information. It never gives legal advice. When a caller asks for advice it says so and offers a licensed attorney referral or a person at THE NET. {s.data.note}</p>
+      <div className="grid g2">
+        <Act path="/v1/voice/settings" method="PUT" back={back} className="panel" bools={['enabled']}><h2>Phone answering</h2>
+          <div className="kv small"><b>Mode</b><span>{s.data.voiceMode === 'test' ? 'Test mode' : 'Off'}</span><b>Phone provider on the server</b><span>{s.data.providerConfigured ? 'Configured in test mode' : 'Not configured'}</span><b>Status</b><span>{s.data.enabled ? 'On' : 'Off'}</span></div>
+          <Pick label="Phone provider" name="provider" options={[['none', 'None'], ['twilio', 'Twilio (test mode)']]} defaultValue={s.data.provider} />
+          <Field label="Opening message" name="greeting" type="textarea" rows={4} defaultValue={s.data.greeting} />
+          <Field label="What the agent says when asked for legal advice" name="referralText" type="textarea" rows={3} defaultValue={s.data.referralText} />
+          <Field label="How callers reach a person at THE NET" name="humanContact" defaultValue={s.data.humanContact ?? ''} />
+          <Check label="Answer phone calls" name="enabled:b" checked={s.data.enabled} />
+          <p className="small muted">The phone provider and its keys are set up in the server settings by the platform owner and are never entered here. Nothing is bought or switched on from this page.</p><Btn>Save</Btn></Act>
+        <div className="panel"><h2>Test call</h2>
+          {one?.ok ? <>
+            <div className="small muted">{one.data.call.caller ?? 'Caller'} · started {dateParts(one.data.call.startedAt).long} · {one.data.call.status === 'open' ? 'In progress' : OUTCOME[one.data.call.outcome] ?? human(one.data.call.outcome)}</div>
+            {one.data.turns.map(x => <div key={x.n} className="row small"><span><b>{x.speaker === 'agent' ? 'Agent' : 'Caller'}</b> {x.text}</span>{x.flag ? <Tag gold={x.flag === 'advice_request' || x.flag === 'advice_blocked'}>{FLAG[x.flag] ?? human(x.flag)}</Tag> : null}</div>)}
+            {one.data.call.status === 'open' && one.data.call.channel === 'test' ? <>
+              <Act path={`/v1/voice/calls/${call}/turns`} back={here}><Field label="Say as the caller" name="text" required /><Btn>Send</Btn></Act>
+              <Act path={`/v1/voice/calls/${call}/end`} back={here}><Btn kind="quiet">End call</Btn></Act></> : null}
+          </> : <><p className="small">Start a call from here to hear how the agent answers. Typed lines stand in for speech and nothing reaches a phone network.</p>
+            <Act path="/v1/voice/test-calls" back={back} next={`${back}&call={id}`}><Field label="Caller label" name="caller" /><Btn>Start test call</Btn></Act></>}
+        </div>
+      </div>
+      <div className="panel"><h2>Call log</h2>{list.data.calls.length ? list.data.calls.map(c => (
+        <div key={c.id} className="row small"><span>{dateParts(c.startedAt).long} · {c.channel === 'test' ? 'Test call' : 'Phone'} · {c.caller ?? 'Unknown caller'} · {c.turns} lines{c.adviceDeclined ? ` · ${c.adviceDeclined} advice ${c.adviceDeclined === 1 ? 'request' : 'requests'} declined` : ''}</span>
+          <span><Tag>{c.status === 'open' ? 'In progress' : OUTCOME[c.outcome] ?? human(c.outcome)}</Tag> <a href={`${back}&call=${c.id}`}>Transcript</a></span></div>)) : <p className="muted">No calls yet.</p>}</div>
     </>
   );
 }

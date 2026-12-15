@@ -31,6 +31,9 @@ const schema = z.object({
   MALWARE_SCAN: z.enum(['required', 'skip_in_development']).default('required'),
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL: z.string().default('claude-sonnet-5-5'),
+  // Phone answering for the legal information voice agent. Only off or test exist here: there is no live setting until the owner approves a phone provider.
+  VOICE_MODE: z.enum(['off', 'test']).default('off'),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
 });
 
 export type Config = z.infer<typeof schema>;

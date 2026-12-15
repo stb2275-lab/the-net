@@ -1,6 +1,6 @@
 // The agent roster, carried over from the member app (app14.js and app27.js) so both builds offer the same agents and tasks.
 export type AgentDef = { key: string; name: string; role: string; web: boolean; adminOnly: boolean; context: string[]; tasks: { title: string; prompt: string }[] };
-export const AGENT_PROMPT_VERSION = "v2 2026-12-15";
+export const AGENT_PROMPT_VERSION = "v3 2026-12-15";
 export const AGENTS: AgentDef[] = [
  {
   "key": "exec",
@@ -478,6 +478,23 @@ export const AGENTS: AgentDef[] = [
  "context": [
   "profile",
   "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "legalinfo",
+ "name": "Legal Information Voice Agent",
+ "role": "Takes calls and answers questions about THE NET and general legal information. It never gives legal advice: when a caller asks what to do about their own situation, it says so plainly and offers a licensed attorney referral or a person at THE NET. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Answer a general question",
+   "prompt": "Answer the caller's question in two to four short spoken sentences of general information. If the question asks what this caller should do, whether they have a case, or how the law applies to their own facts, do not answer it; say you cannot give legal advice and offer a licensed attorney referral or a person at THE NET."
+  }
+ ],
+ "context": [
+  "about",
+  "events"
  ],
  "adminOnly": false
 }

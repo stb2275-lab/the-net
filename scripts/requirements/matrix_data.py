@@ -260,6 +260,7 @@ ROWS = [
 ("I-06", "C21 17", "Without AI credentials, a clearly labeled non-AI workflow, never simulated AI responses", 4, "PLANNED", "", "", "", ""),
 ("I-07", "CH live agent chat", "Each agent works its own tasks and has a live chat for questions", 4, "PLANNED", "", "", "", ""),
 ("I-08", "S25 13", "AI marketing assistant", 4, "PLANNED", "", "", "", ""),
+("I-09", "CH legal voice agent 2026-12-15", "In Steven's words: i will have  legal AI agent voice agent that take calls and can answer any question but dont give legal advise. Answers questions about THE NET and general legal information, declines legal advice with a licensed attorney or human referral, call log and transcript in the admin area, phone and voice providers in testing mode only", 4, "PLANNED", "", "", "", ""),
 
 # ---------------------------------------------------------------- chapters, national, board
 ("H-01", "MBP 26; AR chapters", "National, state, regional and city chapters with leaders, rosters, calendars, reports; no circular parents", 4, "PLANNED", "", "", "", "Built in the artifact"),

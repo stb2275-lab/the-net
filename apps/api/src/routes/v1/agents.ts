@@ -43,7 +43,7 @@ const clip = (s: unknown, n: number) => String(s ?? '').slice(0, n);
 const money = (c: number | string | null) => c == null ? 'not recorded' : '$' + (Number(c) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /** Builds the authorized data section. Every query runs under the member's own row-level security. */
-async function buildContext(t: Tx, a: AgentDef, userId: string, businessId: string | null): Promise<string> {
+export async function buildContext(t: Tx, a: AgentDef, userId: string, businessId: string | null): Promise<string> {
   const parts: string[] = [];
   for (const c of a.context) {
     if (c === 'profile' && businessId) {
@@ -104,6 +104,12 @@ async function buildContext(t: Tx, a: AgentDef, userId: string, businessId: stri
         parts.push(`NETWORK COUNTS (administrator view)\nActive businesses: ${r.active}\nPending applications: ${r.pending}\nUpcoming events: ${r.upcoming}`);
       }
     }
+    if (c === 'about') {
+      const n = (await t.query('select name from associations where id = app.cur_assoc()')).rows[0]?.name ?? 'THE NET';
+      const plans = (await t.query(`select name_en, description_en, price_cents, billing_interval from membership_plans where active order by tier_rank nulls last, name_en`)).rows;
+      parts.push(`ABOUT ${n}\n${n} is a business network ecosystem. Members place each other on their own platforms and put each other in front of their audiences.\n` +
+        'Active membership types: ' + (plans.map(p => `${p.name_en}${p.price_cents != null ? ' (' + money(p.price_cents) + (p.billing_interval ? ' per ' + p.billing_interval : '') + ')' : ' (amount not set)'}${p.description_en ? ': ' + clip(p.description_en, 200) : ''}`).join('; ') || 'none published yet'));
+    }
     if (c === 'econAdmin') {
       const r = (await t.query(`select to_char(period_start,'YYYY-MM-DD') s, to_char(period_end,'YYYY-MM-DD') e, payload from econ_public_stats where approved_at is not null order by period_end desc limit 6`)).rows;
       parts.push('APPROVED NETWORK AGGREGATES (groups under three businesses are suppressed)\n' + (r.map(x => `- ${x.s} to ${x.e}: ${clip(JSON.stringify(x.payload), 3000)}`).join('\n') || 'none approved yet'));
@@ -112,7 +118,7 @@ async function buildContext(t: Tx, a: AgentDef, userId: string, businessId: stri
   return parts.join('\n\n');
 }
 
-async function loadAgent(t: Tx, key: string) {
+export async function loadAgent(t: Tx, key: string) {
   const a = AGENTS.find(x => x.key === key);
   if (!a) throw notFound('agent');
   const s = (await t.query('select enabled from agent_settings where association_id = app.cur_assoc() and agent_key = $1', [key])).rows[0];
@@ -123,7 +129,7 @@ async function loadAgent(t: Tx, key: string) {
   }
   return a;
 }
-async function provider(t: Tx) {
+export async function provider(t: Tx) {
   const p = (await t.query('select * from agent_provider where association_id = app.cur_assoc()')).rows[0];
   const call = activeCaller();
   if (!p?.enabled || !call) throw new ApiError(503, 'agent_unavailable', 'The AI provider is off. An administrator must approve and connect it before agents can run. Nothing was sent.');
@@ -131,7 +137,7 @@ async function provider(t: Tx) {
   if (used >= p.monthly_run_limit) throw new ApiError(429, 'agent_limit', 'The monthly agent run limit set by the administrator has been reached.');
   return { call, model: p.model as string, effort: p.effort as string };
 }
-const systemFor = (a: AgentDef, brand: string, business: string, context: string) =>
+export const systemFor = (a: AgentDef, brand: string, business: string, context: string) =>
   `You are the ${a.name} agent for ${brand}, a private network of local businesses. Your role: ${a.role}\n${RULES(AGENTS)}\nToday is ${new Date().toISOString().slice(0, 10)}. Business: ${business || 'this member'}.\n--- AUTHORIZED DATA START ---\n${context}\n--- AUTHORIZED DATA END ---`;
 
 export const agentRoutes: FastifyPluginAsyncZod = async (app) => {

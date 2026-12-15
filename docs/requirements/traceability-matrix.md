@@ -6,7 +6,7 @@ Sources: EIE Economic Impact Engine spec, S25 Complete AI Development Prompts, C
 
 BUILT means implemented and covered by an automated test that ran and passed. PARTIAL, PLANNED and EXTERNAL rows say what is missing.
 
-Totals: 361 requirements. BUILT 166, PARTIAL 68, PLANNED 74, EXTERNAL 53.
+Totals: 362 requirements. BUILT 166, PARTIAL 68, PLANNED 75, EXTERNAL 53.
 
 | ID | Source | Requirement | Phase | Status | Database | API or code | Tests | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -191,6 +191,7 @@ Totals: 361 requirements. BUILT 166, PARTIAL 68, PLANNED 74, EXTERNAL 53.
 | I-06 | C21 17 | Without AI credentials, a clearly labeled non-AI workflow, never simulated AI responses | 4 | BUILT |  | agent_provider (0019) | agents.test.ts (sends nothing while the provider is off) | No simulated AI answers |
 | I-07 | CH live agent chat | Each agent works its own tasks and has a live chat for questions | 4 | EXTERNAL |  | agent_chat (0019) | agents.test.ts | Testing mode. Chat stored; answers need an AI key |
 | I-08 | S25 13 | AI marketing assistant | 4 | EXTERNAL |  |  |  | Testing mode. Needs an AI key |
+| I-09 | CH legal voice agent 2026-12-15 | In Steven's words: i will have  legal AI agent voice agent that take calls and can answer any question but dont give legal advise. Answers questions about THE NET and general legal information, declines legal advice with a licensed attorney or human referral, call log and transcript in the admin area, phone and voice providers in testing mode only | 4 | PLANNED |  |  |  |  |
 | H-01 | MBP 26; AR chapters | National, state, regional and city chapters with leaders, rosters, calendars, reports; no circular parents | 4 | PARTIAL |  | chapters, chapter_members (0021) | ecosystem.test.ts | Chapters with members built. Leaders, calendars and reports per chapter not built |
 | H-02 | MBP 26 | Board portal with agendas, minutes, motions, voting rules, quorum, confidential ballots; committees | 4 | BUILT |  | board_seats, board_meetings, motions, motion_ballots, committees (0017) | governance.test.ts |  |
 | H-03 | MBP 27; CH national networking | National cross-association exchange with negotiated connections, per-record opt-in, revocation | 4 | PARTIAL |  | association_partnerships (0021) | ecosystem.test.ts | Partnership proposals built. Per-record sharing between associations not built |

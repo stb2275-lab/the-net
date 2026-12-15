@@ -14,6 +14,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-08 | F-12 | 1 | 661210f | VERIFIED |
 | RR-09 | F-10 | 1 | c2309a4 | VERIFIED |
 | RR-10 | F-05 | 1 | ec8aea0 | VERIFIED with limitation |
-| RR-11 | I-09 | 1 | 02c0567 | Ready for verification |
+| RR-11 | I-09 | 1 | 02c0567 | Verifier: BLOCKED for owner approval; detector missed "Can I break my lease" |
+| RR-11 | I-09 | 2 | 51c8b8e | Detector widened; ready for verification |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

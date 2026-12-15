@@ -8,7 +8,7 @@ F-03 Grant agent stage text, decision values, checksums and validation tests
 
 ## Status
 
-READY FOR VERIFICATION
+VERIFIED by the verifier
 
 ## Commit
 

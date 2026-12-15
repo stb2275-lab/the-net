@@ -8,7 +8,7 @@ F-13 Spotlight test no longer checks that a published feature is public
 
 ## Status
 
-READY FOR VERIFICATION
+VERIFIED by the verifier
 
 ## Commit
 

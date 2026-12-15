@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { bad, notFound, forbidden } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
+import { award } from './classroom.js';
 
 const uuid = z.string().uuid();
 const SOURCES = ['direct', 'directory', 'request', 'event', 'matchmaker', 'social', 'spotlight', 'storefront', 'qr', 'email_campaign', 'introduction', 'bid', 'grant', 'website', 'sponsor'] as const;
@@ -98,6 +99,9 @@ export const referralRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       await t.query(`update referrals set stage = $2, stage_changed_at = now(), decline_reason = coalesce($3, decline_reason) where id = $1`, [r.id, stage, req.body.declineReason ?? null]);
       await t.query(`insert into referral_events(referral_id, actor_user_id, from_stage, to_stage, note) values ($1,$2,$3,$4,$5)`, [r.id, a.userId, r.stage, stage, note ?? null]);
+      // The member who gave the referral earns points when it is accepted and when it closes as business.
+      if (stage === 'accepted') await award(t, r.referring_user_id, 'referral_accepted', r.id);
+      if (['contract_executed', 'payment_received', 'completed'].includes(stage)) await award(t, r.referring_user_id, 'referral_closed', r.id);
       // When a referral is accepted, the prospect lands in the receiver's private CRM, with details only when permission was recorded.
       if (stage === 'accepted') {
         let contact: string | null = null;

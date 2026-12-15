@@ -12,6 +12,7 @@ import { newToken, hashToken } from '../../security/tokens.js';
 import { eventIcs, expandRecurrence } from '../../lib/ics.js';
 import type { Tx } from '../../db.js';
 
+import { award } from './classroom.js';
 const uuid = z.string().uuid();
 const KINDS = ['networking', 'grand_opening', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community',
   'member_appreciation', 'virtual_meeting', 'industry'] as const;
@@ -324,6 +325,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       if (r.status !== 'confirmed') throw bad('ticket_not_confirmed', `This registration is ${r.status.replace('_', ' ')}.`);
       if (r.checked_in_at) return { ok: true, alreadyCheckedIn: true, name: r.name, checkedInAt: r.checked_in_at, quantity: r.quantity };
       await t.query('update event_registrations set checked_in_at = now(), checked_in_by = $2 where id = $1', [r.id, a.userId]);
+      if (r.user_id) await award(t, r.user_id, 'event_attended', req.params.id);
       return { ok: true, alreadyCheckedIn: false, name: r.name, quantity: r.quantity };
     });
   });

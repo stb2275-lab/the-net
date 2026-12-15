@@ -4,6 +4,7 @@ import { bad, notFound, forbidden } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
+import { award } from './classroom.js';
 
 // Member network modules: one-to-ones, quote requests, jobs, discussions, the resource library, Business Wanted and bartering.
 const uuid = z.string().uuid();
@@ -68,6 +69,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
         if (o.status !== 'accepted') throw bad('not_scheduled');
         if (new Date(o.scheduled_at).getTime() > Date.now()) throw bad('not_yet', 'A one-to-one can be marked complete after its time.');
         await t.query(`update one_to_ones set status = 'completed' where id = $1`, [o.id]);
+        await award(t, o.requester_user_id, 'one_to_one_completed', o.id);
       } else {
         if (!['requested', 'accepted'].includes(o.status)) throw bad('not_open');
         await t.query(`update one_to_ones set status = 'canceled' where id = $1`, [o.id]);
@@ -234,6 +236,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       if (d.locked) throw bad('discussion_locked');
       const r = (await t.query('insert into discussion_replies(discussion_id, author_user_id, body) values ($1,$2,$3) returning id', [d.id, a.userId, req.body.body])).rows[0];
       await t.query('update discussions set last_reply_at = now() where id = $1', [d.id]);
+      if (d.author_user_id !== a.userId) await award(t, a.userId, 'discussion_reply', r.id);
       if (d.author_user_id !== a.userId) await notify(t, { userId: d.author_user_id, event: 'discussion.reply', title: 'New reply to your discussion', body: d.title, link: `/portal/discussions/${d.id}`, dedupeKey: 'dr:' + r.id });
       return { id: r.id };
     });

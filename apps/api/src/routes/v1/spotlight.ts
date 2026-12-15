@@ -4,6 +4,7 @@ import { bad, notFound, forbidden } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
+import { award } from './classroom.js';
 
 // Spotlight interviews and Spotlight of the Month, the content library, the share scoreboard, sponsors, collaboration rooms and monthly pairings.
 const uuid = z.string().uuid();
@@ -138,7 +139,9 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t); await requireBizRole(t, b.businessId, ANY_ROLE);
       if ((await t.query('select 1 from shares where business_id = $1 and url = $2', [b.businessId, b.url])).rowCount) throw bad('already_recorded');
-      return (await t.query('insert into shares(business_id, user_id, featured_business_id, platform, url, item_id) values ($1,$2,$3,$4,$5,$6) returning id', [b.businessId, a.userId, b.featuredBusinessId, b.platform, b.url, b.itemId ?? null])).rows[0];
+      const s = (await t.query('insert into shares(business_id, user_id, featured_business_id, platform, url, item_id) values ($1,$2,$3,$4,$5,$6) returning id', [b.businessId, a.userId, b.featuredBusinessId, b.platform, b.url, b.itemId ?? null])).rows[0];
+      await award(t, a.userId, 'share_recorded', s.id);
+      return s;
     });
     return reply.code(201).send(out);
   });

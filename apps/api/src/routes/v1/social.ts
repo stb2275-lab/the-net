@@ -6,6 +6,7 @@ import { requireActiveMember } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import { notifyChange } from '../../lib/realtime.js';
 import type { Tx } from '../../db.js';
+import { award } from './classroom.js';
 
 const uuid = z.string().uuid();
 export const POST_KINDS = ['announcement', 'text', 'photo', 'video', 'product_demo', 'success_story', 'promotion', 'education', 'opportunity', 'collaboration',
@@ -224,7 +225,11 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
       if (req.body.kind === null) await t.query('delete from reactions where post_id = $1 and user_id = $2', [req.params.id, a.userId]);
-      else await t.query(`insert into reactions(post_id, user_id, kind) values ($1,$2,$3) on conflict (post_id, user_id) do update set kind = excluded.kind`, [req.params.id, a.userId, req.body.kind]);
+      else {
+        await t.query(`insert into reactions(post_id, user_id, kind) values ($1,$2,$3) on conflict (post_id, user_id) do update set kind = excluded.kind`, [req.params.id, a.userId, req.body.kind]);
+        const author = (await t.query('select author_user_id from posts where id = $1', [req.params.id])).rows[0]?.author_user_id;
+        if (author && author !== a.userId) await award(t, author, 'like_received', req.params.id + ':' + a.userId);
+      }
       await notifyChange(t, 'post', req.params.id, { public: true });
       return { ok: true };
     });

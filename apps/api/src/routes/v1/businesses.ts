@@ -1,0 +1,137 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
+import { slugify } from '../../lib/slug.js';
+import { bad, notFound } from '../../lib/errors.js';
+import { requireBizRole } from '../../lib/guard.js';
+
+const https = z.string().trim().max(400).regex(/^https:\/\//, 'Links must start with https://');
+const bizBody = z.object({
+  legalName: z.string().trim().min(1).max(200),
+  displayName: z.string().trim().min(1).max(160),
+  primaryIndustryId: z.number().int().positive(),
+  industryIds: z.array(z.number().int().positive()).max(10).default([]),
+  trades: z.array(z.string().trim().min(1).max(60)).max(15).default([]),
+  summary: z.string().max(2000).optional(),
+  servicesText: z.string().max(4000).optional(),
+  offersToMembers: z.string().max(2000).optional(),
+  seeksFromMembers: z.string().max(2000).optional(),
+  website: https.optional().nullable(),
+  city: z.string().max(80).optional(), region: z.string().max(80).optional(), country: z.string().length(2).default('US'), postalCode: z.string().max(12).optional(),
+  serviceArea: z.string().max(300).optional(),
+  serviceScope: z.enum(['local', 'regional', 'national', 'international']).default('local'),
+  businessSize: z.enum(['solo', '2_10', '11_50', '51_200', '201_plus']).optional(),
+  targetCustomers: z.string().max(1000).optional(), partnershipPreferences: z.string().max(1000).optional(),
+  referralPreferences: z.string().max(1000).optional(), availability: z.string().max(500).optional(), qualifications: z.string().max(2000).optional(),
+});
+
+const COLS: Record<string, string> = { legalName: 'legal_name', displayName: 'display_name', primaryIndustryId: 'primary_industry_id', summary: 'summary',
+  servicesText: 'services_text', offersToMembers: 'offers_to_members', seeksFromMembers: 'seeks_from_members', website: 'website', city: 'city', region: 'region',
+  country: 'country', postalCode: 'postal_code', serviceArea: 'service_area', serviceScope: 'service_scope', businessSize: 'business_size',
+  targetCustomers: 'target_customers', partnershipPreferences: 'partnership_preferences', referralPreferences: 'referral_preferences', availability: 'availability', qualifications: 'qualifications' };
+
+export const publicBusiness = (b: Record<string, any>) => ({
+  id: b.id, slug: b.slug, name: b.display_name, primaryIndustryId: b.primary_industry_id, summary: b.summary, services: b.services_text,
+  offersToMembers: b.offers_to_members, seeksFromMembers: b.seeks_from_members, website: b.website, city: b.city, region: b.region, country: b.country,
+  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, verified: b.verification_status === 'verified',
+  logoAssetId: b.logo_asset_id,
+});
+
+export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.post('/', { schema: { tags: ['businesses'], body: bizBody } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if ((await app.db.app.query(`select app.control('signups.paused') as p`)).rows[0]?.p) throw bad('signups_paused', 'New applications are paused. Try again later.');
+    const out = await app.db.tx(req.ctx(), async t => {
+      const base = slugify(b.displayName);
+      let slug = base.length >= 3 ? base : base + '-biz';
+      for (let i = 2; (await t.query('select 1 from businesses where slug = $1', [slug])).rowCount; i++) slug = `${base}-${i}`;
+      const r = await t.query(`insert into businesses(slug, legal_name, display_name, primary_industry_id, summary, services_text, offers_to_members, seeks_from_members, website,
+        city, region, country, postal_code, service_area, service_scope, business_size, target_customers, partnership_preferences, referral_preferences, availability, qualifications, created_by)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) returning id, slug`,
+        [slug, b.legalName, b.displayName, b.primaryIndustryId, b.summary ?? null, b.servicesText ?? null, b.offersToMembers ?? null, b.seeksFromMembers ?? null, b.website ?? null,
+          b.city ?? null, b.region ?? null, b.country, b.postalCode ?? null, b.serviceArea ?? null, b.serviceScope, b.businessSize ?? null, b.targetCustomers ?? null,
+          b.partnershipPreferences ?? null, b.referralPreferences ?? null, b.availability ?? null, b.qualifications ?? null, a.userId]);
+      const id = r.rows[0].id as string;
+      await t.query(`insert into business_members(business_id, user_id, role) values ($1,$2,'owner')`, [id, a.userId]);
+      const inds = [...new Set([b.primaryIndustryId, ...b.industryIds])];
+      for (const ind of inds) await t.query('insert into business_industries(business_id, industry_id, trades) values ($1,$2,$3)', [id, ind, ind === b.primaryIndustryId ? b.trades : []]);
+      await audit(t, { actor: a.userId, action: 'business.create', targetType: 'business', targetId: id, businessId: id });
+      return r.rows[0];
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.patch('/:id', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }), body: bizBody.partial() } }, async (req) => {
+    const a = req.requireUser();
+    await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.id, ['owner', 'manager']);
+      const sets: string[] = []; const vals: unknown[] = [req.params.id];
+      for (const [k, v] of Object.entries(req.body)) { const col = COLS[k]; if (col && v !== undefined) { vals.push(v); sets.push(`${col} = $${vals.length}`); } }
+      if (sets.length) await t.query(`update businesses set ${sets.join(', ')} where id = $1`, vals);
+      if (req.body.industryIds || req.body.trades) {
+        const cur = (await t.query('select primary_industry_id from businesses where id = $1', [req.params.id])).rows[0].primary_industry_id;
+        if (req.body.industryIds) {
+          await t.query('delete from business_industries where business_id = $1 and not (industry_id = any($2::int[]))', [req.params.id, [cur, ...req.body.industryIds]]);
+          for (const ind of new Set([cur, ...req.body.industryIds])) await t.query('insert into business_industries(business_id, industry_id) values ($1,$2) on conflict do nothing', [req.params.id, ind]);
+        }
+        if (req.body.trades) await t.query('update business_industries set trades = $3 where business_id = $1 and industry_id = $2', [req.params.id, cur, req.body.trades]);
+      }
+      await audit(t, { actor: a.userId, action: 'business.update', targetType: 'business', targetId: req.params.id, businessId: req.params.id, detail: { fields: Object.keys(req.body) } });
+    });
+    return { ok: true };
+  });
+
+  // Directory search. Only businesses with an active membership appear; visitors see the same public fields as members.
+  app.get('/', { schema: { tags: ['businesses'], querystring: z.object({ q: z.string().max(120).optional(), industryId: z.coerce.number().int().optional(),
+    city: z.string().max(80).optional(), scope: z.enum(['local', 'regional', 'national', 'international']).optional(), verifiedOnly: z.coerce.boolean().default(false),
+    limit: z.coerce.number().int().min(1).max(50).default(24), cursor: z.string().max(200).optional() }) } }, async (req) => {
+    const q = req.query;
+    return app.db.tx(req.ctx(), async t => {
+      const where = [`b.status = 'active'`, `app.biz_listed(b.id)`];
+      const vals: unknown[] = [];
+      if (q.q) { vals.push(q.q); where.push(`(b.search @@ websearch_to_tsquery('simple', $${vals.length}) or b.display_name % $${vals.length})`); }
+      if (q.industryId) { vals.push(q.industryId); where.push(`exists (select 1 from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = b.id and (i.id = $${vals.length} or i.parent_id = $${vals.length}))`); }
+      if (q.city) { vals.push('%' + q.city + '%'); where.push(`(b.city ilike $${vals.length} or b.service_area ilike $${vals.length})`); }
+      if (q.scope) { vals.push(q.scope); where.push(`b.service_scope = $${vals.length}`); }
+      if (q.verifiedOnly) where.push(`b.verification_status = 'verified'`);
+      if (q.cursor) { vals.push(q.cursor); where.push(`b.display_name || '|' || b.id > $${vals.length}`); }
+      vals.push(q.limit + 1);
+      const r = await t.query(`select b.* from businesses b where ${where.join(' and ')} order by b.display_name || '|' || b.id limit $${vals.length}`, vals);
+      const rows = r.rows.slice(0, q.limit);
+      return { businesses: rows.map(publicBusiness), nextCursor: r.rows.length > q.limit ? `${rows.at(-1)!.display_name}|${rows.at(-1)!.id}` : null };
+    });
+  });
+
+  app.get('/by-slug/:slug', { schema: { tags: ['businesses'], params: z.object({ slug: z.string().max(80) }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      const b = (await t.query(`select b.* from businesses b where b.slug = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.slug])).rows[0];
+      if (!b) throw notFound('business');
+      const inds = (await t.query('select bi.industry_id, bi.trades, i.slug, i.name_en, i.name_es from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = $1', [b.id])).rows;
+      return { business: publicBusiness(b), industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
+    });
+  });
+
+  app.post('/:id/team', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }),
+    body: z.object({ email: z.string().email(), role: z.enum(['manager', 'sales_rep', 'assistant']) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.id, ['owner']);
+      const u = (await app.db.app.query('select * from app.login_lookup($1)', [req.body.email.toLowerCase()])).rows[0];
+      if (!u) throw notFound('account with that email');
+      await t.query(`insert into business_members(business_id, user_id, role) values ($1,$2,$3) on conflict (business_id, user_id) do update set role = excluded.role, status = 'active'`, [req.params.id, u.id, req.body.role]);
+      await audit(t, { actor: a.userId, action: 'business.team_add', targetType: 'user', targetId: u.id, businessId: req.params.id, detail: { role: req.body.role } });
+      return { ok: true };
+    });
+  });
+
+  app.delete('/:id/team/:userId', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid(), userId: z.string().uuid() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.id, ['owner']);
+      if (req.params.userId === a.userId) throw bad('owner_cannot_remove_self');
+      await t.query(`update business_members set status = 'removed' where business_id = $1 and user_id = $2`, [req.params.id, req.params.userId]);
+      await audit(t, { actor: a.userId, action: 'business.team_remove', targetType: 'user', targetId: req.params.userId, businessId: req.params.id });
+      return { ok: true };
+    });
+  });
+};

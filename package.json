@@ -1,0 +1,16 @@
+{
+  "name": "the-net",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "db:migrate": "pnpm --filter @thenet/db migrate",
+    "db:rollback": "pnpm --filter @thenet/db rollback",
+    "dev:api": "pnpm --filter @thenet/api dev",
+    "dev:web": "pnpm --filter @thenet/web dev",
+    "test": "pnpm -r --workspace-concurrency=1 --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "audit:deps": "pnpm audit --prod"
+  }
+}

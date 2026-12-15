@@ -1,0 +1,113 @@
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import cookie from '@fastify/cookie';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import cors from '@fastify/cors';
+import swagger from '@fastify/swagger';
+import { serializerCompiler, validatorCompiler, jsonSchemaTransform, hasZodFastifySchemaValidationErrors, type ZodTypeProvider } from 'fastify-type-provider-zod';
+import type { Config } from './config.js';
+import { Db, type Ctx } from './db.js';
+import { FieldCrypto } from './security/fieldcrypto.js';
+import { hashToken, safeEqual } from './security/tokens.js';
+import { ApiError, forbidden, unauthorized } from './lib/errors.js';
+import { registerRoutes } from './routes/index.js';
+
+export interface AuthState { userId: string; sessionId: string; mfa: boolean; client: 'web' | 'mobile'; via: 'cookie' | 'bearer' }
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    auth: AuthState | null;
+    ctx(): Ctx;
+    requireUser(): AuthState;
+  }
+  interface FastifyInstance { db: Db; cfg: Config; crypto: FieldCrypto }
+}
+
+export const SESSION_COOKIE = 'thenet_session';
+export const CSRF_COOKIE = 'thenet_csrf';
+
+export async function buildApp(cfg: Config, db: Db): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: cfg.NODE_ENV === 'test' ? false : { redact: ['req.headers.authorization', 'req.headers.cookie'] },
+    trustProxy: true,
+    bodyLimit: 1_000_000,
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  app.decorate('db', db);
+  app.decorate('cfg', cfg);
+  app.decorate('crypto', new FieldCrypto(cfg.FIELD_ENCRYPTION_KEY));
+
+  await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } } });
+  await app.register(cookie);
+  await app.register(cors, {
+    origin: [cfg.PUBLIC_WEB_URL, ...cfg.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean)],
+    credentials: true,
+  });
+  await app.register(rateLimit, { max: 300, timeWindow: '1 minute', keyGenerator: r => r.auth?.userId ?? r.ip });
+  await app.register(swagger, {
+    openapi: { info: { title: 'THE NET API', version: '1.0.0', description: 'Shared authenticated API for THE NET website and mobile apps.' },
+      components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE }, bearer: { type: 'http', scheme: 'bearer' } } } },
+    transform: jsonSchemaTransform,
+  });
+
+  app.decorateRequest('auth', null);
+  app.decorateRequest('ctx', function (this: FastifyRequest): Ctx { return { userId: this.auth?.userId ?? null, mfa: !!this.auth?.mfa }; });
+  app.decorateRequest('requireUser', function (this: FastifyRequest) { if (!this.auth) throw unauthorized(); return this.auth; });
+
+  // One authentication system for web and mobile: an opaque session token, stored only as a SHA-256 hash.
+  app.addHook('onRequest', async (req) => {
+    const bearer = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+    const cookieTok = req.cookies[SESSION_COOKIE];
+    const token = bearer ?? cookieTok;
+    if (!token) return;
+    const th = hashToken(token);
+    const r = await db.app.query('select * from app.session_lookup($1)', [th]);
+    const s = r.rows[0];
+    if (!s || s.user_status !== 'active') return;
+    req.auth = { userId: s.user_id, sessionId: s.session_id, mfa: !!s.mfa_verified_at, client: s.client, via: bearer ? 'bearer' : 'cookie' };
+    // Sliding idle expiry, capped by the absolute expiry.
+    // Privileged users get a short idle timeout.
+    const idleMin = s.is_admin ? cfg.ADMIN_SESSION_IDLE_MINUTES : cfg.SESSION_IDLE_MINUTES;
+    await db.tx({ userId: s.user_id, mfa: false }, t => t.query(
+      `update sessions set last_seen_at = now(), idle_expires_at = least(absolute_expires_at, now() + make_interval(mins => $2)) where id = $1 and last_seen_at < now() - interval '1 minute'`,
+      [s.session_id, idleMin]));
+  });
+
+  // CSRF protection for cookie sessions: double-submit token plus an Origin check. Bearer tokens are not sent automatically by browsers.
+  app.addHook('preHandler', async (req) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
+    if (!req.cookies[SESSION_COOKIE] || req.headers.authorization) return;
+    const origin = req.headers.origin;
+    const allowed = [cfg.PUBLIC_WEB_URL, ...cfg.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean)];
+    if (origin && !allowed.includes(origin)) throw forbidden('bad_origin');
+    const h = req.headers['x-csrf-token'];
+    const c = req.cookies[CSRF_COOKIE];
+    if (typeof h !== 'string' || !c || !safeEqual(h, c)) throw forbidden('csrf_failed', 'Refresh the page and try again.');
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (hasZodFastifySchemaValidationErrors(err)) {
+      return reply.code(400).send({ error: 'invalid_input', message: 'Some fields are missing or invalid.', fields: err.validation.map(v => ({ path: v.instancePath, message: v.message })) });
+    }
+    if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code, message: err.message, detail: err.detail });
+    const pgCode = (err as { code?: string }).code;
+    if (pgCode === '42501') return reply.code(403).send({ error: 'forbidden', message: 'You do not have permission to do that.' });
+    if (pgCode === '23505') return reply.code(409).send({ error: 'duplicate', message: 'That record already exists.' });
+    if (pgCode === '23514' || pgCode === '22P02' || pgCode === '23503') return reply.code(400).send({ error: 'invalid_input', message: 'Some fields are invalid.' });
+    if ((err as { statusCode?: number }).statusCode === 429) return reply.code(429).send({ error: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' });
+    req.log.error(err);
+    return reply.code(500).send({ error: 'server_error', message: 'Something went wrong on our side.' });
+  });
+
+  app.get('/health', { schema: { hide: true } }, async () => {
+    await db.app.query('select 1');
+    return { ok: true };
+  });
+
+  await registerRoutes(app);
+  return app;
+}
+
+export type App = Awaited<ReturnType<typeof buildApp>>;

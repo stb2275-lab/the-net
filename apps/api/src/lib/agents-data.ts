@@ -1,6 +1,6 @@
 // The agent roster, carried over from the member app (app14.js and app27.js) so both builds offer the same agents and tasks.
 export type AgentDef = { key: string; name: string; role: string; web: boolean; adminOnly: boolean; context: string[]; tasks: { title: string; prompt: string }[] };
-export const AGENT_PROMPT_VERSION = "v1 2026-12-15";
+export const AGENT_PROMPT_VERSION = "v2 2026-12-15";
 export const AGENTS: AgentDef[] = [
  {
   "key": "exec",
@@ -327,5 +327,158 @@ export const AGENTS: AgentDef[] = [
    "econAdmin"
   ],
   "adminOnly": true
- }
+ },
+{
+ "key": "grantresearch",
+ "name": "Grant Research Agent",
+ "role": "Finds programs that fit the applicant and maps each opportunity, following grant agent stage 1. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Map an opportunity",
+   "prompt": "Following stage 1, Map the funding opportunity, list for each grant project the funder, program, deadline, amount, eligible applicants and the official source it came from. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "granteligibility",
+ "name": "Eligibility Verification Agent",
+ "role": "Checks each applicant against the program's eligibility rules before any drafting, following stage 3. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Check eligibility",
+   "prompt": "Following stage 3, Check eligibility before drafting, compare the applicant record with each program's eligibility rules and mark each rule met, not met or needs evidence, citing the rule. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "grantprep",
+ "name": "Application Preparation Agent",
+ "role": "Builds the compliance matrix and work plan so each section has an owner and a due date, following stages 4 and 12. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Compliance matrix and work plan",
+   "prompt": "Following stages 4 and 12, list every required section and attachment with its page limit, owner and due date, and flag anything without an owner. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "grantbudget",
+ "name": "Budget Development Agent",
+ "role": "Checks the line-item budget, match and indirect costs against the program terms, following stages 13 to 15. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Check the budget",
+   "prompt": "Following stages 13, 14 and 15, check each budget line for cost support, match and indirect cost limits, and list lines that need a justification or a source. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "grantnarrative",
+ "name": "Narrative Writing Agent",
+ "role": "Drafts the statement of need, goals and approach from the applicant's own records, following stages 7 to 11. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Draft narrative sections",
+   "prompt": "Following stages 7 to 11, draft the statement of need, goals and measurable objectives and technical approach from the records shown, and mark each claim that needs evidence. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "grantdocs",
+ "name": "Supporting Documentation Agent",
+ "role": "Tracks forms, letters and attachments and what is still missing, following stages 6 and 19. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Missing documents",
+   "prompt": "Following stages 6 and 19, list every form, letter and attachment the program requires, whether it is on file, signed and current, and what is still missing. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "grantdeadlines",
+ "name": "Deadline Management Agent",
+ "role": "Keeps every grant deadline and internal due date in one list, following stages 1, 12 and 22. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Deadline list",
+   "prompt": "List every grant project's close date and time zone, internal review dates and final handoff date, oldest first, and flag any deadline that changed or is within 14 days. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "grantcompliance",
+ "name": "Compliance Review Agent",
+ "role": "Reviews each draft against the compliance matrix and program rules before release, following stages 4 and 21. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Compliance review",
+   "prompt": "Following stages 4 and 21, compare the current drafts with the compliance matrix and list each requirement as met, missing or in conflict, citing the program rule. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+},
+{
+ "key": "grantqa",
+ "name": "Application Quality Assurance Agent",
+ "role": "Runs a mock review and final checks before the human release decision, following stages 20 to 22. Off until an administrator turns on the AI service.",
+ "web": false,
+ "tasks": [
+  {
+   "title": "Mock review",
+   "prompt": "Following stages 20, 21 and 22, score the application against the published review criteria, list the weakest sections and every open hold that blocks release. Use only the grant records and documents shown. Name anything missing instead of filling it in. Nothing is submitted; a person approves every result."
+  }
+ ],
+ "context": [
+  "profile",
+  "grants"
+ ],
+ "adminOnly": false
+}
 ];

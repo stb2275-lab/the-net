@@ -17,9 +17,9 @@ afterAll(async () => { setAgentCaller(null); await t.app.close(); await t.db.clo
 describe('AI agents', () => {
   it('lists the member agents and keeps administrator agents out of member view', async () => {
     const m = (await inj(a.user, 'GET', '/')).json();
-    expect(m.agents).toHaveLength(16);
+    expect(m.agents).toHaveLength(25);
     expect(m.provider).toMatchObject({ enabled: false });
-    expect((await inj(admin, 'GET', '/')).json().agents).toHaveLength(20);
+    expect((await inj(admin, 'GET', '/')).json().agents).toHaveLength(29);
     expect((await inj(a.user, 'GET', '/econ/context')).statusCode).toBe(403);
   });
   it('builds every agent context from data the caller can see', async () => {

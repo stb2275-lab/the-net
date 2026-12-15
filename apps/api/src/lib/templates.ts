@@ -24,6 +24,18 @@ const T = {
     en: { subject: 'Your THE NET membership is paused', text: 'Hi {name},\n\nMembership for {business} is paused. Contact the membership office to restore access.' },
     es: { subject: 'Su membresía de THE NET está en pausa', text: 'Hola {name}:\n\nLa membresía de {business} está en pausa. Comuníquese con la oficina de membresías para restablecer el acceso.' },
   },
+  association_admin_invite: {
+    en: { subject: 'You are invited to administer {association} on THE NET platform', text: 'Hello,\n\nYou have been invited to become the administrator of {association}. Sign in with this email address and open this link within 7 days to accept. The link works once.\n{link}\n\nIf you were not expecting this, ignore this message.' },
+    es: { subject: 'Invitación para administrar {association} en la plataforma THE NET', text: 'Hola:\n\nLe invitaron a ser administrador de {association}. Inicie sesión con este correo y abra este enlace dentro de 7 días para aceptar. El enlace funciona una sola vez.\n{link}\n\nSi no esperaba este mensaje, puede ignorarlo.' },
+  },
+  association_staff_invite: {
+    en: { subject: 'You are invited to join the {association} team', text: 'Hello,\n\n{inviter} invited you to join the {association} team as {role}. Sign in with this email address and open this link within 7 days to accept. The link works once.\n{link}' },
+    es: { subject: 'Invitación al equipo de {association}', text: 'Hola:\n\n{inviter} le invitó a unirse al equipo de {association} como {role}. Inicie sesión con este correo y abra este enlace dentro de 7 días para aceptar. El enlace funciona una sola vez.\n{link}' },
+  },
+  association_fee_terms_changed: {
+    en: { subject: 'Platform fee terms updated for {association}', text: 'Hello,\n\nThe platform fee terms for {association} were updated. First billable date: {first_billable}. Reason recorded: {reason}\n\nSign in to review the terms.' },
+    es: { subject: 'Términos de tarifas de la plataforma actualizados para {association}', text: 'Hola:\n\nSe actualizaron los términos de tarifas de la plataforma para {association}. Primera fecha facturable: {first_billable}. Motivo registrado: {reason}\n\nInicie sesión para revisar los términos.' },
+  },
   event_registration_guest: {
     en: { subject: "You're registered: {title}", text: 'Hi {name},\n\nYou are registered for {title}.\nEvent details: {link}\nYour ticket: {ticket}\n\nShow the ticket code at check-in.' },
     es: { subject: 'Su registro está confirmado: {title}', text: 'Hola {name}:\n\nUsted está registrado para {title}.\nDetalles del evento: {link}\nSu boleto: {ticket}\n\nMuestre el código del boleto al registrarse en el evento.' },

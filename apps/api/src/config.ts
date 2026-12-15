@@ -6,6 +6,8 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   DATABASE_URL_OWNER: z.string().min(1),
   PUBLIC_WEB_URL: z.string().url(),
+  // The association a request works in when it names none (no header, no verified custom domain). The founding network.
+  DEFAULT_ASSOCIATION_SLUG: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).default('the-net'),
   API_PUBLIC_URL: z.string().url(),
   CORS_ORIGINS: z.string().default(''),
   FIELD_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/, 'FIELD_ENCRYPTION_KEY must be 32 bytes as 64 hex characters'),

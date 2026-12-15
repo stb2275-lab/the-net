@@ -9,7 +9,7 @@ import type { Config } from './config.js';
 import { Db, type Ctx } from './db.js';
 import { FieldCrypto } from './security/fieldcrypto.js';
 import { hashToken, safeEqual } from './security/tokens.js';
-import { ApiError, forbidden, unauthorized } from './lib/errors.js';
+import { ApiError, forbidden, notFound, unauthorized } from './lib/errors.js';
 import { registerRoutes } from './routes/index.js';
 import { Storage } from './lib/storage.js';
 import type { JobQueue } from './jobs/queue.js';
@@ -19,10 +19,11 @@ export interface AuthState { userId: string; sessionId: string; mfa: boolean; cl
 declare module 'fastify' {
   interface FastifyRequest {
     auth: AuthState | null;
+    association: { id: string; slug: string; status: string } | null;
     ctx(): Ctx;
     requireUser(): AuthState;
   }
-  interface FastifyInstance { db: Db; cfg: Config; crypto: FieldCrypto; storage: Storage; jobs: JobQueue }
+  interface FastifyInstance { db: Db; cfg: Config; crypto: FieldCrypto; storage: Storage; jobs: JobQueue; clearAssociationCache(): void }
 }
 
 export const SESSION_COOKIE = 'thenet_session';
@@ -57,7 +58,31 @@ export async function buildApp(cfg: Config, db: Db, jobs: JobQueue): Promise<Fas
   });
 
   app.decorateRequest('auth', null);
-  app.decorateRequest('ctx', function (this: FastifyRequest): Ctx { return { userId: this.auth?.userId ?? null, mfa: !!this.auth?.mfa }; });
+  app.decorateRequest('association', null);
+  app.decorateRequest('ctx', function (this: FastifyRequest): Ctx { return { userId: this.auth?.userId ?? null, mfa: !!this.auth?.mfa, associationId: this.association?.id ?? null }; });
+
+  // Which association (network) the request works in: the x-thenet-association header (slug), else a verified custom domain,
+  // else the founding network. This only picks the context. Every privilege is still checked against memberships and roles
+  // inside that association, so naming another association never grants access to it.
+  const assocCache = new Map<string, { v: { id: string; slug: string; status: string } | null; at: number }>();
+  async function resolveAssoc(kind: 'slug' | 'domain', key: string) {
+    const ck = kind + ':' + key; const hit = assocCache.get(ck);
+    if (hit && Date.now() - hit.at < 30_000) return hit.v;
+    const r = await db.app.query(kind === 'slug' ? 'select * from app.assoc_by_slug($1)' : 'select * from app.assoc_by_domain($1)', [key]);
+    const v = r.rows[0] ?? null; assocCache.set(ck, { v, at: Date.now() }); return v;
+  }
+  app.decorate('clearAssociationCache', () => assocCache.clear());
+  app.addHook('onRequest', async (req) => {
+    const h = req.headers['x-thenet-association'];
+    if (typeof h === 'string' && h) {
+      const a = await resolveAssoc('slug', h.toLowerCase().slice(0, 60));
+      if (!a) throw notFound('association');
+      req.association = a; return;
+    }
+    const host = (req.hostname || '').split(':')[0]!.toLowerCase();
+    if (host && host !== 'localhost') { const a = await resolveAssoc('domain', host); if (a) { req.association = a; return; } }
+    req.association = await resolveAssoc('slug', cfg.DEFAULT_ASSOCIATION_SLUG);
+  });
   app.decorateRequest('requireUser', function (this: FastifyRequest) { if (!this.auth) throw unauthorized(); return this.auth; });
 
   // One authentication system for web and mobile: an opaque session token, stored only as a SHA-256 hash.
@@ -98,6 +123,7 @@ export async function buildApp(cfg: Config, db: Db, jobs: JobQueue): Promise<Fas
     if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code, message: err.message, detail: err.detail });
     const pgCode = (err as { code?: string }).code;
     if (pgCode === '42501') return reply.code(403).send({ error: 'forbidden', message: 'You do not have permission to do that.' });
+    if (pgCode === '23502' && /association_required/.test((err as Error).message)) return reply.code(400).send({ error: 'association_required', message: 'Choose a network first.' });
     if (pgCode === '23505') return reply.code(409).send({ error: 'duplicate', message: 'That record already exists.' });
     if (pgCode === '23514' || pgCode === '22P02' || pgCode === '23503') return reply.code(400).send({ error: 'invalid_input', message: 'Some fields are invalid.' });
     if ((err as { statusCode?: number }).statusCode === 429) return reply.code(429).send({ error: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' });

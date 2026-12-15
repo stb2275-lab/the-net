@@ -18,6 +18,8 @@ export async function makeApp(extra: Record<string, string> = {}) {
   const cfg = loadConfig({ ...TEST_ENV, ...extra });
   const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER, 5);
   const jobs = new RecordingQueue();
+  // The founding network exists in every environment before members arrive (scripts/create-first-admin.ts creates it in production).
+  await db.system(t => t.query(`insert into associations(slug, name, status, founding) values ('the-net', 'THE NET', 'active', true) on conflict do nothing`));
   const app = await buildApp(cfg, db, jobs);
   return { app, db, cfg, jobs };
 }

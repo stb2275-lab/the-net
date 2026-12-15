@@ -6,7 +6,7 @@ Sources: EIE Economic Impact Engine spec, S25 Complete AI Development Prompts, C
 
 BUILT means implemented and covered by an automated test that ran and passed. PARTIAL, PLANNED and EXTERNAL rows say what is missing.
 
-Totals: 233 requirements. BUILT 45, PARTIAL 22, PLANNED 160, EXTERNAL 6.
+Totals: 232 requirements. BUILT 49, PARTIAL 23, PLANNED 154, EXTERNAL 6.
 
 | ID | Source | Requirement | Phase | Status | Database | API or code | Tests | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -14,8 +14,7 @@ Totals: 233 requirements. BUILT 45, PARTIAL 22, PLANNED 160, EXTERNAL 6.
 | F-02 | S25 01; MBP 01 | Secrets kept out of source control; environment template documents every variable | 1 | BUILT |  | .env.example; .gitignore; CI gitleaks | CI gitleaks job |  |
 | F-03 | S25 20; C21 18 | Secure registration and sign-in with strong password hashing, lockout and session revocation | 1 | BUILT | users, sessions, auth_tokens | /v1/auth/* | auth.test.ts | argon2id, 10-failure lockout |
 | F-04 | S25 20; C21 18; MBP 02 | Multifactor sign-in required for privileged roles, with recovery codes | 1 | BUILT | user_mfa | /v1/auth/mfa/* | auth.test.ts; security.test.ts | TOTP per RFC 6238 |
-| F-05 | S25 18; C21 18; MBP 01 | Role-based access with restricted administrator roles (finance, membership, marketing, education, support, compliance) | 1 | PARTIAL | admin_roles (12 roles), admin_role_assignments | /v1/admin/roles | security.test.ts | 12 roles seeded. Marketing, education and compliance roles named in C21 18 still to be added in Phase 3 |
-| F-06 | S25 20; MBP 01 | Object-level authorization on every private route; row level security on every private table | 1 | BUILT | RLS policies in every migration | db.tx(ctx) | tenancy.test.ts |  |
+| F-05 | S25 18; C21 18; MBP 01 | Role-based access with restricted administrator roles (finance, membership, marketing, education, support, compliance) | 1 | BUILT | admin_roles (17 roles incl. marketing, education, compliance, platform and association owner) | /v1/admin/roles; /v1/associations/staff-invites | security.test.ts; associations.test.ts |  |
 | F-07 | MBP 01 | Suspended member loses access on an existing session | 1 | BUILT | memberships, sessions | /v1/admin/memberships/:id/suspend | membership.test.ts |  |
 | F-08 | S25 18; C21 18; MBP 18 | Tamper-evident audit log for sensitive administrative actions | 1 | BUILT | audit_log (hash chained, append-only) | /v1/admin/audit, /v1/admin/audit/verify | security.test.ts |  |
 | F-09 | S25 18 | Break-glass administrator access to private business data, time limited and logged | 1 | BUILT | admin_access_grants | /v1/admin/access-grants | tenancy.test.ts | 24 hour maximum |
@@ -29,11 +28,11 @@ Totals: 233 requirements. BUILT 45, PARTIAL 22, PLANNED 160, EXTERNAL 6.
 | F-17 | MBP 01; MBP 38 | Production starts empty except for an authorized administrator; fixtures only in tests | 1 | BUILT |  | scripts/create-first-admin.ts |  | No seed data except industries and roles |
 | F-18 | S25 22 | Background job queue for slow work | 2 | BUILT | pgboss schema | src/worker.ts | worker run against dev database |  |
 | F-19 | S25 16; C21 20 | Realtime sync of changes across devices | 2 | BUILT | pg_notify thenet_changes | /v1/stream (SSE) | social.test.ts |  |
-| T-01 | MBP 02 | Platform owner console; each subscribing network has a permanent ID, name, slug or domain, administrator, billing contact, currency, time zone, service agreement | 3 | PLANNED | associations (new) |  |  | Current schema serves one network. Association scoping is the first Phase 3 migration so later tables are built on it |
-| T-02 | MBP 02 | Network resolved from verified membership, never from route or email domain alone | 3 | PLANNED |  |  |  |  |
-| T-03 | MBP 02 | Network owner invites staff, appoints backup administrator, transfers ownership with confirmation; network switcher for people in more than one group | 3 | PLANNED |  |  |  |  |
-| T-04 | MBP 02 | Delegated operations: owner delegates selected duties to an operator for a fixed period, acting identity shown, immediate revocation, no payout changes | 3 | PLANNED |  |  |  |  |
-| T-05 | MBP 02 | Isolation between networks in search, exports, background jobs and direct record requests | 3 | PLANNED |  |  |  | Acceptance test: provision two networks |
+| T-01 | MBP 02 | Platform owner console; each subscribing network has a permanent ID, name, slug or domain, administrator, billing contact, currency, time zone, service agreement | 3 | BUILT | associations, association_fee_term_changes | /v1/platform/associations | associations.test.ts | Founding network created by scripts/create-first-admin.ts |
+| T-02 | MBP 02 | Network resolved from verified membership, never from route or email domain alone | 3 | BUILT | app.cur_assoc(), restrictive assoc_scope policies | x-thenet-association header, verified domain, default founding | associations.test.ts | Header picks context only; privileges come from memberships and roles inside it |
+| T-03 | MBP 02 | Network owner invites staff, appoints backup administrator, transfers ownership with confirmation; network switcher for people in more than one group | 3 | BUILT | association_invites, associations.backup_admin_user_id, pending_owner_user_id | /v1/associations/staff-invites, backup-admin, transfer, transfer/accept, mine | associations.test.ts | Switcher shown only with more than one network |
+| T-04 | MBP 02 | Delegated operations: owner delegates selected duties to an operator for a fixed period, acting identity shown, immediate revocation, no payout changes | 3 | BUILT | association_delegations (payouts.manage never delegable) | /v1/associations/delegations | associations.test.ts | Acting identity shown in UI in Phase 5 |
+| T-05 | MBP 02 | Isolation between networks in search, exports, background jobs and direct record requests | 3 | PARTIAL | assoc_scope on businesses, plans, applications, memberships, posts, events, listings, reports; users and team rows scoped |  | associations.test.ts | Search, direct records and admin lists tested. Exports and background jobs get the same test as each is built |
 | T-06 | MBP 03; CH white label | White-label portals: name, tagline, logo, icon, accessible colors, support details, verified sender, custom domain, preview, rollback | 4 | PLANNED |  |  |  | Artifact already has branding with preview and rollback; hosted version to follow. Custom domains and verified sender are EXTERNAL |
 | T-07 | MBP 03 | Brand applied to sign-in, recovery, invitations, dashboards, directories, event pages, embeds, social previews, checkout, receipts, email and reports | 5 | PLANNED |  |  |  |  |
 | T-08 | MBP 03 | Domain verification, duplicate claim blocking, retired domain routing removed | 5 | EXTERNAL |  |  |  | Needs DNS and hosting |
@@ -48,7 +47,7 @@ Totals: 233 requirements. BUILT 45, PARTIAL 22, PLANNED 160, EXTERNAL 6.
 | M-07 | S25 17; MBP 17 | Webhook signature verification, idempotent payment events, reconciliation to settlement reports | 3 | PLANNED |  |  |  |  |
 | M-08 | S25 20; C21 12 | Never store raw card numbers or security codes; hosted checkout only | 3 | PLANNED |  |  |  | Design rule; enforced by using Stripe hosted checkout |
 | M-09 | S25 17; C21 15 | Live payments off until an administrator approves merchant setup, taxes, fees, settlement and refunds | 1 | BUILT |  | config.ts PAYMENTS_LIVE guard | events.test.ts (payments_not_enabled) |  |
-| M-10 | MBP 15; CH six-month waiver | Six calendar month maintenance fee waiver bound once to the founding network's verified ID, month-end rule, extensions logged, never recovered later | 3 | PLANNED |  |  |  | Artifact has the owner-only waiver. Hosted version needs associations (T-01) |
+| M-10 | MBP 15; CH six-month waiver | Six calendar month maintenance fee waiver bound once to the founding network's verified ID, month-end rule, extensions logged, never recovered later | 3 | PARTIAL | associations waiver fields, association_fee_term_changes | /v1/platform/associations/:id/fee-terms; /v1/associations/fee-terms | associations.test.ts | Six months bound to the founding row, month-end rule, extensions only, history, staff read-only. Zero-fee statements come with billing |
 | M-11 | MBP 16 | Monthly maintenance fee calculated on eligible collections with flat or marginal tier rates, decimal arithmetic, refunds and disputes netted once | 3 | PLANNED |  |  |  | Acceptance example $10,000 less $500 less $100 = $9,400; at 5 percent = $470 (test only) |
 | M-12 | MBP 17 | Monthly statements, period close, one invoice per network per month per currency, disputes on lines, zero statements in waived months | 3 | PLANNED |  |  |  |  |
 | M-13 | MBP 35 | Branded enrollment page from an invitation with full price and renewal disclosure; separate recurring-payment authorization saved with exact terms | 3 | PLANNED |  |  |  |  |

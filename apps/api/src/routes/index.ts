@@ -1,3 +1,4 @@
+import { associationRoutes, platformRoutes } from './v1/associations.js';
 import type { FastifyInstance } from 'fastify';
 import { authRoutes } from './v1/auth.js';
 import { businessRoutes } from './v1/businesses.js';
@@ -30,5 +31,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(moderationRoutes, { prefix: '/moderation' });
     await v1.register(eventRoutes, { prefix: '/events' });
     await v1.register(notificationRoutes, { prefix: '/notifications' });
+    await v1.register(associationRoutes, { prefix: '/associations' });
+    await v1.register(platformRoutes, { prefix: '/platform' });
   }, { prefix: '/v1' });
 }

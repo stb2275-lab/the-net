@@ -1,6 +1,6 @@
 import pg from 'pg';
 
-export interface Ctx { userId: string | null; mfa: boolean }
+export interface Ctx { userId: string | null; mfa: boolean; associationId?: string | null }
 export type Tx = pg.PoolClient;
 
 export class Db {
@@ -15,7 +15,7 @@ export class Db {
     const c = await this.app.connect();
     try {
       await c.query('begin');
-      await c.query(`select set_config('app.user_id', $1, true), set_config('app.mfa', $2, true)`, [ctx.userId ?? '', ctx.mfa ? 'on' : 'off']);
+      await c.query(`select set_config('app.user_id', $1, true), set_config('app.mfa', $2, true), set_config('app.association_id', $3, true)`, [ctx.userId ?? '', ctx.mfa ? 'on' : 'off', ctx.associationId ?? '']);
       const out = await fn(c);
       await c.query('commit');
       return out;

@@ -28,7 +28,7 @@ describe('Spotlight', () => {
     expect((await inj(admin, 'POST', `/interviews/${interview}`, { action: 'schedule', scheduledAt: new Date(Date.now() + 864e5).toISOString(), location: 'Studio' })).statusCode).toBe(200);
     expect((await inj(admin, 'POST', `/interviews/${interview}`, { action: 'recorded' })).statusCode).toBe(200);
   });
-  it('a feature cannot be published until the member consents, then it is public', async () => {
+  it('a feature cannot be published until the member consents; a future month stays hidden until its month', async () => {
     const f = await inj(admin, 'POST', '/features', { month: nextMonth(), businessId: a.business.id, interviewId: interview, headline: 'Alpha Roofing keeps Dallas dry', story: 'A family business that has roofed Dallas homes and offices for three decades.' });
     expect(f.statusCode).toBe(201);
     feature = f.json().id;
@@ -38,6 +38,21 @@ describe('Spotlight', () => {
     const pub = (await inj(null, 'GET', '/features')).json().features;
     expect(pub.some((x: {id:string}) => x.id === feature)).toBe(false); // future month
     expect((await inj(admin, 'POST', '/features', { month: nextMonth(), businessId: b.business.id, headline: 'Another one', story: 'This month is already taken by another member.' })).json().error).toBe('month_taken');
+  });
+  it('a published current month feature is public (F-13)', async () => {
+    const thisMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date());
+    const iv = (await inj(b.user, 'POST', '/interviews', { businessId: b.business.id, preferredMonth: thisMonth, topics: 'How Beta Insurance helps after a storm' })).json().id;
+    await inj(admin, 'POST', `/interviews/${iv}`, { action: 'schedule', scheduledAt: new Date(Date.now() + 864e5).toISOString(), location: 'Studio' });
+    await inj(admin, 'POST', `/interviews/${iv}`, { action: 'recorded' });
+    expect((await inj(b.user, 'POST', `/interviews/${iv}`, { action: 'consent' })).statusCode).toBe(200);
+    const f = await inj(admin, 'POST', '/features', { month: thisMonth, businessId: b.business.id, interviewId: iv, headline: 'Beta Insurance stands by Dallas', story: 'An agency that walks members through every claim after a storm.' });
+    expect(f.statusCode).toBe(201);
+    const before = (await inj(null, 'GET', '/features')).json().features;
+    expect(before.some((x: { id: string }) => x.id === f.json().id)).toBe(false);
+    expect((await inj(admin, 'POST', `/features/${f.json().id}/publish`, { publish: true })).statusCode).toBe(200);
+    const pub = (await inj(null, 'GET', '/features')).json().features;
+    expect(pub.some((x: { id: string }) => x.id === f.json().id)).toBe(true);
+    expect(pub.some((x: { id: string }) => x.id === feature)).toBe(false);
   });
 });
 

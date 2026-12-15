@@ -31,9 +31,9 @@ describe('legal information voice agent', () => {
   });
 
   it('tells advice requests apart from general questions', () => {
-    for (const s of ['Should I sign this lease?', 'Do I have a case against my landlord?', 'Can I sue my contractor?', 'What should I do about my eviction?', 'Will I win?'])
+    for (const s of ['Should I sign this lease?', 'Do I have a case against my landlord?', 'Can I sue my contractor?', 'What should I do about my eviction?', 'Will I win?', 'Can I break my lease?', 'Am I allowed to withhold rent?', 'Do I have to pay this bill?', 'What happens if I stop paying my loan?'])
       expect(isAdviceRequest(s), s).toBe(true);
-    for (const s of ['What is an LLC?', 'What does THE NET do?', 'What is the difference between a will and a trust?', 'When is the next event?'])
+    for (const s of ['What is an LLC?', 'What does THE NET do?', 'What is the difference between a will and a trust?', 'When is the next event?', 'What is a lease?', 'How does small claims court work in general?'])
       expect(isAdviceRequest(s), s).toBe(false);
   });
 

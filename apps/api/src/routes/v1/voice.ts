@@ -25,6 +25,8 @@ const ADVICE_PATTERNS: RegExp[] = [
   /\b(advise|advice for) me\b/i, /\bgive me (legal )?advice\b/i, /\byour (legal )?(advice|opinion)\b/i, /\b(represent|defend) me\b/i,
   /\b(draft|write|review) my (contract|will|lease|agreement|letter|response|answer)\b/i, /\bmy (case|lawsuit|divorce|custody|eviction|arrest|ticket|claim)\b/i,
   /\b(sign|signing) (this|the|my) (contract|lease|agreement)\b/i, /\bhow do i (get out of|break|beat|fight) (my|this|the)\b/i,
+  /\b(can|could|may) (i|we) (legally )?(break|end|cancel|terminate|void|get out of|stop paying|withhold|evict|fire|refuse)\b/i, /\b(am i|are we) (able|allowed|required|obligated) to\b/i,
+  /\b(do|does) (i|we|my \w+) have to (pay|move|sign|leave|show up|go to court)\b/i, /\bwhat happens (to me )?if i\b/i,
 ];
 // Wording in a drafted answer that tells the caller what to do about their own matter. Such an answer is never spoken; the decline is spoken instead.
 const ADVICE_IN_REPLY: RegExp[] = [

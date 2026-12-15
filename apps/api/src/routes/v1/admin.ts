@@ -1,0 +1,226 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
+import { enqueue } from '../../lib/outbox.js';
+import { bad, notFound, conflict } from '../../lib/errors.js';
+import { requirePerm } from '../../lib/guard.js';
+
+const uuid = z.string().uuid();
+
+export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
+  // Membership applications
+  app.get('/applications', { schema: { tags: ['admin'], querystring: z.object({ status: z.enum(['submitted', 'under_review', 'approved', 'rejected', 'withdrawn']).default('submitted') }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'members.approve');
+      const r = await t.query(`select a.*, b.display_name, b.legal_name, b.slug, b.city, b.region, b.website, b.services_text, u.display_name as applicant, u.email
+        from membership_applications a join businesses b on b.id = a.business_id join users u on u.id = a.applicant_user_id where a.status = $1 order by a.submitted_at`, [req.query.status]);
+      return { applications: r.rows.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, answers: x.answers,
+        business: { id: x.business_id, name: x.display_name, legalName: x.legal_name, slug: x.slug, city: x.city, region: x.region, website: x.website, services: x.services_text },
+        applicant: { id: x.applicant_user_id, name: x.applicant, email: x.email } })) };
+    });
+  });
+
+  app.post('/applications/:id/decision', { schema: { tags: ['admin'], params: z.object({ id: uuid }),
+    body: z.object({ decision: z.enum(['approve', 'reject', 'under_review']), note: z.string().max(1000).optional() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'members.approve');
+      const x = (await t.query(`select * from membership_applications where id = $1 for update`, [req.params.id])).rows[0];
+      if (!x) throw notFound('application');
+      if (!['submitted', 'under_review'].includes(x.status)) throw conflict('already_decided');
+      const status = req.body.decision === 'approve' ? 'approved' : req.body.decision === 'reject' ? 'rejected' : 'under_review';
+      await t.query(`update membership_applications set status = $2, reviewed_by = $3, reviewed_at = now(), decision_note = $4 where id = $1`, [x.id, status, a.userId, req.body.note ?? null]);
+      if (status === 'approved') {
+        await t.query(`insert into memberships(business_id, status) values ($1,'approved_unpaid') on conflict (business_id) do update set status = 'approved_unpaid', canceled_at = null, cancel_at_period_end = false
+          where memberships.status in ('canceled','expired')`, [x.business_id]);
+      }
+      if (status !== 'under_review') {
+        const u = (await t.query('select email, display_name, locale from users where id = $1', [x.applicant_user_id])).rows[0];
+        const b = (await t.query('select display_name from businesses where id = $1', [x.business_id])).rows[0];
+        await enqueue(t, { userId: x.applicant_user_id, channel: 'email', to: u.email, template: status === 'approved' ? 'application_approved' : 'application_rejected',
+          locale: u.locale, vars: { name: u.display_name, business: b.display_name, note: req.body.note ?? '', link: `${app.cfg.PUBLIC_WEB_URL}/dashboard/membership` }, dedupeKey: `app-decision:${x.id}` });
+      }
+      await audit(t, { actor: a.userId, action: 'membership.application_' + status, targetType: 'application', targetId: x.id, businessId: x.business_id, detail: { note: req.body.note ?? null } });
+      return { ok: true, status };
+    });
+  });
+
+  app.post('/businesses/:id/verification', { schema: { tags: ['admin'], params: z.object({ id: uuid }),
+    body: z.object({ status: z.enum(['pending', 'verified', 'rejected']), evidence: z.string().min(10).max(2000) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'business.verify');
+      const r = await t.query(`update businesses set verification_status = $2, verified_at = case when $2 = 'verified' then now() else null end, verified_by = case when $2 = 'verified' then $3::uuid else null end where id = $1`,
+        [req.params.id, req.body.status, a.userId]);
+      if (!r.rowCount) throw notFound('business');
+      await audit(t, { actor: a.userId, action: 'business.verification_' + req.body.status, targetType: 'business', targetId: req.params.id, businessId: req.params.id, detail: { evidence: req.body.evidence } });
+      return { ok: true };
+    });
+  });
+
+  // Manual dues: preserves the existing THE NET paid-through tracking for members who pay outside the online checkout.
+  app.post('/memberships/:businessId/manual-payment', { schema: { tags: ['admin'], params: z.object({ businessId: uuid }),
+    body: z.object({ planId: uuid, paidThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reference: z.string().min(3).max(200) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'subscriptions.manage');
+      const m = (await t.query('select * from memberships where business_id = $1 for update', [req.params.businessId])).rows[0];
+      if (!m) throw notFound('membership');
+      if (['suspended'].includes(m.status)) throw conflict('membership_suspended', 'Reactivate the membership first.');
+      if (new Date(req.body.paidThrough) <= new Date()) throw bad('paid_through_in_past');
+      await t.query(`update memberships set plan_id = $2, status = 'active', paid_through = $3, current_period_end = ($3::date + 1)::timestamptz, started_at = coalesce(started_at, now()),
+        cancel_at_period_end = false, canceled_at = null where id = $1`, [m.id, req.body.planId, req.body.paidThrough]);
+      await audit(t, { actor: a.userId, action: 'membership.manual_payment', targetType: 'membership', targetId: m.id, businessId: req.params.businessId, detail: { paidThrough: req.body.paidThrough, reference: req.body.reference } });
+      return { ok: true };
+    });
+  });
+
+  app.post('/memberships/:businessId/suspend', { schema: { tags: ['admin'], params: z.object({ businessId: uuid }), body: z.object({ reason: z.string().min(5).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'members.suspend');
+      const m = (await t.query(`update memberships set status = 'suspended', suspended_reason = $2 where business_id = $1 returning id`, [req.params.businessId, req.body.reason])).rows[0];
+      if (!m) throw notFound('membership');
+      const owners = (await t.query(`select u.id, u.email, u.display_name, u.locale, b.display_name as biz from business_members bm join users u on u.id = bm.user_id join businesses b on b.id = bm.business_id where bm.business_id = $1 and bm.role = 'owner' and bm.status = 'active'`, [req.params.businessId])).rows;
+      for (const o of owners) await enqueue(t, { userId: o.id, channel: 'email', to: o.email, template: 'membership_suspended', locale: o.locale, vars: { name: o.display_name, business: o.biz }, dedupeKey: `suspend:${m.id}:${Date.now()}` });
+      await audit(t, { actor: a.userId, action: 'membership.suspend', targetType: 'membership', targetId: m.id, businessId: req.params.businessId, detail: { reason: req.body.reason } });
+      return { ok: true };
+    });
+  });
+
+  app.post('/memberships/:businessId/reactivate', { schema: { tags: ['admin'], params: z.object({ businessId: uuid }), body: z.object({ reason: z.string().min(5).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'members.suspend');
+      const m = (await t.query(`select * from memberships where business_id = $1 for update`, [req.params.businessId])).rows[0];
+      if (!m || m.status !== 'suspended') throw bad('not_suspended');
+      const next = m.current_period_end && new Date(m.current_period_end) > new Date() ? 'active' : 'approved_unpaid';
+      await t.query(`update memberships set status = $2, suspended_reason = null where id = $1`, [m.id, next]);
+      await audit(t, { actor: a.userId, action: 'membership.reactivate', targetType: 'membership', targetId: m.id, businessId: req.params.businessId, detail: { reason: req.body.reason, status: next } });
+      return { ok: true, status: next };
+    });
+  });
+
+  // Membership plans. Prices are set here by an administrator. An active plan's price cannot be edited; publish a new plan instead,
+  // so existing subscribers keep the terms they accepted.
+  const planBody = z.object({ key: z.string().regex(/^[a-z0-9_]{2,40}$/), nameEn: z.string().min(1).max(80), nameEs: z.string().min(1).max(80),
+    descriptionEn: z.string().max(2000).optional(), descriptionEs: z.string().max(2000).optional(), priceCents: z.number().int().min(0).max(10_000_000),
+    interval: z.enum(['month', 'year']), graceDays: z.number().int().min(0).max(60).default(7),
+    entitlements: z.array(z.object({ feature: z.string().regex(/^[a-z0-9_.]{2,60}$/), limit: z.number().int().nullable() })).default([]) });
+  app.post('/plans', { schema: { tags: ['admin'], body: planBody } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'subscriptions.manage');
+      const r = await t.query(`insert into membership_plans(key, name_en, name_es, description_en, description_es, price_cents, billing_interval, grace_days) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+        [b.key, b.nameEn, b.nameEs, b.descriptionEn ?? null, b.descriptionEs ?? null, b.priceCents, b.interval, b.graceDays]);
+      for (const e of b.entitlements) await t.query('insert into plan_entitlements(plan_id, feature_key, limit_value) values ($1,$2,$3)', [r.rows[0].id, e.feature, e.limit]);
+      await audit(t, { actor: a.userId, action: 'plan.create', targetType: 'plan', targetId: r.rows[0].id, detail: { priceCents: b.priceCents, interval: b.interval } });
+      return { id: r.rows[0].id };
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.post('/plans/:id/activate', { schema: { tags: ['admin'], params: z.object({ id: uuid }), body: z.object({ active: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'subscriptions.manage');
+      const r = await t.query(`update membership_plans set active = $2, approved_by = case when $2 then $3::uuid else approved_by end, approved_at = case when $2 then now() else approved_at end where id = $1`, [req.params.id, req.body.active, a.userId]);
+      if (!r.rowCount) throw notFound('plan');
+      await audit(t, { actor: a.userId, action: req.body.active ? 'plan.activate' : 'plan.deactivate', targetType: 'plan', targetId: req.params.id });
+      return { ok: true };
+    });
+  });
+
+  app.patch('/plans/:id', { schema: { tags: ['admin'], params: z.object({ id: uuid }), body: planBody.partial().omit({ key: true }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'subscriptions.manage');
+      const p = (await t.query('select * from membership_plans where id = $1 for update', [req.params.id])).rows[0];
+      if (!p) throw notFound('plan');
+      const subs = (await t.query(`select count(*)::int as n from memberships where plan_id = $1 and status in ('active','past_due','grace')`, [p.id])).rows[0].n;
+      if ((b.priceCents !== undefined && b.priceCents !== p.price_cents) || (b.interval && b.interval !== p.billing_interval)) {
+        if (p.active || subs > 0) throw conflict('price_locked', 'This plan is in use. Create a new plan with the new price, then move members with their consent.');
+      }
+      await t.query(`update membership_plans set name_en = coalesce($2,name_en), name_es = coalesce($3,name_es), description_en = coalesce($4,description_en), description_es = coalesce($5,description_es),
+        price_cents = coalesce($6,price_cents), billing_interval = coalesce($7,billing_interval), grace_days = coalesce($8,grace_days) where id = $1`,
+        [p.id, b.nameEn ?? null, b.nameEs ?? null, b.descriptionEn ?? null, b.descriptionEs ?? null, b.priceCents ?? null, b.interval ?? null, b.graceDays ?? null]);
+      await audit(t, { actor: a.userId, action: 'plan.update', targetType: 'plan', targetId: p.id, detail: { fields: Object.keys(b) } });
+      return { ok: true };
+    });
+  });
+
+  // Administrative roles
+  app.post('/roles/assign', { schema: { tags: ['admin'], body: z.object({ userId: uuid, role: z.string(), grant: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, '*');
+      const role = (await t.query('select id from admin_roles where key = $1', [req.body.role])).rows[0];
+      if (!role) throw notFound('role');
+      if (req.body.grant) {
+        const mfa = (await app.db.system(s => s.query('select enabled_at from user_mfa where user_id = $1', [req.body.userId]))).rows[0]?.enabled_at;
+        if (!mfa) throw bad('mfa_required_for_admin', 'That person must turn on multifactor authentication before receiving an administrative role.');
+        await t.query('insert into admin_role_assignments(user_id, role_id, granted_by) values ($1,$2,$3)', [req.body.userId, role.id, a.userId]);
+      } else {
+        if (req.body.userId === a.userId && req.body.role === 'super_admin') throw bad('cannot_revoke_own_super_admin');
+        await t.query('update admin_role_assignments set revoked_at = now() where user_id = $1 and role_id = $2 and revoked_at is null', [req.body.userId, role.id]);
+      }
+      await audit(t, { actor: a.userId, action: req.body.grant ? 'admin.role_grant' : 'admin.role_revoke', targetType: 'user', targetId: req.body.userId, detail: { role: req.body.role } });
+      return { ok: true };
+    });
+  });
+
+  // Break-glass access to one member's private workspace, limited to 24 hours with a written reason.
+  app.post('/access-grants', { schema: { tags: ['admin'], body: z.object({ businessId: uuid, reason: z.string().min(20).max(1000), hours: z.number().int().min(1).max(24).default(2) }) } }, async (req, reply) => {
+    const a = req.requireUser();
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'support.manage');
+      const r = await t.query(`insert into admin_access_grants(admin_user_id, business_id, reason, expires_at) values ($1,$2,$3, now() + make_interval(hours => $4)) returning id, expires_at`,
+        [a.userId, req.body.businessId, req.body.reason, req.body.hours]);
+      await audit(t, { actor: a.userId, action: 'admin.private_access_granted', targetType: 'business', targetId: req.body.businessId, businessId: req.body.businessId, detail: { reason: req.body.reason, hours: req.body.hours } });
+      return { id: r.rows[0].id, expiresAt: r.rows[0].expires_at };
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.get('/audit', { schema: { tags: ['admin'], querystring: z.object({ targetType: z.string().optional(), targetId: z.string().optional(), actor: uuid.optional(),
+    before: z.coerce.number().int().optional(), limit: z.coerce.number().int().min(1).max(200).default(100) }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'audit.read');
+      const q = req.query; const w: string[] = ['true']; const v: unknown[] = [];
+      if (q.targetType) { v.push(q.targetType); w.push(`target_type = $${v.length}`); }
+      if (q.targetId) { v.push(q.targetId); w.push(`target_id = $${v.length}`); }
+      if (q.actor) { v.push(q.actor); w.push(`actor_user_id = $${v.length}`); }
+      if (q.before) { v.push(q.before); w.push(`id < $${v.length}`); }
+      v.push(q.limit);
+      const r = await t.query(`select id, at, actor_user_id, actor_kind, action, target_type, target_id, business_id, detail, hash from audit_log where ${w.join(' and ')} order by id desc limit $${v.length}`, v);
+      return { entries: r.rows };
+    });
+  });
+
+  app.get('/audit/verify', { schema: { tags: ['admin'] } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'audit.read');
+      const r = await app.db.system(s => s.query('select * from app.audit_verify()'));
+      return { intact: r.rows[0].ok, firstBadId: r.rows[0].first_bad_id === null ? null : Number(r.rows[0].first_bad_id) };
+    });
+  });
+
+  // Emergency controls
+  app.get('/controls', { schema: { tags: ['admin'] } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'security.manage');
+      return { controls: (await t.query('select key, enabled, description, changed_by, changed_at, reason from platform_controls order by key')).rows };
+    });
+  });
+
+  app.post('/controls/:key', { schema: { tags: ['admin'], params: z.object({ key: z.string().max(80) }), body: z.object({ enabled: z.boolean(), reason: z.string().min(5).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, req.params.key === 'payments.paused' ? 'payments.pause' : 'security.manage');
+      const r = await t.query('update platform_controls set enabled = $2, reason = $3, changed_by = $4, changed_at = now() where key = $1', [req.params.key, req.body.enabled, req.body.reason, a.userId]);
+      if (!r.rowCount) throw notFound('control');
+      await audit(t, { actor: a.userId, action: 'control.' + (req.body.enabled ? 'on' : 'off'), targetType: 'control', targetId: req.params.key, detail: { reason: req.body.reason } });
+      return { ok: true };
+    });
+  });
+};

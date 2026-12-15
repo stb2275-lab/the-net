@@ -1,0 +1,76 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
+import { enqueue } from '../../lib/outbox.js';
+import { bad, notFound, conflict } from '../../lib/errors.js';
+import { requireBizRole } from '../../lib/guard.js';
+
+export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get('/plans', { schema: { tags: ['membership'], querystring: z.object({ locale: z.enum(['en', 'es']).default('en') }) } }, async (req) => {
+    const r = await app.db.tx(req.ctx(), t => t.query(`select p.*, coalesce(json_agg(json_build_object('feature', e.feature_key, 'limit', e.limit_value)) filter (where e.feature_key is not null), '[]') as entitlements
+      from membership_plans p left join plan_entitlements e on e.plan_id = p.id where p.active group by p.id order by p.price_cents`));
+    const es = req.query.locale === 'es';
+    return { plans: r.rows.map(p => ({ id: p.id, key: p.key, name: es ? p.name_es : p.name_en, description: es ? p.description_es : p.description_en,
+      priceCents: p.price_cents, currency: p.currency, interval: p.billing_interval, graceDays: p.grace_days, entitlements: p.entitlements })) };
+  });
+
+  app.post('/applications', { schema: { tags: ['membership'], body: z.object({ businessId: z.string().uuid(),
+    answers: z.object({ howHeard: z.string().max(300).optional(), goals: z.string().max(2000).optional(), invitationCode: z.string().max(64).optional() }).default({}),
+    attest: z.literal(true) }) } }, async (req, reply) => {
+    const a = req.requireUser();
+    if ((await app.db.app.query(`select app.control('signups.paused') as p`)).rows[0]?.p) throw bad('signups_paused');
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.body.businessId, ['owner']);
+      const ms = (await t.query('select status from memberships where business_id = $1', [req.body.businessId])).rows[0];
+      if (ms && ['active', 'past_due', 'grace', 'approved_unpaid'].includes(ms.status)) throw conflict('already_member');
+      const r = await t.query(`insert into membership_applications(business_id, applicant_user_id, answers) values ($1,$2,$3) returning id`,
+        [req.body.businessId, a.userId, JSON.stringify({ ...req.body.answers, attestedAccurate: true, attestedAt: new Date().toISOString() })]);
+      const u = (await t.query('select email, display_name, locale from users where id = $1', [a.userId])).rows[0];
+      const b = (await t.query('select display_name from businesses where id = $1', [req.body.businessId])).rows[0];
+      await enqueue(t, { userId: a.userId, channel: 'email', to: u.email, template: 'application_received', locale: u.locale,
+        vars: { name: u.display_name, business: b.display_name }, dedupeKey: `app-received:${r.rows[0].id}` });
+      await audit(t, { actor: a.userId, action: 'membership.apply', targetType: 'application', targetId: r.rows[0].id, businessId: req.body.businessId });
+      return { applicationId: r.rows[0].id };
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.get('/status', { schema: { tags: ['membership'], querystring: z.object({ businessId: z.string().uuid() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.query.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
+      const m = (await t.query(`select m.*, p.name_en, p.price_cents, p.billing_interval from memberships m left join membership_plans p on p.id = m.plan_id where m.business_id = $1`, [req.query.businessId])).rows[0];
+      const apps = (await t.query(`select id, status, submitted_at, reviewed_at, decision_note from membership_applications where business_id = $1 order by submitted_at desc`, [req.query.businessId])).rows;
+      return { membership: m ? { id: m.id, status: m.status, plan: m.plan_id ? { id: m.plan_id, name: m.name_en, priceCents: m.price_cents, interval: m.billing_interval } : null,
+        currentPeriodEnd: m.current_period_end, paidThrough: m.paid_through, graceUntil: m.grace_until, cancelAtPeriodEnd: m.cancel_at_period_end, canceledAt: m.canceled_at } : null,
+        applications: apps.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, reviewedAt: x.reviewed_at, decisionNote: x.decision_note })) };
+    });
+  });
+
+  // Cancellation is one step for the business owner. It takes effect at the end of the paid period and keeps the business's data available for export.
+  app.post('/cancel', { schema: { tags: ['membership'], body: z.object({ businessId: z.string().uuid(), reason: z.string().max(500).optional() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.body.businessId, ['owner']);
+      const m = (await t.query('select * from memberships where business_id = $1 for update', [req.body.businessId])).rows[0];
+      if (!m) throw notFound('membership');
+      if (['canceled', 'expired'].includes(m.status)) return { ok: true, status: m.status };
+      const immediate = !m.current_period_end || new Date(m.current_period_end) <= new Date() || m.status === 'approved_unpaid';
+      await t.query(`update memberships set cancel_at_period_end = true, canceled_at = now(), status = case when $2 then 'canceled' else status end where id = $1`, [m.id, immediate]);
+      await audit(t, { actor: a.userId, action: 'membership.cancel', targetType: 'membership', targetId: m.id, businessId: req.body.businessId, detail: { immediate, reason: req.body.reason ?? null } });
+      return { ok: true, status: immediate ? 'canceled' : m.status, endsAt: immediate ? new Date().toISOString() : m.current_period_end, stripeSubscription: m.stripe_subscription_id ? 'pending_provider_cancel' : null };
+    });
+  });
+
+  app.post('/resume', { schema: { tags: ['membership'], body: z.object({ businessId: z.string().uuid() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.body.businessId, ['owner']);
+      const m = (await t.query('select * from memberships where business_id = $1 for update', [req.body.businessId])).rows[0];
+      if (!m || m.status === 'canceled' || !m.cancel_at_period_end) throw bad('nothing_to_resume');
+      await t.query('update memberships set cancel_at_period_end = false, canceled_at = null where id = $1', [m.id]);
+      await audit(t, { actor: a.userId, action: 'membership.resume', targetType: 'membership', targetId: m.id, businessId: req.body.businessId });
+      return { ok: true };
+    });
+  });
+};

@@ -11,6 +11,7 @@ import { spotlightRoutes } from './v1/spotlight.js';
 import { economicRoutes } from './v1/economic.js';
 import { classroomRoutes } from './v1/classroom.js';
 import { governanceRoutes } from './v1/governance.js';
+import { grantRoutes } from './v1/grants.js';
 import { mediaRoutes } from './v1/media.js';
 import { pageRoutes } from './v1/pages.js';
 import { listingRoutes } from './v1/listings.js';
@@ -52,5 +53,6 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(economicRoutes, { prefix: '/economic' });
     await v1.register(classroomRoutes, { prefix: '/classroom' });
     await v1.register(governanceRoutes, { prefix: '/governance' });
+    await v1.register(grantRoutes, { prefix: '/grants' });
   }, { prefix: '/v1' });
 }

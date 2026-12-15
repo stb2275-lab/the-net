@@ -5,6 +5,8 @@ import { businessRoutes } from './v1/businesses.js';
 import { membershipRoutes } from './v1/membership.js';
 import { adminRoutes } from './v1/admin.js';
 import { metaRoutes } from './v1/meta.js';
+import { referralRoutes } from './v1/referrals.js';
+import { networkRoutes } from './v1/network.js';
 import { mediaRoutes } from './v1/media.js';
 import { pageRoutes } from './v1/pages.js';
 import { listingRoutes } from './v1/listings.js';
@@ -40,5 +42,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(workflowRoutes, { prefix: '/crm' });
     await v1.register(platformWebhookRoutes, { prefix: '/platform' });
     await v1.register(crmPublicRoutes, { prefix: '/crm-public' });
+    await v1.register(referralRoutes, { prefix: '/referrals' });
+    await v1.register(networkRoutes, { prefix: '/network' });
   }, { prefix: '/v1' });
 }

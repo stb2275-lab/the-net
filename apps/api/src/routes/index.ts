@@ -14,6 +14,8 @@ import { moderationRoutes } from './v1/moderation.js';
 import { eventRoutes } from './v1/events.js';
 import { streamRoutes } from './v1/stream.js';
 import { notificationRoutes } from './v1/notifications.js';
+import { crmRoutes, linkRoutes } from './v1/crm.js';
+import { crmPublicRoutes, platformWebhookRoutes, workflowRoutes } from './v1/workflows.js';
 
 export async function registerRoutes(app: FastifyInstance) {
   await app.register(async v1 => {
@@ -33,5 +35,10 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(notificationRoutes, { prefix: '/notifications' });
     await v1.register(associationRoutes, { prefix: '/associations' });
     await v1.register(platformRoutes, { prefix: '/platform' });
+    await v1.register(crmRoutes, { prefix: '/crm' });
+    await v1.register(linkRoutes, { prefix: '/l' });
+    await v1.register(workflowRoutes, { prefix: '/crm' });
+    await v1.register(platformWebhookRoutes, { prefix: '/platform' });
+    await v1.register(crmPublicRoutes, { prefix: '/crm-public' });
   }, { prefix: '/v1' });
 }

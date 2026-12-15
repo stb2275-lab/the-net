@@ -7,6 +7,7 @@ import { Db } from './db.js';
 import { Storage } from './lib/storage.js';
 import { publishDuePosts } from './routes/v1/social.js';
 import { sendEventReminders } from './routes/v1/events.js';
+import { tick as workflowTick } from './lib/workflows/engine.js';
 
 const cfg = loadConfig();
 const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER);
@@ -19,9 +20,12 @@ await boss.work<{ assetId: string; renditionOnly?: boolean }>('media.process', {
 });
 await boss.work('posts.publish_due', async () => { await publishDuePosts(db); });
 await boss.work('events.reminders', async () => { await sendEventReminders(db); });
+await boss.work('crm.workflows', async () => { await workflowTick(db, cfg); });
 
 // Schedules are idempotent: pg-boss keeps one schedule per queue name.
 await boss.schedule('posts.publish_due', '* * * * *');
 await boss.schedule('events.reminders', '*/5 * * * *');
+// CRM workflows: time scans, new events and due waits once a minute.
+await boss.schedule('crm.workflows', '* * * * *');
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, async () => { await boss.stop({ graceful: true }); await db.close(); process.exit(0); });

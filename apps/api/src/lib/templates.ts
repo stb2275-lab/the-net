@@ -36,6 +36,14 @@ const T = {
     en: { subject: 'Platform fee terms updated for {association}', text: 'Hello,\n\nThe platform fee terms for {association} were updated. First billable date: {first_billable}. Reason recorded: {reason}\n\nSign in to review the terms.' },
     es: { subject: 'Términos de tarifas de la plataforma actualizados para {association}', text: 'Hola:\n\nSe actualizaron los términos de tarifas de la plataforma para {association}. Primera fecha facturable: {first_billable}. Motivo registrado: {reason}\n\nInicie sesión para revisar los términos.' },
   },
+  crm_workflow_email: {
+    en: { subject: '{subject}', text: '{body}\n\n{sender}\n{address}\n\nTo stop receiving these emails from {sender}, open this link: {unsubscribe}' },
+    es: { subject: '{subject}', text: '{body}\n\n{sender}\n{address}\n\nPara dejar de recibir estos correos de {sender}, abra este enlace: {unsubscribe}' },
+  },
+  crm_workflow_sms: {
+    en: { subject: '', text: '{sender}: {body} Reply STOP to opt out.' },
+    es: { subject: '', text: '{sender}: {body} Responda STOP para no recibir más mensajes.' },
+  },
   event_registration_guest: {
     en: { subject: "You're registered: {title}", text: 'Hi {name},\n\nYou are registered for {title}.\nEvent details: {link}\nYour ticket: {ticket}\n\nShow the ticket code at check-in.' },
     es: { subject: 'Su registro está confirmado: {title}', text: 'Hola {name}:\n\nUsted está registrado para {title}.\nDetalles del evento: {link}\nSu boleto: {ticket}\n\nMuestre el código del boleto al registrarse en el evento.' },

@@ -10,6 +10,8 @@
 #   CH   Requests Steven made in the project chat
 #   EIE  THE NET Economic Impact Engine spec (25 prompts, given 2026-12-15)
 #   AR   Features already working in THE NET member app (claude.ai artifact) that must be preserved
+#   GHL  GoHighLevel published workflow triggers (help article 155000002292) and actions (help article 155000002294), read 2026-12-15
+#   GHL-S  GoHighLevel triggers that appear only on the growthable.io secondary list
 #
 # Status values
 #   BUILT      implemented and covered by an automated test that ran and passed (tests column names the file)
@@ -184,15 +186,15 @@ ROWS = [
 ("P-15", "MBP 24", "Member recognition program with published criteria, conflicts and recusals, honoree approval", 4, "PLANNED", "", "", "", ""),
 
 # ---------------------------------------------------------------- CRM
-("K-01", "S25 12; C21 16; MBP 36; CH CRM core", "Per-business private CRM: companies, people, leads, opportunities, activities, tasks, documents, quotes, campaigns, inbox, reports, settings", 3, "PLANNED", "", "", "", "Built in the artifact"),
+("K-01", "S25 12; C21 16; MBP 36; CH CRM core", "Per-business private CRM: companies, people, leads, opportunities, activities, tasks, documents, quotes, campaigns, inbox, reports, settings", 3, "PARTIAL", "crm_companies, crm_contacts, crm_opportunities, crm_activities, crm_tasks, crm_campaigns (0011)", "/v1/crm/:businessId/*", "crm.test.ts", "Built: companies, people, opportunities, activities, tasks, campaigns, reports. Not yet: documents, quotes, inbox"),
 ("K-02", "C21 16; MBP 36", "Association CRM for applicants, members, dues, sponsors, renewals, separate from business CRMs", 3, "PLANNED", "", "", "", ""),
-("K-03", "MBP 36", "Contact timeline, custom fields, saved filters, bulk assign, CSV import with preview, duplicate review, reversible merge, export", 3, "PLANNED", "", "", "", ""),
-("K-04", "MBP 36", "Editable pipelines for prospecting, membership, sales, bids, grants, renewals with weighted forecasts kept apart from collected revenue", 3, "PLANNED", "", "", "", ""),
-("K-05", "CH CRM with social; C21 16", "CRM connected to social platforms: social leads, campaigns, UTM links, results", 3, "PLANNED", "", "", "", "Built in the artifact. OAuth posting EXTERNAL"),
-("K-06", "C21 16", "Configurable automation workflows; onboarding, renewal, inactive-member, retention campaigns; consent and unsubscribe controls", 3, "PLANNED", "", "", "", ""),
+("K-03", "MBP 36", "Contact timeline, custom fields, saved filters, bulk assign, CSV import with preview, duplicate review, reversible merge, export", 3, "PARTIAL", "crm_contacts.custom, crm_contact_merges", "/v1/crm/:businessId/contacts*", "crm.test.ts", "Built: timeline, custom fields, CSV import with preview, duplicate review, reversible merge, export. Not yet: saved filters, bulk assign"),
+("K-04", "MBP 36", "Editable pipelines for prospecting, membership, sales, bids, grants, renewals with weighted forecasts kept apart from collected revenue", 3, "BUILT", "crm_pipelines, crm_opportunities.value_cents (estimate only)", "/v1/crm/:businessId/pipelines; /opportunities; /reports", "crm.test.ts", ""),
+("K-05", "CH CRM with social; C21 16", "CRM connected to social platforms: social leads, campaigns, UTM links, results", 3, "PARTIAL", "crm_campaigns, tracked_links, link_clicks", "/v1/crm/:businessId/campaigns; /v1/l/:code", "crm.test.ts; crm-workflows.test.ts", "Built: campaigns, UTM, tracked links, click counts without IP. Platform results and social lead capture need OAuth apps (EXTERNAL)"),
+("K-06", "C21 16", "Configurable automation workflows; onboarding, renewal, inactive-member, retention campaigns; consent and unsubscribe controls", 3, "PARTIAL", "crm_workflows (0012)", "/v1/crm/:businessId/workflows", "crm-workflows.test.ts", "Engine, consent and unsubscribe built (W rows). Ready-made onboarding, renewal, inactive-member and retention workflows not yet"),
 ("K-07", "C21 16", "CRM includes event attendance, course participation, engagement, marketplace inquiries, grant and contract opportunities, support tickets", 3, "PLANNED", "", "", "", ""),
 ("K-08", "MBP 36", "A network administrator cannot search a business's private sales notes or download its customer list", 3, "PLANNED", "", "", "", ""),
-("K-09", "MBP 37", "Rules editor for reminders with trigger, delay, time zone, quiet hours, template, stop conditions, maximum sends", 3, "PLANNED", "", "", "", ""),
+("K-09", "MBP 37", "Rules editor for reminders with trigger, delay, time zone, quiet hours, template, stop conditions, maximum sends", 3, "PARTIAL", "crm_workflows, crm_settings", "/v1/crm/:businessId/workflows; /settings", "crm-workflows.test.ts", "Built: trigger, delay, time zone, quiet hours, message, stop conditions. Not yet: maximum sends per contact"),
 ("K-10", "C21 16", "Admin dashboards for growth, recurring revenue, retention, churn, engagement, referrals from real data only", 3, "PLANNED", "", "", "", ""),
 
 # ---------------------------------------------------------------- analytics
@@ -320,4 +322,26 @@ ROWS = [
 ("EI-30", "EIE 22", "Financial privacy: private by default, need-to-know admin access, no exposure through APIs, analytics or reports; FTC Act Section 5 for public claims; evidence for success stories", 3, "PLANNED", "", "", "", ""),
 ("EI-31", "EIE 23", "Independent audit with the 19 listed scenarios, independent calculation checks and load tests", 5, "PLANNED", "", "", "", ""),
 ("EI-32", "EIE 24", "Free-only implementation: no subscriptions, premium APIs, paid hosting, paid AI or live payments without approval; disabled configuration for external services", 3, "PLANNED", "", "", "", ""),
+# ---------------------------------------------------------------- CRM workflow engine, GoHighLevel parity (one row per trigger and action)
+("W-00", "CH; GHL", "CRM workflow engine: draft and published versions, enrollments that keep their version, append-only run log, re-entry control, stop on reply, manual enrollment, platform pause switch, loop and depth guards", 3, "BUILT",
+ "crm_workflows, crm_workflow_versions, crm_workflow_events, crm_workflow_enrollments, crm_workflow_logs (0012)", "/v1/crm/:businessId/workflows*", "crm-workflows.test.ts", "Worker runs it every minute (crm.workflows)"),
+("W-01", "CH; GHL", "Workflow catalog shown to builders with GoHighLevel names and honest availability for every trigger and action", 3, "BUILT", "", "/v1/crm/workflow-catalog", "crm-workflows.test.ts", "Unavailable items cannot be published"),
+("W-02", "CH; GHL", "Email and text from workflows go only to the outbox, need recorded permission, carry sender postal address and unsubscribe link, and respect texting hours", 3, "BUILT",
+ "outbound_messages.crm_contact_id, crm_settings, app.outbox_put_crm", "/v1/crm/:businessId/settings; /v1/crm-public/unsubscribe/:token", "crm-workflows.test.ts", "15 U.S.C. 7704; 47 CFR 64.1200(c)(1). Delivery needs approved providers (EXTERNAL)"),
+("W-03", "CH; GHL", "Outbound webhooks signed with HMAC SHA-256, private network addresses refused, held until a platform administrator approves the destination and communications are on", 3, "BUILT",
+ "crm_webhook_destinations, crm_webhook_deliveries", "/v1/crm/:businessId/webhook-destinations; /v1/platform/webhook-destinations", "crm-workflows.test.ts", ""),
+("W-04", "CH; GHL", "Lead forms and surveys with consent capture, honeypot, required fields and contact matching", 3, "BUILT", "crm_forms, crm_form_submissions", "/v1/crm/:businessId/forms; /v1/crm-public/forms/:token", "crm-workflows.test.ts", ""),
 ]
+
+# One row per GoHighLevel trigger and action, generated from the same catalog the engine enforces (apps/api/src/lib/workflows/catalog.ts).
+import json as _json, os as _os
+_cat = _json.load(open(_os.path.join(_os.path.dirname(__file__), 'ghl_catalog.json')))
+_ST = {'built': 'BUILT', 'partial': 'PARTIAL', 'planned': 'PLANNED', 'external': 'EXTERNAL'}
+for _kind, _prefix, _list in (('trigger', 'W-T', _cat['triggers']), ('action', 'W-A', _cat['actions'])):
+    for _i, _e in enumerate(_list, 1):
+        _src = 'GHL ' + ('155000002292' if _kind == 'trigger' else '155000002294') if _e['source'] == 'GHL' else 'GHL-S growthable.io'
+        _runs = _e['status'] in ('built', 'partial')
+        ROWS.append((f"{_prefix}-{_i:02d}", _src,
+            f"GoHighLevel {_kind} \"{_e['ghl']}\" ({_e['ghlCategory']}); THE NET {_kind} key {_e['key']}", _e['phase'], _ST[_e['status']],
+            'crm_workflow_events' if _kind == 'trigger' and _runs else ('crm_workflows definition' if _runs else ''),
+            '/v1/crm/:businessId/workflows' if _runs else '', 'crm-workflows.test.ts' if _runs else '', _e['note']))

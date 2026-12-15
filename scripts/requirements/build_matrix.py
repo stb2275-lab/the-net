@@ -23,7 +23,7 @@ cnt = collections.Counter(r[4] for r in ROWS)
 esc = lambda s: str(s).replace('|', '/').replace('\n', ' ')
 lines = ['# THE NET requirements traceability matrix', '',
  'Generated from scripts/requirements/matrix_data.py. Edit the data file, then run `python3 scripts/requirements/build_matrix.py`.', '',
- 'Sources: EIE Economic Impact Engine spec, S25 Complete AI Development Prompts, C21 community and education spec, MBP Master Build Prompts v4, GA Grant Writing Agent v4.0, LP Spotlight Network Website Layout Plan, CH requests in the project chat, AR features already working in THE NET member app.', '',
+ 'Sources: EIE Economic Impact Engine spec, S25 Complete AI Development Prompts, C21 community and education spec, MBP Master Build Prompts v4, GA Grant Writing Agent v4.0, LP Spotlight Network Website Layout Plan, CH requests in the project chat, AR features already working in THE NET member app, GHL GoHighLevel workflow triggers and actions (help articles 155000002292 and 155000002294), GHL-S GoHighLevel triggers from the growthable.io secondary list.', '',
  'BUILT means implemented and covered by an automated test that ran and passed. PARTIAL, PLANNED and EXTERNAL rows say what is missing.', '',
  f'Totals: {len(ROWS)} requirements. ' + ', '.join(f'{k} {cnt[k]}' for k in ['BUILT', 'PARTIAL', 'PLANNED', 'EXTERNAL']) + '.', '',
  '| ' + ' | '.join(H) + ' |', '|' + '---|' * len(H)]

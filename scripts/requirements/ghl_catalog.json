@@ -1,0 +1,1236 @@
+{
+ "triggers": [
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Birthday Reminder",
+   "key": "contact.birthday",
+   "status": "built",
+   "phase": 3,
+   "note": "Daily scan in the business time zone; days before or after the birthday",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Contact Changed",
+   "key": "contact.changed",
+   "status": "built",
+   "phase": 3,
+   "note": "Filter by changed field",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Contact Created",
+   "key": "contact.created",
+   "status": "built",
+   "phase": 3,
+   "note": "Fires for manual, import and form contacts; filter by source",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Contact Do Not Disturb (DND)",
+   "key": "contact.dnd",
+   "status": "built",
+   "phase": 3,
+   "note": "Fires when email, text or all contact permission is turned on or off",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Contact Tag",
+   "key": "contact.tag",
+   "status": "built",
+   "phase": 3,
+   "note": "Tag added or removed, filter by tag",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Custom Date Reminder",
+   "key": "contact.custom_date",
+   "status": "built",
+   "phase": 3,
+   "note": "Any custom date field, days before or after",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Note Added/Changed",
+   "key": "note.added",
+   "status": "built",
+   "phase": 3,
+   "note": "note.added and note.changed",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Task Added/Completed",
+   "key": "task.added",
+   "status": "built",
+   "phase": 3,
+   "note": "task.added and task.completed",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Contact Engagement Score",
+   "key": "contact.engagement_score",
+   "status": "built",
+   "phase": 3,
+   "note": "Fires when the score crosses a threshold",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Task Reminder",
+   "key": "task.reminder",
+   "status": "built",
+   "phase": 3,
+   "note": "Open task due within the chosen hours",
+   "source": "GHL-S"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Contact",
+   "ghl": "Customer Replied",
+   "key": "contact.replied",
+   "status": "partial",
+   "phase": 3,
+   "note": "Fires when a reply is logged on the contact. Automatic capture of inbound email and text replies needs a provider account (EXTERNAL)",
+   "source": "GHL-S"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Inbound Webhook",
+   "key": "inbound_webhook",
+   "status": "built",
+   "phase": 3,
+   "note": "Per workflow secret URL, only a hash of the secret stored, 32 KB limit",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Call Status",
+   "key": "call.status",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider account and number",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Email Events",
+   "key": "email.event",
+   "status": "external",
+   "phase": 3,
+   "note": "Opens, clicks, bounces and complaints come from the email provider webhooks once a provider is approved",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Conversations Applied",
+   "key": "conversation.applied",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on the CRM conversation inbox (unified email, text and social inbox)",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Form Submitted",
+   "key": "form.submitted",
+   "status": "built",
+   "phase": 3,
+   "note": "CRM lead forms with consent capture",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Trigger Links Clicked",
+   "key": "link.clicked",
+   "status": "built",
+   "phase": 3,
+   "note": "Tracked links; bots filtered, no IP stored",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Facebook Lead Form Submitted",
+   "key": "facebook.lead_form",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review and the business page connection",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Instagram Lead Form Submitted",
+   "key": "instagram.lead_form",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review and the business account connection",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Video Tracking",
+   "key": "video.watched",
+   "status": "planned",
+   "phase": 4,
+   "note": "Waits on hosted video playback events in the Academy and story pages",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Twilio Validation Error",
+   "key": "sms.validation_error",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a texting provider account",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Event",
+   "ghl": "Survey Submitted",
+   "key": "survey.submitted",
+   "status": "built",
+   "phase": 3,
+   "note": "CRM forms marked as surveys fire the same event with the survey flag",
+   "source": "GHL-S"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Appointments",
+   "ghl": "Appointment Status",
+   "key": "appointment.status",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on the one-to-one and appointment booking module",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Appointments",
+   "ghl": "Customer Booked Appointment",
+   "key": "appointment.booked",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on the one-to-one and appointment booking module",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Opportunities",
+   "ghl": "Opportunity Status Change",
+   "key": "opportunity.status",
+   "status": "built",
+   "phase": 3,
+   "note": "Open, won, lost",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Opportunities",
+   "ghl": "Opportunity Created",
+   "key": "opportunity.created",
+   "status": "built",
+   "phase": 3,
+   "note": "Filter by pipeline",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Opportunities",
+   "ghl": "Opportunity Changed",
+   "key": "opportunity.changed",
+   "status": "built",
+   "phase": 3,
+   "note": "Filter by changed field",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Opportunities",
+   "ghl": "Pipeline Stage Changed",
+   "key": "opportunity.stage",
+   "status": "built",
+   "phase": 3,
+   "note": "Filter by pipeline and stage",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Opportunities",
+   "ghl": "Stale Opportunity",
+   "key": "opportunity.stale",
+   "status": "built",
+   "phase": 3,
+   "note": "Open opportunity with no stage change for the chosen days",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Affiliate",
+   "ghl": "Affiliate Created",
+   "key": "affiliate.created",
+   "status": "planned",
+   "phase": 3,
+   "note": "THE NET equivalent is a Bring Three sponsor; wired when the Bring Three routes ship",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Affiliate",
+   "ghl": "New Affiliate Sale",
+   "key": "affiliate.sale",
+   "status": "planned",
+   "phase": 3,
+   "note": "THE NET equivalent is a credited Bring Three membership; wired with Bring Three",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Courses",
+   "ghl": "Category Started/Completed",
+   "key": "course.category",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy modules",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Courses",
+   "ghl": "Lesson Started/Completed",
+   "key": "course.lesson",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy lessons",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Courses",
+   "ghl": "New Signup",
+   "key": "course.signup",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy enrollment",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Courses",
+   "ghl": "Offer Access Granted/Removed",
+   "key": "course.offer_access",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy access",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Courses",
+   "ghl": "Product Access Granted/Removed",
+   "key": "course.product_access",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy access",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Courses",
+   "ghl": "Product Started/Completed",
+   "key": "course.product",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy courses",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Courses",
+   "ghl": "User Login",
+   "key": "course.login",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy sign-in",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Payments",
+   "ghl": "Invoice",
+   "key": "payment.invoice",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on invoices in the Economic Impact Engine and Stripe test mode",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Payments",
+   "ghl": "Payment Received",
+   "key": "payment.received",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on Stripe test mode; live payments need approval (EXTERNAL)",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Payments",
+   "ghl": "Order Form Submission",
+   "key": "payment.order_form",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on storefront checkout",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Payments",
+   "ghl": "Order Submitted",
+   "key": "payment.order",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on storefront checkout",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Payments",
+   "ghl": "Documents & Contracts",
+   "key": "payment.document",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on quotes and contracts",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Payments",
+   "ghl": "Subscription Status Change",
+   "key": "payment.subscription",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on Stripe test mode",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Payments",
+   "ghl": "Refund",
+   "key": "payment.refund",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on Stripe test mode",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Shopify",
+   "ghl": "Abandoned Cart",
+   "key": "shopify.abandoned_cart",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Shopify store connection",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Shopify",
+   "ghl": "Order Placed",
+   "key": "shopify.order_placed",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Shopify store connection",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Shopify",
+   "ghl": "Order Fulfilled",
+   "key": "shopify.order_fulfilled",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Shopify store connection",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Shopify",
+   "ghl": "Abandoned Checkout",
+   "key": "shopify.abandoned_checkout",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Shopify store connection",
+   "source": "GHL-S"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "IVR (Interactive Voice Response)",
+   "ghl": "IVR Started",
+   "key": "ivr.started",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider account and number",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Facebook and Instagram Events",
+   "ghl": "Facebook Comments/Instagram Comments",
+   "key": "social.comment",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review and page connection",
+   "source": "GHL"
+  },
+  {
+   "kind": "trigger",
+   "ghlCategory": "Communities",
+   "ghl": "Group Access Granted/Revoked",
+   "key": "community.group_access",
+   "status": "planned",
+   "phase": 4,
+   "note": "Community groups",
+   "source": "GHL"
+  }
+ ],
+ "actions": [
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Create Contact",
+   "key": "create_contact",
+   "status": "built",
+   "phase": 3,
+   "note": "Duplicate check by email or phone",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Find Contact",
+   "key": "find_contact",
+   "status": "built",
+   "phase": 3,
+   "note": "By email or phone; result stored for later steps",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Update Contact Field",
+   "key": "update_contact_field",
+   "status": "built",
+   "phase": 3,
+   "note": "Standard and custom fields",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Add Contact Tag",
+   "key": "add_tag",
+   "status": "built",
+   "phase": 3,
+   "note": "",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Remove Contact Tag",
+   "key": "remove_tag",
+   "status": "built",
+   "phase": 3,
+   "note": "",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Assign to User",
+   "key": "assign_user",
+   "status": "built",
+   "phase": 3,
+   "note": "One user or round robin across chosen team members",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Remove Assigned User",
+   "key": "remove_assigned_user",
+   "status": "built",
+   "phase": 3,
+   "note": "",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Edit Conversation",
+   "key": "edit_conversation",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on the CRM conversation inbox",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Disable/Enable DND",
+   "key": "set_dnd",
+   "status": "built",
+   "phase": 3,
+   "note": "Email, text or all; turning permission on requires a consent record",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Add Note",
+   "key": "add_note",
+   "status": "built",
+   "phase": 3,
+   "note": "",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Add Task",
+   "key": "add_task",
+   "status": "built",
+   "phase": 3,
+   "note": "Assignee notified",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Copy Contact",
+   "key": "copy_contact",
+   "status": "built",
+   "phase": 3,
+   "note": "Only to another business in the same association where the workflow owner can write CRM records",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Delete Contact",
+   "key": "delete_contact",
+   "status": "built",
+   "phase": 3,
+   "note": "Archives the contact; history is kept",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Modify Contact Engagement Score",
+   "key": "modify_engagement_score",
+   "status": "built",
+   "phase": 3,
+   "note": "Add, subtract or set",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Contact Actions",
+   "ghl": "Add/Remove Contact Followers",
+   "key": "followers",
+   "status": "built",
+   "phase": 3,
+   "note": "Team members only",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Send Email",
+   "key": "send_email",
+   "status": "built",
+   "phase": 3,
+   "note": "Outbox only until communications are approved; needs email permission, sender postal address and unsubscribe link (15 U.S.C. 7704)",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Send SMS",
+   "key": "send_sms",
+   "status": "built",
+   "phase": 3,
+   "note": "Outbox only until communications are approved; needs text permission; held to 8 a.m. to 9 p.m. recipient time (47 CFR 64.1200(c)(1))",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Send Slack Message",
+   "key": "send_slack",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Slack app and workspace approval",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Call",
+   "key": "call",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider account",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Messenger",
+   "key": "messenger",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Instagram DM",
+   "key": "instagram_dm",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Manual Action",
+   "key": "manual_action",
+   "status": "built",
+   "phase": 3,
+   "note": "Creates a task and waits until it is completed",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "GMB Messaging",
+   "key": "gmb_message",
+   "status": "external",
+   "phase": 3,
+   "note": "Google Business Profile messaging is no longer offered by Google; would need any replacement channel",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Send Internal Notification",
+   "key": "internal_notification",
+   "status": "built",
+   "phase": 3,
+   "note": "In-app and push to team members",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Send Review Request",
+   "key": "review_request",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on verified testimonials on the business page",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Conversation AI",
+   "key": "conversation_ai",
+   "status": "external",
+   "phase": 4,
+   "note": "AI provider not enabled in free-development mode",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Facebook Interactive Messenger",
+   "key": "facebook_interactive",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Instagram Interactive Messenger",
+   "key": "instagram_interactive",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Reply in Comments",
+   "key": "reply_in_comments",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "WhatsApp",
+   "key": "whatsapp",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a WhatsApp Business account",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communication Actions",
+   "ghl": "Send Live Chat Message",
+   "key": "live_chat",
+   "status": "planned",
+   "phase": 5,
+   "note": "Waits on the website chat widget",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Send Data",
+   "ghl": "Webhook/Custom Webhook",
+   "key": "webhook",
+   "status": "built",
+   "phase": 3,
+   "note": "Signed with HMAC SHA-256; held until a platform administrator approves the destination and communications are on",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Send Data",
+   "ghl": "Google Sheets",
+   "key": "google_sheets",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Google Cloud OAuth app",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "If Else",
+   "key": "if_else",
+   "status": "built",
+   "phase": 3,
+   "note": "Named branches with all or any conditions and an else path",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Wait Step",
+   "key": "wait",
+   "status": "built",
+   "phase": 3,
+   "note": "Time delay, until a date, until a weekday and hour window, or until an event with timeout",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Goal Event",
+   "key": "goal",
+   "status": "built",
+   "phase": 3,
+   "note": "Jumps an enrollment to the goal when the goal event happens",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Split",
+   "key": "split",
+   "status": "built",
+   "phase": 3,
+   "note": "Percentage paths, stable per enrollment",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Update Custom Value",
+   "key": "update_custom_value",
+   "status": "built",
+   "phase": 3,
+   "note": "",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Go To",
+   "key": "goto",
+   "status": "built",
+   "phase": 3,
+   "note": "Loop guard of 500 steps per enrollment",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Remove from Workflow",
+   "key": "remove_from_workflow",
+   "status": "built",
+   "phase": 3,
+   "note": "This workflow or chosen workflows",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Arrays",
+   "key": "arrays",
+   "status": "built",
+   "phase": 3,
+   "note": "Split, count, first, last, join, contains",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Drip Mode",
+   "key": "drip",
+   "status": "built",
+   "phase": 3,
+   "note": "Batch size per interval",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Text Formatter",
+   "key": "text_formatter",
+   "status": "built",
+   "phase": 3,
+   "note": "Case, trim, replace, split, length, word count, extract email, URL encode, default value, date format",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Internal Tools Actions",
+   "ghl": "Custom Code",
+   "key": "custom_code",
+   "status": "planned",
+   "phase": 4,
+   "note": "Needs an isolated sandbox runtime; member code is never run inside the API process",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Workflow AI Action",
+   "ghl": "AI Prompt (GPT-3 Powered)",
+   "key": "ai_prompt",
+   "status": "external",
+   "phase": 4,
+   "note": "AI provider not enabled in free-development mode",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Eliza Actions",
+   "ghl": "Eliza AI Appointment Booking",
+   "key": "ai_booking",
+   "status": "external",
+   "phase": 4,
+   "note": "AI provider not enabled; also needs appointment booking",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Eliza Actions",
+   "ghl": "Send to Eliza Agent Platform",
+   "key": "ai_agent_handoff",
+   "status": "planned",
+   "phase": 4,
+   "note": "THE NET agents with human review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Appointments Actions",
+   "ghl": "Update Appointment Status",
+   "key": "update_appointment",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on appointment booking",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Appointments Actions",
+   "ghl": "Generate One Time Booking Link",
+   "key": "booking_link",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on appointment booking",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Opportunities Actions",
+   "ghl": "Create/Update Opportunity",
+   "key": "upsert_opportunity",
+   "status": "built",
+   "phase": 3,
+   "note": "Pipeline, stage, name, estimated value",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Opportunities Actions",
+   "ghl": "Remove Opportunity",
+   "key": "remove_opportunity",
+   "status": "built",
+   "phase": 3,
+   "note": "Deletes the workflow opportunity and keeps a snapshot note on the contact",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Payments Actions",
+   "ghl": "Stripe One-Time Charge",
+   "key": "stripe_charge",
+   "status": "external",
+   "phase": 3,
+   "note": "Live charges need approval; test mode waits on Stripe test keys",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Payments Actions",
+   "ghl": "Send Invoice",
+   "key": "send_invoice",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on invoices",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Payments Actions",
+   "ghl": "Send Documents and Contracts",
+   "key": "send_document",
+   "status": "planned",
+   "phase": 3,
+   "note": "Waits on quotes and contracts",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Marketing Actions",
+   "ghl": "Add to Google Analytics",
+   "key": "google_analytics",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Google Analytics property",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Marketing Actions",
+   "ghl": "Add to Google AdWords",
+   "key": "google_ads",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a Google Ads account",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Marketing Actions",
+   "ghl": "Add to Custom Audience (Facebook)",
+   "key": "facebook_audience_add",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Marketing Actions",
+   "ghl": "Remove from Custom Audience (Facebook)",
+   "key": "facebook_audience_remove",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Marketing Actions",
+   "ghl": "Facebook Conversion API",
+   "key": "facebook_capi",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs Meta app review",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Affiliate Actions",
+   "ghl": "Add to Affiliate Manager",
+   "key": "affiliate_add",
+   "status": "planned",
+   "phase": 3,
+   "note": "THE NET equivalent is Bring Three",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Affiliate Actions",
+   "ghl": "Update Affiliate",
+   "key": "affiliate_update",
+   "status": "planned",
+   "phase": 3,
+   "note": "THE NET equivalent is Bring Three",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Affiliate Actions",
+   "ghl": "Add/Remove from Affiliate Campaign",
+   "key": "affiliate_campaign",
+   "status": "planned",
+   "phase": 3,
+   "note": "THE NET equivalent is Bring Three",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Courses Actions",
+   "ghl": "Course Grant Offer",
+   "key": "course_grant",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Courses Actions",
+   "ghl": "Course Revoke Offer",
+   "key": "course_revoke",
+   "status": "planned",
+   "phase": 4,
+   "note": "Academy",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "IVR (Interactive Voice Response) Actions",
+   "ghl": "Gather Input on Call",
+   "key": "ivr_gather",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "IVR (Interactive Voice Response) Actions",
+   "ghl": "Play Message",
+   "key": "ivr_play",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "IVR (Interactive Voice Response) Actions",
+   "ghl": "Connect to Call",
+   "key": "ivr_connect",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "IVR (Interactive Voice Response) Actions",
+   "ghl": "End Call",
+   "key": "ivr_end",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "IVR (Interactive Voice Response) Actions",
+   "ghl": "Record Voicemail",
+   "key": "ivr_voicemail",
+   "status": "external",
+   "phase": 3,
+   "note": "Needs a telephone provider",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communities Actions",
+   "ghl": "Grant Group Access",
+   "key": "community_grant",
+   "status": "planned",
+   "phase": 4,
+   "note": "Community groups",
+   "source": "GHL"
+  },
+  {
+   "kind": "action",
+   "ghlCategory": "Communities Actions",
+   "ghl": "Revoke Group Access",
+   "key": "community_revoke",
+   "status": "planned",
+   "phase": 4,
+   "note": "Community groups",
+   "source": "GHL"
+  }
+ ]
+}

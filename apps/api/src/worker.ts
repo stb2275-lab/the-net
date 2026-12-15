@@ -1,0 +1,27 @@
+// Background worker. Runs separately from the API so slow work (video transcoding, scheduled publishing,
+// reminders) never blocks a request. Start with `pnpm --filter @thenet/api worker`.
+import { startQueue } from './jobs/boss.js';
+import { processMedia } from './jobs/media.js';
+import { loadConfig } from './config.js';
+import { Db } from './db.js';
+import { Storage } from './lib/storage.js';
+import { publishDuePosts } from './routes/v1/social.js';
+import { sendEventReminders } from './routes/v1/events.js';
+
+const cfg = loadConfig();
+const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER);
+const storage = new Storage(cfg);
+const q = await startQueue(cfg.DATABASE_URL_OWNER);
+const { boss } = q;
+
+await boss.work<{ assetId: string; renditionOnly?: boolean }>('media.process', { batchSize: 1 }, async jobs => {
+  for (const j of jobs) await processMedia(db, cfg, storage, j.data.assetId, { renditionOnly: j.data.renditionOnly });
+});
+await boss.work('posts.publish_due', async () => { await publishDuePosts(db); });
+await boss.work('events.reminders', async () => { await sendEventReminders(db); });
+
+// Schedules are idempotent: pg-boss keeps one schedule per queue name.
+await boss.schedule('posts.publish_due', '* * * * *');
+await boss.schedule('events.reminders', '*/5 * * * *');
+
+for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, async () => { await boss.stop({ graceful: true }); await db.close(); process.exit(0); });

@@ -80,7 +80,7 @@ create policy ns_self on notification_settings using (user_id = app.uid()) with 
 alter table notification_preferences enable row level security;
 create policy np_self on notification_preferences using (user_id = app.uid()) with check (user_id = app.uid());
 alter table notifications enable row level security;
-create policy n_self on notifications using (user_id = app.uid()) with check (true);
+create policy n_self on notifications using (user_id = app.uid()) with check (user_id = app.uid());
 alter table push_devices enable row level security;
 create policy pd_self on push_devices using (user_id = app.uid()) with check (user_id = app.uid());
 alter table outbound_messages enable row level security;

@@ -24,6 +24,10 @@ const T = {
     en: { subject: 'Your THE NET membership is paused', text: 'Hi {name},\n\nMembership for {business} is paused. Contact the membership office to restore access.' },
     es: { subject: 'Su membresía de THE NET está en pausa', text: 'Hola {name}:\n\nLa membresía de {business} está en pausa. Comuníquese con la oficina de membresías para restablecer el acceso.' },
   },
+  event_registration_guest: {
+    en: { subject: "You're registered: {title}", text: 'Hi {name},\n\nYou are registered for {title}.\nEvent details: {link}\nYour ticket: {ticket}\n\nShow the ticket code at check-in.' },
+    es: { subject: 'Su registro está confirmado: {title}', text: 'Hola {name}:\n\nUsted está registrado para {title}.\nDetalles del evento: {link}\nSu boleto: {ticket}\n\nMuestre el código del boleto al registrarse en el evento.' },
+  },
 } as const;
 
 export type TemplateKey = keyof typeof T;

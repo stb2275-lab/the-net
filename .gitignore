@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+.expo/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist

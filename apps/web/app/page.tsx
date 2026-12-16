@@ -12,9 +12,8 @@ import { HeroJoin } from './HeroJoin';
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  const [events, clipsR, members, inds, me, refs, hlR] = await Promise.all([
+  const [events, members, inds, me, refs, hlR] = await Promise.all([
     api<{ events: any[] }>('/v1/events?limit=2', { auth: false }),
-    api<{ clips: { id: string; title: string; url: string; caption: string | null; business: { name: string; slug: string } }[] }>('/v1/spotlight/clips?limit=3', { auth: false }),
     api<{ businesses: any[] }>('/v1/businesses?limit=3&verifiedOnly=true', { auth: false }),
     api<{ industries: { id: number; name: string; parentId: number | null }[] }>('/v1/industries', { auth: false }),
     currentUser(),
@@ -25,7 +24,6 @@ export default async function Home() {
   const industries = inds.ok ? inds.data.industries.filter(i => !i.parentId).map(i => ({ id: i.id, name: i.name })) : [];
   const next = events.ok ? events.data.events.slice(0, 2) : [];
   const featured = members.ok ? members.data.businesses : [];
-  const clips = clipsR.ok ? clipsR.data.clips : [];
   const steps = stepCards();
   return (
     <>
@@ -40,7 +38,7 @@ export default async function Home() {
               <aside className="hero-join" aria-labelledby="hero-join-title">
                 <div className="eyebrow">Welcome back</div>
                 <h2 id="hero-join-title">Your member portal</h2>
-                <p className="small hero-join-note">Your referrals, messages, CRM and My Numbers are in the portal.</p>
+                <p className="small hero-join-note">Your referrals, messages, CRM and Member-to-Member Revenue are in the portal.</p>
                 <Link className="btn btn-gold btn-block" href="/portal">Open the member portal <Icon name="arrow" size={16} /></Link>
               </aside>
             ) : <HeroJoin industries={industries} referrers={refs.ok ? refs.data.referrers : []} />}
@@ -60,21 +58,6 @@ export default async function Home() {
       </section>
       <SpotlightList home />
 
-      <section className="section">
-        <div className="wrap">
-          <div className="head"><div><div className="eyebrow">Latest member clips</div><h2>Heard from the members</h2></div><Link className="btn btn-line" href="/media">All media</Link></div>
-          {clips.length ? (
-            <div className="grid g3">
-              {clips.map(c => (
-                <article key={c.id} className="card">
-                  <a className="frame" href={c.url} target="_blank" rel="noopener noreferrer" style={{ marginBottom: 16 }} aria-label={`Play ${c.title}`}><div className="play"><Icon name="play" size={22} /></div></a>
-                  <h3>{c.business.name}</h3><p className="small muted" style={{ margin: 0 }}>{c.title}</p>
-                </article>
-              ))}
-            </div>
-          ) : <Empty title="Member clips appear here">When a member approves a clip and chooses to show it publicly, the newest three are shown here.</Empty>}
-        </div>
-      </section>
 
       <section className="section ivory">
         <div className="wrap">
@@ -112,7 +95,7 @@ export default async function Home() {
               ['Apply', 'Tell the membership office who you are and what your business does. Every application is reviewed by a person.'],
               ['Tell your story', 'Build a private story page and storefront, then record the 45-second story the network will share.'],
               ['Bring three, get three', 'Introduce three businesses you trust and receive introductions from members who need what you do.'],
-              ['Measure what it brings', 'Referrals, deals and business generated are confirmed by both sides and shown in My Numbers.'],
+              ['Measure what it brings', 'Referrals, deals and business generated are confirmed by both sides and shown in Member-to-Member Revenue.'],
             ].map(([t, d]) => <div key={t} className="card step"><div className="num" /><h3>{t}</h3><p className="muted" style={{ margin: 0, color: 'var(--ivory-200)' }}>{d}</p></div>)}
           </div>}
         </div>

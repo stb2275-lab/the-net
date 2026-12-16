@@ -30,7 +30,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
             {x.products.map((p: any) => <div key={p.key} className="check"><Icon name="check" size={16} /><span className="small">{p.label}</span></div>)}</div>))}</div> : null}
         <div className="panel">
           <h2>What you get</h2>
-          {['A story page, storefront and a place in the member directory', 'Referrals, collaboration rooms and the Bring Three network', 'A private CRM with automations for your business', 'Events with one-tap RSVP, the Academy and the community', 'My Numbers: business generated, confirmed by both sides'].map(x =>
+          {['A story page, storefront and a place in the member directory', 'Referrals, collaboration rooms and the Bring Three network', 'A private CRM with automations for your business', 'Events with one-tap RSVP, the Academy and the community', 'Member-to-Member Revenue: business generated between members, confirmed by both sides'].map(x =>
             <div key={x} className="check"><Icon name="check" size={18} /><span>{x}</span></div>)}
         </div>
         <div className="panel">

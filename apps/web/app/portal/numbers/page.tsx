@@ -33,17 +33,37 @@ function Visibility({ v, bizId, entries }: { v: any; bizId: string; entries: any
 export default async function Numbers({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; ok?: string; err?: string }> }) {
   const sp = await searchParams;
   const { biz } = await portalContext('/portal/numbers');
-  if (!biz) return (<><Title>My Numbers</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>My Numbers comes from the business you report.</Empty></>);
+  if (!biz) return (<><Title>Member-to-Member Revenue</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Member-to-Member Revenue comes from the business members report doing with each other.</Empty></>);
   const qs = new URLSearchParams({ businessId: biz.id, ...(sp.from ? { from: sp.from } : {}), ...(sp.to ? { to: sp.to } : {}) });
-  const [r, log] = await Promise.all([api<any>(`/v1/economic/my-numbers?${qs}`), api<{ entries: any[] }>(`/v1/economic/visibility-log?businessId=${biz.id}`)]);
+  const [r, log, pub] = await Promise.all([api<any>(`/v1/economic/my-numbers?${qs}`), api<{ entries: any[] }>(`/v1/economic/visibility-log?businessId=${biz.id}`), api<{ stats: any }>('/v1/economic/public-stats', { auth: false })]);
+  const usd = (rows: any[] | undefined) => rows?.find((x: any) => x.currency === 'USD') ?? rows?.[0] ?? null;
+  const gen = r.ok ? usd(r.data.businessToBusiness?.generated) : null, giv = r.ok ? usd(r.data.businessToBusiness?.given) : null;
+  const net = pub.ok && pub.data.stats ? usd(pub.data.stats.businessToBusiness) : null;
   const t = r.ok ? r.data.totals.find((x: any) => x.currency === 'USD') ?? r.data.totals[0] : null;
   return (
     <>
-      <Title sub="Built only from the business you report and the payments you record. Estimates are never counted as revenue.">My Numbers</Title>
+      <Title sub="Business-to-business revenue generated between THE NET member businesses, counted whether or not it has been paid.">Member-to-Member Revenue</Title>
       <form className="search" style={{ marginBottom: 18 }} action="/portal/numbers"><input type="date" name="from" defaultValue={sp.from} aria-label="From" /><input type="date" name="to" defaultValue={sp.to} aria-label="To" /><button className="btn btn-line">Apply</button></form>
       <Flash sp={sp} />
-      {r.ok && r.data.visibility ? <Visibility v={r.data.visibility} bizId={biz.id} entries={log.ok ? log.data.entries : []} /> : null}
-      {!r.ok ? <ApiNotice error={r} /> : !t ? <Empty title="Not available" action={{ href: '/portal/impact?tab=report', label: 'Report business generated' }}>No business has been reported for this period.</Empty> : (<>
+      {!r.ok ? <ApiNotice error={r} /> : (<>
+        <h2>Revenue you generated with other members</h2>
+        <div className="grid g4" style={{ marginBottom: 20 }}>
+          <Stat n={money(gen?.revenueCents ?? 0)} label="Business you sold to other members" gold /><Stat n={money(gen?.confirmedCents ?? 0)} label="Of that, confirmed by the other member" />
+          <Stat n={gen?.deals ?? 0} label="Deals" gold /><Stat n={gen?.memberBusinesses ?? 0} label="Member businesses you did business with" />
+        </div>
+        <h2>Business you gave to other members</h2>
+        <div className="grid g4" style={{ marginBottom: 20 }}>
+          <Stat n={money(giv?.revenueCents ?? 0)} label="Business other members sold to you" gold /><Stat n={money(giv?.confirmedCents ?? 0)} label="Of that, confirmed" />
+          <Stat n={giv?.deals ?? 0} label="Deals" gold /><Stat n={giv?.memberBusinesses ?? 0} label="Member businesses you bought from" />
+        </div>
+        <h2>All of THE NET</h2>
+        {net ? <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={money(net.revenueCents)} label={`Member-to-member revenue, ${pub.ok && pub.data.stats ? `${String(pub.data.stats.from).slice(0, 10)} to ${String(pub.data.stats.to).slice(0, 10)}` : ''}`} gold /><Stat n={net.deals} label="Deals" /><Stat n={net.businesses} label="Member businesses involved" gold /></div>
+          : <p className="muted" style={{ marginBottom: 20 }}>The network total appears here after an administrator approves it. Totals involving fewer than three businesses are not shown.</p>}
+        <div className="panel" style={{ marginBottom: 28 }}><h2>How it is counted</h2><p className="small">{r.data.businessToBusiness?.rule}</p></div>
+      </>)}
+      {r.ok && r.data.visibility ? (<><h2>Visibility from other members</h2><Visibility v={r.data.visibility} bizId={biz.id} entries={log.ok ? log.data.entries : []} /></>) : null}
+      {!r.ok ? null : !t ? <Empty title="No payments recorded" action={{ href: '/portal/impact?tab=report', label: 'Report business generated' }}>Payment status appears once business is reported for this period.</Empty> : (<>
+        <h2>Payment status</h2>
         <div className="grid g4" style={{ marginBottom: 20 }}>
           <Stat n={money(t.collectedCents)} label="Collected, self-reported and confirmed" gold /><Stat n={money(t.confirmedCollectedCents)} label="Collected and confirmed" />
           <Stat n={money(t.networkCollectedCents)} label="Collected from THE NET connections" gold /><Stat n={money(t.contractedCents)} label="Contracted, not yet revenue" />

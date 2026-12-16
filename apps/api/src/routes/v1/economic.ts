@@ -35,10 +35,17 @@ async function logEvent(t: Tx, txId: string, actor: string | null, what: string,
 const NET_SQL = `greatest(0, coalesce((select sum(case when p.kind = 'payment' then p.amount_cents else -p.amount_cents end) from econ_payments p where p.tx_id = t.id), 0))`;
 // A record counts when it is not disputed or declined and not cancelled. It is confirmed when both businesses agree or a payment was verified.
 const COUNTS = `t.verification not in ('disputed','declined') and t.lifecycle <> 'cancelled'`;
-const CONFIRMED = `(t.verification in ('mutual','corrected') or t.admin_status = 'payver')`;
+const CONFIRMED = `coalesce(t.verification in ('mutual','corrected') or t.admin_status = 'payver', false)`;
 // For a corrected confirmation the lower of the two amounts is used, unless the payment itself was verified.
 const CONF_AMT = `case when not ${CONFIRMED} then 0 when t.verification = 'corrected' and t.counterparty_amount_cents is not null and t.admin_status is distinct from 'payver'
   then least(${NET_SQL}, t.counterparty_amount_cents) else ${NET_SQL} end`;
+
+// Business-to-business revenue between member businesses: both sides are members, the deal reached a signed contract or later,
+// it is commercial, and it is not cancelled, refunded, disputed or declined. The value counts whether or not it has been paid.
+const B2B = `t.counterparty_business_id is not null and t.lifecycle in ('contract','invoiced','partial','collected','completed') and ${COUNTS} and t.class = any($4)`;
+const B2B_VAL = `greatest(t.contract_cents, t.invoiced_cents, ${NET_SQL})`;
+const B2B_CONF = `case when not ${CONFIRMED} then 0 when t.verification = 'corrected' and t.counterparty_amount_cents is not null and t.admin_status is distinct from 'payver'
+  then least(${B2B_VAL}, t.counterparty_amount_cents) else ${B2B_VAL} end`;
 
 export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
   const txView = (r: any) => ({ id: r.id, number: r.tx_no, businessId: r.business_id, counterparty: r.counterparty_business_id ? { businessId: r.counterparty_business_id, name: r.cp_name } : { name: r.counterparty_name },
@@ -247,6 +254,12 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
           count(*) filter (where ${COUNTS})::int reports, count(*) filter (where ${CONFIRMED} and ${COUNTS})::int confirmed_reports,
           count(*) filter (where t.verification = 'disputed')::int disputed
         ${base} group by t.currency`, [...v, COMMERCIAL])).rows;
+      const b2bSql = (side: string) => `select t.currency, coalesce(sum(${B2B_VAL}),0)::text val, coalesce(sum(${B2B_CONF}),0)::text conf, count(*)::int deals,
+          count(distinct ${side === 'in' ? 't.counterparty_business_id' : 't.business_id'})::int members
+        from econ_transactions t where ${side === 'in' ? 't.business_id' : 't.counterparty_business_id'} = $1 and t.occurred_on between $2 and $3 and ${B2B} group by t.currency`;
+      const b2bView = (rows: any[]) => rows.map(x => ({ currency: x.currency, revenueCents: Number(x.val), confirmedCents: Number(x.conf), deals: x.deals, memberBusinesses: x.members }));
+      const b2bIn = (await t.query(b2bSql('in'), [...v, COMMERCIAL])).rows;
+      const b2bOut = (await t.query('select currency, revenue_cents val, confirmed_cents conf, deals, member_businesses members from app.b2b_given($1, $2, $3, $4)', [...v, COMMERCIAL])).rows;
       const bySource = (await t.query(`select t.source, t.currency, coalesce(sum(${NET_SQL}),0)::text collected, count(*)::int n ${base} and ${COUNTS} and t.class = any($4) group by 1,2 order by 3 desc`, [...v, COMMERCIAL])).rows;
       const byClass = (await t.query(`select t.class, t.currency, coalesce(sum(${NET_SQL}),0)::text collected, count(*)::int n ${base} and ${COUNTS} group by 1,2 order by 3 desc`, v)).rows;
       const refs = (await t.query(`select count(*) filter (where referring_business_id = $1)::int given, count(*) filter (where receiving_business_id = $1)::int received,
@@ -268,6 +281,8 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
         from shares s where s.featured_business_id = $1 and s.created_at::date between $2 and $3 and s.created_at > now() - interval '12 weeks' group by 1 order by 1`, v)).rows;
       return {
         period: { from: q.from ?? null, to: q.to ?? null },
+        businessToBusiness: { generated: b2bView(b2bIn), given: b2bView(b2bOut),
+          rule: 'Counts a deal only when both businesses are THE NET members, it is commercial, it reached a signed contract or later, and it is not cancelled, refunded, disputed or declined. The value is the largest of the contract value, the invoiced amount and the amount collected, so it counts whether or not it has been paid. Business you generated is what you reported selling to other members; business you gave is what other members reported selling to you.' },
         visibility: { postsFeaturingYou: Number(vis.posts_featuring), peopleReached: Number(vis.reached), reachEntries: vis.reach_entries, newFollowers: vis.new_followers,
           inquiriesLogged: Number(vis.inquiries), customersLogged: vis.customers, reachByWeek: weeks.map(w => ({ weekOf: w.wk, reach: Number(w.reach), shares: w.shares })) },
         totals: tot.map(x => ({ currency: x.currency, pipelineEstimateCents: Number(x.pipeline), contractedCents: Number(x.contracted), collectedCents: Number(x.collected), confirmedCollectedCents: Number(x.confirmed),
@@ -276,6 +291,7 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
         byClass: byClass.map(x => ({ class: x.class, commercial: COMMERCIAL.includes(x.class), currency: x.currency, collectedCents: Number(x.collected), reports: x.n })),
         referrals: refs, referrerCredit: credit.map(x => ({ currency: x.currency, confirmedCents: Number(x.amt), reports: x.n })),
         definitions: {
+          businessToBusiness: 'Revenue generated between THE NET member businesses, counted once, by the business that made the sale, paid or not.',
           pipelineEstimateCents: 'Value of reports still at estimate or proposal. An estimate, never revenue.',
           contractedCents: 'Value of signed contracts and later stages. Not revenue until paid.',
           collectedCents: 'Payments less refunds on commercial reports that are not disputed, declined or cancelled. Self-reported unless confirmed.',
@@ -299,14 +315,17 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
           coalesce(sum(${NET_SQL}) filter (where ${COUNTS} and t.class = any($3)),0)::text collected,
           coalesce(sum(${CONF_AMT}) filter (where ${COUNTS} and t.class = any($3)),0)::text confirmed,
           coalesce(sum(t.contract_cents) filter (where t.lifecycle in ('estimate','proposal') and ${COUNTS}),0)::text pipeline,
-          count(*) filter (where t.verification = 'disputed')::int disputed, count(*) filter (where t.counterparty_business_id is not null)::int member_to_member
+          count(*) filter (where t.verification = 'disputed')::int disputed, count(*) filter (where t.counterparty_business_id is not null)::int member_to_member,
+          coalesce(sum(${B2B_VAL}) filter (where ${B2B.replace('$4', '$3')}),0)::text b2b, coalesce(sum(${B2B_CONF}) filter (where ${B2B.replace('$4', '$3')}),0)::text b2b_conf,
+          count(*) filter (where ${B2B.replace('$4', '$3')})::int b2b_deals
         from econ_transactions t join businesses b on b.id = t.business_id where ${w} group by t.currency`, v)).rows;
       const bySource = (await t.query(`select t.source, coalesce(sum(${CONF_AMT}),0)::text confirmed, count(*)::int n from econ_transactions t join businesses b on b.id = t.business_id where ${w} and ${COUNTS} and t.class = any($3) group by 1 order by 2 desc`, v)).rows;
       const byVer = (await t.query(`select t.verification, count(*)::int n from econ_transactions t join businesses b on b.id = t.business_id where ${w} and $3::text[] is not null group by 1`, v)).rows;
       const review = (await t.query(`select t.id, t.tx_no, t.verification, t.lifecycle, t.created_at, b.display_name from econ_transactions t join businesses b on b.id = t.business_id
         where t.verification in ('disputed','info') or exists (select 1 from econ_cases c where c.tx_id = t.id and c.status = 'open') order by t.created_at desc limit 100`)).rows;
       return { totals: tot.map(x => ({ currency: x.currency, reports: x.reports, businesses: x.businesses, collectedCents: Number(x.collected), confirmedCollectedCents: Number(x.confirmed),
-          pipelineEstimateCents: Number(x.pipeline), disputed: x.disputed, memberToMember: x.member_to_member })),
+          pipelineEstimateCents: Number(x.pipeline), disputed: x.disputed, memberToMember: x.member_to_member,
+          businessToBusinessCents: Number(x.b2b), businessToBusinessConfirmedCents: Number(x.b2b_conf), businessToBusinessDeals: x.b2b_deals })),
         bySource: bySource.map(x => ({ source: x.source, confirmedCollectedCents: Number(x.confirmed), reports: x.n })), byVerification: byVer, review: review.map(x => ({ id: x.id, number: x.tx_no, business: x.display_name, verification: x.verification, lifecycle: x.lifecycle })),
         note: 'Member business activity only. THE NET operating revenue is kept in its own ledger and is never counted here.' };
     });
@@ -351,7 +370,12 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
         from econ_transactions t join businesses b on b.id = t.business_id left join industries i on i.id = coalesce(t.industry_id, b.primary_industry_id)
         where t.occurred_on between $1 and $2 and t.disclosure <> 'excl' and ${COUNTS} and ${CONFIRMED} and t.class = any($3) group by 1,2 order by 1`, [req.body.from, req.body.to, COMMERCIAL])).rows;
       const shown = rows.filter(r => r.businesses >= 3), hidden = rows.length - shown.length;
-      const payload = { industries: shown.map(r => ({ industry: r.industry, currency: r.currency, businesses: r.businesses, reports: r.reports, confirmedCollectedCents: Number(r.confirmed) })), suppressedGroups: hidden,
+      const net = (await t.query(`with d as (select t.* from econ_transactions t where t.occurred_on between $1 and $2 and t.disclosure <> 'excl' and ${B2B.replace('$4', '$3')})
+        select t.currency, coalesce(sum(${B2B_VAL}),0)::text val, count(*)::int deals,
+          (select count(distinct x) from (select business_id x from d where d.currency = t.currency union select counterparty_business_id from d where d.currency = t.currency) u)::int businesses
+        from d t group by t.currency`, [req.body.from, req.body.to, COMMERCIAL])).rows;
+      const payload = { businessToBusiness: net.filter(n => n.businesses >= 3).map(n => ({ currency: n.currency, revenueCents: Number(n.val), deals: n.deals, businesses: n.businesses })),
+        businessToBusinessSuppressed: net.some(n => n.businesses < 3), industries: shown.map(r => ({ industry: r.industry, currency: r.currency, businesses: r.businesses, reports: r.reports, confirmedCollectedCents: Number(r.confirmed) })), suppressedGroups: hidden,
         method: 'Confirmed commercial activity reported by members, counted once per report. Industries with fewer than three businesses are not shown.' };
       return (await t.query('insert into econ_public_stats(period_start, period_end, payload, prepared_by) values ($1,$2,$3,$4) returning id, payload', [req.body.from, req.body.to, JSON.stringify(payload), a.userId])).rows[0];
     });

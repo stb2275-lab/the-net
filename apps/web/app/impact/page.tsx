@@ -15,7 +15,7 @@ export default async function Impact() {
       <section className="section">
         <div className="wrap grid g3">
           <Feature icon="check" title="Two-party confirmation">A deal counts as completed business only when the referring and receiving members both confirm it, with evidence where needed.</Feature>
-          <Feature icon="chart" title="My Numbers">Each member sees referrals given and received, business generated, membership return on investment and growth over time.</Feature>
+          <Feature icon="chart" title="Member-to-Member Revenue">Each member sees the business-to-business revenue they generated with other members and the business they gave, confirmed by both sides, paid or not.</Feature>
           <Feature icon="crest" title="Integrity checks">Duplicates, unusual patterns and corrections are reviewed. History is kept and never deleted.</Feature>
         </div>
         <div className="wrap" style={{ marginTop: 40 }}>

@@ -25,7 +25,7 @@ export const PORTAL: { group: string; links: { href: string; label: string; icon
     { href: '/portal/library', label: 'Content Library', icon: 'library' }, { href: '/portal/whiteboard', label: 'Whiteboard', icon: 'share' } ] },
   { group: 'Run my business', links: [
     { href: '/portal/crm', label: 'CRM', icon: 'crm' }, { href: '/portal/workflows', label: 'Automations', icon: 'workflow' },
-    { href: '/portal/agents', label: 'AI Agents', icon: 'ai' }, { href: '/portal/numbers', label: 'My Numbers', icon: 'chart' },
+    { href: '/portal/agents', label: 'AI Agents', icon: 'ai' }, { href: '/portal/numbers', label: 'Member-to-Member Revenue', icon: 'chart' },
     { href: '/portal/impact', label: 'Business Impact', icon: 'impact' }, { href: '/portal/reports', label: 'Industry Reports', icon: 'chart' } ] },
   { group: 'Funding and contracts', links: [
     { href: '/portal/grants', label: 'Grant Agent', icon: 'award' }, { href: '/portal/bids', label: 'Government Bids', icon: 'crest' },

@@ -62,7 +62,7 @@ function Story({ biz, data, back, lang }: { biz: { id: string; slug: string; mem
           <Pick label="Default language" name="defaultLocale" options={[['en', 'English'], ['es', 'Spanish']]} defaultValue={p.default_locale ?? 'en'} /><Btn kind="line">Save page settings</Btn></Act>
         <div className="panel"><h2>Publish and share</h2><p className="small">Status: <Tag gold={live}>{live ? 'Published' : 'Not published'}</Tag></p>
           <div className="btns"><Act path={`/v1/pages/${biz.id}/publish`} back={back} bools={live ? ['publish'] : []}>{live ? null : <input type="hidden" name="publish:b" value="true" />}<Btn>{live ? 'Unpublish my page' : 'Publish my page'}</Btn></Act>
-            <a className="btn btn-line" href={`/api/pages/${biz.id}/qr`}>Download my QR code</a>{bizListed(biz) ? <a className="btn btn-quiet" href={`/m/${biz.slug}`}>View my page</a> : null}</div>
+            {bizListed(biz) ? <a className="btn btn-line" href={`/api/pages/${biz.id}/qr`}>Download my QR code</a> : null}{bizListed(biz) ? <a className="btn btn-quiet" href={`/m/${biz.slug}`}>View my page</a> : null}</div>
           {bizListed(biz) ? null : <p className="small muted" style={{ marginTop: 10 }}>Your public page goes live once your membership is in good standing. Until then it is not shown to visitors, even when published.</p>}</div>
       </div>
       <div className="panel"><h2>Story sections</h2><p className="small muted">Write each part in your own words, in English and in Spanish. Sections left empty are not shown.</p>

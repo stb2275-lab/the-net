@@ -145,7 +145,8 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
       await requireBizRole(t, req.params.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
       return (await t.query('select slug from businesses where id = $1', [req.params.businessId])).rows[0].slug as string;
     });
-    const url = `${app.cfg.PUBLIC_WEB_URL}/b/${slug}?src=qr`;
+    // The member page lives at /m/<slug> on the website (apps/web/app/m/[slug]).
+    const url = `${app.cfg.PUBLIC_WEB_URL}/m/${slug}?src=qr`;
     const png = await QRCode.toBuffer(url, { type: 'png', width: 1024, margin: 2, errorCorrectionLevel: 'M' });
     return reply.header('content-type', 'image/png').header('content-disposition', `attachment; filename="${slug}-qr.png"`).send(png);
   });

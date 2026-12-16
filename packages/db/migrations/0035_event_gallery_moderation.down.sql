@@ -1,0 +1,12 @@
+delete from notification_event_defaults where event_key = 'gallery.moderation';
+drop function if exists app.gallery_restricted(uuid);
+drop table if exists library_moderation_log;
+drop table if exists gallery_restrictions;
+drop policy if exists li_moderate_r on library_items;
+drop policy if exists li_moderate_u on library_items;
+drop policy if exists li_public on library_items;
+alter table library_items drop column if exists taken_down_at, drop column if exists taken_down_by, drop column if exists taken_down_reason;
+alter table library_items drop constraint if exists library_public_clip;
+update library_items set public_at = null where public_at is not null and approved_at is null;
+alter table library_items add constraint library_public_needs_approval check (public_at is null or (approved_at is not null and kind = 'clip'));
+create policy li_public on library_items for select using (public_at is not null and approved_at is not null and kind = 'clip' and app.biz_listed(business_id));

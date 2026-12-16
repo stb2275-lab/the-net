@@ -57,8 +57,8 @@ describe('Spotlight', () => {
 });
 
 describe('content library and share scoreboard', () => {
-  it('team items wait for the business to approve them before members see them', async () => {
-    const i = await inj(admin, 'POST', '/library', { businessId: a.business.id, kind: 'clip', title: 'Thirty second clip', url: 'https://video.example.org/alpha-30' });
+  it('team photos and documents wait for the business to approve them before members see them', async () => {
+    const i = await inj(admin, 'POST', '/library', { businessId: a.business.id, kind: 'photo', title: 'Team photo at the expo', url: 'https://img.example.org/alpha-expo.jpg' });
     expect(i.statusCode).toBe(201);
     expect((await inj(b.user, 'GET', `/library?businessId=${a.business.id}`)).json().items.length).toBe(0);
     expect((await inj(a.user, 'POST', `/library/${i.json().id}/approve`, { approve: true })).statusCode).toBe(200);

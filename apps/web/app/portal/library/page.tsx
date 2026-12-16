@@ -10,14 +10,14 @@ export default async function Library({ searchParams }: { searchParams: SP }) {
   const r = await api<{ items: any[] }>(`/v1/spotlight/library${biz ? `?businessId=${biz.id}` : ''}`);
   return (
     <>
-      <Title sub="Clips, photos, stories and graphics about member businesses. Items the network team adds wait for the business to approve them.">Content Library</Title>
+      <Title sub="Clips, photos, stories and graphics about member businesses. Clips go into the Event Gallery as soon as they are posted. Photos, stories and graphics the network team adds wait for the business to approve them. Administrators can take a clip down or stop a business from posting clips, and the reason is shown here.">Content Library</Title>
       <Flash sp={sp} />
       <div className="grid g2">
         <div className="panel"><h2>Library</h2>{!r.ok ? <ApiNotice error={r} /> : (r.data.items ?? []).length ? r.data.items.map(i => (
-          <div key={i.id} className="row"><div><a href={i.url} target="_blank" rel="noopener noreferrer"><b>{i.title}</b></a> <Tag>{human(i.kind)}</Tag> {!i.approved ? <Tag gold>Waiting for approval</Tag> : null}
-            <div className="small muted">{i.business.name}{i.caption ? ` · ${i.caption}` : ''}</div></div>
-            {!i.approved && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/approve`} back="/portal/library"><input type="hidden" name="approve:b" value="true" /><Btn kind="line">Approve</Btn></Act> : null}
-            {i.approved && i.kind === 'clip' && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/public`} back="/portal/library"><input type="hidden" name="show:b" value={i.public ? 'false' : 'true'} /><Btn kind="quiet">{i.public ? 'Remove from the public site' : 'Show on the public site'}</Btn></Act> : null}</div>
+          <div key={i.id} className="row"><div><a href={i.url} target="_blank" rel="noopener noreferrer"><b>{i.title}</b></a> <Tag>{human(i.kind)}</Tag> {i.kind === 'clip' ? (i.takenDown ? <Tag gold>Taken down</Tag> : i.public ? <Tag>In the Event Gallery</Tag> : null) : !i.approved ? <Tag gold>Waiting for approval</Tag> : null}
+            <div className="small muted">{i.business.name}{i.caption ? ` · ${i.caption}` : ''}</div>{i.takenDown ? <div className="small">Taken down by an administrator: {i.takenDown.reason}</div> : null}</div>
+            {!i.approved && i.kind !== 'clip' && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/approve`} back="/portal/library"><input type="hidden" name="approve:b" value="true" /><Btn kind="line">Approve</Btn></Act> : null}
+            {i.kind === 'clip' && !i.takenDown && biz && i.business.id === biz.id ? <Act path={`/v1/spotlight/library/${i.id}/public`} back="/portal/library"><input type="hidden" name="show:b" value={i.public ? 'false' : 'true'} /><Btn kind="quiet">{i.public ? 'Remove from the Event Gallery' : 'Show in the Event Gallery'}</Btn></Act> : null}</div>
         )) : <p className="muted">Nothing in the library yet.</p>}</div>
         {biz ? <Act path="/v1/spotlight/library" back="/portal/library" className="panel"><h2>Add to your library</h2><input type="hidden" name="businessId" value={biz.id} />
           <Field label="Title" name="title" required /><Pick label="Type" name="kind" options={['clip', 'photo', 'story', 'quote', 'graphic'].map(k => [k, human(k)] as [string, string])} required />

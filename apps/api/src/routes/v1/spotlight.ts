@@ -1,6 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { bad, notFound, forbidden } from '../../lib/errors.js';
+import { bad, notFound, forbidden, conflict } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
@@ -99,7 +99,8 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- content library
-  const liView = (i: any) => ({ id: i.id, kind: i.kind, title: i.title, url: i.url, caption: i.caption, approved: !!i.approved_at, public: !!i.public_at, business: { id: i.business_id, name: i.display_name, slug: i.slug }, createdAt: i.created_at });
+  const liView = (i: any) => ({ id: i.id, kind: i.kind, title: i.title, url: i.url, caption: i.caption, approved: !!i.approved_at, public: !!i.public_at,
+    takenDown: i.taken_down_at ? { at: i.taken_down_at, reason: i.taken_down_reason } : null, business: { id: i.business_id, name: i.display_name, slug: i.slug }, createdAt: i.created_at });
   app.get('/library', { schema: { tags: ['spotlight'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -114,17 +115,19 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       const own = (await t.query('select app.in_biz($1) x', [b.businessId])).rows[0].x;
       if (!own) await requirePerm(req, t, 'spotlight.manage');
       // Items a business adds about itself are approved by that act; items the Spotlight team adds wait for the business.
-      const r = (await t.query(`insert into library_items(business_id, kind, title, url, caption, feature_id, created_by, approved_at) values ($1,$2,$3,$4,$5,$6,$7, case when $8 then now() end) returning id`,
+      // Clips post to the Event Gallery right away with no approval step (Steven 2026-12-16); administrators can take one down afterwards.
+      if (b.kind === 'clip' && (await t.query('select app.gallery_restricted($1) x', [b.businessId])).rows[0].x) throw forbidden('gallery_restricted', 'This business is restricted from posting clips. Contact the membership office.');
+      const r = (await t.query(`insert into library_items(business_id, kind, title, url, caption, feature_id, created_by, approved_at, public_at) values ($1,$2,$3,$4,$5,$6,$7, case when $8 then now() end, case when $2 = 'clip' then now() end) returning id`,
         [b.businessId, b.kind, b.title, b.url, b.caption ?? null, b.featureId ?? null, a.userId, own])).rows[0];
       if (!own) for (const u of await leadsOf(t, b.businessId)) await notify(t, { userId: u, event: 'library.approval', title: 'New Spotlight material is waiting for your approval', body: b.title, link: '/portal/library', dedupeKey: 'li:' + r.id + ':' + u });
       return r;
     });
     return reply.code(201).send(out);
   });
-  // Public: the newest clips each featured business has approved and chosen to show on the public site.
+  // Public: the newest posted clips, for the Event Gallery. Taken down clips are left out.
   app.get('/clips', { schema: { tags: ['spotlight'], querystring: z.object({ limit: z.coerce.number().int().min(1).max(12).default(3) }) } }, async (req) => app.db.tx(req.ctx(), async t => {
     const rows = (await t.query(`select i.id, i.title, i.url, i.caption, i.public_at, b.display_name, b.slug from library_items i join businesses b on b.id = i.business_id
-      where i.public_at is not null and i.approved_at is not null and i.kind = 'clip' and app.biz_listed(i.business_id) order by i.public_at desc limit $1`, [req.query.limit])).rows;
+      where i.public_at is not null and i.kind = 'clip' and i.taken_down_at is null and app.biz_listed(i.business_id) order by i.public_at desc limit $1`, [req.query.limit])).rows;
     return { clips: rows.map(r => ({ id: r.id, title: r.title, url: r.url, caption: r.caption, business: { name: r.display_name, slug: r.slug } })) };
   }));
   app.post('/library/:id/public', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ show: z.boolean() }) } }, async (req) => {
@@ -133,8 +136,66 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       const i = (await t.query('select * from library_items where id = $1', [req.params.id])).rows[0];
       if (!i) throw notFound('item');
       await requireBizRole(t, i.business_id, ['owner', 'manager']);
-      if (req.body.show && (i.kind !== 'clip' || !i.approved_at)) throw bad('clip_not_approved', 'Only an approved clip can be shown on the public site.');
+      if (req.body.show && i.kind !== 'clip') throw bad('not_a_clip', 'Only a clip can be shown in the Event Gallery.');
+      if (req.body.show && i.taken_down_at) throw forbidden('taken_down', 'An administrator took this clip down.');
+      if (req.body.show && (await t.query('select app.gallery_restricted($1) x', [i.business_id])).rows[0].x) throw forbidden('gallery_restricted', 'This business is restricted from posting clips.');
       await t.query('update library_items set public_at = case when $2 then now() else null end where id = $1', [i.id, req.body.show]);
+      return { ok: true };
+    });
+  });
+  // ---------------------------------------------------------------- Event Gallery moderation (content.moderate)
+  app.get('/gallery/moderation', { schema: { tags: ['spotlight'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'content.moderate');
+      const clips = (await t.query(`select i.*, b.display_name, b.slug from library_items i join businesses b on b.id = i.business_id where i.kind = 'clip' and i.public_at is not null order by i.public_at desc limit 200`)).rows;
+      const restr = (await t.query(`select r.id, r.business_id, r.reason, r.restricted_at, b.display_name from gallery_restrictions r join businesses b on b.id = r.business_id where r.lifted_at is null order by r.restricted_at desc`)).rows;
+      const log = (await t.query(`select l.action, l.reason, l.at, p.display_name actor, coalesce(b.display_name, ib.display_name) business, i.title from library_moderation_log l
+        left join public_people p on p.id = l.actor_id left join businesses b on b.id = l.business_id left join library_items i on i.id = l.item_id left join businesses ib on ib.id = i.business_id order by l.at desc limit 100`)).rows;
+      return { clips: clips.map(liView), restrictions: restr.map(x => ({ id: x.id, businessId: x.business_id, business: x.display_name, reason: x.reason, at: x.restricted_at })),
+        log: log.map(x => ({ action: x.action, reason: x.reason, at: x.at, by: x.actor, business: x.business, clip: x.title })) };
+    });
+  });
+  app.post('/gallery/clips/:id/take-down', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ reason: z.string().trim().min(5).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'content.moderate');
+      const i = (await t.query(`update library_items set taken_down_at = now(), taken_down_by = $2, taken_down_reason = $3 where id = $1 and kind = 'clip' and taken_down_at is null returning id, business_id, title`, [req.params.id, a.userId, req.body.reason])).rows[0];
+      if (!i) throw notFound('clip');
+      await t.query(`insert into library_moderation_log(item_id, actor_id, action, reason) values ($1,$2,'take_down',$3)`, [i.id, a.userId, req.body.reason]);
+      for (const u of await leadsOf(t, i.business_id)) await notify(t, { userId: u, event: 'gallery.moderation', title: 'A clip was taken down from the Event Gallery', body: `${i.title}: ${req.body.reason}`, link: '/portal/library', dedupeKey: `gtd:${i.id}:${u}` });
+      return { ok: true };
+    });
+  });
+  app.post('/gallery/clips/:id/restore', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ reason: z.string().trim().min(5).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'content.moderate');
+      const i = (await t.query(`update library_items set taken_down_at = null, taken_down_by = null, taken_down_reason = null where id = $1 and taken_down_at is not null returning id`, [req.params.id])).rows[0];
+      if (!i) throw notFound('clip');
+      await t.query(`insert into library_moderation_log(item_id, actor_id, action, reason) values ($1,$2,'restore',$3)`, [i.id, a.userId, req.body.reason]);
+      return { ok: true };
+    });
+  });
+  app.post('/gallery/restrictions', { schema: { tags: ['spotlight'], body: z.object({ businessId: uuid, reason: z.string().trim().min(5).max(500) }) } }, async (req, reply) => {
+    const a = req.requireUser();
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'content.moderate');
+      if ((await t.query('select app.gallery_restricted($1) x', [req.body.businessId])).rows[0].x) throw conflict('already_restricted', 'This business is already restricted from posting clips.');
+      const r = (await t.query(`insert into gallery_restrictions(business_id, reason, restricted_by) values ($1,$2,$3) returning id`, [req.body.businessId, req.body.reason, a.userId])).rows[0];
+      await t.query(`insert into library_moderation_log(business_id, actor_id, action, reason) values ($1,$2,'restrict',$3)`, [req.body.businessId, a.userId, req.body.reason]);
+      for (const u of await leadsOf(t, req.body.businessId)) await notify(t, { userId: u, event: 'gallery.moderation', title: 'Your business is restricted from posting clips', body: req.body.reason, link: '/portal/library', dedupeKey: `grs:${r.id}:${u}` });
+      return r;
+    });
+    return reply.code(201).send(out);
+  });
+  app.post('/gallery/restrictions/:id/lift', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ reason: z.string().trim().min(5).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'content.moderate');
+      const r = (await t.query(`update gallery_restrictions set lifted_at = now(), lifted_by = $2, lift_reason = $3 where id = $1 and lifted_at is null returning business_id`, [req.params.id, a.userId, req.body.reason])).rows[0];
+      if (!r) throw notFound('restriction');
+      await t.query(`insert into library_moderation_log(business_id, actor_id, action, reason) values ($1,$2,'lift',$3)`, [r.business_id, a.userId, req.body.reason]);
       return { ok: true };
     });
   });

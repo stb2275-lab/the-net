@@ -14,7 +14,7 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
   await portalContext('/portal/moderation');
   const status = STATUSES.includes(sp.status ?? '') ? sp.status! : 'open';
   const back = `/portal/moderation?status=${status}`;
-  const [q, listings] = await Promise.all([api<{ items: Item[] }>(`/v1/moderation/queue?status=${status}`), api<{ listings: any[] }>('/v1/listings/moderation/queue')]);
+  const [q, listings, gal] = await Promise.all([api<{ items: Item[] }>(`/v1/moderation/queue?status=${status}`), api<{ listings: any[] }>('/v1/listings/moderation/queue'), api<{ clips: any[]; restrictions: any[]; log: any[] }>('/v1/spotlight/gallery/moderation')]);
   const denied = !q.ok && (q.status === 401 || q.status === 403);
   return (
     <>
@@ -33,6 +33,21 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
       {listings.ok && listings.data.listings?.length ? <div className="panel"><h2>Storefront items waiting for review</h2>{listings.data.listings.map(l => (
         <div key={l.id} className="row"><div><b>{l.name}</b><div className="small muted">{l.businessName} · {human(l.kind)}</div></div>
           <div className="btns">{(['publish', 'reject'] as const).map(d => <Act key={d} path={`/v1/listings/${l.id}/moderate`} back={back}><input type="hidden" name="decision" value={d} /><input name="note" required minLength={3} placeholder="Note" aria-label="Note" /><Btn kind={d === 'publish' ? 'gold' : 'quiet'}>{d === 'publish' ? 'Approve and publish' : 'Reject'}</Btn></Act>)}</div></div>))}</div> : null}
+      {gal.ok ? <div className="panel" id="event-gallery"><h2>Event Gallery</h2>
+        <p className="small muted">Clips post right away with no approval. Take a clip down or stop a business from posting clips when needed. The business is told the reason, and every step is logged.</p>
+        {gal.data.restrictions.length ? <><h3>Businesses stopped from posting clips</h3>{gal.data.restrictions.map(r => (
+          <div key={r.id} className="row"><div><b>{r.business}</b><div className="small muted">Since {dateParts(r.at).long} · {r.reason}</div></div>
+            <Act path={`/v1/spotlight/gallery/restrictions/${r.id}/lift`} back={back + '#event-gallery'}><input name="reason" required minLength={5} placeholder="Reason for lifting" aria-label="Reason for lifting" /><Btn kind="line">Lift</Btn></Act></div>))}</> : null}
+        <h3>Posted clips</h3>{!gal.data.clips.length ? <p className="muted">No clips posted yet.</p> : gal.data.clips.map(c => (
+          <div key={c.id} className="row"><div><a href={c.url} target="_blank" rel="noopener noreferrer"><b>{c.title}</b></a> {c.takenDown ? <Tag gold>Taken down</Tag> : null}
+            <div className="small muted">{c.business.name}{c.takenDown ? ` · ${c.takenDown.reason}` : ''}</div></div>
+            <div className="btns">{c.takenDown
+              ? <Act path={`/v1/spotlight/gallery/clips/${c.id}/restore`} back={back + '#event-gallery'}><input name="reason" required minLength={5} placeholder="Reason for restoring" aria-label="Reason for restoring" /><Btn kind="line">Restore</Btn></Act>
+              : <Act path={`/v1/spotlight/gallery/clips/${c.id}/take-down`} back={back + '#event-gallery'}><input name="reason" required minLength={5} placeholder="Reason for taking it down" aria-label="Reason for taking it down" /><Btn kind="quiet">Take down</Btn></Act>}
+              {!gal.data.restrictions.some(r => r.businessId === c.business.id) ? <Act path="/v1/spotlight/gallery/restrictions" back={back + '#event-gallery'}><input type="hidden" name="businessId" value={c.business.id} /><input name="reason" required minLength={5} placeholder="Reason for stopping clip posts" aria-label="Reason for stopping clip posts" /><Btn kind="quiet">Stop this business posting clips</Btn></Act> : null}</div></div>))}
+        {gal.data.log.length ? <><h3>Gallery log</h3>{gal.data.log.slice(0, 30).map((l, n) => (
+          <div key={n} className="small">{dateParts(l.at).long} · {human(l.action)} · {l.clip ?? l.business} · {l.by ?? 'Administrator'} · {l.reason}</div>))}</> : null}
+      </div> : null}
     </>
   );
 }

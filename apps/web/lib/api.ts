@@ -14,13 +14,13 @@ export async function token() {
   return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; auth?: boolean; revalidate?: number } = {}): Promise<ApiResult<T>> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; auth?: boolean; revalidate?: number; timeoutMs?: number } = {}): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { 'x-thenet-association': ASSOC };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.auth !== false) { const t = await token(); if (t) headers.authorization = `Bearer ${t}`; }
   try {
     const r = await fetch(BASE + path, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      cache: 'no-store', signal: AbortSignal.timeout(init.timeoutMs ?? 8000) });
     const text = await r.text();
     const json = text ? JSON.parse(text) : {};
     if (!r.ok) return { ok: false, status: r.status, error: json.error ?? 'request_failed', message: json.message };

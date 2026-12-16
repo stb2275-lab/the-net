@@ -5,6 +5,8 @@ const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
+  // Business lists for the CRM are loaded as CSV files of up to about 4 MB (5,000 rows).
+  experimental: { serverActions: { bodySizeLimit: '5mb' } },
   async headers() {
     const indexing = process.env.PUBLIC_INDEXING === 'on';
     return [{

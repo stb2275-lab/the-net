@@ -6,8 +6,12 @@ import { JoinForm } from './JoinForm';
 export const metadata = { title: 'Apply for membership' };
 export const dynamic = 'force-dynamic';
 
-export default async function Join() {
-  const [prog, inds] = await Promise.all([api<any>('/v1/membership/program', { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
+export default async function Join({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
+  const sp = await searchParams;
+  const [prog, inds, refs] = await Promise.all([api<any>('/v1/membership/program', { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false }),
+    api<{ referrers: { id: string; slug: string; name: string; city: string | null }[] }>('/v1/referral-leaders/referrers', { auth: false })]);
+  const referrers = refs.ok ? refs.data.referrers : [];
+  const refMember = sp.ref ? referrers.find(r => r.slug === sp.ref) : undefined;
   const drive = prog.ok && prog.data.drive?.running ? prog.data.drive : null;
   const types: any[] = prog.ok ? prog.data.types : [];
   const amt = (c: number | null, i: string | null) => c == null ? 'Amount to be announced' : `${money(c)} ${i === 'year' ? 'a year' : i === 'month' ? 'a month' : 'one time'}`;
@@ -34,7 +38,7 @@ export default async function Join() {
           {['Give before you ask: feature and refer other members', 'Record your 45-second story and keep your page current', 'Report business generated honestly, with the other member confirming'].map(x =>
             <div key={x} className="check"><Icon name="check" size={18} /><span>{x}</span></div>)}
         </div>
-        <div className="panel"><h2>Your details</h2><JoinForm industries={industries} /></div>
+        <div className="panel"><h2>Your details</h2><JoinForm industries={industries} referrers={referrers} refSlug={refMember?.slug} refName={refMember?.name} /></div>
         <p className="small muted">Payment is set up after approval through THE NET&apos;s payment processor. No card is taken on this page.</p>
       </div>
     </section>

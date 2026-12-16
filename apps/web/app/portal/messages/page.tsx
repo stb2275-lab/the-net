@@ -19,7 +19,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
     <>
       <Title sub="Private conversations between members. Messages are encrypted when stored on the server.">Messages</Title>
       <Flash sp={sp} />
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,2fr)' }}>
+      <div className="grid cols-1-2">
         <div>
           {inbox.ok && inbox.data.messages.length ? <div className="panel"><h2>From THE NET office</h2>{inbox.data.messages.map(m => (
             <div key={m.id} className="row"><a href={`/portal/messages?office=${m.id}`}><b>{m.subject}</b><div className="small muted">{dateParts(m.lastReplyAt ?? m.sentAt).long}</div></a>{m.unread ? <Tag gold>New</Tag> : null}</div>

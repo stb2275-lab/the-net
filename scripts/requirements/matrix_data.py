@@ -82,6 +82,10 @@ ROWS = [
 ("M-17", "CH admin messages 2026-12-16", "In Steven's words: we need admin messages inside the CRM unlimited members. Administrators with members.message send in-app messages from the CRM to all members, an industry, a chapter, a membership type, complimentary members or chosen members, with no recipient limit; members read and reply; the office sees read status and replies", 1, "PLANNED", "", "", "", ""),
 ("W-30", "CH home sign up 2026-12-16", "In Steven's words: on home page member sign up needs to be seen soon as they see the page. Member sign up form in the home page hero on desktop and phone, and a Join button in the phone header", 1, "PLANNED", "", "", "", ""),
 ("W-31", "CH page not found 2026-12-16", "In Steven's words: there shouldn't be no pages found. Every page should be built out completely. Every link on the website opens a built page; no tab link carries a doubled query string", 1, "PLANNED", "", "", "", ""),
+("M-18", "CH referral leader 2026-12-16", "In Steven's words: the referral system is designed to highlight the member that brings in the most referrals of members, chosen to be highlighted in events more so than other members, tracked in the CRM, with a known way to choose the person highlighted. Steven chose New members brought in. Credits on approval from a named referrer, a referral link or a Bring Three invitation; monthly standings; office records the choice and picks events; highlight shown on event listings; CRM Referral tracking tab", 1, "PLANNED", "", "", "", ""),
+("W-32", "CH leaderboard removed 2026-12-16", "In Steven's words: we dont need a leader board like Skool take that out. No leaderboard route, tab or wording on the website or API; Classroom shows Levels only", 1, "PLANNED", "", "", "", ""),
+("W-33", "CH sidebar order 2026-12-16", "In Steven's words: make this site line up correct in the side bar in proper order it has to flow. Portal sidebar in eight groups (Start here, My page, Members, Events and learning, Run my business, Funding and contracts, Association, My account), with a menu button on phones", 1, "PLANNED", "", "", "", ""),
+("W-34", "CH text overlap 2026-12-16", "In Steven's words: I see words running all on top of each other. Two-column portal pages stack on phones and long words wrap instead of running over other text", 1, "PLANNED", "", "", "", ""),
 
 # ---------------------------------------------------------------- directory, profiles, storefronts, story pages
 ("B-01", "S25 01; MBP 05; LP 4", "Business directory search and filters by industry, location and service; only published profiles", 1, "BUILT", "businesses (tsvector + trigram)", "/v1/businesses", "tenancy.test.ts", ""),
@@ -131,7 +135,7 @@ ROWS = [
 ("S-10", "C21 02; S25 05; MBP 18", "Reporting, moderation queue, appeals, DMCA, spam prevention, upload security", 2, "BUILT",
  "moderation_reports, moderation_actions, moderation_appeals, dmca_notices", "/v1/moderation/*", "social.test.ts", ""),
 ("S-11", "C21 02", "Direct mobile camera recording and video uploads", 5, "PARTIAL", "media_assets", "/v1/media/uploads (resumable)", "storefront-pages.test.ts", "Camera capture in the Expo app; S3 storage EXTERNAL"),
-("S-12", "CH Skool community", "Skool-style community hub: feed, classroom, calendar, members, map, leaderboards", 4, "PLANNED", "", "", "", "Built in the artifact; hosted version in Phase 4"),
+("S-12", "CH Skool community", "Skool-style community hub: feed, classroom, calendar, members, map. Steven 2026-12-16: we dont need a leader board like Skool take that out", 4, "PLANNED", "", "", "", "Built in the artifact; hosted version in Phase 4"),
 ("S-13", "MBP 07; LP 8", "Promote feed: promotion requests with goal, audience, destination, dates, caption, media; review states; reasons on return", 3, "PLANNED", "", "", "", ""),
 ("S-14", "MBP 07", "Share kit: copy caption, copy link, download approved assets, native share; share intent logged apart from confirmed posts and tracked clicks", 3, "PLANNED", "", "", "", ""),
 
@@ -232,7 +236,7 @@ ROWS = [
 ("L-07", "C21 05", "Nine levels: New Member, Active Member, Connector, Collaborator, Business Builder, Network Leader, Business Mentor, Executive Ambassador, Founders Circle", 4, "PLANNED", "", "", "",
  "Artifact has 9 levels with admin thresholds"),
 ("L-08", "C21 05", "Configurable points for contributions, courses, approved introductions, useful answers, events, verified collaborations; points only from real activity", 4, "PLANNED", "", "", "", ""),
-("L-09", "C21 05", "Weekly, monthly and lifetime leaderboards; badges, milestones, recognition notices; unlocks at levels", 4, "PLANNED", "", "", "", ""),
+("L-09", "C21 05", "Badges, milestones, recognition notices; unlocks at levels. Leaderboards removed (Steven 2026-12-16: we dont need a leader board like Skool take that out)", 4, "PLANNED", "", "", "", ""),
 ("L-10", "C21 05", "Anti-farming and anti-manipulation; no cash value; audit trail of every award and adjustment", 4, "PLANNED", "", "", "", ""),
 ("L-11", "MBP 23", "Resource library with owner, source, usage rights, version, review date", 4, "PLANNED", "", "", "", ""),
 ("L-12", "MBP 23", "Mentor and mentee matching with mutual consent, private notes, milestones", 4, "PLANNED", "", "", "", ""),

@@ -5,7 +5,7 @@ import { requireActiveMember, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
 
-// Classroom, points, levels, leaderboards and mentorship.
+// Classroom, points, levels and mentorship.
 const uuid = z.string().uuid();
 const https = z.string().regex(/^https:\/\//).max(500);
 export const CATEGORIES = ['starting', 'funding', 'credit', 'govcon', 'grants', 'sales_marketing', 'ai', 'social', 'real_estate', 'construction', 'leadership', 'compliance', 'accounting', 'operations'] as const;
@@ -152,7 +152,7 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
     return { certificate: { number: r.certificate_no, course: r.title, holder: r.holder, issuedAt: r.issued_at, statement: 'Certificate of completion of a THE NET Classroom course. It is not an accreditation, license or professional credential.' } };
   }));
 
-  // ---------------------------------------------------------------- points, levels and leaderboards
+  // ---------------------------------------------------------------- points and levels
   app.get('/points/me', { schema: { tags: ['classroom'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -180,15 +180,7 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
         byCity: [...cities.entries()].map(([place, count]) => ({ place, count })).sort((a, b) => b.count - a.count) };
     });
   });
-  app.get('/leaderboard', { schema: { tags: ['classroom'], querystring: z.object({ period: z.enum(['week', 'month', 'all']).default('month') }) } }, async (req) => {
-    req.requireUser();
-    return app.db.tx(req.ctx(), async t => {
-      await requireActiveMember(t);
-      const since = req.query.period === 'week' ? `date_trunc('week', now())` : req.query.period === 'month' ? `date_trunc('month', now())` : `'epoch'::timestamptz`;
-      const r = (await t.query(`select l.user_id, p.display_name, sum(l.points)::int pts from point_ledger l join public_people p on p.id = l.user_id where l.created_at >= ${since} group by 1,2 having sum(l.points) > 0 order by 3 desc limit 50`)).rows;
-      return { period: req.query.period, leaders: r.map((x, i) => ({ rank: i + 1, name: x.display_name, points: x.pts })) };
-    });
-  });
+  // Steven, 16 December 2026: "we dont need a leader board like Skool take that out". No ranking of members by points is offered.
   app.put('/levels/:level', { schema: { tags: ['classroom'], params: z.object({ level: z.coerce.number().int().min(1).max(9) }), body: z.object({ name: z.string().min(2).max(60), minPoints: z.number().int().min(0) }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {

@@ -12,13 +12,16 @@ import { HeroJoin } from './HeroJoin';
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  const [events, clipsR, members, inds, me] = await Promise.all([
+  const [events, clipsR, members, inds, me, refs, hlR] = await Promise.all([
     api<{ events: any[] }>('/v1/events?limit=2', { auth: false }),
     api<{ clips: { id: string; title: string; url: string; caption: string | null; business: { name: string; slug: string } }[] }>('/v1/spotlight/clips?limit=3', { auth: false }),
     api<{ businesses: any[] }>('/v1/businesses?limit=3&verifiedOnly=true', { auth: false }),
     api<{ industries: { id: number; name: string; parentId: number | null }[] }>('/v1/industries', { auth: false }),
     currentUser(),
+    api<{ referrers: { id: string; name: string; city: string | null }[] }>('/v1/referral-leaders/referrers', { auth: false }),
+    api<{ events: Record<string, any> }>('/v1/referral-leaders/highlights/by-event', { auth: false }),
   ]);
+  const hl = hlR.ok ? hlR.data.events : {};
   const industries = inds.ok ? inds.data.industries.filter(i => !i.parentId).map(i => ({ id: i.id, name: i.name })) : [];
   const next = events.ok ? events.data.events.slice(0, 2) : [];
   const featured = members.ok ? members.data.businesses : [];
@@ -40,7 +43,7 @@ export default async function Home() {
                 <p className="small hero-join-note">Your referrals, messages, CRM and My Numbers are in the portal.</p>
                 <Link className="btn btn-gold btn-block" href="/portal">Open the member portal <Icon name="arrow" size={16} /></Link>
               </aside>
-            ) : <HeroJoin industries={industries} />}
+            ) : <HeroJoin industries={industries} referrers={refs.ok ? refs.data.referrers : []} />}
             <div className="hj-lede">
               <p className="lede">THE NET is a business network ecosystem. Members place each other on their own platforms and put each other in front of their audiences, with story pages, shared features, referrals and events, and a record of the business it brings them.</p>
               <div className="actions">
@@ -91,7 +94,7 @@ export default async function Home() {
       <section className="section">
         <div className="wrap">
           <div className="head"><div><div className="eyebrow">Next up</div><h2>On the calendar</h2></div><Link className="btn btn-line" href="/events">All events</Link></div>
-          {next.length ? <div className="grid g2">{next.map(e => <EventRow key={e.id} e={e} />)}</div>
+          {next.length ? <div className="grid g2">{next.map(e => <EventRow key={e.id} e={e} highlight={hl[e.id]} />)}</div>
             : <Empty title={events.ok ? 'No events are scheduled yet' : 'The calendar is not reachable right now'}>Member mixers, showcases, ribbon cuttings and workshops are listed here once they are published.</Empty>}
         </div>
       </section>
@@ -121,7 +124,7 @@ export default async function Home() {
           <h2 style={{ marginBottom: 32 }}>Everything a member uses, in one place</h2>
           <div className="grid g3">
             <Feature icon="members" title="Member directory" href="/members">Search by what you need, not by name. Every listing links to a story page.</Feature>
-            <Feature icon="community" title="Community" href="/community">Discussions, a member calendar, a member map and leaderboards earned through real activity.</Feature>
+            <Feature icon="community" title="Community" href="/community">Discussions, a member calendar, a member map and levels earned through real activity.</Feature>
             <Feature icon="academy" title="Academy" href="/academy">Courses on funding, contracting, grants, sales and AI, taught by members and partners.</Feature>
             <Feature icon="exchange" title="Business Exchange" href="/exchange">Member storefronts, the Business Wanted board and bartering between members.</Feature>
             <Feature icon="crm" title="Private CRM">Contacts, pipelines, campaigns and automations that belong to your business alone.</Feature>

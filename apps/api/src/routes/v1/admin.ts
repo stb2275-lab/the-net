@@ -4,6 +4,7 @@ import { audit } from '../../lib/audit.js';
 import { enqueue } from '../../lib/outbox.js';
 import { bad, notFound, conflict } from '../../lib/errors.js';
 import { requirePerm } from '../../lib/guard.js';
+import { creditReferral } from './referral-leaders.js';
 
 const uuid = z.string().uuid();
 
@@ -33,6 +34,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       if (status === 'approved') {
         await t.query(`insert into memberships(business_id, status) values ($1,'approved_unpaid') on conflict (business_id) do update set status = 'approved_unpaid', canceled_at = null, cancel_at_period_end = false
           where memberships.status in ('canceled','expired')`, [x.business_id]);
+        await creditReferral(t, x);
       }
       if (status !== 'under_review') {
         const u = (await t.query('select email, display_name, locale from users where id = $1', [x.applicant_user_id])).rows[0];

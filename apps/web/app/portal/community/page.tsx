@@ -11,12 +11,12 @@ export default async function Community({ searchParams }: { searchParams: SP }) 
   const back = '/portal/community';
   return (
     <>
-      <Title sub="Courses, discussions, the member map and leaderboards. Points come only from real activity.">Community</Title>
+      <Title sub="Courses, discussions, the member map and levels. Points come only from real activity.">Community</Title>
       <Flash sp={sp} />
       <div className="grid g3" style={{ marginBottom: 20 }}>
         <Feature icon="feed" title="THE NET Feed" href="/portal/feed">Posts by category, photos and event news from members.</Feature>
         <Feature icon="academy" title="Classroom" href="/portal/classroom">Courses, modules and lessons with progress, quizzes and certificates.</Feature>
-        <Feature icon="award" title="Levels and leaderboard" href="/portal/classroom?tab=leaders">Nine levels earned from real activity.</Feature>
+        <Feature icon="award" title="Levels" href="/portal/classroom?tab=levels">Nine levels earned from real activity.</Feature>
         <Feature icon="user" title="Mentorship" href="/portal/classroom?tab=mentors">Find a mentor or offer to mentor.</Feature>
         <Feature icon="calendar" title="Calendar" href="/portal/events">THE NET events and member-hosted events with one-tap RSVP.</Feature>
         <Feature icon="members" title="Members and map" href="/portal/members">Every active member by industry and city.</Feature>

@@ -17,9 +17,9 @@ export default async function Classroom({ searchParams }: { searchParams: SP }) 
       <Title sub="Courses, lessons and quizzes from members and the network. Points come only from real activity and have no cash value.">Classroom</Title>
       <Flash sp={sp} />
       {me.ok ? <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={me.data.points} label="Your points" gold /><Stat n={`Level ${me.data.level}`} label={me.data.levelName} />
-        <Stat n={me.data.next ? me.data.next.pointsNeeded : '—'} label={me.data.next ? `Points to ${me.data.next.name}` : 'Top level reached'} gold /><Stat n={<a href="/portal/classroom?tab=leaders">View</a>} label="Leaderboard" /></div> : null}
-      <Tabs base="/portal/classroom" current={tab} tabs={[['courses', 'Courses'], ['mine', 'Courses I teach'], ['leaders', 'Leaderboard and levels'], ['mentors', 'Mentorship']]} />
-      {sp.id ? <Course id={sp.id} back={back} /> : tab === 'courses' ? <Courses q="" /> : tab === 'mine' ? <Mine back={back} /> : tab === 'leaders' ? <Leaders /> : <Mentors back={back} />}
+        <Stat n={me.data.next ? me.data.next.pointsNeeded : '—'} label={me.data.next ? `Points to ${me.data.next.name}` : 'Top level reached'} gold /><Stat n={<a href="/portal/classroom?tab=levels">View</a>} label="Levels" /></div> : null}
+      <Tabs base="/portal/classroom" current={tab} tabs={[['courses', 'Courses'], ['mine', 'Courses I teach'], ['levels', 'Levels'], ['mentors', 'Mentorship']]} />
+      {sp.id ? <Course id={sp.id} back={back} /> : tab === 'courses' ? <Courses q="" /> : tab === 'mine' ? <Mine back={back} /> : tab === 'levels' || tab === 'leaders' ? <Levels /> : <Mentors back={back} />}
     </>
   );
 }
@@ -73,14 +73,11 @@ async function Mine({ back }: { back: string }) {
     </div>
   );
 }
-async function Leaders() {
-  const [lb, lv] = await Promise.all([api<{ leaders: any[] }>('/v1/classroom/leaderboard?period=month'), api<{ levels: any[]; rules: any[] }>('/v1/classroom/levels')]);
+async function Levels() {
+  const lv = await api<{ levels: any[]; rules: any[] }>('/v1/classroom/levels');
   return (
-    <div className="grid g2">
-      <div className="panel"><h2>This month</h2>{!lb.ok ? <ApiNotice error={lb} /> : lb.data.leaders.length ? lb.data.leaders.map(l => <div key={l.rank} className="row"><span><b>{l.rank}.</b> {l.name}</span><b>{l.points}</b></div>) : <p className="muted">No points earned this month yet.</p>}</div>
-      <div className="panel"><h2>Levels</h2>{!lv.ok ? <ApiNotice error={lv} /> : (<>{lv.data.levels.map(l => <div key={l.level} className="row"><span>Level {l.level} · {l.name}</span><span className="muted">{l.minPoints} points</span></div>)}
-        <h3 style={{ marginTop: 16 }}>How points are earned</h3>{lv.data.rules.map(r => <div key={r.event} className="row small"><span>{human(r.event)}</span><span>{r.points} points, up to {r.dailyCap} a day</span></div>)}</>)}</div>
-    </div>
+    <div className="panel"><h2>Levels</h2>{!lv.ok ? <ApiNotice error={lv} /> : (<>{lv.data.levels.map(l => <div key={l.level} className="row"><span>Level {l.level} · {l.name}</span><span className="muted">{l.minPoints} points</span></div>)}
+      <h3 style={{ marginTop: 16 }}>How points are earned</h3>{lv.data.rules.map(r => <div key={r.event} className="row small"><span>{human(r.event)}</span><span>{r.points} points, up to {r.dailyCap} a day</span></div>)}</>)}</div>
   );
 }
 async function Mentors({ back }: { back: string }) {

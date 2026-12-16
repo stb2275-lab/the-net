@@ -12,7 +12,7 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
   if (sp.id) {
     const r = await api<{ room: any; members: any[]; posts: any[] }>(`/v1/spotlight/rooms/${sp.id}`);
     return (<><Title sub="Room posts are encrypted when stored and visible only to room members.">Collaboration room</Title><Flash sp={sp} />
-      {!r.ok ? <ApiNotice error={r} /> : (<div className="grid" style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr)' }}>
+      {!r.ok ? <ApiNotice error={r} /> : (<div className="grid cols-2-1">
         <div className="panel"><h2>{r.data.room.name}</h2>{r.data.room.description ? <p className="muted">{r.data.room.description}</p> : null}
           <div className="chat">{r.data.posts.map(p => <div key={p.id} className="bubble assistant"><b className="small">{p.author}</b><br />{p.body}<div className="small muted">{dateParts(p.createdAt).long}</div></div>)}</div>
           <Act path={`/v1/spotlight/rooms/${sp.id}/posts`} back={back}><Field label="Post to the room" name="body" type="textarea" required rows={3} /><Btn>Post</Btn></Act></div>

@@ -23,7 +23,8 @@ export async function POST(req: Request) {
     const token = reg.json.token as string;
     const biz = await call('/v1/businesses', { legalName: f.business, displayName: f.business, primaryIndustryId: Number(f.industry), city: f.city, region: 'TX', servicesText: f.services }, token);
     if (biz.status !== 201) return NextResponse.json(biz.json, { status: biz.status });
-    const app = await call('/v1/membership/applications', { businessId: biz.json.id, attest: true }, token);
+    const referredBy = f.ref ? { slug: String(f.ref), source: 'link' } : f.referrer ? { businessId: String(f.referrer), source: 'chosen' } : undefined;
+    const app = await call('/v1/membership/applications', { businessId: biz.json.id, attest: true, ...(referredBy ? { referredBy } : {}) }, token);
     if (app.status !== 201) return NextResponse.json(app.json, { status: app.status });
     const res = NextResponse.json({ ok: true }, { status: 201 });
     res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 30 * 86400 });

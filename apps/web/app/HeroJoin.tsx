@@ -2,7 +2,7 @@
 import { useState } from 'react';
 
 /** Member sign up in the home page hero, so a visitor can apply the moment the page opens. Sends to the same application endpoint as /join. */
-export function HeroJoin({ industries }: { industries: { id: number; name: string }[] }) {
+export function HeroJoin({ industries, referrers = [] }: { industries: { id: number; name: string }[]; referrers?: { id: string; name: string; city: string | null }[] }) {
   const [step, setStep] = useState(1);
   const [first, setFirst] = useState<Record<string, string>>({});
   const [state, setState] = useState<{ busy: boolean; err?: string; done?: boolean }>({ busy: false });
@@ -37,6 +37,8 @@ export function HeroJoin({ industries }: { industries: { id: number; name: strin
             <div className="field"><label htmlFor="hj-city">City</label><input id="hj-city" name="city" required maxLength={80} /></div>
             <div className="field"><label htmlFor="hj-industry">Industry</label>
               <select id="hj-industry" name="industry" required defaultValue=""><option value="" disabled>Choose an industry</option>{industries.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
+            {referrers.length ? <div className="field"><label htmlFor="hj-referrer">Member who referred you, if any</label>
+              <select id="hj-referrer" name="referrer" defaultValue=""><option value="">No one referred me</option>{referrers.map(r => <option key={r.id} value={r.id}>{r.name}{r.city ? `, ${r.city}` : ''}</option>)}</select></div> : null}
             <div className="field"><label htmlFor="hj-services">What your business does</label><textarea id="hj-services" name="services" required maxLength={4000} rows={3} /></div>
             <div className="field"><label htmlFor="hj-password">Create a password</label><input id="hj-password" name="password" type="password" autoComplete="new-password" required minLength={12} /></div>
             <label className="check" style={{ fontWeight: 400, letterSpacing: 0 }}><input type="checkbox" name="attest" required style={{ width: 'auto' }} /> <span>The information above is accurate and I am authorized to apply for this business.</span></label>

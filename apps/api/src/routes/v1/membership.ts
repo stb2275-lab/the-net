@@ -16,6 +16,8 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post('/applications', { schema: { tags: ['membership'], body: z.object({ businessId: z.string().uuid(),
     answers: z.object({ howHeard: z.string().max(300).optional(), goals: z.string().max(2000).optional(), invitationCode: z.string().max(64).optional() }).default({}),
+    // The member who referred this applicant: from that member's referral link (slug) or chosen on the form.
+    referredBy: z.object({ slug: z.string().max(80).optional(), businessId: z.string().uuid().optional(), source: z.enum(['link', 'chosen']) }).optional(),
     attest: z.literal(true) }) } }, async (req, reply) => {
     const a = req.requireUser();
     if ((await app.db.app.query(`select app.control('signups.paused') as p`)).rows[0]?.p) throw bad('signups_paused');
@@ -23,8 +25,15 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
       await requireBizRole(t, req.body.businessId, ['owner']);
       const ms = (await t.query('select status from memberships where business_id = $1', [req.body.businessId])).rows[0];
       if (ms && ['active', 'past_due', 'grace', 'approved_unpaid'].includes(ms.status)) throw conflict('already_member');
-      const r = await t.query(`insert into membership_applications(business_id, applicant_user_id, answers) values ($1,$2,$3) returning id`,
-        [req.body.businessId, a.userId, JSON.stringify({ ...req.body.answers, attestedAccurate: true, attestedAt: new Date().toISOString() })]);
+      let referrer: string | null = null;
+      const rb = req.body.referredBy;
+      if (rb && (rb.slug || rb.businessId)) {
+        referrer = (await t.query(`select app.referrer_in_standing($1, $2::uuid) id`, [rb.slug ?? null, rb.businessId ?? null])).rows[0]?.id ?? null;
+        if (!referrer) throw bad('referrer_not_found', 'The member who referred you could not be found.');
+        if (referrer === req.body.businessId) throw bad('self_referral', 'A business cannot refer itself.');
+      }
+      const r = await t.query(`insert into membership_applications(business_id, applicant_user_id, answers, referred_by_business_id, referral_source) values ($1,$2,$3,$4,$5) returning id`,
+        [req.body.businessId, a.userId, JSON.stringify({ ...req.body.answers, attestedAccurate: true, attestedAt: new Date().toISOString() }), referrer, referrer ? rb!.source : null]);
       const u = (await t.query('select email, display_name, locale from users where id = $1', [a.userId])).rows[0];
       const b = (await t.query('select display_name from businesses where id = $1', [req.body.businessId])).rows[0];
       await enqueue(t, { userId: a.userId, channel: 'email', to: u.email, template: 'application_received', locale: u.locale,

@@ -68,9 +68,8 @@ describe('points from real activity', () => {
     const ledger = await t.db.system(s => s.query('update point_ledger set points = 99 where user_id = $1', [a.user.id]).catch((e: Error) => e.message));
     expect(String(ledger)).toMatch(/append/i);
   });
-  it('leaderboards and admin-only level changes', async () => {
-    const lb = (await inj(c.user, 'GET', '/leaderboard?period=month')).json();
-    expect(lb.leaders[0].name).toBe('Beta Learning Owner');
+  it('offers no leaderboard, and only administrators change levels', async () => {
+    expect((await inj(c.user, 'GET', '/leaderboard?period=month')).statusCode).toBe(404);
     expect((await inj(a.user, 'PUT', '/levels/2', { name: 'Active Member', minPoints: 7 })).statusCode).toBe(403);
     expect((await inj(admin, 'PUT', '/levels/2', { name: 'Active Member', minPoints: 25 })).json().error).toBe('thresholds_order');
     expect((await inj(admin, 'PUT', '/levels/2', { name: 'Active Member', minPoints: 7 })).statusCode).toBe(200);

@@ -46,3 +46,18 @@ test('CRM referral tracking tab shows the rule, the link and the month', async (
   assert.match(html, /good standing/);
   assert.match(html, /join\?ref=/);
 });
+
+test('the top bar fits on one line at every desktop width and the home page has no member clips section', async () => {
+  const b = await chromium.launch();
+  for (const width of [1440, 1280, 1100, 1024, 961]) {
+    const p = await (await b.newContext({ viewport: { width, height: 900 } })).newPage();
+    await p.goto(WEB + '/media');
+    const r = await p.evaluate(() => ({ right: document.querySelector('#site-nav').getBoundingClientRect().right, vw: innerWidth, h: document.querySelector('header.bar').getBoundingClientRect().height }));
+    assert.ok(r.right <= r.vw, `top bar runs off the screen at ${width}px`);
+    assert.ok(r.h < 80, `top bar wraps at ${width}px`);
+  }
+  await b.close();
+  const home = await (await fetch(WEB + '/')).text();
+  assert.ok(!/Heard from the members/.test(home));
+  assert.match(await (await fetch(WEB + '/media')).text(), /Member Gallery/);
+});

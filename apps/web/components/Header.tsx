@@ -7,7 +7,7 @@ import { Wordmark } from './Wordmark';
 
 const LINKS = [
   { href: '/members', label: 'Members' }, { href: '/events', label: 'Events' }, { href: '/community', label: 'Community' },
-  { href: '/exchange', label: 'Exchange' }, { href: '/media', label: 'Member Gallery' }, { href: '/sponsors', label: 'Sponsors' },
+  { href: '/exchange', label: 'Exchange' }, { href: '/media', label: 'Gallery' }, { href: '/sponsors', label: 'Sponsors' },
 ];
 
 export function Header({ signedIn }: { signedIn: boolean }) {

@@ -3,8 +3,6 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Icon } from '@/components/Icon';
 import { Empty, Feature } from '@/components/Bits';
-import fs from 'node:fs';
-import path from 'node:path';
 import { EventRow } from '@/components/EventRow';
 import { currentUser } from '@/lib/api';
 import { HeroJoin } from './HeroJoin';
@@ -24,7 +22,6 @@ export default async function Home() {
   const industries = inds.ok ? inds.data.industries.filter(i => !i.parentId).map(i => ({ id: i.id, name: i.name })) : [];
   const next = events.ok ? events.data.events.slice(0, 2) : [];
   const featured = members.ok ? members.data.businesses : [];
-  const steps = stepCards();
   return (
     <>
       <section className="dark hero hero-event">
@@ -86,18 +83,15 @@ export default async function Home() {
         <div className="wrap">
           <div className="eyebrow">How it works</div>
           <h2 style={{ marginBottom: 36 }}>Membership, by design</h2>
-          {steps.length === 12 ? (
-            <div className="grid g4 step-cards">
-              {steps.map((src, i) => <Link key={src} href="/join" className="step-card"><img src={src} alt={`How it works, step ${i + 1} of 12`} width={640} height={400} loading="lazy" /></Link>)}
-            </div>
-          ) : <div className="grid g4 steps">
+          <ol className="grid g4 how-steps">
             {[
               ['Apply', 'Tell the membership office who you are and what your business does. Every application is reviewed by a person.'],
               ['Tell your story', 'Build a private story page and storefront, then record the 45-second story the network will share.'],
               ['Bring three, get three', 'Introduce three businesses you trust and receive introductions from members who need what you do.'],
               ['Measure what it brings', 'Referrals, deals and business generated are confirmed by both sides and shown in Member-to-Member Revenue.'],
-            ].map(([t, d]) => <div key={t} className="card step"><div className="num" /><h3>{t}</h3><p className="muted" style={{ margin: 0, color: 'var(--ivory-200)' }}>{d}</p></div>)}
-          </div>}
+            ].map(([t, d], i) => <li key={t} className="card how-step"><div className="num" aria-hidden="true">{i + 1}</div><h3>{t}</h3><p>{d}</p></li>)}
+          </ol>
+          <div style={{ marginTop: 32 }}><Link className="btn btn-gold" href="/join">Apply for membership</Link></div>
         </div>
       </section>
 
@@ -129,14 +123,3 @@ export default async function Home() {
 }
 
 
-// The twelve How it works step cards are pictures supplied by the association: public/img/steps/step-01 to step-12 (16 by 10, webp, png or jpg).
-function stepCards() {
-  const dir = path.join(process.cwd(), 'public', 'img', 'steps');
-  const out: string[] = [];
-  for (let n = 1; n <= 12; n++) {
-    const base = `step-${String(n).padStart(2, '0')}`;
-    const f = ['webp', 'png', 'jpg'].map(e => `${base}.${e}`).find(x => fs.existsSync(path.join(dir, x)));
-    if (f) out.push(`/img/steps/${f}`);
-  }
-  return out;
-}

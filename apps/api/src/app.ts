@@ -50,7 +50,7 @@ export async function buildApp(cfg: Config, db: Db, jobs: JobQueue): Promise<Fas
     origin: [cfg.PUBLIC_WEB_URL, ...cfg.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean)],
     credentials: true,
   });
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute', keyGenerator: r => r.auth?.userId ?? r.ip });
+  await app.register(rateLimit, { max: Number(process.env.RATE_LIMIT_MAX ?? 300), timeWindow: '1 minute', keyGenerator: r => r.auth?.userId ?? r.ip });
   await app.register(swagger, {
     openapi: { info: { title: 'THE NET API', version: '1.0.0', description: 'Shared authenticated API for THE NET website and mobile apps.' },
       components: { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE }, bearer: { type: 'http', scheme: 'bearer' } } } },

@@ -21,7 +21,7 @@ export default async function Library({ searchParams }: { searchParams: SP }) {
         )) : <p className="muted">Nothing in the library yet.</p>}</div>
         {biz ? <Act path="/v1/spotlight/library" back="/portal/library" className="panel"><h2>Add to your library</h2><input type="hidden" name="businessId" value={biz.id} />
           <Field label="Title" name="title" required /><Pick label="Type" name="kind" options={['clip', 'photo', 'story', 'quote', 'graphic'].map(k => [k, human(k)] as [string, string])} required />
-          <Field label="Link (a YouTube link plays in the Event Gallery)" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=" /><Field label="Caption" name="caption" /><Btn>Add</Btn></Act> : null}
+          <Field label="Link (YouTube, Vimeo, Facebook, Instagram, TikTok and Loom play in the Event Gallery)" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=" /><Field label="Caption" name="caption" /><Btn>Add</Btn></Act> : null}
       </div>
     </>
   );

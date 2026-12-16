@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { Icon } from '@/components/Icon';
-import { youtubeId } from '@/lib/youtube';
+import { clipPlayer } from '@/lib/clips';
 
 export const metadata = { title: 'Event Gallery' };
 export const dynamic = 'force-dynamic';
@@ -11,19 +11,20 @@ export default async function Media() {
   const r = await api<{ clips: { id: string; title: string; url: string; caption: string | null; business: { name: string; slug: string } }[] }>('/v1/spotlight/clips?limit=12', { auth: false });
   return (
     <>
-      <PageHead eyebrow="Media" title="Event Gallery" lede="Clips from THE NET events and member businesses, newest first. YouTube clips play right here. Each clip is shown only after it is approved for public viewing." />
+      <PageHead eyebrow="Media" title="Event Gallery" lede="Clips from THE NET events and member businesses, newest first. Clips from YouTube, Vimeo, Facebook, Instagram, TikTok and Loom play right here; LinkedIn and X clips open on their own site. Each clip is shown only after it is approved for public viewing." />
       <section className="section tight">
         <div className="wrap">
           {!r.ok ? <ApiNotice error={r} /> : r.data.clips.length ? (
             <div className="grid g3">
               {r.data.clips.map(c => (
                 <article key={c.id} className="card">
-                  {youtubeId(c.url) ? (
-                    <div style={{ position: 'relative', aspectRatio: '16 / 9', marginBottom: 16, borderRadius: 4, overflow: 'hidden', background: 'var(--emerald-950)' }}>
-                      <iframe src={`https://www.youtube-nocookie.com/embed/${youtubeId(c.url)}`} title={c.title} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
-                        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+                  {(() => { const p = clipPlayer(c.url); return p?.src ? (
+                    <div style={{ position: 'relative', aspectRatio: p.tall ? '9 / 16' : '16 / 9', maxHeight: p.tall ? 560 : undefined, margin: '0 auto 16px', borderRadius: 4, overflow: 'hidden', background: 'var(--emerald-950)' }}>
+                      <iframe src={p.src} title={`${c.title} on ${p.platform}`} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
                     </div>
-                  ) : <a className="frame" href={c.url} target="_blank" rel="noopener noreferrer" style={{ marginBottom: 16 }} aria-label={`Play ${c.title}`}><div className="play"><Icon name="play" size={22} /></div></a>}
+                  ) : <a className="frame" href={c.url} target="_blank" rel="noopener noreferrer" style={{ marginBottom: 16 }} aria-label={`Play ${c.title}${p ? ` on ${p.platform}` : ''}`}><div className="play"><Icon name="play" size={22} /></div></a>; })()}
+                  {clipPlayer(c.url) ? <span className="tag" style={{ marginBottom: 8 }}>{clipPlayer(c.url)!.platform}</span> : null}
                   <h3><Link href={`/m/${c.business.slug}`}>{c.business.name}</Link></h3><p className="small muted" style={{ margin: 0 }}>{c.title}</p>
                   {c.caption ? <p className="small" style={{ marginTop: 8 }}>{c.caption}</p> : null}
                 </article>

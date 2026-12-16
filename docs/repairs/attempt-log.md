@@ -18,6 +18,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-11 | I-09 | 2 | 51c8b8e | Verifier: REJECTED; questions about THE NET membership and dues were declined |
 | RR-11 | I-09 | 3 | 2ad97a8 | VERIFIED with limitation |
 | RR-12 | M-16 | 1 | 553df9e | Verifier: BLOCKED; owner approval and parity: a typed free period overwrote the member's own type |
-| RR-12 | M-16 | 2 | 7eab275 | Verifier: all checks pass; BLOCKED only on owner approval of 0030 and 0031 |
+| RR-12 | M-16 | 2 | 7eab275 | VERIFIED with limitation after owner approval |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

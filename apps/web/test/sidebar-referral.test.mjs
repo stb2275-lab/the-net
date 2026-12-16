@@ -59,5 +59,5 @@ test('the top bar fits on one line at every desktop width and the home page has 
   await b.close();
   const home = await (await fetch(WEB + '/')).text();
   assert.ok(!/Heard from the members/.test(home));
-  assert.match(await (await fetch(WEB + '/media')).text(), /Member Gallery/);
+  assert.match(await (await fetch(WEB + '/media')).text(), /Event Gallery/);
 });

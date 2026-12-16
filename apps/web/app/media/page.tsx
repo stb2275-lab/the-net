@@ -3,14 +3,14 @@ import { api } from '@/lib/api';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { Icon } from '@/components/Icon';
 
-export const metadata = { title: 'Member Gallery' };
+export const metadata = { title: 'Event Gallery' };
 export const dynamic = 'force-dynamic';
 
 export default async function Media() {
   const r = await api<{ clips: { id: string; title: string; url: string; caption: string | null; business: { name: string; slug: string } }[] }>('/v1/spotlight/clips?limit=12', { auth: false });
   return (
     <>
-      <PageHead eyebrow="Media" title="Member Gallery" lede="Clips from member businesses, newest first. Each clip is shown here only after the member approves it and chooses to show it publicly." />
+      <PageHead eyebrow="Media" title="Event Gallery" lede="Clips from THE NET events and member businesses, newest first. Each clip is shown here only after it is approved for public viewing." />
       <section className="section tight">
         <div className="wrap">
           {!r.ok ? <ApiNotice error={r} /> : r.data.clips.length ? (
@@ -23,7 +23,7 @@ export default async function Media() {
                 </article>
               ))}
             </div>
-          ) : <Empty title="Member clips appear here">When a member approves a clip and chooses to show it publicly, it is added to the gallery.</Empty>}
+          ) : <Empty title="Member clips appear here">When a member approves a clip and chooses to show it publicly, it is added to the Event Gallery.</Empty>}
           <div className="panel" style={{ marginTop: 28 }}>
             <h2>Participating shows</h2>
             <div className="row"><b>Beyond Potential Podcast</b><span className="tag">Host partner</span></div>

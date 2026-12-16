@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
-import { portalContext } from '@/lib/portal';
+import { portalContext, bizListed } from '@/lib/portal';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
@@ -40,7 +40,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           </div>
           <div className="field"><label htmlFor="summary">Your story</label><textarea id="summary" name="summary" defaultValue={b.data.business.summary ?? ''} maxLength={2000} /></div>
           <div className="field"><label htmlFor="services">Services</label><textarea id="services" name="services" defaultValue={b.data.business.services ?? ''} maxLength={4000} /></div>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-gold">Save</button><Link className="btn btn-quiet" href={`/m/${biz.slug}`}>View my public page</Link></div>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-gold">Save</button>{bizListed(biz) ? <Link className="btn btn-quiet" href={`/m/${biz.slug}`}>View my public page</Link> : null}</div>
         </form>
       )}
       {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} /> : <ApiNotice error={pg} />}
@@ -48,7 +48,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   );
 }
 
-function Story({ biz, data, back, lang }: { biz: { id: string; slug: string }; data: any; back: string; lang: 'en' | 'es' }) {
+function Story({ biz, data, back, lang }: { biz: { id: string; slug: string; membershipStatus?: string | null }; data: any; back: string; lang: 'en' | 'es' }) {
   const p = data.page ?? {};
   const live = p.status === 'published';
   const sec = (k: string) => data.sections.find((x: any) => x.section_key === k && x.locale === lang);
@@ -62,7 +62,8 @@ function Story({ biz, data, back, lang }: { biz: { id: string; slug: string }; d
           <Pick label="Default language" name="defaultLocale" options={[['en', 'English'], ['es', 'Spanish']]} defaultValue={p.default_locale ?? 'en'} /><Btn kind="line">Save page settings</Btn></Act>
         <div className="panel"><h2>Publish and share</h2><p className="small">Status: <Tag gold={live}>{live ? 'Published' : 'Not published'}</Tag></p>
           <div className="btns"><Act path={`/v1/pages/${biz.id}/publish`} back={back} bools={live ? ['publish'] : []}>{live ? null : <input type="hidden" name="publish:b" value="true" />}<Btn>{live ? 'Unpublish my page' : 'Publish my page'}</Btn></Act>
-            <a className="btn btn-line" href={`/api/pages/${biz.id}/qr`}>Download my QR code</a><a className="btn btn-quiet" href={`/m/${biz.slug}`}>View my page</a></div></div>
+            <a className="btn btn-line" href={`/api/pages/${biz.id}/qr`}>Download my QR code</a>{bizListed(biz) ? <a className="btn btn-quiet" href={`/m/${biz.slug}`}>View my page</a> : null}</div>
+          {bizListed(biz) ? null : <p className="small muted" style={{ marginTop: 10 }}>Your public page goes live once your membership is in good standing. Until then it is not shown to visitors, even when published.</p>}</div>
       </div>
       <div className="panel"><h2>Story sections</h2><p className="small muted">Write each part in your own words, in English and in Spanish. Sections left empty are not shown.</p>
         <div className="chips" style={{ margin: '10px 0' }}><a className="chip" aria-current={lang === 'en' ? 'true' : undefined} href="/portal/profile">English</a><a className="chip" aria-current={lang === 'es' ? 'true' : undefined} href="/portal/profile?lang=es">Español</a></div>

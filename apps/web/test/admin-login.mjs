@@ -46,7 +46,7 @@ export async function adminSession() {
     try { if (Date.now() - statSync(lock).mtimeMs > 60000) unlinkSync(lock); } catch {}
     try { fd = openSync(lock, 'wx'); } catch {}
     if (fd !== null) {
-      try { const token = await signIn(cred, base); writeFileSync(file, JSON.stringify({ token })); return pack(token); }
+      try { const token = await signIn(cred, base); writeFileSync(file, JSON.stringify({ token }), { mode: 0o600 }); return pack(token); }
       finally { closeSync(fd); try { unlinkSync(lock); } catch {} }
     }
     await new Promise(r => setTimeout(r, 200));

@@ -19,5 +19,15 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-11 | I-09 | 3 | 2ad97a8 | VERIFIED with limitation |
 | RR-12 | M-16 | 1 | 553df9e | Verifier: BLOCKED; owner approval and parity: a typed free period overwrote the member's own type |
 | RR-12 | M-16 | 2 | 7eab275 | VERIFIED with limitation after owner approval |
+| RR-13 | M-17 | 1 | f18e6ea | READY FOR VERIFICATION |
+| RR-14 | W-30 | 1 | f18e6ea | READY FOR VERIFICATION |
+| RR-15 | W-31 | 1 | f18e6ea | READY FOR VERIFICATION |
+| RR-16 | M-18 | 1 | aa534d6 | READY FOR VERIFICATION |
+| RR-17 | W-32 | 1 | aa534d6 | READY FOR VERIFICATION |
+| RR-18 | W-33 | 1 | aa534d6 | READY FOR VERIFICATION |
+| RR-19 | W-34 | 1 | aa534d6..aeab509 | READY FOR VERIFICATION |
+| RR-20 | M-19 | 1 | 0e6521a | READY FOR VERIFICATION |
+| RR-21 | W-35 | 1 | 0e6521a..a1c57af | READY FOR VERIFICATION |
+| RR-22 | W-36 | 1 | 29c1d8e | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

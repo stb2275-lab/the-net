@@ -9,8 +9,9 @@ const API = process.env.API_URL ?? 'http://localhost:4000';
 
 test('a posted clip is in the gallery at once and the Moderation page can take it down and stop the business posting', async () => {
   const { h, cookie } = await adminSession();
-  const biz = (await (await fetch(API + '/v1/businesses?limit=1', { headers: h })).json()).businesses[0];
-  assert.ok(biz, 'a member business exists');
+  // The administrator's own listed business: the first business in the directory can be one another test file is creating at the same moment.
+  const biz = (await (await fetch(API + '/v1/auth/me', { headers: h })).json()).businesses.find(b => ['active', 'past_due', 'grace'].includes(b.membershipStatus));
+  assert.ok(biz, 'the administrator has a business in standing');
   const made = await fetch(API + '/v1/spotlight/library', { method: 'POST', headers: h, body: JSON.stringify({ businessId: biz.id, kind: 'clip', title: 'Gallery moderation check', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }) });
   assert.equal(made.status, 201, await made.clone().text());
   const id = (await made.json()).id;

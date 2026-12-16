@@ -18,7 +18,29 @@ type Match = { businessId: string; name: string; slug: string; city: string | nu
 
 export default async function LikeThis({ searchParams }: { searchParams: Promise<{ kind?: string; id?: string; refine?: string; ok?: string; err?: string }> }) {
   const sp = await searchParams;
-  if (!sp.kind || !KINDS.includes(sp.kind) || !sp.id || !/^[0-9a-f-]{36}$/.test(sp.id)) notFound();
+  if (!sp.kind || !KINDS.includes(sp.kind) || !sp.id || !/^[0-9a-f-]{36}$/.test(sp.id)) {
+    // Opened without a starting point: choose a member business to start from.
+    const d = await api<{ businesses: { id: string; name: string; city: string | null }[] }>('/v1/businesses?limit=50', { auth: false });
+    const list = d.ok ? d.data.businesses : [];
+    return (
+      <section className="section">
+        <div className="wrap narrow">
+          <div className="eyebrow">Find me someone like this</div>
+          <h1 style={{ marginTop: 6 }}>Find members like a business you know</h1>
+          <p className="muted">Choose a member business and THE NET shows other members like it, with the reason each one was chosen. You can also start from any post, listing, Spotlight feature or event with its Find me someone like this link.</p>
+          {list.length ? (
+            <form method="get" action="/like-this" className="panel">
+              <input type="hidden" name="kind" value="business" />
+              <label className="fld"><span>Start from this member business</span>
+                <select name="id" required defaultValue=""><option value="" disabled>Choose a business</option>{list.map(b => <option key={b.id} value={b.id}>{b.name}{b.city ? `, ${b.city}` : ''}</option>)}</select></label>
+              <button className="btn btn-gold">Find members like this</button>
+            </form>
+          ) : <div className="notice">Member businesses appear here once they are approved.</div>}
+          <p className="small muted"><Link href="/members">Browse the member directory</Link></p>
+        </div>
+      </section>
+    );
+  }
   const active = (sp.refine ?? '').split(',').filter(r => REFINE.some(([k]) => k === r));
   const r = await api<{ source: { label: string }; matches: Match[]; message: string | null; external: { note: string } }>(
     `/v1/matchmaker/like-this?kind=${sp.kind}&id=${sp.id}${active.length ? `&refine=${active.join(',')}` : ''}`);

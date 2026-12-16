@@ -6,15 +6,20 @@ import { Empty, Feature } from '@/components/Bits';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EventRow } from '@/components/EventRow';
+import { currentUser } from '@/lib/api';
+import { HeroJoin } from './HeroJoin';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  const [events, clipsR, members] = await Promise.all([
+  const [events, clipsR, members, inds, me] = await Promise.all([
     api<{ events: any[] }>('/v1/events?limit=2', { auth: false }),
     api<{ clips: { id: string; title: string; url: string; caption: string | null; business: { name: string; slug: string } }[] }>('/v1/spotlight/clips?limit=3', { auth: false }),
     api<{ businesses: any[] }>('/v1/businesses?limit=3&verifiedOnly=true', { auth: false }),
+    api<{ industries: { id: number; name: string; parentId: number | null }[] }>('/v1/industries', { auth: false }),
+    currentUser(),
   ]);
+  const industries = inds.ok ? inds.data.industries.filter(i => !i.parentId).map(i => ({ id: i.id, name: i.name })) : [];
   const next = events.ok ? events.data.events.slice(0, 2) : [];
   const featured = members.ok ? members.data.businesses : [];
   const clips = clipsR.ok ? clipsR.data.clips : [];
@@ -23,16 +28,24 @@ export default async function Home() {
     <>
       <section className="dark hero hero-event">
         <div className="wrap">
-          <div className="hero-copy">
-            <div>
+          <div className="hero-copy hero-copy-join">
+            <div className="hj-head">
               <div className="eyebrow">Dallas–Fort Worth</div>
               <h1>Where Dallas–Fort Worth business is <em>seen, referred</em> and recorded.</h1>
             </div>
-            <div>
+            {me ? (
+              <aside className="hero-join" aria-labelledby="hero-join-title">
+                <div className="eyebrow">Welcome back</div>
+                <h2 id="hero-join-title">Your member portal</h2>
+                <p className="small hero-join-note">Your referrals, messages, CRM and My Numbers are in the portal.</p>
+                <Link className="btn btn-gold btn-block" href="/portal">Open the member portal <Icon name="arrow" size={16} /></Link>
+              </aside>
+            ) : <HeroJoin industries={industries} />}
+            <div className="hj-lede">
               <p className="lede">THE NET is a business network ecosystem. Members place each other on their own platforms and put each other in front of their audiences, with story pages, shared features, referrals and events, and a record of the business it brings them.</p>
               <div className="actions">
-                <Link className="btn btn-gold" href="/join">Apply for membership <Icon name="arrow" size={16} /></Link>
                 <Link className="btn btn-line" href="/members">Find a member</Link>
+                {me ? null : <Link className="btn btn-line" href="/login">Member login</Link>}
               </div>
             </div>
           </div>

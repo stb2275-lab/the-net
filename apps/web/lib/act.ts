@@ -28,7 +28,8 @@ export async function formAction(form: FormData) {
     const s = v.trim();
     if (kind === 'b') { body[k] = v === 'on' || v === 'true'; continue; }
     if (s === '') continue;
-    if (k.includes('.')) { const [o, sub] = k.split('.') as [string, string]; const obj = (body[o] ?? {}) as Record<string, unknown>; obj[sub] = kind === 'n' ? Number(s) : s; body[o] = obj; continue; }
+    if (k.includes('.')) { const [o, sub] = k.split('.') as [string, string]; const obj = (body[o] ?? {}) as Record<string, unknown>;
+      obj[sub] = kind === 'n' ? Number(s) : kind === 'a' ? [...(Array.isArray(obj[sub]) ? obj[sub] as string[] : []), ...s.split(',').map(x => x.trim()).filter(Boolean)] : s; body[o] = obj; continue; }
     if (kind === 'n') body[k] = Number(s);
     else if (kind === 'c') body[k] = Math.round(Number(s.replace(/[$,]/g, '')) * 100);
     else if (kind === 'a') body[k] = [...(Array.isArray(body[k]) ? body[k] as string[] : []), ...s.split(',').map(x => x.trim()).filter(Boolean)];

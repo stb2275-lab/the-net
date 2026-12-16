@@ -44,6 +44,6 @@ export function Flash({ sp }: { sp: { err?: string; ok?: string } }) {
 }
 export function Tag({ children, gold }: { children: React.ReactNode; gold?: boolean }) { return <span className={`tag${gold ? ' gold' : ''}`}>{children}</span>; }
 export function Tabs({ base, current, tabs }: { base: string; current: string; tabs: [string, string][] }) {
-  return <nav className="chips" aria-label="Sections">{tabs.map(([k, l]) => <Link key={k} className="chip" aria-current={current === k ? 'true' : undefined} href={`${base}?tab=${k}`}>{l}</Link>)}</nav>;
+  return <nav className="chips" aria-label="Sections">{tabs.map(([k, l]) => <Link key={k} className="chip" aria-current={current === k ? 'true' : undefined} href={`${base}${base.includes('?') ? '&' : '?'}tab=${k}`}>{l}</Link>)}</nav>;
 }
 export const human = (s: string | null | undefined) => (s ?? '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());

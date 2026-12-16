@@ -7,6 +7,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Tabs, Flash } from '@/components/portal/Kit';
 import { SocialTab, FormsTab } from './tabs';
+import { OfficeTab } from './office';
 
 async function addContact(form: FormData) {
   'use server';
@@ -28,13 +29,19 @@ async function doneTask(form: FormData) {
   revalidatePath('/portal/crm');
 }
 
-export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string }> }) {
+export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string; msg?: string }> }) {
   const { biz } = await portalContext('/portal/crm');
+  const sp0 = await searchParams;
+  // Administrators who can message members get the Member messages tab, with or without a business of their own.
+  const office = await api<any>('/v1/admin-messages/audience-options');
+  const officeTab: [string, string][] = office.ok ? [['office', 'Member messages']] : [];
+  if (office.ok && (sp0.tab === 'office' || !biz)) return (<><Title sub="Messages from the office to members, delivered in THE NET with replies back to you. No limit on how many members you reach.">CRM</Title><Flash sp={sp0} />
+    {biz ? <Tabs base="/portal/crm" current="office" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ...officeTab]} /> : null}<OfficeTab options={office.data} msg={sp0.msg} /></>);
   if (!biz) return (<><Title>CRM</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>The CRM belongs to a business on your account.</Empty></>);
   const sp = await searchParams;
   const { q = '' } = sp;
   const tab = sp.tab ?? 'contacts';
-  const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms']]} />;
+  const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ...officeTab]} />;
   if (tab === 'social') return <><Title sub={`Private to ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} /></>;
   if (tab === 'forms') return <><Title sub={`Private to ${biz.name}. Build a form, share its link, and every submission becomes a contact.`}>CRM</Title><Flash sp={sp} />{tabs}<FormsTab bizId={biz.id} /></>;
   const base = `/v1/crm/${biz.id}`;

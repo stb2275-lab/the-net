@@ -5,11 +5,12 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag } from '@/components/portal/Kit';
 
-export default async function Messages({ searchParams }: { searchParams: Promise<Awaited<SP> & { biz?: string }> }) {
+export default async function Messages({ searchParams }: { searchParams: Promise<Awaited<SP> & { biz?: string; office?: string }> }) {
   const sp = await searchParams;
   const { me, biz } = await portalContext('/portal/messages');
-  const [list, dir] = await Promise.all([api<{ conversations: any[] }>('/v1/messages/conversations'), directory(biz?.id)]);
-  const id = sp.id ?? (list.ok ? list.data.conversations[0]?.id : undefined);
+  const [list, dir, inbox] = await Promise.all([api<{ conversations: any[] }>('/v1/messages/conversations'), directory(biz?.id), api<{ messages: any[] }>('/v1/admin-messages/inbox')]);
+  const office = sp.office ? await api<{ message: any; replies: any[] }>(`/v1/admin-messages/inbox/${sp.office}`) : null;
+  const id = sp.office ? undefined : sp.id ?? (list.ok ? list.data.conversations[0]?.id : undefined);
   const conv = list.ok ? list.data.conversations.find(c => c.id === id) : null;
   const msgs = id ? await api<{ messages: any[] }>(`/v1/messages/conversations/${id}/messages?limit=100`) : null;
   const back = `/portal/messages${id ? `?id=${id}` : ''}`;
@@ -20,6 +21,9 @@ export default async function Messages({ searchParams }: { searchParams: Promise
       <Flash sp={sp} />
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,2fr)' }}>
         <div>
+          {inbox.ok && inbox.data.messages.length ? <div className="panel"><h2>From THE NET office</h2>{inbox.data.messages.map(m => (
+            <div key={m.id} className="row"><a href={`/portal/messages?office=${m.id}`}><b>{m.subject}</b><div className="small muted">{dateParts(m.lastReplyAt ?? m.sentAt).long}</div></a>{m.unread ? <Tag gold>New</Tag> : null}</div>
+          ))}</div> : null}
           <div className="panel"><h2>Conversations</h2>
             {!list.ok ? <ApiNotice error={list} /> : list.data.conversations.length ? list.data.conversations.map(c => (
               <div key={c.id} className="row"><a href={`/portal/messages?id=${c.id}`}><b>{name(c)}</b></a>{c.unread ? <Tag gold>{c.unread} new</Tag> : null}</div>
@@ -30,7 +34,16 @@ export default async function Messages({ searchParams }: { searchParams: Promise
           </Act>
         </div>
         <div className="panel">
-          {conv && msgs ? (<>
+          {office ? (!office.ok ? <ApiNotice error={office} /> : <>
+            <div className="eyebrow">From THE NET office · {dateParts(office.data.message.sentAt).long}</div>
+            <h2>{office.data.message.subject}</h2>
+            <p style={{ whiteSpace: 'pre-wrap' }}>{office.data.message.body}</p>
+            {office.data.replies.length ? <div className="chat">{office.data.replies.map(r => (
+              <div key={r.id} className={`bubble ${r.fromMe ? 'user' : 'assistant'}`}>{r.body}<div className="small" style={{ opacity: .7, marginTop: 4 }}>{r.fromMe ? 'You' : 'THE NET office'} · {dateParts(r.createdAt).long} {dateParts(r.createdAt).time}</div></div>
+            ))}</div> : null}
+            <Act path={`/v1/admin-messages/inbox/${sp.office}/reply`} back={`/portal/messages?office=${sp.office}`}><Field label="Reply to the office" name="body" type="textarea" required rows={3} /><Btn>Send reply</Btn></Act>
+            <Act path={`/v1/admin-messages/inbox/${sp.office}/archive`} back="/portal/messages" inline><input type="hidden" name="archived:b" value="true" /><Btn kind="line">Archive</Btn></Act>
+          </>) : conv && msgs ? (<>
             <h2>{name(conv)}</h2>
             {!msgs.ok ? <ApiNotice error={msgs} /> : <div className="chat">{msgs.data.messages.map(m => (
               <div key={m.id} className={`bubble ${m.senderId === me.user.id ? 'user' : 'assistant'}`}>{m.body ?? 'Message removed'}<div className="small" style={{ opacity: .7, marginTop: 4 }}>{dateParts(m.createdAt).long} {dateParts(m.createdAt).time}</div></div>

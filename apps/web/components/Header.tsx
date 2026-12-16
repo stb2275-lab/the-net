@@ -18,6 +18,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
       <a className="skip" href="#main">Skip to content</a>
       <div className="wrap">
         <Wordmark />
+        {signedIn ? null : <Link className="btn btn-gold bar-join" href="/join">Join</Link>}
         <button className="menu-btn" aria-expanded={open} aria-controls="site-nav" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
           <Icon name={open ? 'close' : 'menu'} />
         </button>

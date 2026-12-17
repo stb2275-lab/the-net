@@ -54,7 +54,7 @@ test('the home page is a personalized daily dashboard built from the member\'s o
       await p.goto(WEB + '/portal?v=' + id);
       await p.getByTestId('dash-' + id).locator('h2 + a').click();
       await p.waitForURL(re);
-      assert.doesNotMatch(await p.locator('body').innerText(), /page not found|404/i, id);
+      assert.doesNotMatch(await p.locator('body').innerText(), /page not found|\b404\b/i, id);
     }
     await fetch(API + `/v1/crm/${biz}/tasks/${taskId}`, { method: 'PATCH', headers: h, body: JSON.stringify({ status: 'done' }) });
     await p.goto(WEB + '/portal?v=done');

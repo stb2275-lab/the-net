@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Screen, H1, P, Chip, LoadState, Notice } from '../../src/components/ui';
+import { Screen, H1, P, Chip, LoadState, Notice, Button } from '../../src/components/ui';
 import { PostCard, CreatePostButton } from '../../src/components/blocks';
 import { api } from '../../src/lib/api';
-import { useLoad } from '../../src/lib/useLoad';
+import { usePaged, offsetPage } from '../../src/lib/usePaged';
+import { cacheGet, cacheSet } from '../../src/lib/storage';
+import { ApiError } from '../../src/lib/api';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
@@ -16,7 +18,20 @@ export default function SocialTab() {
   const { me } = useSession();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [msg, setMsg] = useState<string | null>(null);
-  const { data, error, loading, offline, reload, setData } = useLoad(() => api<{ posts: Post[] }>(`/v1/social/feed?filter=${filter}&limit=30`).then(r => r.posts), [filter, me?.user.id], 'feed-' + filter);
+  const [offline, setOffline] = useState(false);
+  // First page is kept on the phone so the feed still shows, marked offline, without a connection.
+  const page = async (c: number | null) => {
+    try {
+      const r = await offsetPage((limit, offset) => api<{ posts: Post[] }>(`/v1/social/feed?filter=${filter}&limit=${limit}&offset=${offset}`).then(x => x.posts), c, 25);
+      if (c == null) { cacheSet('feed-' + filter, r.rows); setOffline(false); }
+      return r;
+    } catch (e) {
+      const saved = c == null && e instanceof ApiError && e.status === 0 ? await cacheGet<Post[]>('feed-' + filter) : null;
+      if (saved) { setOffline(true); return { rows: saved, next: null }; }
+      throw e;
+    }
+  };
+  const { rows: data, error, loading, reload, setRows: setData, hasMore, loadMore, loadingMore } = usePaged<Post>(page, [filter, me?.user.id]);
   const label: Record<string, string> = { all: t.feedAll, following: t.feedFollowing, local: t.feedLocal, opportunities: t.feedOpportunities, events: t.feedEvents, spotlights: t.feedSpotlights, trending: t.feedTrending };
   const patch = (id: string, f: (p: Post) => Post) => setData(d => d ? d.map(p => p.id === id ? f(p) : p) : d);
   const react = async (p: Post) => {
@@ -41,6 +56,7 @@ export default function SocialTab() {
         <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
         {data && !data.length ? <P muted>{t.noPosts}</P> : null}
         {data?.map(p => <PostCard key={p.id} p={p} onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} />)}
+        {hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       </Screen>
       {me ? <CreatePostButton /> : null}
     </View>

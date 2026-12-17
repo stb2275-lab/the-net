@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Screen, H1, H2, P, Field, ListItem, LoadState, Button, Row } from '../../src/components/ui';
-import { api } from '../../src/lib/api';
-import { useLoad } from '../../src/lib/useLoad';
+import { api, ApiError } from '../../src/lib/api';
+import { cacheGet, cacheSet } from '../../src/lib/storage';
+import { usePaged } from '../../src/lib/usePaged';
 import { useI18n } from '../../src/lib/i18n';
 import type { Business } from '../../src/lib/types';
 
@@ -11,7 +12,20 @@ export default function DiscoverTab() {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   useEffect(() => { const h = setTimeout(() => setQuery(q.trim()), 350); return () => clearTimeout(h); }, [q]);
-  const { data, error, loading, offline, reload } = useLoad(() => api<{ businesses: Business[] }>(`/v1/businesses?limit=40${query ? '&q=' + encodeURIComponent(query) : ''}`).then(r => r.businesses), [query], query ? undefined : 'directory');
+  const [offline, setOffline] = useState(false);
+  // The first page of the full directory is kept on the phone for offline use.
+  const page = async (c: string | null) => {
+    try {
+      const r = await api<{ businesses: Business[]; nextCursor: string | null }>(`/v1/businesses?limit=30${query ? '&q=' + encodeURIComponent(query) : ''}${c ? '&cursor=' + encodeURIComponent(c) : ''}`);
+      if (!c && !query) { cacheSet('directory', r.businesses); setOffline(false); }
+      return { rows: r.businesses, next: r.nextCursor };
+    } catch (e) {
+      const saved = !c && !query && e instanceof ApiError && e.status === 0 ? await cacheGet<Business[]>('directory') : null;
+      if (saved) { setOffline(true); return { rows: saved, next: null }; }
+      throw e;
+    }
+  };
+  const { rows: data, error, loading, reload, hasMore, loadMore, loadingMore } = usePaged<Business, string>(page, [query]);
   return (
     <Screen testID="discover" refreshing={loading} onRefresh={reload}>
       <H1>{t.discoverTitle}</H1>
@@ -24,6 +38,7 @@ export default function DiscoverTab() {
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data && !data.length ? <P muted>{t.noMembers}</P> : null}
       {data?.map(b => <ListItem key={b.id} testID="directory-row" title={b.name + (b.verified ? ` · ${t.verified}` : '')} subtitle={[b.city, b.summary].filter(Boolean).join(' · ')} onPress={() => router.push(`/m/${b.slug}`)} />)}
+      {hasMore ? <Button testID="directory-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
     </Screen>
   );
 }

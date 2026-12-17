@@ -184,6 +184,161 @@ test('My Business menu and Spanish language', async () => {
   await tid('lang-en').click();
 });
 
+test('CRM: contacts load a page at a time, a contact opens, a note and a task are logged, a new contact is added', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const biz = fx.b.business.id;
+  await go('/business');
+  await tid('menu-crm').click();
+  await tid('crm-contact').first().waitFor();
+  assert.equal(await tid('crm-contact').count(), 25, 'first page holds 25 contacts');
+  await tid('crm-pipeline').waitFor();
+  await tid('crm-more').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="crm-contact"]').length > 25);
+  const total = (await call('GET', `/v1/crm/${biz}/contacts?limit=200`, { token })).json.contacts.length;
+  assert.equal(await tid('crm-contact').count(), Math.min(total, 50));
+  await shot('15-crm');
+  await tid('crm-search').fill(`Contact01 Lead ${fx.tag}`);
+  const row = tid('crm-contact').filter({ hasText: `Contact01 Lead ${fx.tag}` }).first();
+  await row.waitFor();
+  await row.click();
+  await tid('contact').waitFor();
+  await tid('contact-call').waitFor();
+  await tid('contact-mail').waitFor();
+  await tid('kind-call').click();
+  await tid('activity-body').fill(`Called about the spring order ${fx.tag}`);
+  await tid('activity-save').click();
+  await tid('contact-activity').filter({ hasText: `Called about the spring order ${fx.tag}` }).waitFor();
+  await tid('task-title').fill(`Send the quote ${fx.tag}`);
+  await tid('task-due').fill('2027-01-15');
+  await tid('task-save').click();
+  await tid('contact-task').filter({ hasText: `Send the quote ${fx.tag}` }).waitFor();
+  let d = (await call('GET', `/v1/crm/${biz}/contacts/${fx.contactIds[0]}`, { token })).json;
+  assert.equal(d.timeline.find(x => x.body === `Called about the spring order ${fx.tag}`)?.kind, 'call');
+  const task = d.tasks.find(x => x.title === `Send the quote ${fx.tag}`);
+  assert.equal(task.status, 'open');
+  assert.equal(new Date(task.dueAt).toISOString().slice(0, 10), '2027-01-15');
+  await tid('contact-task').filter({ hasText: `Send the quote ${fx.tag}` }).getByText('Mark done').click();
+  await tid('contact-task').filter({ hasText: `Send the quote ${fx.tag}` }).getByText('Reopen').waitFor();
+  d = (await call('GET', `/v1/crm/${biz}/contacts/${fx.contactIds[0]}`, { token })).json;
+  assert.equal(d.tasks.find(x => x.title === `Send the quote ${fx.tag}`).status, 'done');
+  await shot('16-contact');
+  await go('/business/crm');
+  await tid('crm-add-open').click();
+  await tid('contact-first').fill('Delta');
+  await tid('contact-last').fill(`Prospect ${fx.tag}`);
+  await tid('contact-email').fill(`delta-${fx.tag}@example.org`);
+  await tid('contact-save').click();
+  await tid('contact').waitFor();
+  assert.match(await tid('contact').innerText(), new RegExp(`Delta Prospect ${fx.tag}`));
+  const found = (await call('GET', `/v1/crm/${biz}/contacts?q=${encodeURIComponent('delta-' + fx.tag)}`, { token })).json.contacts;
+  assert.equal(found.length, 1);
+  assert.equal(found[0].source, 'manual');
+  await go('/business/crm');
+  await tid('crm-add-open').click();
+  await tid('contact-first').fill('Delta');
+  await tid('contact-email').fill(`delta-${fx.tag}@example.org`);
+  await tid('contact-save').click();
+  await tid('contact-dups').waitFor();
+  await tid('contact-dup').first().waitFor();
+  assert.equal((await call('GET', `/v1/crm/${biz}/contacts?q=${encodeURIComponent('delta-' + fx.tag)}`, { token })).json.contacts.length, 1, 'a duplicate is not saved without asking');
+});
+
+test('Storefront: a new listing is saved as a draft, published, and taken down', async () => {
+  const name = `Roof inspection ${fx.tag}`;
+  await go('/business/store');
+  await tid('store-new-open').click();
+  await tid('lkind-service').click();
+  await tid('listing-name').fill(name);
+  await tid('listing-desc').fill('A full inspection with photos and a written report.');
+  await tid('listing-price').fill('150');
+  await tid('lact-request_information').click();
+  await tid('listing-save').click();
+  const card = tid('store-listing').filter({ hasText: name }).first();
+  await card.waitFor();
+  assert.match(await card.innerText(), /Status: Draft/);
+  assert.match(await card.innerText(), /\$150/);
+  await card.getByTestId('listing-publish').click();
+  await card.getByText('Status: Published').waitFor();
+  const pub = (await call('GET', `/v1/listings?businessId=${fx.b.business.id}`)).json.listings.find(l => l.name === name);
+  assert.equal(pub.status, 'published');
+  assert.equal(pub.priceCents, 15000);
+  assert.equal(pub.kind, 'service');
+  await shot('17-storefront');
+  await card.getByTestId('listing-unpublish').click();
+  await card.getByText('Status: Taken down').waitFor();
+  assert.equal((await call('GET', `/v1/listings?businessId=${fx.b.business.id}`)).json.listings.find(l => l.name === name), undefined, 'a taken down listing no longer shows publicly');
+});
+
+test('Business numbers match the API by period, with the Growth Advisor and the monthly report', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const biz = fx.b.business.id;
+  await go('/business/numbers');
+  await tid('metric-received').waitFor();
+  for (const period of ['month', 'lifetime']) {
+    await tid('period-' + period).click();
+    const m = (await call('GET', `/v1/revenue-reports/metrics?businessId=${biz}&period=${period}`, { token })).json;
+    const rec = m.metrics.find(x => x.key === 'received');
+    const shown = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: rec.value % 100 ? 2 : 0 }).format(rec.value / 100);
+    await tid('metric-received').getByText(`Total business received: ${shown}`).waitFor();
+    const given = m.metrics.find(x => x.key === 'given');
+    assert.match(await tid('metric-given').innerText(), new RegExp(`${given.label}: \\$`));
+  }
+  await tid('metric-received').click();
+  await tid('metric-received').getByText(/./).nth(1).waitFor();
+  const adv = (await call('GET', `/v1/growth-advisor?businessId=${biz}`, { token })).json;
+  assert.equal(await tid('advisor-summary').innerText(), adv.summary);
+  assert.equal(await tid('advisor-finding').count(), adv.findings.length);
+  await shot('18-numbers');
+  const reports = (await call('GET', '/v1/monthly-reports', { token })).json.reports;
+  const mine = reports.find(r => r.kind === 'owner' && r.subject === fx.b.name);
+  assert.ok(mine, 'the owner report for this month was prepared');
+  await tid('monthly-report').filter({ hasText: fx.b.name }).first().click();
+  await tid('report').waitFor();
+  const full = (await call('GET', `/v1/monthly-reports/${mine.id}`, { token })).json.report;
+  assert.equal(await tid('report-section').count(), full.sections.length);
+  assert.match(await tid('report').innerText(), new RegExp(full.sections[0].title));
+  await shot('19-monthly-report');
+});
+
+test('AI assistants: listed, shown as off until the provider is approved, and the member can see the data an assistant is given', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  await go('/business/agents');
+  await tid('agent-row').first().waitFor();
+  const list = (await call('GET', '/v1/agents', { token })).json;
+  assert.equal(await tid('agent-row').count(), list.agents.length);
+  assert.equal(list.provider.enabled && list.provider.keyConfigured, false, 'the AI provider is off in this test database');
+  await tid('agents-off').waitFor();
+  await shot('20-agents');
+  const first = list.agents.find(a => a.enabled);
+  await tid('agent-row').filter({ hasText: first.name }).first().click();
+  await tid('agent').waitFor();
+  await tid('agent-off').waitFor();
+  assert.equal(await tid('agent-send').isDisabled(), true, 'nothing can be sent while the provider is off');
+  await tid('agent-data').click();
+  await tid('agent-context').waitFor();
+  const ctx = (await call('GET', `/v1/agents/${first.key}/context?businessId=${fx.b.business.id}`, { token })).json.context;
+  assert.equal((await tid('agent-context').innerText()).trim(), ctx.trim());
+  await shot('21-agent');
+});
+
+test('long lists load more: the feed and the member directory fetch the next page', async () => {
+  await go('/feed');
+  await tid('post-card').first().waitFor();
+  assert.equal(await tid('post-card').count(), 25);
+  await tid('feed-more').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="post-card"]').length > 25);
+  // The directory pages by cursor. The test asks the real API for pages of two so a few businesses need a second page.
+  await page.route(/\/v1\/businesses\?limit=30/, async (route) => route.continue({ url: route.request().url().replace('limit=30', 'limit=2') }));
+  await go('/discover');
+  await tid('directory-row').first().waitFor();
+  assert.equal(await tid('directory-row').count(), 2);
+  await tid('directory-more').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="directory-row"]').length > 2);
+  const names = await tid('directory-row').allInnerTexts();
+  assert.equal(new Set(names).size, names.length, 'no business repeats across pages');
+  await page.unroute(/\/v1\/businesses\?limit=30/);
+});
+
 test('account deletion: sole-owner warning, request with confirmation, stored with client mobile, then cancelled', async () => {
   await go('/business/settings');
   await tid('deletion-sole-owner').waitFor();
@@ -206,7 +361,8 @@ test('account deletion: sole-owner warning, request with confirmation, stored wi
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents',
+    `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);
   }

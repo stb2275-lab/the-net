@@ -23,10 +23,14 @@ export default function BusinessTab() {
       {me.businesses.length > 1 ? <Row style={{ marginBottom: 12 }}>{me.businesses.map(b => <Chip key={b.id} label={b.name} active={business?.id === b.id} onPress={() => setBusinessId(b.id)} />)}</Row> : null}
       {business ? <P testID="business-name" style={{ fontWeight: '700' }}>{business.name}</P> : <Notice testID="no-business">{t.noBusiness}</Notice>}
       {business ? <>
+        <ListItem testID="menu-crm" title={t.crm} onPress={() => router.push('/business/crm')} />
+        <ListItem testID="menu-store" title={t.storefront} onPress={() => router.push('/business/store')} />
+        <ListItem testID="menu-numbers" title={t.businessNumbers} onPress={() => router.push('/business/numbers')} />
         <ListItem testID="menu-revenue" title={t.revenue} onPress={() => router.push('/business/revenue')} />
         <ListItem testID="menu-referrals" title={t.referrals} onPress={() => router.push('/business/referrals')} />
         <ListItem testID="menu-card" title={t.businessCard} onPress={() => router.push('/business/card')} />
       </> : null}
+      <ListItem testID="menu-agents" title={t.aiAssistants} onPress={() => router.push('/business/agents')} />
       <ListItem testID="menu-scan" title={t.scanQr} onPress={() => router.push('/business/scan')} />
       <ListItem testID="menu-events" title={t.myEvents} onPress={() => router.push('/business/events')} />
       <ListItem testID="menu-drafts" title={t.drafts} onPress={() => router.push('/business/drafts')} />

@@ -15,3 +15,6 @@ export type Post = { id: string; kind: string; body: string; visibility: 'public
   business: { id: string; name: string; slug: string | null } | null; sponsored: { label: string } | null; counts: { reactions: number; comments: number; reposts: number }; hashtags: string[];
   myReaction: string | null; saved: boolean; permalink: string; mediaAssetIds: string[] };
 export type Network = { amountCents: number | null; reports: number; businesses: number; shownFrom: number; since: string | null };
+
+/** GET /v1/agents: whether the AI provider is approved, and the assistants this member may use. */
+export type AgentList = { provider: { enabled: boolean; keyConfigured: boolean; note: string | null }; agents: { key: string; name: string; role: string; enabled: boolean; adminOnly: boolean }[] };

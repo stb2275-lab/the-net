@@ -99,6 +99,22 @@ export async function reportRevenue(from, to, amountCents) {
   return ok('POST', '/v1/revenue-reports', { token: to.user.token, body: { businessId: to.business.id, fromBusinessId: from.business.id, amountCents, earnedOn: new Date().toISOString().slice(0, 10) } });
 }
 
+/** CRM contacts for a business, enough to need a second page in the app (pages of 25). */
+export async function makeContacts(m, tag, n = 30) {
+  const ids = [];
+  for (let i = 1; i <= n; i++) {
+    const r = await ok('POST', `/v1/crm/${m.business.id}/contacts`, { token: m.user.token, body: { firstName: `Contact${String(i).padStart(2, '0')}`, lastName: `Lead ${tag}`,
+      ...(i === 1 ? { email: `contact01-${tag}@example.org`, phone: '214-555-0101', title: 'Office manager' } : {}) } });
+    ids.push(r.contact.id);
+  }
+  return ids;
+}
+
+/** Published feed posts by a business, enough to need a second page of the feed (pages of 25). */
+export async function makePosts(m, tag, n = 30) {
+  for (let i = 1; i <= n; i++) await ok('POST', '/v1/social/posts', { token: m.user.token, body: { kind: 'text', body: `Paging post ${String(i).padStart(2, '0')} ${tag}`, businessId: m.business.id, visibility: 'public' } });
+}
+
 export async function buildAll() {
   const admin = await makeAdmin();
   const tag = Date.now().toString(36).slice(-5);
@@ -112,5 +128,9 @@ export async function buildAll() {
   await reportRevenue(a, c, 125000);
   await reportRevenue(b, a, 40000);
   await reportRevenue(c, b, 10000);
-  return { admin, a, b, c, tag, spotApp, spotWebOnly, eventId, cardToken };
+  const contactIds = await makeContacts(b, tag);
+  await makePosts(c, tag);
+  // This month's reports, built the way the monthly worker builds them on the first of the month.
+  await ok('POST', '/v1/monthly-reports/generate', { token: admin.token, body: { period: new Date().toISOString().slice(0, 7) } });
+  return { admin, a, b, c, tag, spotApp, spotWebOnly, eventId, cardToken, contactIds };
 }

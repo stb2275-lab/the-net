@@ -60,6 +60,20 @@ test('English and Spanish carry the same words, none empty, and THE NET is never
     assert.ok(String(v).trim(), `empty string ${k}`);
     assert.doesNotMatch(String(v), /\bclub\b/i, k);
   }
-  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal'].includes(k));
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm'].includes(k));
   assert.deepEqual(same, [], 'every visible phrase is translated');
+});
+
+test('offset paging asks for one extra row and stops when there are no more', async () => {
+  const { offsetPage } = await import('../../src/lib/usePaged.ts');
+  const all = Array.from({ length: 53 }, (_, i) => i);
+  const get = async (limit, offset) => all.slice(offset, offset + limit);
+  const p1 = await offsetPage(get, null, 25);
+  assert.deepEqual([p1.rows.length, p1.rows[0], p1.next], [25, 0, 25]);
+  const p2 = await offsetPage(get, p1.next, 25);
+  assert.deepEqual([p2.rows.length, p2.rows[0], p2.next], [25, 25, 50]);
+  const p3 = await offsetPage(get, p2.next, 25);
+  assert.deepEqual([p3.rows.length, p3.rows.at(-1), p3.next], [3, 52, null]);
+  const exact = await offsetPage(async (l, o) => all.slice(0, 50).slice(o, o + l), 25, 25);
+  assert.equal(exact.next, null);
 });

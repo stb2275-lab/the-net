@@ -54,6 +54,13 @@ function Nav() {
         <Stack.Screen name="business/settings" options={{ title: t.settings }} />
         <Stack.Screen name="business/drafts" options={{ title: t.drafts }} />
         <Stack.Screen name="business/events" options={{ title: t.myEvents }} />
+        <Stack.Screen name="business/crm" options={{ title: t.crm }} />
+        <Stack.Screen name="business/contact/[id]" options={{ title: t.contacts }} />
+        <Stack.Screen name="business/store" options={{ title: t.storefront }} />
+        <Stack.Screen name="business/numbers" options={{ title: t.businessNumbers }} />
+        <Stack.Screen name="business/report/[id]" options={{ title: t.monthlyReports }} />
+        <Stack.Screen name="business/agents" options={{ title: t.aiAssistants }} />
+        <Stack.Screen name="business/agent/[key]" options={{ title: t.aiAssistants }} />
       </Stack>
     </BiometricGate>
   );

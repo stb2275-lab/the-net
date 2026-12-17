@@ -30,7 +30,8 @@ export default async function PortalEvents({ searchParams }: { searchParams: SP 
 
 async function Calendar({ back }: { back: string }) {
   const [all, mine] = await Promise.all([api<{ events: any[] }>('/v1/events?limit=60'), api<{ events: any[] }>('/v1/events?mine=true&limit=60')]);
-  const mineIds = new Set(mine.ok ? mine.data.events.map(e => e.id) : []);
+  const myReg = new Map<string, string>(mine.ok ? mine.data.events.map(e => [e.id, e.myRegistrationId]) : []);
+  const mineIds = new Set(myReg.keys());
   if (!all.ok) return <ApiNotice error={all} />;
   if (!all.data.events.length) return <Empty title="No events are scheduled yet" />;
   return (
@@ -40,7 +41,7 @@ async function Calendar({ back }: { back: string }) {
         <div key={e.id} className="row">
           <div><b>{d.long} · {e.title}</b> <Tag>{human(e.kind)}</Tag><div className="small muted">{e.organizerName ?? ''} · {e.venueName ?? 'Online'} · {d.time}{e.spotsLeft != null ? ` · ${e.spotsLeft} spots left` : ''}{e.waitlisted ? ` · ${e.waitlisted} on the waitlist` : ''}</div>
             <a className="small" href={`/api/events/${e.id}/ics`}>Add to my calendar</a></div>
-          {mineIds.has(e.id) ? <Tag gold>Signed up</Tag> : e.status === 'canceled' ? <Tag>Canceled</Tag>
+          {mineIds.has(e.id) ? <div style={{ textAlign: 'right' }}><Tag gold>Signed up</Tag>{myReg.get(e.id) ? <Act path={`/v1/events/registrations/${myReg.get(e.id)}/cancel`} back={back}><Btn kind="line">Cancel</Btn></Act> : null}</div> : e.status === 'canceled' ? <Tag>Canceled</Tag>
             : <Act path={`/v1/events/${e.id}/register`} back={back}><input type="hidden" name="policyAccepted:b" value="true" /><input type="hidden" name="idempotencyKey" value={`web-${e.id}`} /><Btn>I’m in</Btn></Act>}
         </div>);
     })}</div>

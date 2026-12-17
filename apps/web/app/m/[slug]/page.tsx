@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { api } from '@/lib/api';
+import { api, currentUser } from '@/lib/api';
+import { Act, Btn, Flash } from '@/components/portal/Kit';
 import { initials } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 
@@ -13,8 +14,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: r.ok ? r.data.business.name : 'Member' };
 }
 
-export default async function MemberPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function MemberPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const { slug } = await params; const sp = await searchParams;
   if (!/^[a-z0-9-]{3,80}$/.test(slug)) notFound();
   const [b, p] = await Promise.all([api<any>(`/v1/businesses/by-slug/${slug}`, { auth: false }), api<any>(`/v1/pages/by-slug/${slug}`, { auth: false })]);
   if (!b.ok && b.status === 404) notFound();
@@ -23,6 +24,10 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
   const page = p.ok ? p.data : null;
   const story = page?.sections?.find((s: any) => s.key === 'story')?.body ?? biz.summary;
   const testimonials = page?.testimonials ?? [];
+  const me = await currentUser();
+  const fs = await api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${biz.id}`, { auth: !!me });
+  const following = fs.ok && fs.data.following; const followers = fs.ok ? fs.data.followers : null;
+  const back = `/m/${slug}`;
   return (
     <section className="section">
       <div className="wrap profile">
@@ -56,6 +61,13 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
             </div>
             {story ? <p>{typeof story === 'string' ? story : story.text}</p> : null}
             {biz.services ? <p className="small muted">{biz.services}</p> : null}
+            <Flash sp={sp as any} />
+            <div className="row small" data-testid="follow-state">
+              <span className="muted">{followers == null ? '' : `${followers} ${followers === 1 ? 'follower' : 'followers'}`}</span>
+              {me ? <Act path="/v1/social/follow" back={back} inline><input type="hidden" name="targetType" value="business" /><input type="hidden" name="targetId" value={biz.id} />
+                <input type="hidden" name="follow:b" value={following ? 'false' : 'true'} /><Btn>{following ? 'Following' : 'Follow'}</Btn></Act>
+                : <Link className="btn btn-line" href={`/login?next=${encodeURIComponent(back)}`}>Follow</Link>}
+            </div>
             <div className="contact-grid">
               {page?.page?.bookingUrl ? <a className="btn btn-gold btn-block" href={page.page.bookingUrl} rel="noopener"><Icon name="calendar" size={16} />Book</a> : null}
               {biz.website ? <a className="btn btn-dark btn-block" href={biz.website} rel="noopener"><Icon name="globe" size={16} />Website</a> : null}

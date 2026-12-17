@@ -348,6 +348,16 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // Follow state for one target: whether the signed-in member follows it, and how many members do.
+  app.get('/following', { schema: { tags: ['social'], querystring: z.object({ targetType: z.enum(['user', 'business']), targetId: uuid }) } }, async (req) => {
+    const q = req.query;
+    return app.db.tx(req.ctx(), async t => {
+      const following = req.auth ? !!(await t.query('select 1 from follows where follower_id = $1 and target_type = $2 and target_id = $3', [req.auth.userId, q.targetType, q.targetId])).rowCount : false;
+      const followers = (await t.query('select count(*)::int as n from follows where target_type = $1 and target_id = $2', [q.targetType, q.targetId])).rows[0].n;
+      return { targetType: q.targetType, targetId: q.targetId, following, followers };
+    });
+  });
+
   app.post('/follow', { schema: { tags: ['social'], body: z.object({ targetType: z.enum(['user', 'business']), targetId: uuid, follow: z.boolean() }) } }, async (req) => {
     const a = req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {

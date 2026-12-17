@@ -65,6 +65,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-55 | Defect found by the mobile app thread (17 December 2026 13:46 UTC): GET /v1/events/:id/attendees returned name and business null for every member registrant when the host read it; the website portal Events RSVP list and the attendee CSV read the same route | 1 | 9741347 | READY FOR VERIFICATION |
 | RR-56 | Member Texts package README line MT-0007 "Assign contacts and deals in their edit forms." (Partly built after RR-52: contacts were assigned only from the Marketing tab and a deal could not be assigned on its own) | 1 | ad1a979 | READY FOR VERIFICATION |
 | RR-57 | App store review requirement found by the mobile app thread (17 December 2026 14:02 UTC): Apple App Review Guideline 5.1.2(i), explicit permission before personal data is shared with a third-party AI service; the assistants had no permission step for the day the provider is switched on | 1 | e5cc961 | READY FOR VERIFICATION |
+| RR-56 | Member Texts package README line MT-0007 "Assign contacts and deals in their edit forms." (Partly built after RR-52: contacts were assigned only from the Marketing tab and a deal could not be assigned on its own) | 2 | c900c7f | READY FOR VERIFICATION |
+| RR-58 | Mobile app thread asks: member cancels own event registration on the website; follow state read and Follow button on /m/[slug] | 1 | d4b7cdf | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

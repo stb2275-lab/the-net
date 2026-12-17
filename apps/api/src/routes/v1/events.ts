@@ -217,7 +217,10 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       if (q.mine) w.push(`exists (select 1 from event_registrations r where r.event_id = e.id and r.user_id = app.uid() and r.status in ('confirmed','pending_payment','waitlisted'))`);
       v.push(q.limit);
       const r = await t.query(`${SELECT} where ${w.join(' and ')} order by e.starts_at limit $${v.length}`, v);
-      return { events: r.rows.map(e => eventView(e, false)) };
+      // With mine=true each event carries the member's own registration id, so the member can cancel it from a list.
+      const regs = new Map<string, { id: string; status: string }>();
+      if (q.mine && req.auth && r.rows.length) for (const x of (await t.query(`select distinct on (event_id) event_id, id, status from event_registrations where user_id = $1 and event_id = any($2) and status in ('confirmed','pending_payment','waitlisted') order by event_id, created_at desc`, [req.auth.userId, r.rows.map(e => e.id)])).rows) regs.set(x.event_id, { id: x.id, status: x.status });
+      return { events: r.rows.map(e => ({ ...eventView(e, false), ...(q.mine ? { myRegistrationId: regs.get(e.id)?.id ?? null, myRegistrationStatus: regs.get(e.id)?.status ?? null } : {}) })) };
     });
   });
 

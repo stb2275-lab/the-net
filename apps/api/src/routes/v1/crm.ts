@@ -364,7 +364,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   const oppView = (o: any) => ({ id: o.id, pipelineId: o.pipeline_id, stage: o.stage_key, name: o.name, contactId: o.contact_id, companyId: o.company_id,
     valueCents: o.value_cents == null ? null : Number(o.value_cents), currency: o.currency, probability: o.probability, expectedClose: o.expected_close, ownerUserId: o.owner_user_id,
-    status: o.status, lossReason: o.loss_reason, source: o.source, campaignId: String(o.source ?? '').startsWith('campaign:') ? String(o.source).slice(9) : null, referralId: o.referral_id, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
+    status: o.status, lossReason: o.loss_reason, source: o.source, campaignId: o.campaign_id ?? null, referralId: o.referral_id, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
 
   app.get('/:businessId/opportunities', { schema: { tags: ['crm'], params: P, querystring: z.object({ pipelineId: uuid.optional(), status: z.enum(['open', 'won', 'lost']).optional() }) } }, async (req) => {
     req.requireUser();
@@ -416,8 +416,8 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       // RR-56 (MT-0007): a deal can be assigned to a campaign on its own; 'none' clears it and the deal follows its contact again.
       if (b.campaignId !== undefined) {
         if (b.campaignId !== 'none' && !(await t.query('select 1 from crm_campaigns where id = $1 and business_id = $2', [b.campaignId, req.params.businessId])).rowCount) throw notFound('campaign');
-        const src = b.campaignId === 'none' ? (String(o.source ?? '').startsWith('campaign:') ? null : o.source) : 'campaign:' + b.campaignId;
-        await t.query('update crm_opportunities set source = $2 where id = $1', [o.id, src]); o.source = src;
+        // Attempt 2: the campaign has its own column; the deal's source is left as it is.
+        await t.query('update crm_opportunities set campaign_id = $2 where id = $1', [o.id, b.campaignId === 'none' ? null : b.campaignId]);
       }
       let status = o.status; let prob = b.probability ?? o.probability; let wonAt = o.won_at; let lostAt = o.lost_at;
       if (b.stage && b.stage !== o.stage_key) {
@@ -555,7 +555,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------- marketing returns (MT-0005 to MT-0010)
   // A deal counts for a campaign when it is assigned to it, or, when the deal has no campaign of its own, when its contact belongs to the campaign.
-  const DEAL_OF = `(o.source = 'campaign:' || c.id::text or (coalesce(o.source, '') not like 'campaign:%' and x.merged_into is null and x.source_detail = 'campaign:' || c.id::text))`;
+  const DEAL_OF = `(o.campaign_id = c.id or (o.campaign_id is null and x.merged_into is null and x.source_detail = 'campaign:' || c.id::text))`;
   // Private to the business owner and managers. Spend, impressions and ad clicks are typed in by hand. A contact belongs to a campaign when its
   // source detail names the campaign (set by the campaign link or chosen on the contact); its deals count for that campaign. Won value is the deal value.
   const marketingReport = async (t: Tx, biz: string) => {

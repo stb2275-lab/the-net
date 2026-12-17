@@ -38,7 +38,9 @@ export default async function EventPage({ params, searchParams }: P) {
         <p className="small muted">{e.spotsLeft != null ? (e.spotsLeft > 0 ? `${e.spotsLeft} spots left` : 'Full. New registrations join the waitlist.') : 'Open registration'}</p>
         <p><a className="btn btn-line" href={`/api/events/${id}/ics`}>Add to my calendar</a></p>
         <Flash sp={sp as any} />
-        {e.status !== 'published' ? null : mine ? <div className="notice">You are registered{mine.status === 'waitlisted' ? ` on the waitlist, position ${mine.waitlist_position ?? ''}` : ''}.</div>
+        {e.status !== 'published' ? null : mine ? <div className="notice" data-testid="my-registration">You are registered{mine.status === 'waitlisted' ? ` on the waitlist, position ${mine.waitlist_position ?? ''}` : mine.status === 'pending_payment' ? ', waiting for payment' : ''}.
+            {['confirmed', 'waitlisted', 'pending_payment'].includes(mine.status) && !mine.checked_in_at ? <Act path={`/v1/events/registrations/${mine.id}/cancel`} back={back} inline><Btn kind="line">Cancel my registration</Btn></Act> : null}
+            {e.cancellationPolicy ? <div className="small muted">Cancellation policy: {e.cancellationPolicy}</div> : null}</div>
           : me ? (
             <Act path={`/v1/events/${id}/register`} back={back} className="panel"><input type="hidden" name="policyAccepted:b" value="true" />{ref ? <input type="hidden" name="ref" value={ref} /> : null}<Btn>Register</Btn></Act>
           ) : e.guestEligibility === 'public' ? (

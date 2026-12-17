@@ -4,11 +4,13 @@ import { dateParts } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import Link from 'next/link';
+import { EventCalendar } from './calendar';
 
 const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community', 'member_appreciation', 'virtual_meeting', 'industry'];
 const AUD: [string, string][] = [['network', 'All members'], ['industry', 'One industry'], ['city', 'One city'], ['followers', 'My followers'], ['attendees_of_past', 'People who came to my past events'], ['selected', 'Members I choose']];
 
-export default async function PortalEvents({ searchParams }: { searchParams: SP }) {
+export default async function PortalEvents({ searchParams }: { searchParams: Promise<Awaited<SP> & { view?: string; date?: string; mine?: string }> }) {
   const sp = await searchParams;
   const { biz } = await portalContext('/portal/events');
   const tab = sp.tab ?? 'calendar';
@@ -19,7 +21,9 @@ export default async function PortalEvents({ searchParams }: { searchParams: SP 
       <Title sub="THE NET events and member-hosted events. Any active member can host, send instant invites and collect one-tap RSVPs.">Events</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Host an event'], ['hosting', 'Events I host'], ['partner', 'On my website']]} />
-      {tab === 'calendar' && <Calendar back={back} />}
+      {tab === 'calendar' && <nav className="chips" aria-label="Calendar view" style={{ marginTop: 12 }}>{[['list', 'List'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([v, l]) => (
+        <Link key={v} className="chip" aria-current={(sp.view ?? 'list') === v ? 'true' : undefined} href={`/portal/events?tab=calendar&view=${v}${sp.date ? `&date=${sp.date}` : ''}`}>{l}</Link>))}</nav>}
+      {tab === 'calendar' && (['day', 'week', 'month'].includes(sp.view ?? '') ? <EventCalendar view={sp.view as 'day' | 'week' | 'month'} date={sp.date} mine={sp.mine} /> : <Calendar back={back} />)}
       {tab === 'invites' && <Invites back={back} />}
       {tab === 'host' && (biz ? <Host back={back} bizId={biz.id} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Events are hosted by a member business.</Empty>)}
       {tab === 'hosting' && <Hosting />}

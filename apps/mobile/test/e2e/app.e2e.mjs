@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2269,6 +2269,73 @@ test('content library: a clip posted from the phone goes into the Event Gallery 
   await card.filter({ hasText: 'Clip · Taken down' }).waitFor();
   assert.equal(await card.getByTestId('library-gallery').count(), 0);
   assert.ok(!(await gallery()).some(c => c.id === clip.id));
+});
+
+test('my profile: business basics, story page settings, story sections in English and Spanish with who can read them, and publishing, saved from the phone and shown on the public page as the API allows', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const edit = () => ok('GET', `/v1/pages/${b.id}/edit`, { token });
+
+  await go('/business');
+  await tid('menu-profile').click();
+  await tid('pf-basics').waitFor();
+  // Basics.
+  await tid('pf-city').fill('Fort Worth');
+  await tid('pf-summary').fill(`We build storefront signs for Dallas businesses ${fx.tag}.`);
+  await tid('pf-services').fill('Storefront signs, vehicle wraps, window graphics');
+  await tid('pf-save').click();
+  await tid('pf-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const biz = (await ok('GET', `/v1/businesses/by-slug/${b.slug}`, { token })).business;
+  assert.deepEqual([biz.city, biz.summary, biz.services], ['Fort Worth', `We build storefront signs for Dallas businesses ${fx.tag}.`, 'Storefront signs, vehicle wraps, window graphics']);
+
+  // Page settings: a booking link must be https; buttons and default language save.
+  await tid('pf-tagline').fill(`Signs that bring customers in ${fx.tag}`);
+  await tid('pf-booking').fill('http://example.com/book');
+  await tid('pf-page-save').click();
+  await tid('pf-msg').filter({ hasText: 'Use a link that starts with https://' }).waitFor();
+  await tid('pf-booking').fill('https://example.com/book');
+  for (const k of ['contact', 'quote', 'meeting', 'products', 'refer', 'share', 'follow', 'story']) {
+    const on = (await tid(`pf-btn-${k}`).getAttribute('aria-selected')) === 'true';
+    if (on !== ['quote', 'meeting'].includes(k)) await tid(`pf-btn-${k}`).click();
+  }
+  await tid('pf-lang-es').click();
+  await tid('pf-page-save').click();
+  await tid('pf-msg').filter({ hasText: 'Saved.' }).waitFor();
+  let e = await edit();
+  assert.deepEqual([e.page.tagline, e.page.booking_url, e.page.buttons, e.page.default_locale], [`Signs that bring customers in ${fx.tag}`, 'https://example.com/book', ['quote', 'meeting'], 'es']);
+
+  // Story sections: English for members only, Spanish for everyone; the Spanish editor shows the English text.
+  let sec = tid('pf-section-who_i_am');
+  await sec.getByTestId('pf-section-body').fill(`Members only English story ${fx.tag}`);
+  await sec.getByTestId('pf-section-vis-members').click();
+  await sec.getByTestId('pf-section-save').click();
+  await sec.getByTestId('pf-section-msg').filter({ hasText: 'Saved.' }).waitFor();
+  await tid('pf-edit-es').click();
+  await tid('pf-editing').filter({ hasText: 'Editing the Spanish version' }).waitFor();
+  sec = tid('pf-section-who_i_am');
+  await sec.getByTestId('pf-section-other').filter({ hasText: `English version: Members only English story ${fx.tag}` }).waitFor();
+  await sec.getByTestId('pf-section-body').fill(`Historia pública en español ${fx.tag}`);
+  await sec.getByTestId('pf-section-vis-public').click();
+  await sec.getByTestId('pf-section-save').click();
+  await sec.getByTestId('pf-section-msg').filter({ hasText: 'Saved.' }).waitFor();
+  e = await edit();
+  const pick = (l) => e.sections.find(x => x.section_key === 'who_i_am' && x.locale === l);
+  assert.deepEqual([pick('en').body, pick('en').visibility, pick('es').body, pick('es').visibility], [`Members only English story ${fx.tag}`, 'members', `Historia pública en español ${fx.tag}`, 'public']);
+  // Another business cannot write Beta's sections.
+  assert.equal((await call('PUT', `/v1/pages/${b.id}/sections/who_i_am`, { token: fx.c.user.token, body: { locale: 'en', body: 'Not mine', visibility: 'public' } })).status, 403);
+
+  // Publish: the status flips, and a visitor sees only the public Spanish text (the members-only English one stays hidden).
+  if ((await edit()).page.status === 'published') { await tid('pf-publish-toggle').click(); await tid('pf-status').filter({ hasText: 'Status: Not published' }).waitFor(); }
+  await tid('pf-publish-toggle').filter({ hasText: 'Publish my page' }).click();
+  await tid('pf-status').filter({ hasText: 'Status: Published' }).waitFor();
+  assert.equal((await edit()).page.status, 'published');
+  const pub = await ok('GET', `/v1/pages/by-slug/${b.slug}?locale=en`, {});
+  assert.equal(pub.sections.find(x => x.key === 'who_i_am').body, `Historia pública en español ${fx.tag}`);
+  assert.ok(!JSON.stringify(pub).includes(`Members only English story ${fx.tag}`));
+  await tid('pf-publish-toggle').filter({ hasText: 'Unpublish my page' }).click();
+  await tid('pf-status').filter({ hasText: 'Status: Not published' }).waitFor();
+  assert.equal((await call('GET', `/v1/pages/by-slug/${b.slug}?locale=en`, {})).status, 404);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

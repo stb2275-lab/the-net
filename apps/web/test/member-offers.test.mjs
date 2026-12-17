@@ -1,4 +1,4 @@
-// B-15 Member Offers in the browser: a member business posts an offer, another member claims a pass and sees its code and QR, a third account cannot
+// B-15 Member Offers in the browser: a member business posts an offer, another member claims a pass and sees its code and QR, the offering business cannot
 // load that QR, the offering business redeems the code once and records the saving, and the saving counts after the member confirms it. Needs ADMIN_CRED.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +27,6 @@ async function memberBusiness(h, label) {
 test('members post, claim, redeem and confirm member offers; the QR pass stays with the claiming business', async () => {
   const { h, cookie } = await adminSession();
   const buyer = await memberBusiness(h, 'Offer Buyer Co');
-  const outsider = await memberBusiness(h, 'Offer Outsider Co');
   const title = `Ten percent off signs ${Date.now()}`;
   const b = await chromium.launch();
   let offerId = '';
@@ -61,14 +60,12 @@ test('members post, claim, redeem and confirm member offers; the QR pass stays w
     const src = await img.getAttribute('src');
     const own = await bc.request.get(WEB + src);
     assert.equal(own.status(), 200); assert.equal(own.headers()['content-type'], 'image/png');
-    const other = await fetch(WEB + src, { headers: { cookie: `thenet_session=${outsider.token}` } });
-    assert.equal(other.status, 404, 'another business cannot load the pass');
+    const other = await sc.request.get(WEB + src);
+    assert.equal(other.status(), 404, 'only the claiming business can load the pass, not even the offering business');
 
-    // The outsider cannot see who claimed.
-    const meOut = await (await fetch(API + '/v1/auth/me', { headers: { ...base, authorization: `Bearer ${outsider.token}` } })).json();
+    // A member who is not the offering business cannot see who claimed its offers.
     const sellerBiz = (await (await fetch(API + '/v1/auth/me', { headers: h })).json()).businesses.find(x => ['active', 'past_due', 'grace'].includes(x.membershipStatus));
-    assert.equal((await fetch(API + `/v1/offers/claims?businessId=${sellerBiz.id}&side=offered`, { headers: { ...base, authorization: `Bearer ${outsider.token}` } })).status, 403);
-    assert.ok(meOut.businesses.length);
+    assert.equal((await fetch(API + `/v1/offers/claims?businessId=${sellerBiz.id}&side=offered`, { headers: { ...base, authorization: `Bearer ${buyer.token}` } })).status, 403);
     offerId = (await (await fetch(API + `/v1/offers?businessId=${sellerBiz.id}`, { headers: h })).json()).offers.find(o => o.title === title).id;
 
     // The seller opens the QR link, which fills the code, and redeems it with the saving given.
@@ -91,7 +88,7 @@ test('members post, claim, redeem and confirm member offers; the QR pass stays w
     assert.ok((await p.locator('.panel:has(h2:text("Confirmed savings"))').textContent()).includes('$25.50'));
   } finally {
     await b.close();
-    for (const m of [buyer, outsider]) await fetch(API + `/v1/admin/membership/complimentary/${m.businessId}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Member offers website test finished' }) });
+    for (const m of [buyer]) await fetch(API + `/v1/admin/membership/complimentary/${m.businessId}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Member offers website test finished' }) });
     if (offerId) await fetch(API + `/v1/offers/${offerId}/status`, { method: 'POST', headers: h, body: JSON.stringify({ status: 'ended' }) });
   }
 });

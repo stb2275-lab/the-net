@@ -35,7 +35,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   }
 
   app.post('/register', {
-    config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
+    // Ten new accounts per hour from one address by default; a development or test host may raise it with REGISTER_LIMIT_PER_HOUR.
+    config: { rateLimit: { max: Number(process.env.REGISTER_LIMIT_PER_HOUR ?? 10), timeWindow: '1 hour' } },
     schema: { tags: ['auth'], body: z.object({ email, password: z.string(), displayName: z.string().trim().min(1).max(120), locale: locale.default('en'),
       timeZone: z.string().max(64).default('America/Chicago'), client: z.enum(['web', 'mobile']).default('web') }) },
   }, async (req, reply) => {

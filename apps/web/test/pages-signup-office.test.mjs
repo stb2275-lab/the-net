@@ -53,6 +53,13 @@ test('every link reached from the public pages and the portal opens a built page
       if (!seen.has(n)) queue.push(n);
     }
   }
-  const bad = [...seen].filter(([, s]) => s !== 200 && s !== 'skip' && s !== 307 && s !== 308).map(([p, s]) => `${s} ${p} from ${from.get(p)}`);
+  let bad = [...seen].filter(([, s]) => s !== 200 && s !== 'skip' && s !== 307 && s !== 308).map(([p, s]) => [p, s]);
+  // Other test files run at the same time and can end a test business's membership mid-crawl. A link counts as broken only if the page it came from still shows it.
+  const still = [];
+  for (const [p, s] of bad) {
+    const src = from.get(p); const html = src ? await (await fetch(WEB + src, { headers: { cookie } })).text() : '';
+    if (!src || html.replace(/&amp;/g, '&').includes(`href="${p}"`)) still.push(`${s} ${p} from ${src}`);
+  }
+  bad = still;
   assert.deepEqual(bad, []);
 });

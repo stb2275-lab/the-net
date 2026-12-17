@@ -105,7 +105,10 @@ describe('posting and visibility', () => {
     expect(theirView.posts.some((x: any) => x.author.id === A.user.id)).toBe(false);
     const list = (await t.app.inject({ method: 'GET', url: '/v1/social/blocks', headers: A.user.auth })).json().blocks;
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ userId: B.user.id, name: expect.any(String), blockedAt: expect.any(String) });
+    const bName = (await t.db.system(x => x.query('select display_name from users where id = $1', [B.user.id]))).rows[0].display_name;
+    // A is an ordinary member here, so this also checks the name reaches a member who cannot read other users' rows.
+    expect(list[0]).toMatchObject({ userId: B.user.id, name: bName, blockedAt: expect.any(String) });
+    expect(bName).not.toBe('Former member');
     expect((await t.app.inject({ method: 'GET', url: '/v1/social/blocks', headers: B.user.auth })).json().blocks).toHaveLength(0);
     await t.app.inject({ method: 'POST', url: '/v1/social/block', headers: A.user.auth, payload: { userId: B.user.id, block: false } });
     expect((await t.app.inject({ method: 'GET', url: '/v1/social/blocks', headers: A.user.auth })).json().blocks).toHaveLength(0);

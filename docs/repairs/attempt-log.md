@@ -97,5 +97,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-85 | S25-0413 "Integrate leads from: Grant opportunities" and S25-0414 "Integrate leads from: Government bidding opportunities" (Not built: grant and bid opportunities not linked to CRM leads) | 1 | 7ffd8a6 | READY FOR VERIFICATION |
 | RR-86 | S25-0403 "Integrate leads from: Member storytelling pages", S25-0404 "Integrate leads from: Spotlight pages" (Not built: page inquiries do not create CRM leads) and S25-0412 "Integrate leads from: QR-code scans" (Partly built: a scan of the member page QR code is not turned into a CRM lead) | 1 | f4a7cb8 | READY FOR VERIFICATION |
 | RR-87 | S25-0233 business size, S25-0236 referral preferences, S25-0237 availability (matchmaker filters) and S25-0258 "Invite to Collaborate" (PROMPT 07, Not built or Partly built) | 1 | a01e9d9 | READY FOR VERIFICATION |
+| RR-88 | S25-0259 "Create a CRM opportunity when an authorized introduction or referral is requested." (Partly built: introduction requests open a CRM opportunity; referral requests do not) | 1 | e9233de | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

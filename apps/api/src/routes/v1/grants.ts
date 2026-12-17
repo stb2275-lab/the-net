@@ -260,7 +260,7 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
     pipeline: z.enum(['researching', 'preparing', 'submitted', 'awarded', 'declined', 'withdrawn']).optional(),
     applicantType: z.enum(GRANT_APPLICANT_TYPES as [string, ...string[]]).optional(), eligibleTypes: z.array(z.enum(GRANT_APPLICANT_TYPES as [string, ...string[]])).max(30).optional(),
     sectorCode: z.enum(GRANT_SECTORS.map(x => x.code) as [string, ...string[]]).optional(), vocabulary: z.string().max(3000).optional(),
-    aiPolicy: z.enum(['unknown', 'allowed', 'disclosure_required', 'prohibited']).optional(), aiPolicyCite: z.string().max(300).optional(),
+    aiPolicy: z.enum(['unknown', 'allowed', 'restricted', 'prohibited']).optional(), aiPolicyCite: z.string().max(300).optional(),
     fundingType: z.enum(FUNDING_TYPES as [string, ...string[]]).optional(), indirectAuthority: z.string().max(300).optional(), minAwardCents: z.number().int().min(0).optional(),
     jurisdiction: z.enum(JURISDICTIONS.map(x => x[0]) as [string, ...string[]]).optional() });
   app.post('/projects', { schema: { tags: ['grants'], body: projectBody } }, async (req, reply) => {
@@ -296,7 +296,7 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
         eligibility: { computed: computedEligibility(g, p.rules), typeStop: typeStop(g) },
         aiUse: { policy: g.ai_policy, label: GRANT_AI_POLICIES[g.ai_policy], cite: g.ai_policy_cite, agentAllowed: false,
           note: g.ai_policy === 'prohibited' ? 'The notice prohibits AI assistance. The writing agent stays off for this project and every stage is written by people.'
-            : g.ai_policy === 'disclosure_required' ? 'The notice requires disclosure of AI assistance. Record any AI use in the application as the notice directs.'
+            : g.ai_policy === 'restricted' ? 'The notice restricts AI assistance. Follow its conditions, such as disclosing any AI use in the application as the notice directs.'
             : g.ai_policy === 'unknown' ? 'Confirm the AI-use rule from the notice. Release is held until it is recorded.' : 'The notice permits AI assistance. The writing agent remains off until an administrator connects an approved provider.' },
         rules: p.rules.map((r: any) => ({ id: r.id, category: r.category, categoryName: GRANT_RULE_CATEGORIES[r.category], rule: r.rule, citation: r.citation, evidence: r.evidence, result: r.result, reason: r.reason, cureDeadline: r.cd })),
         matrix: p.matrix.map((m: any) => ({ id: m.id, refNo: m.ref_no, requirement: m.requirement, kind: m.kind, kindName: GRANT_MATRIX_KINDS[m.kind], limitText: m.limit_text, owner: m.owner,
@@ -418,9 +418,10 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
         const rules = (await t.query('select result, evidence from grant_rules where project_id = $1', [req.params.id])).rows;
         const rulesOk = rules.length > 0 && rules.every((r: any) => ['pass', 'inapplicable'].includes(r.result) && (r.result === 'inapplicable' || String(r.evidence ?? '').trim()));
         const conflict = (await t.query(`select 1 from grant_change_log where project_id = $1 and kind = 'conflict' and cleared_at is null`, [req.params.id])).rowCount;
+        const evConflict = (await t.query(`select 1 from grant_evidence where project_id = $1 and basis = 'conflicting'`, [req.params.id])).rowCount;
         const late = g.close_at && new Date(g.close_at).getTime() < Date.now();
-        if (!notice || !rulesOk || conflict || late) throw new ApiError(409, 'drafting_held', late ? 'The application deadline has passed. Drafting is held.'
-          : conflict ? 'Review the notice change or conflict before drafting.' : 'First add the current controlling notice and clear the eligibility table with evidence for every rule. Drafting of narrative stages is held.');
+        if (!notice || !rulesOk || conflict || evConflict || late) throw new ApiError(409, 'drafting_held', late ? 'The application deadline has passed. Drafting is held.'
+          : conflict ? 'Review the notice change or conflict before drafting.' : evConflict ? 'Resolve the conflicting evidence in the evidence ledger before drafting.' : 'First add the current controlling notice and clear the eligibility table with evidence for every rule. Drafting of narrative stages is held.');
       }
       if (b.sourceIds.length && Number((await t.query('select count(*) c from grant_sources where project_id = $1 and id = any($2::uuid[])', [req.params.id, b.sourceIds])).rows[0].c) !== new Set(b.sourceIds).size)
         throw bad('source_not_in_project', 'Every source reference must be a source on this project.');

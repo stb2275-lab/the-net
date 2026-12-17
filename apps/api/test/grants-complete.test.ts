@@ -257,3 +257,22 @@ describe('drafting hold', () => {
     expect((await w(23)).statusCode).toBe(200);
   });
 });
+
+describe('AI-use values and conflicting evidence', () => {
+  it('uses the package values Unknown, Allowed, Restricted and Prohibited, and holds drafting while evidence conflicts', async () => {
+    const ref = (await inj(null, 'GET', '/reference')).json();
+    expect(Object.keys(ref.aiPolicies)).toEqual(['unknown', 'allowed', 'restricted', 'prohibited']);
+    const pid = await project();
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}`, { aiPolicy: 'disclosure_required' })).statusCode).toBe(400);
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}`, { aiPolicy: 'restricted', aiPolicyCite: 'Notice 9' })).statusCode).toBe(200);
+    expect((await get(pid)).aiUse.note).toContain('restricts AI assistance');
+    await inj(a.user, 'POST', `/projects/${pid}/sources`, { kind: 'notice', title: 'Notice', url: 'https://example.gov/n' });
+    await inj(a.user, 'POST', `/projects/${pid}/rules`, { category: 'geography', rule: 'Located in Texas', evidence: 'Site lease', result: 'pass' });
+    const ev = (await inj(a.user, 'POST', `/projects/${pid}/evidence`, { claim: 'Company employs 18 installers', basis: 'conflicting' })).json();
+    const held = await inj(a.user, 'PUT', `/projects/${pid}/stages/8`, { content: 'Narrative' });
+    expect(held.json()).toMatchObject({ error: 'drafting_held' });
+    expect(held.json().message).toContain('conflicting evidence');
+    await inj(a.user, 'PATCH', `/projects/${pid}/evidence/${ev.id}`, { basis: 'documented' });
+    expect((await inj(a.user, 'PUT', `/projects/${pid}/stages/8`, { content: 'Narrative' })).statusCode).toBe(200);
+  });
+});

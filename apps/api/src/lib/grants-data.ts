@@ -593,7 +593,7 @@ export const GRANT_RULE_CATEGORIES: Record<string, string> = { applicant_type: '
   expenses: 'Eligible expenses', match: 'Match', registrations: 'Registrations', duration: 'Duration', exclusions: 'Exclusions', other: 'Other' };
 export const GRANT_MATRIX_KINDS: Record<string, string> = { eligibility_gate: 'Eligibility gate', scored: 'Scored criterion', form: 'Required form', attachment: 'Attachment',
   certification: 'Certification', format: 'Format or length limit', other: 'Other requirement' };
-export const GRANT_AI_POLICIES: Record<string, string> = { unknown: 'Not yet confirmed from the notice', allowed: 'The notice permits AI assistance', disclosure_required: 'The notice requires disclosure of AI assistance',
+export const GRANT_AI_POLICIES: Record<string, string> = { unknown: 'Not yet confirmed from the notice', allowed: 'The notice permits AI assistance', restricted: 'The notice restricts AI assistance (follow its conditions, such as disclosure)',
   prohibited: 'The notice prohibits AI assistance' };
 export const GRANT_AWARD_KINDS: Record<string, string> = { receipt: 'Submission receipt (applicant provided)', validation: 'Validation notice', clarification: 'Request for clarification', decision: 'Decision',
   debrief: 'Debrief', appeal: 'Appeal deadline', award_terms: 'Award terms', report_due: 'Report due', other: 'Other' };

@@ -17,7 +17,17 @@ beforeAll(async () => {
   for (const [m, from, amt] of [[a, b, 120000], [b, c, 30000], [c, a, 5000]] as const)
     await t.app.inject({ method: 'POST', url: '/v1/revenue-reports', headers: m.user.auth, payload: { businessId: m.business.id, fromBusinessId: from.business.id, amountCents: amt, earnedOn: today } });
 });
-afterAll(async () => { await t.app.close(); await t.db.close(); });
+afterAll(async () => {
+  // Leave no shared state for later files: revenue totals and public sponsors are counted network-wide.
+  const ids = [a.business.id, b.business.id, c.business.id];
+  await t.db.system(async s => {
+    await s.query('delete from revenue_reports where business_id = any($1)', [ids]);
+    await s.query(`update sponsor_applications set status = 'ended' where business_id = any($1)`, [ids]);
+    await s.query('delete from chapters where lead_user_id = $1', [b.user.id]);
+    await s.query('delete from industry_leaders where user_id = $1', [leader.id]);
+  });
+  await t.app.close(); await t.db.close();
+});
 
 describe('EI-21 monthly reports', () => {
   it('only administrators with finance access can generate or set up reports', async () => {

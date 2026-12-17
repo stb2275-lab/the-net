@@ -14,6 +14,7 @@ beforeAll(async () => {
   t = await makeApp();
   admin = await makeAdmin(t);
   a = await makeActiveMember(t, admin, 'Gamma Builders');
+  await inj(a.user, 'POST', '/advisory/ack', { version: '1.0' });
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 
@@ -106,8 +107,9 @@ describe('grant agent v4.0 validation tests', () => {
   });
 
   it('needs evidence holds release, and the released package carries a revision, manifest and checksums that match the files', async () => {
-    const pid = await project('Release check');
+    const pid = await project('Release check', { aiPolicy: 'allowed' });
     await inj(a.user, 'POST', `/projects/${pid}/sources`, { kind: 'notice', title: 'Program notice', url: 'https://example.gov/notice' });
+    await inj(a.user, 'POST', `/projects/${pid}/rules`, { category: 'geography', rule: 'Project must be located in Texas', citation: 'Notice 3.2', result: 'pass' });
     for (let n = 1; n <= 21; n++) {
       const body: any = { content: `Stage ${n} draft.` };
       if (n === 3) body.eligibility = 'pass';
@@ -115,10 +117,13 @@ describe('grant agent v4.0 validation tests', () => {
       await inj(a.user, 'PUT', `/projects/${pid}/stages/${n}`, body);
       await inj(a.user, 'POST', `/projects/${pid}/stages/${n}/approve`);
     }
+    await inj(a.user, 'POST', `/projects/${pid}/notice-check`, { note: 'Listing checked, no amendments.' });
     let p = (await inj(a.user, 'GET', `/projects/${pid}`)).json();
     expect(p.releaseIssues).toEqual(['Stage 6 needs evidence.']);
     await inj(a.user, 'PUT', `/projects/${pid}/stages/6`, { content: 'Evidence ledger complete.', decision: 'ready_for_review' });
     await inj(a.user, 'POST', `/projects/${pid}/stages/6/approve`);
+    expect((await inj(a.user, 'GET', `/projects/${pid}`)).json().releaseIssues).toEqual(['Recheck the notice for current amendments after the last stage approval, before finalizing.']);
+    await inj(a.user, 'POST', `/projects/${pid}/notice-check`, { note: 'Rechecked before release, no amendments.' });
     const held = await inj(a.user, 'POST', `/projects/${pid}/package/release`);
     expect(held.statusCode).toBe(409);
     expect(held.json().issues).toEqual(['The submission route has not been recorded.', 'The final owner has not been named.']);

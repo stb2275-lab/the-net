@@ -278,3 +278,324 @@ export const OFFICIAL_SOURCES: { name: string; scope: string; kind: string; url:
   "access": "Full directory is a paid subscription"
  }
 ];
+
+// From the Grant Agent V4 package (industries.mjs and advisory.mjs). Sector headings follow 2022 NAICS. Evidence items are prompts, not eligibility determinations.
+export const GRANT_ADVISORY = {
+ "version": "1.0",
+ "title": "Grant preparation assistance only",
+ "text": "Grant Agent provides research, organizational and drafting assistance only. It is not a law firm, attorney, certified public accountant (CPA), tax adviser, or funding authority. It does not provide legal, tax or accounting advice, make eligibility determinations on behalf of a funder, guarantee an award, or certify or submit an application. Applicants must independently verify all information, official notices, deadlines, eligibility, budgets, certifications and submission requirements. Seek qualified legal counsel and/or a licensed CPA as appropriate before relying on consequential legal, tax, accounting or financial matters. The applicant and authorized representative remain responsible for the final application and all submissions."
+};
+export const GRANT_SECTORS: { code: string; name: string; examples: string; themes: string; evidence: string[] }[] = [
+ {
+  "code": "11",
+  "name": "Agriculture, Forestry, Fishing and Hunting",
+  "examples": "Crop and livestock production; fisheries; forestry; urban farms; rural cooperatives",
+  "themes": "Conservation, irrigation, food access, rural development, precision agriculture",
+  "evidence": [
+   "Land or water rights",
+   "production baseline",
+   "conservation plan",
+   "equipment estimates",
+   "environmental permits",
+   "market channels"
+  ]
+ },
+ {
+  "code": "21",
+  "name": "Mining, Quarrying, and Oil and Gas Extraction",
+  "examples": "Mining; aggregates; oilfield services; exploration; reclamation",
+  "themes": "Mine reclamation, methane reduction, energy innovation, critical minerals, workforce safety",
+  "evidence": [
+   "Site control",
+   "permits",
+   "environmental liabilities",
+   "safety record",
+   "baseline emissions",
+   "remediation scope",
+   "engineered estimates"
+  ]
+ },
+ {
+  "code": "22",
+  "name": "Utilities",
+  "examples": "Electricity; water; wastewater; gas; renewable power; broadband utility infrastructure",
+  "themes": "Grid resilience, clean energy, drinking water, wastewater, energy efficiency",
+  "evidence": [
+   "Service territory",
+   "utility authority",
+   "engineering design",
+   "interconnection",
+   "capital plan",
+   "reliability and consumption baseline"
+  ]
+ },
+ {
+  "code": "23",
+  "name": "Construction",
+  "examples": "Residential; commercial; civil; specialty trades; flooring; remediation; infrastructure",
+  "themes": "Workforce training, affordable housing, resilience, public infrastructure, energy retrofits",
+  "evidence": [
+   "Contractor licenses",
+   "site control",
+   "permits",
+   "bid estimates",
+   "schedule",
+   "safety",
+   "wage requirements if applicable",
+   "public benefit"
+  ]
+ },
+ {
+  "code": "31-33",
+  "name": "Manufacturing",
+  "examples": "Food processing; textiles; metals; chemicals; automotive; electronics; machinery; aerospace; medical devices",
+  "themes": "Advanced manufacturing, supply chain, automation, workforce, energy efficiency, innovation",
+  "evidence": [
+   "Capacity baseline",
+   "quality systems",
+   "equipment quotes",
+   "technology readiness",
+   "process flow",
+   "job commitments",
+   "environmental permits"
+  ]
+ },
+ {
+  "code": "42",
+  "name": "Wholesale Trade",
+  "examples": "Food distribution; industrial supply; medical supply; building materials; import and export",
+  "themes": "Food distribution, supply-chain resilience, cold storage, export assistance, workforce training",
+  "evidence": [
+   "Distribution footprint",
+   "inventory and throughput",
+   "storage compliance",
+   "vendor commitments",
+   "shipping baseline"
+  ]
+ },
+ {
+  "code": "44-45",
+  "name": "Retail Trade",
+  "examples": "Grocers; ecommerce; gas stations; specialty and general retail; pharmacies",
+  "themes": "Main street revitalization, food access, microenterprise, accessibility, digital adoption",
+  "evidence": [
+   "Location",
+   "revenue and footfall evidence",
+   "inventory plan",
+   "lease",
+   "community need",
+   "eligible expense quotes"
+  ]
+ },
+ {
+  "code": "48-49",
+  "name": "Transportation and Warehousing",
+  "examples": "Trucking; transit; airlines; rail; maritime; delivery; logistics; warehouses",
+  "themes": "Transit access, clean fleets, freight safety, infrastructure, logistics workforce",
+  "evidence": [
+   "Fleet inventory",
+   "route and ridership",
+   "safety licensing",
+   "maintenance",
+   "emissions baseline",
+   "facility access"
+  ]
+ },
+ {
+  "code": "51",
+  "name": "Information",
+  "examples": "Software publishing; media; telecom; hosting; AI platforms; data processing; broadcasting",
+  "themes": "Broadband, digital inclusion, media arts, cybersecurity, research commercialization",
+  "evidence": [
+   "Architecture",
+   "user demand",
+   "data stewardship",
+   "accessibility",
+   "technology readiness",
+   "security controls",
+   "licensing"
+  ]
+ },
+ {
+  "code": "52",
+  "name": "Finance and Insurance",
+  "examples": "Lending; banks; insurance; fintech; investment services; intermediaries",
+  "themes": "Community development, financial literacy, capital access, financial technology research",
+  "evidence": [
+   "Regulatory status",
+   "eligible program purpose",
+   "consumer protections",
+   "audited financials",
+   "beneficiary evidence",
+   "conflicts"
+  ]
+ },
+ {
+  "code": "53",
+  "name": "Real Estate and Rental and Leasing",
+  "examples": "Housing development; property management; rental; commercial real estate; equipment leasing",
+  "themes": "Affordable housing, community redevelopment, brownfields, weatherization, accessibility",
+  "evidence": [
+   "Title or site control",
+   "zoning",
+   "appraisals if required",
+   "project pro forma",
+   "affordability restrictions",
+   "environmental review"
+  ]
+ },
+ {
+  "code": "54",
+  "name": "Professional, Scientific, and Technical Services",
+  "examples": "Engineering; legal; accounting; consulting; design; scientific research; biotechnology; IT services",
+  "themes": "Research and development, small business innovation, commercialization, workforce, technical assistance",
+  "evidence": [
+   "Research plan",
+   "qualifications",
+   "intellectual property rights",
+   "methods",
+   "commercialization milestones",
+   "documented expertise"
+  ]
+ },
+ {
+  "code": "55",
+  "name": "Management of Companies and Enterprises",
+  "examples": "Holding companies; corporate and regional headquarters; business administration",
+  "themes": "Workforce, shared services, research collaboration, economic development",
+  "evidence": [
+   "Applying entity separation",
+   "governance",
+   "related-party arrangements",
+   "financial capacity",
+   "direct project responsibility"
+  ]
+ },
+ {
+  "code": "56",
+  "name": "Administrative and Support and Waste Management and Remediation Services",
+  "examples": "Staffing; cleaning; security; landscaping; recycling; environmental remediation; facilities management",
+  "themes": "Recycling, remediation, green jobs, workforce development, environmental justice",
+  "evidence": [
+   "Waste stream baseline",
+   "permits",
+   "certifications",
+   "safety plan",
+   "service contracts",
+   "training plan",
+   "disposal evidence"
+  ]
+ },
+ {
+  "code": "61",
+  "name": "Educational Services",
+  "examples": "Schools; colleges; trade schools; tutoring; training; universities",
+  "themes": "STEM education, vocational training, student access, research, literacy, adult education",
+  "evidence": [
+   "Accreditation if required",
+   "enrollment and completion data",
+   "curriculum",
+   "instructor qualifications",
+   "assessment and privacy"
+  ]
+ },
+ {
+  "code": "62",
+  "name": "Health Care and Social Assistance",
+  "examples": "Hospitals; clinics; home health; behavioral health; childcare; disability; nonprofits; child placement",
+  "themes": "Healthcare access, public health, mental health, child welfare, community services, caregiver workforce",
+  "evidence": [
+   "Licensure",
+   "eligibility",
+   "service population",
+   "aggregate outcomes",
+   "staffing",
+   "referral partners",
+   "privacy safeguards"
+  ]
+ },
+ {
+  "code": "71",
+  "name": "Arts, Entertainment, and Recreation",
+  "examples": "Performing arts; museums; galleries; sports; recreation; cultural organizations",
+  "themes": "Arts access, culture, preservation, community programming, inclusive recreation",
+  "evidence": [
+   "Programming calendar",
+   "documented audience and access needs",
+   "rights",
+   "venue",
+   "artist commitments",
+   "project costs"
+  ]
+ },
+ {
+  "code": "72",
+  "name": "Accommodation and Food Services",
+  "examples": "Hotels; restaurants; catering; food trucks; hospitality; bars",
+  "themes": "Tourism, small business recovery, food access, energy efficiency, culinary workforce",
+  "evidence": [
+   "Health and occupancy permits",
+   "workforce",
+   "revenue evidence",
+   "equipment estimates",
+   "eligible use and community benefit"
+  ]
+ },
+ {
+  "code": "81",
+  "name": "Other Services (except Public Administration)",
+  "examples": "Repair; personal care; salons; laundry; membership associations; religious organizations; nonprofits",
+  "themes": "Neighborhood improvement, workforce, community services, small business assistance",
+  "evidence": [
+   "Entity status",
+   "licensing",
+   "documented public benefit",
+   "service demand",
+   "governance and restrictions on grant-funded activity"
+  ]
+ },
+ {
+  "code": "92",
+  "name": "Public Administration",
+  "examples": "Federal, state, local, tribal and territorial government; public safety; economic development",
+  "themes": "Infrastructure, public services, hazard mitigation, justice, emergency preparedness, community development",
+  "evidence": [
+   "Statutory authority",
+   "governing resolution",
+   "procurement",
+   "public benefit",
+   "budget authority",
+   "reporting and interagency commitments"
+  ]
+ },
+ {
+  "code": "CUSTOM",
+  "name": "Other / interdisciplinary",
+  "examples": "Any specialty, emerging industry, cross-sector venture, community project or unclassified applicant",
+  "themes": "Search by problem, population, geography, activity, technology and public benefit",
+  "evidence": [
+   "Exact notice criteria",
+   "legal applicant type",
+   "beneficiaries",
+   "baseline",
+   "deliverables",
+   "capacity",
+   "cost support",
+   "restrictions"
+  ]
+ }
+];
+export const GRANT_APPLICANT_TYPES: string[] = ["For-profit company","Small business","Startup","Sole proprietor","Nonprofit","Public charity","Private foundation","Faith-based organization","Tribal government or organization","State government","Local government","Territorial government","Federal entity","Public university","Private university","School district","Research institution","Healthcare provider","Cooperative","Agricultural producer","Individual","Fiscal sponsor (documented)","Consortium or association","Other legal entity"];
+// Standard opening tasks for every new project, from the Grant Agent V4 acquisition step.
+export const GRANT_STANDARD_TASKS = ['Retrieve and verify controlling notice and amendments', 'Verify eligibility and official deadline/time zone', 'Verify permitted AI use, scope and certifications',
+  'Confirm costs, matching funds and accounting review', 'Collect required attachments and assign human reviewer'];
+export const GRANT_RULE_CATEGORIES: Record<string, string> = { applicant_type: 'Applicant type', beneficiaries: 'Beneficiaries', geography: 'Eligible geography', purpose: 'Project purpose',
+  expenses: 'Eligible expenses', match: 'Match', registrations: 'Registrations', duration: 'Duration', exclusions: 'Exclusions', other: 'Other' };
+export const GRANT_MATRIX_KINDS: Record<string, string> = { eligibility_gate: 'Eligibility gate', scored: 'Scored criterion', form: 'Required form', attachment: 'Attachment',
+  certification: 'Certification', format: 'Format or length limit', other: 'Other requirement' };
+export const GRANT_AI_POLICIES: Record<string, string> = { unknown: 'Not yet confirmed from the notice', allowed: 'The notice permits AI assistance', disclosure_required: 'The notice requires disclosure of AI assistance',
+  prohibited: 'The notice prohibits AI assistance' };
+export const GRANT_AWARD_KINDS: Record<string, string> = { receipt: 'Submission receipt (applicant provided)', validation: 'Validation notice', clarification: 'Request for clarification', decision: 'Decision',
+  debrief: 'Debrief', appeal: 'Appeal deadline', award_terms: 'Award terms', report_due: 'Report due', other: 'Other' };
+// Applicant types that are for-profit, used to stop a for-profit applicant on a nonprofit-only notice and the reverse.
+export const GRANT_FOR_PROFIT_TYPES = ['For-profit company', 'Small business', 'Startup', 'Sole proprietor'];

@@ -27,6 +27,7 @@ import { economicRoutes } from './v1/economic.js';
 import { classroomRoutes } from './v1/classroom.js';
 import { governanceRoutes } from './v1/governance.js';
 import { grantRoutes } from './v1/grants.js';
+import { grantRegisterRoutes } from './v1/grants-registers.js';
 import { agentRoutes } from './v1/agents.js';
 import { ecosystemRoutes } from './v1/ecosystem.js';
 import { matchmakerRoutes } from './v1/matchmaker.js';
@@ -102,6 +103,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(classroomRoutes, { prefix: '/classroom' });
     await v1.register(governanceRoutes, { prefix: '/governance' });
     await v1.register(grantRoutes, { prefix: '/grants' });
+    await v1.register(grantRegisterRoutes, { prefix: '/grants' });
     await v1.register(agentRoutes, { prefix: '/agents' });
     await v1.register(ecosystemRoutes, { prefix: '/ecosystem' });
     await v1.register(matchmakerRoutes, { prefix: '/matchmaker' });

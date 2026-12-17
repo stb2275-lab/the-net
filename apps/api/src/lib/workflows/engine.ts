@@ -6,12 +6,13 @@ import { FieldCrypto } from '../../security/fieldcrypto.js';
 import { renderTemplate } from '../templates.js';
 import { notify } from '../notify.js';
 
-/** The CRM page searched for this contact (email first, then name), or the CRM itself. */
-export function crmLink(c: { email?: string | null; first_name?: string | null; last_name?: string | null } | null) {
-  const key = c ? (c.email || [c.first_name, c.last_name].filter(Boolean).join(' ')) : '';
-  return key ? `/portal/crm?q=${encodeURIComponent(key)}` : '/portal/crm';
-}
+
 import { RUNNABLE_ACTIONS, RUNNABLE_TRIGGERS, catalogEntry } from './catalog.js';
+
+/** The CRM contact page for this contact (RR-73), or the CRM itself when the step has no contact. */
+export function crmLink(c: { id?: string | null } | null) {
+  return c?.id ? `/portal/crm?contact=${c.id}` : '/portal/crm';
+}
 
 // CRM workflow engine. Deterministic: the same events and clock give the same path. Runs in the worker under the owner role, so every
 // query below names the business explicitly. Nothing leaves the platform from here: email and text go to the outbox, which delivers

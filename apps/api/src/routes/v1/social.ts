@@ -165,7 +165,7 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
         published_at = case when $8 = 'published' then coalesce(published_at, now()) else null end, edited_at = case when status = 'published' then now() else edited_at end, category_id = $10 where id = $1`,
         // Fields left out of the edit keep their saved values; send null to clear one.
         [p.id, b.body, b.locale, b.visibility, b.linkUrl === undefined ? p.link_url : b.linkUrl, b.listingId === undefined ? p.listing_id : b.listingId, b.eventId === undefined ? p.event_id : b.eventId, status, status === 'scheduled' ? b.scheduledAt : null, categoryId]);
-      const { bizIds } = await writeChildren(t, p.id, { ...b, kind: p.kind, quoteOf: undefined, pollOptions: undefined }, a.userId, false);
+      const { bizIds } = await writeChildren(t, p.id, { ...b, kind: p.kind, quoteOf: undefined, pollOptions: undefined, linkUrl: b.linkUrl ?? undefined, listingId: b.listingId ?? undefined, eventId: b.eventId ?? undefined }, a.userId, false);
       if (held && status !== 'draft') {
         await t.query(`update posts set status = 'removed', removed_reason = $2, published_at = coalesce(published_at, now()), scheduled_at = null where id = $1`, [p.id, HELD]);
         await holdForReview(t, a.userId, 'post', p.id, held); await tellHeld(t, a.userId, 'post', p.id);

@@ -289,6 +289,8 @@ describe('opportunities, time triggers, forms, inbound and outbound webhooks', (
     expect((await enrollmentOf(wf, c.id)).status).toBe('completed');
     expect((await q('select stage_key from crm_opportunities where id = $1', [oid]))[0].stage_key).toBe('negotiation');
     expect((await q(`select 1 from notifications where user_id = $1 and event_key = 'crm.workflow_notice'`, [owner.id])).length).toBeGreaterThan(0);
+    // RR-73: the notice opens that contact's page on the website CRM.
+    expect((await q(`select link from notifications where user_id = $1 and event_key = 'crm.workflow_notice' and title = 'Proposal sent' order by created_at desc limit 1`, [owner.id]))[0].link).toBe(`/portal/crm?contact=${c.id}`);
   });
 
   it('stale opportunities, birthdays and task reminders fire from the scans once', async () => {

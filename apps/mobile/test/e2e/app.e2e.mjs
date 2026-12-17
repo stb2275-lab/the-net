@@ -487,7 +487,8 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in'];
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in',
+    `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
     await go(r);
@@ -510,4 +511,69 @@ test('every route a menu links to renders a built screen, never not found', asyn
   }
   await go('/no-such-screen');
   await tid('not-found').waitFor();
+});
+
+test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
+  // Runs last: blocking Alpha would change what the earlier screens show.
+  const a = fx.a, me = fx.b;
+  await go('/');
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const post = (await call('POST', '/v1/social/posts', { token: a.user.token, body: { kind: 'text', body: `Report check post ${fx.tag}`, businessId: a.business.id, visibility: 'public' } })).json;
+  const comment = (await call('POST', `/v1/social/posts/${post.id}/comments`, { token: a.user.token, body: { body: `Report check comment ${fx.tag}` } })).json;
+  const queue = async () => (await call('GET', '/v1/moderation/queue', { token: fx.admin.token })).json.items;
+  try {
+    // Own posts carry no Report button.
+    const mine = (await call('POST', '/v1/social/posts', { token, body: { kind: 'text', body: `My own post ${fx.tag}`, businessId: me.business.id, visibility: 'public' } })).json;
+    await go(`/social/p/${mine.id}`);
+    await tid('post-card').first().waitFor();
+    assert.equal(await tid('post-report').count(), 0);
+
+    await go(`/social/p/${post.id}`);
+    await tid('post-report').click();
+    await tid('report').waitFor();
+    assert.equal(await tid('report-send').isDisabled(), true, 'a reason is required');
+    await tid('reason-spam').click();
+    await tid('report-detail').fill('Posted the same offer many times.');
+    await tid('report-send').click();
+    await tid('report-sent').waitFor();
+    await shot('30-report');
+    let item = (await queue()).find(i => i.targetType === 'post' && i.targetId === post.id);
+    assert.ok(item, 'post report reached the moderation queue');
+    assert.deepEqual(item.reasons, ['spam']);
+
+    await go(`/social/p/${post.id}`);
+    await tid('comment-report').first().click();
+    await tid('reason-harassment').click();
+    await tid('report-send').click();
+    await tid('report-sent').waitFor();
+    item = (await queue()).find(i => i.targetType === 'comment' && i.targetId === comment.id);
+    assert.ok(item, 'comment report reached the moderation queue');
+    assert.deepEqual(item.reasons, ['harassment']);
+
+    await go(`/m/${fx.c.business.slug}`);
+    await tid('member-report').click();
+    await tid('reason-impersonation').click();
+    await tid('report-send').click();
+    await tid('report-sent').waitFor();
+    assert.equal(await tid('block-start').count(), 0, 'a business page report has no member to block');
+    assert.ok((await queue()).find(i => i.targetType === 'business' && i.targetId === fx.c.business.id));
+
+    // Block Alpha from the post's report screen.
+    await go(`/social/p/${post.id}`);
+    await tid('post-report').click();
+    await tid('block-start').click();
+    await tid('block-confirm').click();
+    await tid('block-done').waitFor();
+    await shot('31-blocked');
+    assert.equal((await call('GET', `/v1/social/posts/${post.id}`, { token })).status, 404, 'the blocked member\'s post is hidden');
+    const feed = (await call('GET', '/v1/social/feed?limit=50', { token })).json.posts;
+    assert.equal(feed.filter(p => p.author.id === a.user.id).length, 0, 'no posts by the blocked member in the feed');
+    await go('/feed');
+    await page.waitForTimeout(800);
+    assert.equal(await tid('post-card').filter({ hasText: `Report check post ${fx.tag}` }).count(), 0);
+    const msg = await call('POST', '/v1/network/message-business', { token, body: { businessId: a.business.id } });
+    assert.equal(msg.status, 403, 'messages are stopped between blocked members');
+  } finally {
+    await call('POST', '/v1/social/block', { token, body: { userId: a.user.id, block: false } });
+  }
 });

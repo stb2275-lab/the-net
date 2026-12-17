@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Card, Eyebrow, H2, P, Row, Button } from './ui';
 import { color, space } from '../theme';
 import { useI18n } from '../lib/i18n';
+import { useSession } from '../lib/session';
 import { money, monthLabel, dateTime, tallyVisible, type NetworkTally } from '../lib/format';
 import type { EventRow, Spotlight, Post } from '../lib/types';
 import { WEB_URL } from '../lib/config';
@@ -58,6 +59,7 @@ export function EventCard({ e }: { e: EventRow }) {
 
 export function PostCard({ p, onReact, onSave }: { p: Post; onReact?: () => void; onSave?: () => void }) {
   const { t, locale } = useI18n();
+  const { me } = useSession();
   return (
     <Card testID="post-card">
       {p.sponsored ? <Eyebrow>{p.sponsored.label || t.sponsored}</Eyebrow> : null}
@@ -71,6 +73,8 @@ export function PostCard({ p, onReact, onSave }: { p: Post; onReact?: () => void
         <Button small kind="line" title={`${t.comments} ${p.counts.comments || ''}`.trim()} onPress={() => router.push(`/social/p/${p.id}`)} />
         {onSave ? <Button small kind={p.saved ? 'dark' : 'line'} title={p.saved ? t.saved : t.savePost} onPress={onSave} /> : null}
         <Button small kind="line" title={t.share} onPress={() => Share.share({ message: `${p.body.slice(0, 140)}\n${WEB_URL}${p.permalink}` })} />
+        {me && me.user.id !== p.author.id ? <Button small kind="line" testID="post-report" title={t.report}
+          onPress={() => router.push({ pathname: '/report', params: { type: 'post', id: p.id, userId: p.author.id, name: p.author.name } })} /> : null}
       </Row>
     </Card>
   );

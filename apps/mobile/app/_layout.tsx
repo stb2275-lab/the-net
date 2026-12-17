@@ -63,6 +63,7 @@ function Nav() {
         <Stack.Screen name="business/grant-leads" options={{ title: t.grants }} />
         <Stack.Screen name="business/grant/[id]" options={{ title: t.grants }} />
         <Stack.Screen name="business/agents" options={{ title: t.aiAssistants }} />
+        <Stack.Screen name="report" options={{ title: t.report, presentation: 'modal' }} />
         <Stack.Screen name="business/agent/[key]" options={{ title: t.aiAssistants }} />
       </Stack>
     </BiometricGate>

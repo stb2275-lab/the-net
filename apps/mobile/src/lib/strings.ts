@@ -85,6 +85,13 @@ export const en = {
   rules: 'Eligibility rules', addRule: 'Add rule', ruleText: 'Rule from the notice', citation: 'Where it appears in the notice (optional)', resPass: 'Pass', resFail: 'Fail', resUnresolved: 'Unresolved', resNa: 'Does not apply',
   evidence: 'Evidence', noEvidence: 'No evidence recorded.', approve: 'Approve', approved: 'Approved', staleTag: 'Out of date', award: 'Award', awardAmount: 'Award', spent: 'Spent', remaining: 'Remaining', noAward: 'No award recorded.',
   releaseIssues: 'Before the package can be released', stagesOnWebsite: 'Write the 23 stages, budget and package on TheNetDFW.com.', grantSaved: 'Project started.', checkSaved: 'Check recorded.', ruleSaved: 'Rule added.',
+  report: 'Report', reportTitle: 'Report this', reportWhy: 'Why are you reporting it', reportDetail: 'Anything the moderators should know (optional)', reportSend: 'Send report',
+  reportSent: 'Thank you. The moderators will review your report. The person you reported is not told who sent it.', reportPost: 'Post', reportComment: 'Comment', reportBusiness: 'Business page',
+  rsn_spam: 'Spam', rsn_harassment: 'Harassment or bullying', rsn_hate: 'Hate', rsn_violence: 'Violence or threats', rsn_impersonation: 'Impersonation', rsn_fraud: 'Fraud or scam', rsn_phishing: 'Phishing',
+  rsn_unlawful_product: 'Unlawful product or service', rsn_deceptive_financial: 'Deceptive financial claim', rsn_intellectual_property: 'Copyright or trademark', rsn_privacy: 'Shares private information',
+  rsn_sexual_content: 'Sexual content', rsn_misinformation: 'False information', rsn_other: 'Something else',
+  blockMember: 'Block', blockExplain: 'Blocking stops their posts and comments from showing to you and stops messages between you. They are not told.', blockConfirm: 'Yes, block',
+  blocked: 'Blocked. Their posts and messages no longer reach you.', unblock: 'Unblock', unblocked: 'Unblocked.',
 };
 
 export type Strings = typeof en;
@@ -174,6 +181,13 @@ export const es: Strings = {
   rules: 'Reglas de elegibilidad', addRule: 'Agregar regla', ruleText: 'Regla del aviso', citation: 'Dónde aparece en el aviso (opcional)', resPass: 'Cumple', resFail: 'No cumple', resUnresolved: 'Sin resolver', resNa: 'No aplica',
   evidence: 'Evidencia', noEvidence: 'No hay evidencia registrada.', approve: 'Aprobar', approved: 'Aprobada', staleTag: 'Desactualizada', award: 'Adjudicación', awardAmount: 'Monto adjudicado', spent: 'Gastado', remaining: 'Restante', noAward: 'No hay adjudicación registrada.',
   releaseIssues: 'Antes de poder entregar el paquete', stagesOnWebsite: 'Redacte las 23 etapas, el presupuesto y el paquete en TheNetDFW.com.', grantSaved: 'Proyecto iniciado.', checkSaved: 'Revisión registrada.', ruleSaved: 'Regla agregada.',
+  report: 'Denunciar', reportTitle: 'Denunciar esto', reportWhy: 'Por qué lo denuncia', reportDetail: 'Algo que los moderadores deban saber (opcional)', reportSend: 'Enviar denuncia',
+  reportSent: 'Gracias. Los moderadores revisarán su denuncia. A la persona denunciada no se le dice quién la envió.', reportPost: 'Publicación', reportComment: 'Comentario', reportBusiness: 'Página del negocio',
+  rsn_spam: 'Contenido no deseado (spam)', rsn_harassment: 'Acoso o intimidación', rsn_hate: 'Odio', rsn_violence: 'Violencia o amenazas', rsn_impersonation: 'Suplantación de identidad', rsn_fraud: 'Fraude o estafa', rsn_phishing: 'Engaño para robar datos (phishing)',
+  rsn_unlawful_product: 'Producto o servicio ilegal', rsn_deceptive_financial: 'Afirmación financiera engañosa', rsn_intellectual_property: 'Derechos de autor o marca', rsn_privacy: 'Comparte información privada',
+  rsn_sexual_content: 'Contenido sexual', rsn_misinformation: 'Información falsa', rsn_other: 'Otra cosa',
+  blockMember: 'Bloquear', blockExplain: 'Bloquear evita que sus publicaciones y comentarios le aparezcan y detiene los mensajes entre ustedes. No se le avisa.', blockConfirm: 'Sí, bloquear',
+  blocked: 'Bloqueado. Sus publicaciones y mensajes ya no le llegan.', unblock: 'Desbloquear', unblocked: 'Desbloqueado.',
 };
 
 export const dictionaries = { en, es };

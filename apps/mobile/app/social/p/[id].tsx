@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, Field, Button, LoadState, Notice, Card } from '../../../src/components/ui';
 import { PostCard } from '../../../src/components/blocks';
 import { api } from '../../../src/lib/api';
@@ -11,7 +11,7 @@ import { dateTime } from '../../../src/lib/format';
 import type { Post } from '../../../src/lib/types';
 import { Text } from 'react-native';
 
-type C = { id: string; body: string | null; createdAt: string; author: { name: string } };
+type C = { id: string; body: string | null; createdAt: string; author: { id: string; name: string } };
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,7 +32,9 @@ export default function PostScreen() {
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data ? <>
         <PostCard p={data.post} />
-        {data.comments.map(c => <Card key={c.id}><Text style={{ fontWeight: '700' }}>{c.author.name}</Text><P muted style={{ fontSize: 12 }}>{dateTime(c.createdAt, locale)}</P><P>{c.body ?? ''}</P></Card>)}
+        {data.comments.map(c => <Card key={c.id}><Text style={{ fontWeight: '700' }}>{c.author.name}</Text><P muted style={{ fontSize: 12 }}>{dateTime(c.createdAt, locale)}</P><P>{c.body ?? ''}</P>
+          {me && me.user.id !== c.author.id ? <P muted style={{ fontSize: 13 }} testID="comment-report" accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/report', params: { type: 'comment', id: c.id, userId: c.author.id, name: c.author.name } })}>{t.report}</P> : null}</Card>)}
         {err ? <Notice tone="error">{err}</Notice> : null}
         {me ? <><Field label={t.writeComment} value={body} onChangeText={setBody} multiline testID="comment-body" /><Button title={t.comment} disabled={!body.trim()} onPress={send} testID="comment-send" /></> : null}
       </> : null}

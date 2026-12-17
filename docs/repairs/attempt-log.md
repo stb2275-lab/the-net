@@ -85,5 +85,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-73 | Follow-up to RR-69 attempt 2 and RR-71: CRM workflow notices opened the CRM searched by the contact email or name, because there was no page for one contact; RR-71 added that page | 2 | 27d717d | READY FOR VERIFICATION |
 | RR-74 | V8 CRM deals tab (apps/web/app/portal/crm/deals.tsx in the V8 source): the website CRM listed open deals but a member could not add a deal, see deals by pipeline stage, move a deal between stages, mark one won or lost, or set its expected close date, though the API routes for pipelines and opportunities existed | 1 | 9277429 | READY FOR VERIFICATION |
 | RR-75 | S25-0405 "Integrate leads from: Product inquiries", S25-0406 "Integrate leads from: Service inquiries" and S25-0409 "Integrate leads from: Event registrations" (Not built: inquiries and registrations did not create CRM leads) | 1 | 622850e | READY FOR VERIFICATION |
+| RR-76 | S25-0443 "Provide default stages: Follow-Up Required" (Not built: the stage was not in the default pipeline) | 1 | 8205eaa | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -25,7 +25,7 @@ const eventBody = z.object({
   cancellationPolicy: z.string().max(2000).default(''), refundPolicy: z.string().max(2000).default(''),
   agenda: z.array(z.object({ time: z.string().max(40), item: z.string().max(300) })).max(60).default([]),
   speakers: z.array(z.object({ name: z.string().max(120), title: z.string().max(200).optional(), memberUserId: uuid.optional() })).max(40).default([]),
-  sponsorsText: z.string().max(1000).optional(), accessibility: z.string().max(2000).optional(), industryId: z.number().int().optional(),
+  sponsorsText: z.string().max(1000).optional(), sponsorBusinessIds: z.array(uuid).max(20).optional(), accessibility: z.string().max(2000).optional(), industryId: z.number().int().optional(),
   visibility: z.enum(['public', 'members']).default('members'), recurrenceRule: z.string().regex(/^FREQ=(DAILY|WEEKLY|MONTHLY);[A-Z0-9=;]*$/).max(120).optional(),
   reminderOffsetsMinutes: z.array(z.number().int().min(5).max(20160)).max(4).default([1440, 60]),
   tickets: z.array(z.object({ name: z.string().min(1).max(80), priceCents: z.number().int().min(0).default(0), quantity: z.number().int().min(1).optional(),
@@ -38,6 +38,15 @@ const eventPatchBody = z.object(Object.fromEntries(Object.entries(eventBody.omit
   .map(([k, v]) => [k, ((v as any).def?.type === 'default' ? (v as any).unwrap() : v).optional()]))) as unknown as ReturnType<typeof eventPatchTyped>;
 function eventPatchTyped() { return eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true }).partial(); }
 
+/** Sponsor businesses named on an event: each must be a business in good standing. Returns the de-duplicated list. */
+async function checkSponsorIds(t: Tx, ids?: string[]) {
+  const list = [...new Set(ids ?? [])];
+  if (!list.length) return [];
+  const ok = (await t.query('select id from businesses where id = any($1) and app.biz_listed(id)', [list])).rows.length;
+  if (ok !== list.length) throw bad('sponsor_not_listed', 'Each sponsor must be a member business in good standing.');
+  return list;
+}
+
 function validTz(tz: string) { try { Intl.DateTimeFormat(undefined, { timeZone: tz }); return true; } catch { return false; } }
 
 function eventView(e: any, viewerRegistered: boolean) {
@@ -45,7 +54,7 @@ function eventView(e: any, viewerRegistered: boolean) {
     coverAssetId: e.cover_asset_id, startsAt: e.starts_at, endsAt: e.ends_at, timeZone: e.time_zone, venueName: e.venue_name, address: e.address,
     virtualUrl: viewerRegistered || e.is_owner ? e.virtual_url : null, hasVirtualLink: !!e.virtual_url, capacity: e.capacity, registrationDeadline: e.registration_deadline,
     guestEligibility: e.guest_eligibility, cancellationPolicy: e.cancellation_policy, refundPolicy: e.refund_policy, agenda: e.agenda, speakers: e.speakers,
-    sponsorsText: e.sponsors_text, accessibility: e.accessibility, visibility: e.visibility, status: e.status, seriesId: e.series_id, postId: e.post_id,
+    sponsorsText: e.sponsors_text, sponsorBusinessIds: e.sponsor_business_ids ?? [], accessibility: e.accessibility, visibility: e.visibility, status: e.status, seriesId: e.series_id, postId: e.post_id,
     confirmed: e.confirmed ?? 0, waitlisted: e.waitlisted ?? 0, spotsLeft: e.capacity ? Math.max(0, e.capacity - (e.confirmed ?? 0)) : null, canceledReason: e.canceled_reason };
 }
 const SELECT = `select e.*, b.display_name as organizer_name, case when app.biz_listed(b.id) then b.slug end as organizer_slug, app.event_owner(e.id) as is_owner,
@@ -87,6 +96,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
       await requireBizRole(t, b.organizerBusinessId, ['owner', 'manager']);
+      const sponsorIds = await checkSponsorIds(t, b.sponsorBusinessIds);
       const starts = b.recurrenceRule ? expandRecurrence(b.recurrenceRule, new Date(b.startsAt), b.timeZone) : [new Date(b.startsAt)];
       const dur = new Date(b.endsAt).getTime() - new Date(b.startsAt).getTime();
       const seriesId = starts.length > 1 ? randomUUID() : null;
@@ -94,11 +104,11 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const s of starts) {
         const deadlineShift = b.registrationDeadline ? new Date(b.registrationDeadline).getTime() - new Date(b.startsAt).getTime() : null;
         const r = await t.query(`insert into events(organizer_business_id, created_by, kind, title, description, cover_asset_id, starts_at, ends_at, time_zone, venue_name, address, virtual_url, capacity,
-          registration_deadline, guest_eligibility, cancellation_policy, refund_policy, agenda, speakers, sponsors_text, accessibility, industry_id, visibility, recurrence_rule, series_id, reminder_offsets_minutes)
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26) returning id`,
+          registration_deadline, guest_eligibility, cancellation_policy, refund_policy, agenda, speakers, sponsors_text, accessibility, industry_id, visibility, recurrence_rule, series_id, reminder_offsets_minutes, sponsor_business_ids)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27) returning id`,
           [b.organizerBusinessId, a.userId, b.kind, b.title, b.description, b.coverAssetId ?? null, s, new Date(s.getTime() + dur), b.timeZone, b.venueName ?? null, b.address ?? null,
             b.virtualUrl ?? null, b.capacity ?? null, deadlineShift !== null ? new Date(s.getTime() + deadlineShift) : null, b.guestEligibility, b.cancellationPolicy, b.refundPolicy,
-            JSON.stringify(b.agenda), JSON.stringify(b.speakers), b.sponsorsText ?? null, b.accessibility ?? null, b.industryId ?? null, b.visibility, b.recurrenceRule ?? null, seriesId, b.reminderOffsetsMinutes]);
+            JSON.stringify(b.agenda), JSON.stringify(b.speakers), b.sponsorsText ?? null, b.accessibility ?? null, b.industryId ?? null, b.visibility, b.recurrenceRule ?? null, seriesId, b.reminderOffsetsMinutes, sponsorIds]);
         for (const [i, tk] of b.tickets.entries()) await t.query(`insert into ticket_types(event_id, name, price_cents, quantity, members_only, sales_start, sales_end, sort) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
           [r.rows[0].id, tk.name, tk.priceCents, tk.quantity ?? null, tk.membersOnly, tk.salesStart ?? null, tk.salesEnd ?? null, i]);
         ids.push(r.rows[0].id);
@@ -125,6 +135,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
         const col = map[k];
         if (col) { vals.push(v); sets.push(`${col} = $${vals.length}`); }
         if (k === 'agenda' || k === 'speakers') { vals.push(JSON.stringify(v)); sets.push(`${k} = $${vals.length}::jsonb`); }
+        if (k === 'sponsorBusinessIds') { vals.push(await checkSponsorIds(t, v as string[])); sets.push(`sponsor_business_ids = $${vals.length}`); }
       }
       if (b.capacity !== undefined && e.capacity && b.capacity < e.capacity) {
         const used = (await t.query(`select app.event_seats_used($1) as n`, [e.id])).rows[0].n;

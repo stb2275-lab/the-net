@@ -41,7 +41,7 @@ export default async function Sponsors() {
           <div className="panel" style={{ background: 'var(--emerald-900)', color: 'var(--ivory-100)', borderColor: 'var(--gold-500)' }}>
             <div className="eyebrow">Current sponsors</div>
             <h2>Put your brand in every room</h2>
-            {sponsorList.length ? sponsorList.map(s => <div key={s.slug} className="row"><b>{s.name}</b><span className="small" style={{ color: 'var(--gold-400)' }}>{s.tier}</span></div>)
+            {sponsorList.length ? sponsorList.map(s => <div key={s.slug} className="row"><a href={`/sponsors/${s.slug}`} style={{ color: 'inherit' }}><b>{s.name}</b></a><span className="small" style={{ color: 'var(--gold-400)' }}>{s.tier}</span></div>)
               : <p style={{ color: 'var(--ivory-200)' }}>Recognition at events, in member media and on the sponsor strip of every public page. Sponsor results come from real attendance and engagement data.</p>}
           </div>
         </div>

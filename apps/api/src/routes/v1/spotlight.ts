@@ -4,6 +4,7 @@ import { bad, notFound, forbidden, conflict } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
+import { loadPage } from './pages.js';
 import { award } from './classroom.js';
 
 // Spotlight interviews and Spotlight of the Month, the content library, the share scoreboard, sponsors, collaboration rooms and monthly pairings.
@@ -380,8 +381,39 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   }));
   app.get('/sponsors/current', { schema: { tags: ['sponsors'] } }, async (req) => app.db.tx(req.ctx(), async t => {
     // RR-53: a sponsorship run through the agreement desk shows only while an agreement is active today (null from app.sponsor_live means none is).
-    const r = (await t.query(`select display_name, slug, tier, tier_key, slots from app.current_sponsor_rows() order by rank, display_name`)).rows;
-    return { sponsors: r.map(x => ({ name: x.display_name, slug: x.slug, tier: x.tier, tierKey: x.tier_key, placements: x.slots })) };
+    const r = (await t.query(`select business_id, display_name, slug, tier, tier_key, slots from app.current_sponsor_rows() order by rank, display_name`)).rows;
+    return { sponsors: r.map(x => ({ businessId: x.business_id, name: x.display_name, slug: x.slug, tier: x.tier, tierKey: x.tier_key, placements: x.slots })) };
+  }));
+  // S25-0325..0334: the dedicated sponsor profile, shown only while the business is a current sponsor. Logo, description, story, promotional video,
+  // products and services, website, contact (card fields at the level the sponsor chose), special offers (members), sponsored events and buttons.
+  app.get('/sponsors/profile/:slug', { schema: { tags: ['sponsors'], params: z.object({ slug: z.string().regex(/^[a-z0-9-]{3,80}$/) }) } }, async (req) => app.db.tx(req.ctx(), async t => {
+    const s = (await t.query(`select * from app.current_sponsor_rows() where slug = $1`, [req.params.slug])).rows[0];
+    if (!s) throw notFound('sponsor');
+    const b = (await t.query('select * from businesses where id = $1', [s.business_id])).rows[0];
+    const page = await loadPage(t, s.business_id, 'en');
+    const published = page?.page?.status === 'published';
+    const story = published ? (page!.sections as any[]).find(x => x.key === 'story') : null;
+    const member = !!req.auth && (await t.query('select app.active_member() m')).rows[0].m;
+    const listings = (await t.query(`select id, kind, name, category, left(description, 300) description, pricing_mode, price_cents, price_min_cents, price_max_cents from listings where business_id = $1 and status = 'published'
+      and (visibility = 'public' or $2) order by featured desc, created_at desc limit 12`, [s.business_id, member])).rows;
+    const offers = (await t.query(`select id, title, details, terms, ends_on from member_offers where business_id = $1 and status = 'active' and starts_on <= current_date and (ends_on is null or ends_on >= current_date) order by created_at desc limit 20`, [s.business_id])).rows;
+    const events = (await t.query(`select id, title, starts_at, time_zone, venue_name, visibility from events where $1 = any(sponsor_business_ids) and status = 'published' and ends_at >= now()
+      and (visibility = 'public' or $2) order by starts_at limit 20`, [s.business_id, member])).rows;
+    const contact = (await t.query('select app.sponsor_contact($1) c', [s.business_id])).rows[0].c;
+    return {
+      sponsor: { name: s.display_name, slug: s.slug, tier: s.tier, tierKey: s.tier_key, placements: s.slots },
+      business: { id: b.id, name: b.display_name, logoAssetId: b.logo_asset_id, summary: b.summary, services: b.services_text, website: b.website, city: b.city, region: b.region, verified: b.verification_status === 'verified' },
+      story: story ? (typeof story.body === 'string' ? story.body : story.body?.text ?? null) : null,
+      introVideoAssetId: published ? page!.page!.introVideoAssetId ?? null : null,
+      buttons: published ? { bookingUrl: page!.page!.bookingUrl ?? null, items: page!.page!.buttons ?? [] } : { bookingUrl: null, items: [] },
+      memberPage: published ? `/m/${s.slug}` : null,
+      listings: listings.map(l => ({ id: l.id, kind: l.kind, name: l.name, category: l.category, description: l.description, pricingMode: l.pricing_mode, priceCents: l.price_cents, priceMinCents: l.price_min_cents, priceMaxCents: l.price_max_cents })),
+      // Member Offers are for active members (B-15); guests see how many there are.
+      offers: member ? offers.map(o => ({ id: o.id, title: o.title, details: o.details, terms: o.terms, endsOn: o.ends_on })) : null,
+      offerCount: member ? offers.length : (await t.query('select app.sponsor_offer_count($1) n', [s.business_id])).rows[0].n,
+      events: events.map(e => ({ id: e.id, title: e.title, startsAt: e.starts_at, timeZone: e.time_zone, venueName: e.venue_name })),
+      contact: contact ?? null,
+    };
   }));
   app.post('/sponsors/tiers', { schema: { tags: ['sponsors'], body: z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{1,29}$/), name: z.string().min(2).max(60), rank: z.number().int().default(100),
     priceCents: z.number().int().min(0).optional(), interval: z.enum(['month', 'quarter', 'year', 'event']).optional(), benefits: z.array(z.string().max(200)).max(20).default([]) }) } }, async (req, reply) => {

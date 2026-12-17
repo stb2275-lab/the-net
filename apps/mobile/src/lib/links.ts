@@ -30,6 +30,7 @@ export type Target =
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
   | { screen: 'rooms'; invite?: string }
+  | { screen: 'leadership'; thread?: string }
   | { screen: 'governance'; tab: 'board' | 'committees' | 'recognition' | 'credentials' | 'policy' | 'groupbuy' | 'ads' }
   | { screen: 'library' }
   | { screen: 'profile' }
@@ -122,6 +123,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     return tb === 'board' || tb === 'committees' || tb === 'recognition' || tb === 'credentials' || tb === 'policy' || tb === 'groupbuy' || tb === 'ads' ? { screen: 'governance', tab: tb } : null;
   }
   // Website RR-87: Invite to collaborate links /portal/rooms?invite=<businessId>; invitation notices link /portal/rooms?tab=invites.
+  // Leadership mail notices (/portal/leadership?thread=<id>) open the thread in the phone's leadership portal.
+  if (a === 'portal' && b === 'leadership' && !c) {
+    const th = new URLSearchParams(query).get('thread');
+    return th && UUID.test(th) ? { screen: 'leadership', thread: th } : { screen: 'leadership' };
+  }
   if (a === 'portal' && b === 'rooms' && !c) {
     const q = new URLSearchParams(query); const id = q.get('id'); const inv = q.get('invite');
     return id && UUID.test(id) ? { screen: 'room', id } : inv && UUID.test(inv) ? { screen: 'rooms', invite: inv } : { screen: 'rooms' };
@@ -164,6 +170,7 @@ export function routeFor(t: Target): string {
     case 'course': return `/business/course/${t.id}`;
     case 'governance': return `/business/governance?tab=${t.tab}`;
     case 'rooms': return t.invite ? `/business/rooms?invite=${t.invite}` : '/business/rooms';
+    case 'leadership': return t.thread ? `/business/leadership?thread=${t.thread}` : '/business/leadership';
     case 'library': return '/business/library';
     case 'profile': return '/business/profile';
     case 'room': return `/business/room/${t.id}`;

@@ -92,6 +92,10 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=credentials'), { screen: 'governance', tab: 'credentials' });
   assert.equal(routeFor({ screen: 'governance', tab: 'policy' }), '/business/governance?tab=policy');
   assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=ledger'), null);
+  // Leadership mail notices open the thread on the phone.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/leadership?thread=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'leadership', thread: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/leadership'), { screen: 'leadership' });
+  assert.equal(routeFor({ screen: 'leadership', thread: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' }), '/business/leadership?thread=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f');
   assert.equal(routeFor({ screen: 'appeal', id: nid }), `/business/appeal/${nid}`);
   assert.equal(routeFor({ screen: 'conversation', id: nid }), `/conversation/${nid}`);
   assert.equal(routeFor({ screen: 'numbers' }), '/business/numbers');
@@ -158,7 +162,7 @@ test('English and Spanish carry the same words, none empty, and THE NET is never
     assert.ok(String(v).trim(), `empty string ${k}`);
     assert.doesNotMatch(String(v), /\bclub\b/i, k);
   }
-  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal'].includes(k));
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal', 'ldCc'].includes(k));
   assert.deepEqual(same, [], 'every visible phrase is translated');
 });
 

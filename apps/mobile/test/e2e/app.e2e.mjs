@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2871,6 +2871,87 @@ test('My Numbers activity: opening a member page and a product question form on 
   assert.equal(m.find(x => x.key === 'profile_views').value, 1);
   const act = tid('numbers-activity');
   for (const x of m) await act.getByTestId('metric-' + x.key).filter({ hasText: `${x.label}: ${x.value == null ? 'Not available' : x.format === 'percent' ? x.value + '%' : x.value}` }).waitFor();
+});
+
+test('leadership portal on the phone: a member who is not a leader sees the portal is for leadership; a leader writes to another leader with a CC, reads the reply as new, replies to the sender only, archives the thread, opens it from a notice link and sees the leaders with their emails, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const adm = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const msg = (text) => tid('lead-msg').filter({ hasText: text }).waitFor();
+
+  // Without a board seat, an administrator role or an office listing, Beta is not a leader.
+  await ok('PUT', `/v1/governance/board/seats/${fx.b.user.id}`, { token: adm, body: { title: 'Treasurer', active: false } });
+  assert.equal((await ok('GET', '/v1/leadership/me', { token })).leader, false);
+  await go('/business/leadership');
+  await tid('lead-not-leader').waitFor();
+  assert.equal(await tid('lead-view-write').count(), 0);
+  assert.equal((await call('GET', '/v1/leadership/leaders', { token })).status, 403);
+
+  // Beta holds a board seat again and the office adds Alpha's owner as a leader.
+  await ok('PUT', `/v1/governance/board/seats/${fx.b.user.id}`, { token: adm, body: { title: 'Treasurer', active: true } });
+  await ok('POST', '/v1/leadership/leaders', { token: adm, body: { email: fx.a.user.email, title: 'Chapter chair' } });
+  await go('/business/leadership');
+  await tid('lead-empty').filter({ hasText: 'No leadership mail yet' }).waitFor();
+
+  // Beta writes to Alpha with the administrator in CC.
+  const subject = `Spring expo budget ${fx.tag}`;
+  await tid('lead-view-write').click();
+  await tid('lead-subject').fill(subject);
+  await tid(`lead-to-${fx.a.user.id}`).click();
+  await tid(`lead-cc-${fx.admin.id}`).click();
+  assert.equal(await tid(`lead-to-${fx.b.user.id}`).count(), 0);
+  await tid('lead-body').fill('Please review the draft budget before Friday.');
+  await tid('lead-send').click();
+  await msg('Done.');
+  await tid('lead-thread').filter({ hasText: subject }).filter({ hasText: `${fx.b.user.name} · 1 message` }).waitFor();
+  const inA = (await ok('GET', '/v1/leadership/mail?box=inbox', { token: fx.a.user.token })).threads.find(x => x.subject === subject);
+  assert.deepEqual([inA.unread, inA.messages, inA.lastFrom], [1, 1, fx.b.user.name]);
+  let d = await ok('GET', `/v1/leadership/mail/threads/${inA.id}`, { token: fx.a.user.token });
+  assert.deepEqual([d.messages[0].to.map(x => x.userId), d.messages[0].cc.map(x => x.userId), d.messages[0].body], [[fx.a.user.id], [fx.admin.id], 'Please review the draft budget before Friday.']);
+
+  // Alpha replies all; Beta sees the thread as new and opens it.
+  await ok('POST', `/v1/leadership/mail/threads/${inA.id}/reply`, { token: fx.a.user.token, body: { body: 'Looks right. Approved from my side.' } });
+  await tid('lead-view-inbox').click();
+  const row = tid('lead-thread').filter({ hasText: subject });
+  await row.filter({ hasText: 'New' }).filter({ hasText: `${fx.a.user.name} · 2 messages` }).waitFor();
+  await tid('lead-view-inbox').filter({ hasText: 'Inbox (1)' }).waitFor();
+  await row.getByTestId('lead-thread-open').click();
+  await tid('lead-message').nth(1).getByTestId('lead-message-body').filter({ hasText: 'Looks right. Approved from my side.' }).waitFor();
+  assert.equal(await tid('lead-message').nth(1).getByTestId('lead-message-to').innerText(), `To ${fx.b.user.name} · CC ${fx.admin.name}`);
+  // Reply to the sender only.
+  await tid('lead-reply').filter({ hasText: `Reply goes to ${fx.a.user.name}.` }).waitFor();
+  await tid('lead-reply-all').click();
+  await tid('lead-reply-body').fill('Thanks. I will file it.');
+  await tid('lead-reply-send').click();
+  await msg('Done.');
+  await tid('lead-message').nth(2).getByTestId('lead-message-to').filter({ hasText: `To ${fx.a.user.name}` }).waitFor();
+  d = await ok('GET', `/v1/leadership/mail/threads/${inA.id}`, { token });
+  assert.deepEqual([d.messages.length, d.messages[2].to.map(x => x.userId), d.messages[2].cc, d.messages[2].body], [3, [fx.a.user.id], [], 'Thanks. I will file it.']);
+  assert.equal((await ok('GET', '/v1/leadership/me', { token })).unread, 0);
+
+  // Archive, then the archived box holds it and the inbox does not.
+  await tid('lead-archive').click();
+  await msg('Done.');
+  assert.ok((await ok('GET', '/v1/leadership/mail?box=archived', { token })).threads.some(x => x.id === inA.id));
+  assert.ok(!(await ok('GET', '/v1/leadership/mail?box=inbox', { token })).threads.some(x => x.id === inA.id));
+  await tid('lead-back').click();
+  await tid('lead-view-archived').click();
+  await tid('lead-thread').filter({ hasText: subject }).waitFor();
+
+  // A notice link opens the thread directly.
+  await go(`/business/leadership?thread=${inA.id}`);
+  await tid('lead-message').nth(2).waitFor();
+  assert.equal(await tid('lead-archive').innerText(), 'Move back to inbox');
+
+  // Leaders and email: the directory from the API, with no office controls for Beta.
+  await go('/business/leadership?view=leaders');
+  const ls = (await ok('GET', '/v1/leadership/leaders', { token })).leaders;
+  assert.ok(ls.some(l => l.userId === fx.a.user.id && l.added));
+  assert.equal(await tid('lead-leader').count(), ls.length);
+  await tid('lead-leader').filter({ hasText: `${fx.a.user.name}` }).filter({ hasText: fx.a.user.email }).waitFor();
+  await tid('lead-email-all').waitFor();
+  assert.equal(await tid('lead-add').count(), 0);
+  assert.equal(await tid('lead-remove').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

@@ -63,6 +63,7 @@ function Nav() {
         <Stack.Screen name="business/bids" options={{ title: t.bdTitle }} />
         <Stack.Screen name="business/rooms" options={{ title: t.rmTitle }} />
         <Stack.Screen name="business/governance" options={{ title: t.gvTitle }} />
+        <Stack.Screen name="business/leadership" options={{ title: t.ldTitle }} />
         <Stack.Screen name="business/library" options={{ title: t.lbTitle }} />
         <Stack.Screen name="business/profile" options={{ title: t.pfTitle }} />
         <Stack.Screen name="business/room/[id]" options={{ title: t.rmTitle }} />

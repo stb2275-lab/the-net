@@ -184,12 +184,24 @@ test('My Business menu and Spanish language', async () => {
   await tid('lang-en').click();
 });
 
-test('account deletion request states plainly while the service route is not yet available', async () => {
+test('account deletion: sole-owner warning, request with confirmation, stored with client mobile, then cancelled', async () => {
   await go('/business/settings');
+  await tid('deletion-sole-owner').waitFor();
+  assert.match(await tid('deletion-sole-owner').innerText(), new RegExp(fx.b.name));
   await tid('delete-account').click();
-  await tid('settings-result').waitFor();
-  const t = await tid('settings-result').innerText();
-  assert.ok(/deletion request was received/.test(t) || /being added to THE NET service/.test(t));
+  await tid('delete-reason').fill('Testing the request from the app');
+  await tid('delete-confirm').click();
+  await tid('deletion-open').waitFor();
+  assert.match(await tid('settings-result').innerText(), /deletion request was received/);
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const r = (await call('GET', '/v1/auth/me/deletion-request', { token })).json.request;
+  assert.equal(r.status, 'requested');
+  assert.equal(r.client, 'mobile');
+  assert.equal((await call('GET', '/v1/auth/me', { token: fx.b.user.token })).status, 401, 'other sessions are signed out');
+  await shot('14-deletion');
+  await tid('delete-cancel').click();
+  await tid('delete-account').waitFor();
+  assert.equal((await call('GET', '/v1/auth/me/deletion-request', { token })).json.request.status, 'cancelled');
 });
 
 test('every route a menu links to renders a built screen, never not found', async () => {

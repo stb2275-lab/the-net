@@ -10,6 +10,8 @@ Home shows the Spotlight of the Month from the app channel (`/v1/spotlight/featu
 
 My Business holds Member-to-Member Revenue (report revenue from a member business, see what you reported and what others reported from you; every report is added up as entered and is information only), referrals, the digital business card with its QR code, QR scanning, my events, drafts, notifications and settings.
 
+Settings includes the account deletion request: it warns a member who is the only owner of a business, asks for confirmation, signs out the member's other devices, shows the open request and lets the member cancel it until THE NET's office completes it.
+
 Other screens: sign in, create account, forgot password and authenticator code; Spotlight with history; member business pages with Message; events with RSVP and add to calendar; posts with comments; conversations; business card scan with contact exchange.
 
 The app's screen paths match the website (`/c/<token>`, `/m/<slug>`, `/events/<id>`, `/social/p/<id>`, `/spotlight`), so links and QR codes from TheNetDFW.com open the matching screen through universal links (iOS associated domains) and Android app links, and `thenet://` links work the same way.

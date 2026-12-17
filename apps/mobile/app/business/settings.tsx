@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Screen, H2, P, Chip, Row, Button, Notice, ListItem, Divider } from '../../src/components/ui';
+import { Screen, H2, P, Chip, Row, Button, Notice, ListItem, Divider, Field } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { biometricAvailable, biometricEnabled, setBiometric } from '../../src/lib/biometric';
 import { enablePush, disablePush, pushState, type PushState } from '../../src/lib/push';
 import { errorText } from '../../src/lib/errors';
-import { dateTime } from '../../src/lib/format';
+import { dateTime, day } from '../../src/lib/format';
 import { APP_VERSION } from '../../src/lib/config';
 import { color } from '../../src/theme';
 
+type Del = { request: { id: string; status: 'requested' | 'cancelled' | 'completed'; requestedAt: string } | null; soleOwnerOf: { id: string; name: string }[] };
 type Sess = { id: string; client: string; userAgent: string | null; lastSeenAt: string | null; current: boolean };
 
 export default function Settings() {
@@ -22,19 +23,28 @@ export default function Settings() {
   const [push, setPush] = useState<PushState>('off');
   const [sessions, setSessions] = useState<Sess[] | null>(null);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null);
+  const [del, setDel] = useState<Del | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState('');
+  const loadDeletion = () => me && api<Del>('/v1/auth/me/deletion-request').then(setDel).catch(() => setDel(null));
   const loadSessions = () => me && api<{ sessions: Sess[] }>('/v1/auth/sessions').then(r => setSessions(r.sessions)).catch(() => setSessions(null));
-  useEffect(() => { biometricAvailable().then(setBioAvail); biometricEnabled().then(setBio); pushState().then(setPush); loadSessions(); }, [me?.user.id]);
+  useEffect(() => { biometricAvailable().then(setBioAvail); biometricEnabled().then(setBio); pushState().then(setPush); loadSessions(); loadDeletion(); }, [me?.user.id]);
   const changeLocale = async (l: 'en' | 'es') => { setLocale(l); if (me) await api('/v1/auth/me', { method: 'PATCH', body: { locale: l } }).catch(() => null); };
+  // Account deletion request (Prompt 16 and the app store rule): the office completes it; until then the member can cancel.
   const deletion = async () => {
     setMsg(null);
     try {
-      await api('/v1/auth/me/deletion-request', { body: {} });
-      setMsg({ tone: 'ok', text: t.deleteRequested });
-      await signOut(); router.replace('/');
-    } catch (e: any) {
-      setMsg(e?.status === 404 ? { tone: 'info', text: t.deleteNotReady } : { tone: 'error', text: errorText(e, t) });
-    }
+      await api('/v1/auth/me/deletion-request', { body: { confirm: true, reason: reason.trim() || undefined } });
+      setMsg({ tone: 'ok', text: t.deleteRequested }); setConfirming(false); setReason('');
+      loadDeletion(); loadSessions();
+    } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
+  const cancelDeletion = async () => {
+    setMsg(null);
+    try { await api('/v1/auth/me/deletion-request/cancel', { method: 'POST' }); setMsg({ tone: 'ok', text: t.deleteCancelled }); loadDeletion(); }
+    catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+  };
+  const open = del?.request?.status === 'requested';
   return (
     <Screen testID="settings" edges={['bottom']}>
       <H2>{t.language}</H2>
@@ -65,7 +75,18 @@ export default function Settings() {
         <H2>{t.privacy}</H2>
         <P muted style={{ fontSize: 13 }}>{t.deleteAccountInfo}</P>
         {msg ? <Notice tone={msg.tone} testID="settings-result">{msg.text}</Notice> : null}
-        <Button kind="danger" title={t.deleteAccount} onPress={deletion} testID="delete-account" />
+        {open ? <>
+          <Notice testID="deletion-open">{t.deleteRequestedOn} {day(del!.request!.requestedAt, locale)}</Notice>
+          <Button kind="line" title={t.deleteCancel} onPress={cancelDeletion} testID="delete-cancel" />
+        </> : <>
+          {del?.soleOwnerOf.length ? <Notice tone="error" testID="deletion-sole-owner">{t.deleteSoleOwner} {del.soleOwnerOf.map(b => b.name).join(', ')}</Notice> : null}
+          {confirming ? <>
+            <P>{t.deleteConfirmPrompt}</P>
+            <Field label={t.deleteReason} value={reason} onChangeText={setReason} maxLength={1000} testID="delete-reason" />
+            <Button kind="danger" title={t.deleteConfirm} onPress={deletion} testID="delete-confirm" />
+            <Button kind="line" title={t.cancel} onPress={() => setConfirming(false)} />
+          </> : <Button kind="danger" title={t.deleteAccount} onPress={() => setConfirming(true)} testID="delete-account" />}
+        </>}
       </> : null}
       <P muted style={{ fontSize: 12, marginTop: 24, textAlign: 'center' }}>THE NET {APP_VERSION}</P>
     </Screen>

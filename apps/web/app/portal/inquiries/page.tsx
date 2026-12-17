@@ -20,7 +20,7 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
   const recv = r.data.received ?? [];
   return (
     <>
-      <Title sub="Questions and booking requests sent through member storefronts. Requests need the sender's consent, and bookings are for services at a future time.">Inquiries and bookings</Title>
+      <Title sub="Questions and booking requests sent through member storefronts. Requests need the sender's consent, and bookings are for services at a future time. Each new request adds a reply task to your CRM, closed when you answer.">Inquiries and bookings</Title>
       <Flash sp={sp} />
       <div className="grid g4" style={{ marginBottom: 18 }}>
         <Stat n={recv.filter(x => x.status === 'new').length} label="New for my business" gold />

@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { bad, notFound, forbidden } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
@@ -224,14 +224,19 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
         if (!['service', 'consultation'].includes(l.kind)) throw bad('booking_services_only', 'Bookings are for services and consultations. Send an inquiry instead.');
         if (!b.preferredAt || new Date(b.preferredAt).getTime() <= Date.now()) throw bad('booking_time_future', 'Choose a booking time in the future.');
       }
+      // RR-67: the same request from the same member for the same listing on the same Central day is recorded once (a retry or a double tap).
+      const digest = createHash('sha256').update(JSON.stringify([b.kind, b.message, b.preferredAt ?? null, b.quantity ?? null, b.fromBusinessId ?? null])).digest('hex');
+      const day = (await t.query(`select (now() at time zone 'America/Chicago')::date::text d`)).rows[0].d;
+      const prior = (await t.query(`select id from listing_inquiries where listing_id = $1 and from_user_id = $2 and request_day = $3 and request_digest = $4`, [l.id, a.userId, day, digest])).rows[0];
+      if (prior) return { id: prior.id as string, repeated: true };
       const id = randomUUID();
-      await t.query(`insert into listing_inquiries(id, listing_id, business_id, from_user_id, from_business_id, kind, message, preferred_at, quantity, consent_given) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)`,
-        [id, l.id, l.business_id, a.userId, b.fromBusinessId ?? null, b.kind, b.message, b.preferredAt ?? null, b.quantity ?? null]);
+      await t.query(`insert into listing_inquiries(id, listing_id, business_id, from_user_id, from_business_id, kind, message, preferred_at, quantity, consent_given, request_digest, request_day) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11)`,
+        [id, l.id, l.business_id, a.userId, b.fromBusinessId ?? null, b.kind, b.message, b.preferredAt ?? null, b.quantity ?? null, digest, day]);
       for (const u of await leadsOf(t, l.business_id))
         await notify(t, { userId: u, event: 'listing.inquiry', title: `New ${b.kind === 'booking' ? 'booking request' : 'inquiry'} for ${l.name}`, link: '/portal/inquiries', dedupeKey: 'inq:' + id + ':' + u });
-      return { id };
+      return { id, repeated: false };
     });
-    return reply.code(201).send(out);
+    return reply.code(out.repeated ? 200 : 201).send(out);
   });
   // RR-65 (V8 0042): a visitor who is not signed in asks about a public product or service. The business gets an unverified CRM contact,
   // a note and a reply task; nothing about the guest's identity or membership is assumed, and the guest gives no marketing consent.

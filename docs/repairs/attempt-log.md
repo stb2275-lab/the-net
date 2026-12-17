@@ -74,6 +74,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-63 | V8 0038 and 0041 privacy request fulfillment (copy of account data, correction, subject confirmation) and matchmaking discovery opt-out; the privacy_requests table existed since 0001 with no route, page or fulfilment | 1 | 9d8e1d8 | READY FOR VERIFICATION |
 | RR-64 | Background worker stopped at start (found while building RR-63): pg-boss 12 refuses work and schedule on queues that were never created, and QUEUES lacked crm.workflows, bring_three.followups, reports.monthly, spotlight.sync, sponsors.expire, membership.comp_end, payments.refund_registration | 1 | f7a328c | READY FOR VERIFICATION |
 | RR-65 | V8 0042 guest showcase inquiry: visitors who are not signed in could see public products and services on the Business Exchange but had no way to ask the business about them | 1 | cd2a076 | READY FOR VERIFICATION |
+| RR-66 | V8 web app files (manifest.ts, public/sw.js, offline.html, icons, InstallApp): the website could not be added to a home screen as an app and showed a browser error page when offline | 1 | 6d7a53a | READY FOR VERIFICATION |
+| RR-67 | V8 0048 inquiry follow-up: member storefront inquiries and booking requests created no follow-up in the seller CRM, and a retried or double-tapped request was recorded and notified twice | 1 | 355ccde | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

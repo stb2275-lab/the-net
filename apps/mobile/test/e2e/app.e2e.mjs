@@ -487,7 +487,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -504,13 +504,65 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads',
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly',
     `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);
   }
   await go('/no-such-screen');
   await tid('not-found').waitFor();
+});
+
+test('office inbox: a message from THE NET office opens, the member replies and archives it', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const subject = `Office notice ${fx.tag}`;
+  const sent = await call('POST', '/v1/admin-messages', { token: fx.admin.token, body: { subject, body: `Board meeting moves to Thursday ${fx.tag}`, audience: { kind: 'chosen', businessIds: [fx.b.business.id] } } });
+  assert.equal(sent.status, 201, JSON.stringify(sent.json));
+  await go('/messages');
+  await tid('office-link').waitFor();
+  assert.match(await tid('office-link').innerText(), /1 unread/);
+  await tid('office-link').click();
+  await tid('office-row').filter({ hasText: subject }).click();
+  await tid('office-body').waitFor();
+  assert.equal(await tid('office-body').innerText(), `Board meeting moves to Thursday ${fx.tag}`);
+  const id = (await call('GET', '/v1/admin-messages/inbox', { token })).json.messages.find(m => m.subject === subject).id;
+  assert.equal((await call('GET', '/v1/admin-messages/inbox', { token })).json.messages.find(m => m.id === id).unread, false, 'opening marks it read');
+  await tid('office-reply-body').fill('We will be there.');
+  await tid('office-reply-send').click();
+  await tid('office-reply').filter({ hasText: 'We will be there.' }).waitFor();
+  const thread = (await call('GET', `/v1/admin-messages/inbox/${id}`, { token })).json;
+  assert.deepEqual(thread.replies.map(r => [r.fromMe, r.body]), [[true, 'We will be there.']]);
+  await shot('32-office');
+  await tid('office-archive').click();
+  await tid('office').waitFor();
+  assert.equal((await call('GET', '/v1/admin-messages/inbox', { token })).json.messages.some(m => m.id === id), false, 'archived');
+});
+
+test('daily dashboard on home and the weekly report match the API for the member business', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const biz = fx.b.business.id;
+  const d = (await call('GET', `/v1/dashboard?businessId=${biz}`, { token })).json;
+  await go('/');
+  await tid('daily-dashboard').waitFor();
+  const n = async id => Number((await tid(id).innerText()).trim().split(/\s/)[0]);
+  assert.equal(await n('d-unread'), d.counts.unreadMessages);
+  assert.equal(await n('d-referrals'), d.counts.referralsAwaiting);
+  assert.equal(await n('d-matches'), d.counts.newMatches);
+  assert.equal(await n('d-tasks'), d.counts.outstandingTasks);
+  assert.equal(await n('d-inquiries'), d.counts.newInquiries);
+  assert.equal(await n('d-grants'), d.counts.savedGrants);
+  assert.ok(d.counts.outstandingTasks > 0, 'the fixture business has open CRM tasks');
+  assert.equal(await tid('d-task').count(), d.tasks.length);
+  assert.equal(await tid('d-match').count(), d.matches.length);
+  await shot('33-dashboard');
+  await tid('d-weekly').click();
+  await tid('weekly').waitFor();
+  const w = (await call('GET', `/v1/dashboard/weekly?businessId=${biz}`, { token })).json;
+  for (const [g, f] of [['engagement', 'postsPublished'], ['engagement', 'reactionsReceived'], ['introductions', 'requested'], ['opportunities', 'referralsSent'], ['opportunities', 'grantOpportunitiesSaved']]) {
+    await tid('w-' + f).waitFor();
+    assert.match(await tid('w-' + f).innerText(), new RegExp(`\\b${w[g][f]}\\s*$`), f);
+  }
+  assert.match(await tid('w-revenueReported').innerText(), /\$/);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

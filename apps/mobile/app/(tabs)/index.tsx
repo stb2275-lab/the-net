@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Screen, Eyebrow, H1, H2, P, Card, Button, LoadState, Row } from '../../src/components/ui';
 import { SpotlightCard, TallyCard, EventCard, CreatePostButton } from '../../src/components/blocks';
+import { DailyDashboard, type Daily } from '../../src/components/dashboard';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
@@ -10,22 +11,23 @@ import { useSession } from '../../src/lib/session';
 import type { EventRow, Network, Spotlight } from '../../src/lib/types';
 import { color } from '../../src/theme';
 
-type Home = { spotlights: Spotlight[]; network: Network | null; sponsors: { name: string; slug: string; tier: string }[]; events: EventRow[] };
+type Home = { spotlights: Spotlight[]; network: Network | null; sponsors: { name: string; slug: string; tier: string }[]; events: EventRow[]; daily: Daily | null };
 
 // Mobile home page. The Spotlight of the Month comes from the app channel, so a spotlight an administrator marks
 // "Mobile application visibility" appears here automatically when the scheduler publishes it.
 export default function HomeTab() {
   const { t } = useI18n();
-  const { me } = useSession();
+  const { me, business } = useSession();
   const { data, error, loading, offline, reload } = useLoad<Home>(async () => {
-    const [sp, rev, spons, ev] = await Promise.all([
+    const [sp, rev, spons, ev, daily] = await Promise.all([
       api<{ features: Spotlight[] }>('/v1/spotlight/features?channel=app&limit=1', { auth: false }),
       api<{ network: Network }>('/v1/revenue-reports/network', { auth: false }).catch(() => null),
       api<{ sponsors: Home['sponsors'] }>('/v1/spotlight/sponsors/current', { auth: false }).catch(() => ({ sponsors: [] })),
       api<{ events: EventRow[] }>(`/v1/events?limit=12&from=${encodeURIComponent(new Date().toISOString())}`),
+      business ? api<Daily>(`/v1/dashboard?businessId=${business.id}`).catch(() => null) : Promise.resolve(null),
     ]);
-    return { spotlights: sp.features, network: rev?.network ?? null, sponsors: spons.sponsors, events: ev.events.filter(e => e.status !== 'canceled').slice(0, 3) };
-  }, [me?.user.id], 'home');
+    return { spotlights: sp.features, network: rev?.network ?? null, sponsors: spons.sponsors, events: ev.events.filter(e => e.status !== 'canceled').slice(0, 3), daily };
+  }, [me?.user.id, business?.id], 'home');
   return (
     <View style={{ flex: 1 }}>
       <Screen testID="home" refreshing={loading} onRefresh={reload}>
@@ -37,6 +39,7 @@ export default function HomeTab() {
         </View>
         <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
         {data ? <>
+          {me && data.daily ? <DailyDashboard d={data.daily} /> : null}
           <H2>{t.spotlightOfMonth}</H2>
           {data.spotlights[0] ? <SpotlightCard x={data.spotlights[0]} /> : <Card testID="no-spotlight"><P muted>{t.noSpotlight}</P>
             <Button kind="line" small title={t.spotlightHistory} onPress={() => router.push('/spotlight')} /></Card>}

@@ -92,6 +92,14 @@ export const en = {
   rsn_sexual_content: 'Sexual content', rsn_misinformation: 'False information', rsn_other: 'Something else',
   blockMember: 'Block', blockExplain: 'Blocking stops their posts and comments from showing to you and stops messages between you. They are not told.', blockConfirm: 'Yes, block',
   blocked: 'Blocked. Their posts and messages no longer reach you.', unblock: 'Unblock', unblocked: 'Unblocked.',
+  officeTitle: 'Messages from THE NET office', officeEmpty: 'No messages from THE NET office.', unreadOne: 'Unread', officeYouReplied: 'You replied', officeFrom: 'THE NET office',
+  you: 'You', officeName: 'THE NET office', officeReply: 'Reply to the office', archive: 'Archive',
+  todayTitle: 'Today for your business', dUnread: 'Unread messages', dReferrals: 'Referrals waiting on you', dMatches: 'New business matches', dTasks: 'Open tasks', dInquiries: 'New storefront inquiries',
+  dGrants: 'Saved grant opportunities', dContracts: 'Contract opportunities', dShares: 'Members who featured you', matchesTitle: 'Businesses you may want to meet', tasksTitle: 'Tasks', referralsTitle: 'Referrals',
+  needsYou: 'Needs your answer', inquiriesTitle: 'Storefront inquiries', weeklyTitle: 'This week for your business', weeklyOpen: 'This week', engagement: 'Engagement', introductions: 'Introductions',
+  wPosts: 'Posts published', wReactions: 'Reactions received', wComments: 'Comments received', wSharesGiven: 'Shares you gave', wSharesReceived: 'Shares of your business',
+  wIntroReq: 'Introductions you asked for', wIntroTarget: 'Introductions asked of you', wIntroConnector: 'Asked to connect others', wOneHeld: 'One to ones held', wOneSched: 'One to ones scheduled',
+  wRefSent: 'Referrals sent', wRefRecv: 'Referrals received', wInquiries: 'Storefront inquiries', wExchange: 'Exchange responses', wGrants: 'Grant opportunities saved', wContracts: 'Contract opportunities added', wRevenue: 'Revenue reported',
 };
 
 export type Strings = typeof en;
@@ -188,6 +196,14 @@ export const es: Strings = {
   rsn_sexual_content: 'Contenido sexual', rsn_misinformation: 'Información falsa', rsn_other: 'Otra cosa',
   blockMember: 'Bloquear', blockExplain: 'Bloquear evita que sus publicaciones y comentarios le aparezcan y detiene los mensajes entre ustedes. No se le avisa.', blockConfirm: 'Sí, bloquear',
   blocked: 'Bloqueado. Sus publicaciones y mensajes ya no le llegan.', unblock: 'Desbloquear', unblocked: 'Desbloqueado.',
+  officeTitle: 'Mensajes de la oficina de THE NET', officeEmpty: 'No hay mensajes de la oficina de THE NET.', unreadOne: 'Sin leer', officeYouReplied: 'Usted respondió', officeFrom: 'Oficina de THE NET',
+  you: 'Usted', officeName: 'Oficina de THE NET', officeReply: 'Responder a la oficina', archive: 'Archivar',
+  todayTitle: 'Hoy para su negocio', dUnread: 'Mensajes sin leer', dReferrals: 'Referencias que esperan su respuesta', dMatches: 'Nuevas coincidencias de negocios', dTasks: 'Tareas abiertas', dInquiries: 'Nuevas consultas de la tienda',
+  dGrants: 'Oportunidades de subvención guardadas', dContracts: 'Oportunidades de contratos', dShares: 'Miembros que lo destacaron', matchesTitle: 'Negocios que podría conocer', tasksTitle: 'Tareas', referralsTitle: 'Referencias',
+  needsYou: 'Necesita su respuesta', inquiriesTitle: 'Consultas de la tienda', weeklyTitle: 'Esta semana para su negocio', weeklyOpen: 'Esta semana', engagement: 'Participación', introductions: 'Presentaciones',
+  wPosts: 'Publicaciones', wReactions: 'Reacciones recibidas', wComments: 'Comentarios recibidos', wSharesGiven: 'Veces que compartió', wSharesReceived: 'Veces que compartieron su negocio',
+  wIntroReq: 'Presentaciones que pidió', wIntroTarget: 'Presentaciones que le pidieron', wIntroConnector: 'Le pidieron conectar a otros', wOneHeld: 'Reuniones uno a uno realizadas', wOneSched: 'Reuniones uno a uno programadas',
+  wRefSent: 'Referencias enviadas', wRefRecv: 'Referencias recibidas', wInquiries: 'Consultas de la tienda', wExchange: 'Respuestas del intercambio', wGrants: 'Oportunidades de subvención guardadas', wContracts: 'Oportunidades de contratos agregadas', wRevenue: 'Ingresos reportados',
 };
 
 export const dictionaries = { en, es };

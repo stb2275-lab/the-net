@@ -14,10 +14,12 @@ export default function MessagesTab() {
   const { me } = useSession();
   // Message bodies are never cached on the phone, so this list is loaded live only.
   const { data, error, loading, reload } = useLoad(() => me ? api<{ conversations: Conv[] }>('/v1/messages/conversations').then(r => r.conversations) : Promise.resolve([] as Conv[]), [me?.user.id]);
+  const office = useLoad(() => me ? api<{ messages: { unread: boolean }[] }>('/v1/admin-messages/inbox').then(r => r.messages.filter(m => m.unread).length) : Promise.resolve(0), [me?.user.id]);
   if (!me) return <Screen><H1>{t.messagesTitle}</H1><P muted>{t.errorSignIn}</P><Button title={t.signIn} onPress={() => router.push('/sign-in')} /></Screen>;
   return (
-    <Screen testID="messages" refreshing={loading} onRefresh={reload}>
+    <Screen testID="messages" refreshing={loading} onRefresh={() => { reload(); office.reload(); }}>
       <H1>{t.messagesTitle}</H1>
+      <ListItem testID="office-link" title={t.officeTitle} subtitle={office.data ? `${office.data} ${t.unread}` : null} onPress={() => router.push('/office')} />
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data && !data.length ? <P muted>{t.noConversations}</P> : null}
       {data?.map(c => <ListItem key={c.id} testID="conversation-row" title={c.title || c.members.map(m => m.name).join(', ') || t.messagesTitle}

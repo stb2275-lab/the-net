@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2999,6 +2999,78 @@ test('payments on the phone: with card payments off the phone says so, paid tick
   await tid('pay-just').filter({ hasText: 'Payment received' }).filter({ hasText: `Membership dues ${fx.tag}, $50, is paid.` }).waitFor();
   await go(`/business/payments?paid=${tk}`);
   await tid('pay-just').filter({ hasText: 'Thank you' }).filter({ hasText: `Stripe is confirming Paid mixer ${fx.tag}: Dinner ticket x 2.` }).waitFor();
+});
+
+test('whiteboard on the phone: a business board is created, notes are added with a column, color and link, moved across the board and kept private to the business; a collaboration room board is shared with the room, the creator removes a room member’s note, and the business board is archived, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const msg = (text) => tid('wb-msg').filter({ hasText: text }).waitFor();
+  const b = fx.b.business;
+
+  await go('/business/whiteboard');
+  await tid('wb-none').waitFor();
+  await tid('wb-title').fill(`Q1 plan ${fx.tag}`);
+  await tid('wb-create').click();
+  await page.waitForURL(/\/business\/whiteboard\?id=/);
+  const id = new URL(page.url()).searchParams.get('id');
+  await tid('wb-add').waitFor();
+  await tid('wb-body').fill('Host a roofing safety workshop');
+  await tid('wb-color-gold').click();
+  await tid('wb-link').fill('https://example.com/workshop');
+  await tid('wb-add-send').click();
+  await msg('Saved.');
+  await tid('wb-body').fill('Which venue fits forty people');
+  await tid('wb-lane-questions').click();
+  await tid('wb-add-send').click();
+  await msg('Saved.');
+  await tid('wb-col-questions').getByTestId('wb-sticky').filter({ hasText: 'Which venue fits forty people' }).waitFor();
+  let d = await ok('GET', `/v1/ecosystem/whiteboards/${id}`, { token });
+  assert.deepEqual(d.notes.map(n => [n.lane, n.body, n.color, n.linkUrl, n.author]).sort(), [
+    ['ideas', 'Host a roofing safety workshop', 'gold', 'https://example.com/workshop', fx.b.user.name],
+    // The form keeps the last color chosen.
+    ['questions', 'Which venue fits forty people', 'gold', null, fx.b.user.name]].sort());
+
+  // Move the idea to In progress.
+  const idea = tid('wb-col-ideas').getByTestId('wb-sticky').filter({ hasText: 'Host a roofing safety workshop' });
+  await idea.getByTestId('wb-sticky-link').waitFor();
+  await idea.getByTestId('wb-move').click();
+  await idea.getByTestId('wb-move-doing').click();
+  await msg('Saved.');
+  await tid('wb-col-doing').getByTestId('wb-sticky').filter({ hasText: 'Host a roofing safety workshop' }).waitFor();
+  assert.equal(await tid('wb-col-ideas').getByTestId('wb-sticky').count(), 0);
+  d = await ok('GET', `/v1/ecosystem/whiteboards/${id}`, { token });
+  assert.equal(d.notes.find(n => n.body === 'Host a roofing safety workshop').lane, 'doing');
+  // A business board is private to that business.
+  assert.equal((await call('GET', `/v1/ecosystem/whiteboards/${id}`, { token: fx.c.user.token })).status, 404);
+  assert.ok(!(await ok('GET', '/v1/ecosystem/whiteboards', { token: fx.c.user.token })).boards.some(x => x.id === id));
+
+  // A board for the Insurance fair room that Beta joined from Gamma's invitation.
+  await tid('wb-all').click();
+  await tid('wb-board').filter({ hasText: `Q1 plan ${fx.tag}` }).filter({ hasText: '2 notes' }).waitFor();
+  await tid('wb-room').filter({ hasText: `Insurance fair ${fx.tag}` }).click();
+  await tid('wb-room-title').fill(`Fair booth ${fx.tag}`);
+  await tid('wb-room-create').click();
+  await page.waitForURL(/\/business\/whiteboard\?id=/);
+  const rid = new URL(page.url()).searchParams.get('id');
+  await tid('wb-add').waitFor();
+  const gl = (await ok('GET', '/v1/ecosystem/whiteboards', { token: fx.c.user.token })).boards.find(x => x.id === rid);
+  assert.equal(gl.roomName, `Insurance fair ${fx.tag}`);
+  assert.ok(!(await ok('GET', '/v1/ecosystem/whiteboards', { token: fx.a.user.token })).boards.some(x => x.id === rid));
+  await ok('POST', `/v1/ecosystem/whiteboards/${rid}/notes`, { token: fx.c.user.token, body: { body: 'Bring the banner stand', lane: 'decisions', color: 'emerald' } });
+  await go(`/business/whiteboard?id=${rid}`);
+  const gn = tid('wb-col-decisions').getByTestId('wb-sticky').filter({ hasText: 'Bring the banner stand' }).filter({ hasText: fx.c.user.name });
+  await gn.getByTestId('wb-remove').click();
+  await msg('Saved.');
+  assert.equal(await tid('wb-col-decisions').getByTestId('wb-sticky').count(), 0);
+  assert.equal((await ok('GET', `/v1/ecosystem/whiteboards/${rid}`, { token: fx.c.user.token })).notes.length, 0);
+
+  // Archive the business board: it leaves the list and takes no more notes.
+  await go(`/business/whiteboard?id=${id}`);
+  await tid('wb-archive').click();
+  await tid('wb-archived').waitFor();
+  assert.equal(await tid('wb-add').count(), 0);
+  assert.ok(!(await ok('GET', `/v1/ecosystem/whiteboards?businessId=${b.id}`, { token })).boards.some(x => x.id === id));
+  assert.equal((await call('POST', `/v1/ecosystem/whiteboards/${id}/notes`, { token, body: { body: 'Late note' } })).json.error, 'board_archived');
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

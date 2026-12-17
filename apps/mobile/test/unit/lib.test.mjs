@@ -25,7 +25,7 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms?id=8f1c2d3e-1111-4222-8333-944455566677'), { screen: 'room', id: '8f1c2d3e-1111-4222-8333-944455566677' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms?id=bad'), { screen: 'rooms' });
   assert.equal(routeFor({ screen: 'room', id: 'x1' }), '/business/room/x1');
-  assert.equal(parseLink('https://thenetdfw.com/portal/whiteboard'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/whiteboard'), { screen: 'whiteboard' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/library'), { screen: 'library' });
   assert.equal(routeFor({ screen: 'library' }), '/business/library');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/profile?lang=es'), { screen: 'profile' });
@@ -92,6 +92,9 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=credentials'), { screen: 'governance', tab: 'credentials' });
   assert.equal(routeFor({ screen: 'governance', tab: 'policy' }), '/business/governance?tab=policy');
   assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=ledger'), null);
+  // Whiteboards.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/whiteboard?id=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'whiteboard', id: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
+  assert.equal(routeFor({ screen: 'whiteboard' }), '/business/whiteboard');
   // Payments and the Stripe return page.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/payments?paid=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'payments', paid: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/payments'), { screen: 'payments' });
@@ -166,7 +169,7 @@ test('English and Spanish carry the same words, none empty, and THE NET is never
     assert.ok(String(v).trim(), `empty string ${k}`);
     assert.doesNotMatch(String(v), /\bclub\b/i, k);
   }
-  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal', 'ldCc'].includes(k));
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal', 'ldCc', 'wbColor', 'wbLane_ideas'].includes(k));
   assert.deepEqual(same, [], 'every visible phrase is translated');
 });
 

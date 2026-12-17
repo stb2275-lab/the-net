@@ -106,6 +106,9 @@ export const en = {
   rfLocal: 'Local', rfNational: 'National', rfIndustry: 'Same industry', rfProduct: 'Products', rfService: 'Services', rfPartnership: 'Business partnership', rfSupplier: 'Supplier',
   rfVendor: 'Vendor', rfSubcontractor: 'Subcontractor', rfProfessional: 'Professional services', rfCustomer: 'Customer opportunities',
   repost: 'Repost', reposted: 'Reposted', repostedPost: 'Reposted a post', openOriginal: 'Open the original post', votes: 'votes', vote: 'Vote',
+  notifSettings: 'Notification settings', memberTexts: 'Texts from THE NET', verifiedMobile: 'Verified mobile:', noVerifiedMobile: 'No verified mobile number on your account yet. Text sign-up opens once THE NET turns on mobile number checks.',
+  textUpdates: 'Member updates', textEvents: 'Events', withdrawTexts: 'Withdraw all text consent', textsTestOnly: 'Test mode. No live texts are sent.', prefsSaved: 'Saved.',
+  quietHours: 'Quiet hours', quietStart: 'Start', quietEnd: 'End', chInApp: 'In app', chPush: 'Push', chEmail: 'Email', chSms: 'Text', mImmediate: 'Right away', mDaily: 'Daily', mWeekly: 'Weekly', mOff: 'Off',
 };
 
 export type Strings = typeof en;
@@ -216,6 +219,9 @@ export const es: Strings = {
   rfLocal: 'Local', rfNational: 'Nacional', rfIndustry: 'Misma industria', rfProduct: 'Productos', rfService: 'Servicios', rfPartnership: 'Alianza de negocios', rfSupplier: 'Proveedor',
   rfVendor: 'Vendedor', rfSubcontractor: 'Subcontratista', rfProfessional: 'Servicios profesionales', rfCustomer: 'Oportunidades de clientes',
   repost: 'Compartir de nuevo', reposted: 'Compartida', repostedPost: 'Compartió una publicación', openOriginal: 'Abrir la publicación original', votes: 'votos', vote: 'Votar',
+  notifSettings: 'Configuración de notificaciones', memberTexts: 'Mensajes de texto de THE NET', verifiedMobile: 'Móvil verificado:', noVerifiedMobile: 'Todavía no hay un número móvil verificado en su cuenta. La inscripción a textos se abre cuando THE NET active la verificación de números.',
+  textUpdates: 'Novedades para miembros', textEvents: 'Eventos', withdrawTexts: 'Retirar todo consentimiento de textos', textsTestOnly: 'Modo de prueba. No se envían textos reales.', prefsSaved: 'Guardado.',
+  quietHours: 'Horas de silencio', quietStart: 'Inicio', quietEnd: 'Fin', chInApp: 'En la app', chPush: 'Avisos', chEmail: 'Correo', chSms: 'Texto', mImmediate: 'De inmediato', mDaily: 'Diario', mWeekly: 'Semanal', mOff: 'Apagado',
 };
 
 export const dictionaries = { en, es };

@@ -137,3 +137,9 @@ export async function buildAll() {
   await ok('POST', '/v1/monthly-reports/generate', { token: admin.token, body: { period: new Date().toISOString().slice(0, 7) } });
   return { admin, a, b, c, tag, spotApp, spotWebOnly, eventId, canceledId, cardToken, contactIds };
 }
+
+/** Marks a test account's mobile number as verified. The API has no number check yet (no texting provider), so the test sets it the way that check will. */
+export function setVerifiedPhone(userId, phone = '+12145550147') {
+  if (!/^\+[1-9]\d{7,14}$/.test(phone) || !/^[0-9a-f-]{36}$/.test(userId)) throw new Error('bad test phone or user id');
+  psql(`update users set phone_e164 = '${phone}', phone_verified_at = now() where id = '${userId}'`);
+}

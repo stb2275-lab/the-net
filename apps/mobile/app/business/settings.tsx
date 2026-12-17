@@ -64,6 +64,7 @@ export default function Settings() {
         </View>
         {!bioAvail ? <P muted style={{ fontSize: 13 }}>{t.biometricUnavailable}</P> : null}
         <Divider />
+        <ListItem testID="open-notif-settings" title={t.notifSettings} onPress={() => router.push('/business/notification-settings')} />
         <H2>{t.pushNotifications}</H2>
         <P muted testID="push-state">{push === 'on' ? t.pushOn : push === 'unsupported' ? t.pushNeedsBuild : t.pushOff}</P>
         {push === 'off' || push === 'denied' ? <Button small kind="dark" title={t.turnOn} onPress={async () => setPush(await enablePush())} /> : null}

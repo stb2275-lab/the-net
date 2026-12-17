@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-import { buildAll, call, PASSWORD } from './fixture.mjs';
+import { buildAll, call, PASSWORD, setVerifiedPhone } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -487,7 +487,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`,
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -619,6 +619,46 @@ test('polls and reposts: a member votes on a poll and reposts a post, and the re
   await tid('post-original').click();
   await page.waitForURL(u => u.pathname === `/social/p/${poll.id}`);
   await shot('35-poll-repost');
+});
+
+test('notification settings: a channel mode and quiet hours are saved, and member text consent needs a verified mobile number', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  await go('/business/settings');
+  await tid('open-notif-settings').click();
+  await tid('notification-settings').waitFor();
+  await tid('pref-follower.new').waitFor();
+  await tid('pref-follower.new-email-off').click();
+  await tid('pref-follower.new-push-daily').click();
+  await tid('quiet-start').fill('22:00');
+  await tid('quiet-end').fill('07:00');
+  await tid('prefs-save').click();
+  await tid('prefs-result').waitFor();
+  const p = (await call('GET', '/v1/notifications/preferences', { token })).json;
+  const f = p.events.find(e => e.event === 'follower.new');
+  assert.equal(f.channels.email, 'off');
+  assert.equal(f.channels.push, 'daily');
+  assert.equal(p.settings.quiet_start.slice(0, 5), '22:00');
+  assert.equal(p.settings.quiet_end.slice(0, 5), '07:00');
+  assert.equal(await tid('pref-follower.new-in_app-daily').count(), 0, 'in app is right away or off only');
+
+  // Member texts: switches are locked without a verified number.
+  assert.match(await tid('texts-phone').innerText(), /No verified mobile number/);
+  assert.equal(await tid('texts-save').isDisabled(), true);
+  assert.equal(await tid('text-updates').locator('input').isDisabled(), true);
+  setVerifiedPhone(fx.b.user.id);
+  await go('/business/notification-settings');
+  await tid('texts-phone').filter({ hasText: '0147' }).waitFor();
+  await tid('text-events').click();
+  await tid('texts-save').click();
+  await tid('texts-withdraw').waitFor();
+  let tp = (await call('GET', '/v1/admin-messages/text/preferences', { token })).json;
+  assert.deepEqual([tp.updates, tp.events, tp.mode], [false, true, 'test_only']);
+  await shot('36-notification-settings');
+  await tid('texts-withdraw').click();
+  await tid('texts-save').waitFor();
+  await page.waitForTimeout(500);
+  tp = (await call('GET', '/v1/admin-messages/text/preferences', { token })).json;
+  assert.deepEqual([tp.updates, tp.events], [false, false]);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

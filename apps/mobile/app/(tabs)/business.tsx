@@ -1,0 +1,37 @@
+import React from 'react';
+import { router } from 'expo-router';
+import { Screen, H1, P, ListItem, Button, Chip, Row, Notice, Eyebrow } from '../../src/components/ui';
+import { useI18n } from '../../src/lib/i18n';
+import { useSession } from '../../src/lib/session';
+
+// My Business: the member's CRM-side tools on the phone, per the specification's fifth tab.
+export default function BusinessTab() {
+  const { t } = useI18n();
+  const { me, business, setBusinessId } = useSession();
+  if (!me) return (
+    <Screen testID="business-signed-out">
+      <H1>{t.businessTitle}</H1>
+      <P muted>{t.errorSignIn}</P>
+      <Button testID="business-sign-in" title={t.signIn} onPress={() => router.push('/sign-in')} />
+      <ListItem title={t.settings} onPress={() => router.push('/business/settings')} testID="menu-settings" />
+    </Screen>
+  );
+  return (
+    <Screen testID="business">
+      <H1>{t.businessTitle}</H1>
+      <Eyebrow>{me.user.displayName}</Eyebrow>
+      {me.businesses.length > 1 ? <Row style={{ marginBottom: 12 }}>{me.businesses.map(b => <Chip key={b.id} label={b.name} active={business?.id === b.id} onPress={() => setBusinessId(b.id)} />)}</Row> : null}
+      {business ? <P testID="business-name" style={{ fontWeight: '700' }}>{business.name}</P> : <Notice testID="no-business">{t.noBusiness}</Notice>}
+      {business ? <>
+        <ListItem testID="menu-revenue" title={t.revenue} onPress={() => router.push('/business/revenue')} />
+        <ListItem testID="menu-referrals" title={t.referrals} onPress={() => router.push('/business/referrals')} />
+        <ListItem testID="menu-card" title={t.businessCard} onPress={() => router.push('/business/card')} />
+      </> : null}
+      <ListItem testID="menu-scan" title={t.scanQr} onPress={() => router.push('/business/scan')} />
+      <ListItem testID="menu-events" title={t.myEvents} onPress={() => router.push('/business/events')} />
+      <ListItem testID="menu-drafts" title={t.drafts} onPress={() => router.push('/business/drafts')} />
+      <ListItem testID="menu-notifications" title={t.notifications} onPress={() => router.push('/business/notifications')} />
+      <ListItem testID="menu-settings" title={t.settings} onPress={() => router.push('/business/settings')} />
+    </Screen>
+  );
+}

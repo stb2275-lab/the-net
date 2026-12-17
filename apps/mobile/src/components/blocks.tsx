@@ -1,0 +1,87 @@
+import React from 'react';
+import { Image, Linking, Pressable, Share, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Card, Eyebrow, H2, P, Row, Button } from './ui';
+import { color, space } from '../theme';
+import { useI18n } from '../lib/i18n';
+import { money, monthLabel, dateTime, tallyVisible, type NetworkTally } from '../lib/format';
+import type { EventRow, Spotlight, Post } from '../lib/types';
+import { WEB_URL } from '../lib/config';
+
+const price = (i: { pricingMode: string; priceCents: number | null }, l: 'en' | 'es') => i.pricingMode === 'fixed' && i.priceCents != null ? ` · ${money(i.priceCents, l)}` : '';
+
+export function SpotlightCard({ x, full }: { x: Spotlight; full?: boolean }) {
+  const { t, locale } = useI18n();
+  return (
+    <Card dark testID="spotlight-feature">
+      {x.coverUrl ? <Image source={{ uri: x.coverUrl }} accessibilityLabel={`${x.business.name}, ${t.spotlightOfMonth}`} style={{ width: '100%', height: 200, borderRadius: 10, marginBottom: space(3) }} resizeMode="cover" /> : null}
+      <Eyebrow light>{monthLabel(x.month, locale)} · {x.business.name}</Eyebrow>
+      <H2 light>{x.headline}</H2>
+      <P light>{full ? x.story : x.story.slice(0, 280) + (x.story.length > 280 ? '…' : '')}</P>
+      {full && x.products.length ? <View style={{ marginBottom: space(2) }}><Text style={{ color: color.gold400, fontWeight: '700', marginBottom: 4 }}>{t.featuredProducts}</Text>
+        {x.products.map(i => <P light key={i.id} style={{ marginBottom: 2 }}>{i.name}{price(i, locale)}</P>)}</View> : null}
+      {full && x.services.length ? <View style={{ marginBottom: space(2) }}><Text style={{ color: color.gold400, fontWeight: '700', marginBottom: 4 }}>{t.featuredServices}</Text>
+        {x.services.map(i => <P light key={i.id} style={{ marginBottom: 2 }}>{i.name}{price(i, locale)}</P>)}</View> : null}
+      <Button testID="spotlight-meet" title={`${t.meet} ${x.business.name}`} onPress={() => router.push(`/m/${x.business.slug}`)} />
+      {full && x.videoUrl?.startsWith('https://') ? <Button kind="line" title={t.watchInterview} onPress={() => Linking.openURL(x.videoUrl!)} /> : null}
+      {!full ? <Pressable testID="spotlight-all" accessibilityRole="link" onPress={() => router.push('/spotlight')}><Text style={{ color: color.gold400, textAlign: 'center', marginTop: space(2), fontWeight: '600' }}>{t.readAllStories} ›</Text></Pressable> : null}
+    </Card>
+  );
+}
+
+export function TallyCard({ n }: { n: NetworkTally | null }) {
+  const { t, locale } = useI18n();
+  return (
+    <Card testID="revenue-tally" style={{ alignItems: 'center' }}>
+      <Eyebrow>{t.m2mRevenue}</Eyebrow>
+      {tallyVisible(n) ? <>
+        <Text testID="revenue-tally-amount" style={{ fontFamily: 'Georgia', fontSize: 38, color: color.emerald950, marginVertical: space(1) }}>{money(n!.amountCents, locale)}</Text>
+        <P muted>{n!.reports} {t.m2mReports} · {n!.businesses} {t.m2mBusinesses}</P>
+      </> : <P muted>{t.m2mHidden}</P>}
+      <P muted style={{ fontSize: 13, textAlign: 'center' }}>{t.m2mExplain}</P>
+    </Card>
+  );
+}
+
+export function EventCard({ e }: { e: EventRow }) {
+  const { t, locale } = useI18n();
+  return (
+    <Card testID="event-card" onPress={() => router.push(`/events/${e.id}`)} label={e.title}>
+      <Eyebrow>{dateTime(e.startsAt, locale, e.timeZone)}</Eyebrow>
+      <Text style={{ fontSize: 17, fontWeight: '700', color: color.emerald950, marginBottom: 4 }}>{e.title}</Text>
+      <P muted numberOfLines={2}>{e.venueName ?? (e.hasVirtualLink ? t.virtual : '')}{e.organizerName ? ` · ${e.organizerName}` : ''}</P>
+      {e.spotsLeft != null ? <P muted style={{ fontSize: 13 }}>{e.spotsLeft} {t.spotsLeft}</P> : null}
+    </Card>
+  );
+}
+
+export function PostCard({ p, onReact, onSave }: { p: Post; onReact?: () => void; onSave?: () => void }) {
+  const { t, locale } = useI18n();
+  return (
+    <Card testID="post-card">
+      {p.sponsored ? <Eyebrow>{p.sponsored.label || t.sponsored}</Eyebrow> : null}
+      <Pressable onPress={() => router.push(`/social/p/${p.id}`)} accessibilityRole="link">
+        <Text style={{ fontWeight: '700', color: color.emerald950, fontSize: 15 }}>{p.author.name}{p.business ? ` · ${p.business.name}` : ''}</Text>
+        <Text style={{ color: color.inkSoft, fontSize: 12, marginBottom: space(2) }}>{p.publishedAt ? dateTime(p.publishedAt, locale) : ''} · {p.visibility === 'public' ? t.public : t.membersOnly}</Text>
+        <P>{p.body}</P>
+      </Pressable>
+      <Row>
+        {onReact ? <Button small kind={p.myReaction ? 'dark' : 'line'} title={`${p.myReaction ? t.liked : t.like} ${p.counts.reactions || ''}`.trim()} onPress={onReact} /> : null}
+        <Button small kind="line" title={`${t.comments} ${p.counts.comments || ''}`.trim()} onPress={() => router.push(`/social/p/${p.id}`)} />
+        {onSave ? <Button small kind={p.saved ? 'dark' : 'line'} title={p.saved ? t.saved : t.savePost} onPress={onSave} /> : null}
+        <Button small kind="line" title={t.share} onPress={() => Share.share({ message: `${p.body.slice(0, 140)}\n${WEB_URL}${p.permalink}` })} />
+      </Row>
+    </Card>
+  );
+}
+
+export function CreatePostButton() {
+  const { t } = useI18n();
+  return (
+    <Pressable testID="create-post" accessibilityRole="button" accessibilityLabel={t.createPost} onPress={() => router.push('/compose')}
+      style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: 20, backgroundColor: color.gold500, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 20,
+        shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5, opacity: pressed ? 0.85 : 1 })}>
+      <Text style={{ color: color.emerald950, fontWeight: '800', fontSize: 15 }}>＋ {t.createPost}</Text>
+    </Pressable>
+  );
+}

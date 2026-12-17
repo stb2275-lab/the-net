@@ -1,0 +1,47 @@
+import React, { useState } from 'react';
+import { Linking } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Screen, H1, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
+import { api } from '../../src/lib/api';
+import { useLoad } from '../../src/lib/useLoad';
+import { useI18n } from '../../src/lib/i18n';
+import { useSession } from '../../src/lib/session';
+import { errorText } from '../../src/lib/errors';
+import type { Business } from '../../src/lib/types';
+
+type Ind = { id: number; nameEn: string; nameEs: string };
+
+export default function MemberScreen() {
+  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { t, locale } = useI18n();
+  const { me } = useSession();
+  const [err, setErr] = useState<string | null>(null);
+  const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
+  const b = data?.business;
+  const message = async () => {
+    setErr(null);
+    try {
+      const c = await api<{ id: string }>('/v1/network/message-business', { body: { businessId: b!.id } });
+      router.push({ pathname: '/conversation/[id]', params: { id: c.id, title: b!.name } });
+    } catch (e) { setErr(errorText(e, t)); }
+  };
+  return (
+    <Screen testID="member" refreshing={loading} onRefresh={reload} edges={['bottom']}>
+      <Stack.Screen options={{ title: b?.name ?? '' }} />
+      <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
+      {b ? <>
+        {b.verified ? <Eyebrow>{t.verified}</Eyebrow> : null}
+        <H1>{b.name}</H1>
+        <P muted>{[b.city, b.region].filter(Boolean).join(', ')}{data!.industries.length ? ' · ' + data!.industries.map(i => locale === 'es' ? i.nameEs : i.nameEn).join(', ') : ''}</P>
+        {b.summary ? <P>{b.summary}</P> : null}
+        {b.services ? <Card><Eyebrow>{t.services}</Eyebrow><P>{b.services}</P></Card> : null}
+        {b.offersToMembers ? <Card><Eyebrow>{t.offersToMembers}</Eyebrow><P>{b.offersToMembers}</P></Card> : null}
+        {b.seeksFromMembers ? <Card><Eyebrow>{t.seeksFromMembers}</Eyebrow><P>{b.seeksFromMembers}</P></Card> : null}
+        {b.serviceArea ? <P muted>{t.serviceArea}: {b.serviceArea}</P> : null}
+        {err ? <Notice tone="error">{err}</Notice> : null}
+        {b.website?.startsWith('https://') ? <Button kind="line" title={t.website} onPress={() => Linking.openURL(b.website!)} /> : null}
+        {me ? <Button kind="dark" title={t.messageMember} onPress={message} testID="member-message" /> : null}
+      </> : null}
+    </Screen>
+  );
+}

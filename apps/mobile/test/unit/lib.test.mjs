@@ -1,0 +1,65 @@
+// Unit tests for the app's pure helpers. Node strips the TypeScript types on import.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseLink, routeFor } from '../../src/lib/links.ts';
+import { money, parseDollars, tallyVisible, monthLabel, todayIso } from '../../src/lib/format.ts';
+import { en, es } from '../../src/lib/strings.ts';
+
+const TOK = 'xmlgVvdcIZnBbIJrwDoKqAx8';
+const ID = '2c108143-4fc3-4250-a33d-1cf526e30a9b';
+
+test('website links and QR codes map to the matching app screen', () => {
+  assert.deepEqual(parseLink(`https://thenetdfw.com/c/${TOK}`), { screen: 'card', token: TOK });
+  assert.deepEqual(parseLink('https://www.thenetdfw.com/m/alpha-roofing'), { screen: 'member', slug: 'alpha-roofing' });
+  assert.deepEqual(parseLink(`https://thenetdfw.com/events/${ID}?ref=abc`), { screen: 'event', id: ID });
+  assert.deepEqual(parseLink(`https://thenetdfw.com/social/p/${ID}`), { screen: 'post', id: ID });
+  assert.deepEqual(parseLink('https://thenetdfw.com/spotlight'), { screen: 'spotlight' });
+  assert.deepEqual(parseLink(`thenet://c/${TOK}`), { screen: 'card', token: TOK });
+  assert.equal(routeFor({ screen: 'card', token: TOK }), `/c/${TOK}`);
+  assert.equal(routeFor({ screen: 'member', slug: 'alpha-roofing' }), '/m/alpha-roofing');
+});
+
+test('other sites, plain http and malformed codes are refused', () => {
+  assert.equal(parseLink(`https://example.com/c/${TOK}`), null);
+  assert.equal(parseLink(`https://thenetdfw.com.evil.com/c/${TOK}`), null);
+  assert.equal(parseLink(`http://thenetdfw.com/c/${TOK}`), null);
+  assert.equal(parseLink('https://thenetdfw.com/c/short'), null);
+  assert.equal(parseLink('https://thenetdfw.com/events/not-a-uuid'), null);
+  assert.equal(parseLink('javascript:alert(1)'), null);
+  assert.equal(parseLink('not a link'), null);
+  assert.deepEqual(parseLink('http://localhost:3000/m/alpha', ['localhost']), { screen: 'member', slug: 'alpha' });
+});
+
+test('dollar amounts typed by members become whole cents', () => {
+  assert.equal(parseDollars('2,500'), 250000);
+  assert.equal(parseDollars('$300.5'), 30050);
+  assert.equal(parseDollars('0'), null);
+  assert.equal(parseDollars('-5'), null);
+  assert.equal(parseDollars('12.345'), null);
+  assert.equal(parseDollars('abc'), null);
+  assert.equal(money(175000), '$1,750');
+  assert.equal(money(30050), '$300.50');
+});
+
+test('the home tally shows only from three reporting businesses, the website rule', () => {
+  assert.equal(tallyVisible({ amountCents: 1000, reports: 2, businesses: 2, shownFrom: 3 }), false);
+  assert.equal(tallyVisible({ amountCents: 1000, reports: 3, businesses: 3, shownFrom: 3 }), true);
+  assert.equal(tallyVisible({ amountCents: null, reports: 0, businesses: 0, shownFrom: 3 }), false);
+  assert.equal(tallyVisible(null), false);
+});
+
+test('dates', () => {
+  assert.equal(monthLabel('2026-12-01T00:00:00.000Z'), 'December 2026');
+  assert.match(monthLabel('2026-12-01', 'es'), /diciembre/i);
+  assert.equal(todayIso(new Date('2026-12-17T05:00:00Z')), '2026-12-16');
+});
+
+test('English and Spanish carry the same words, none empty, and THE NET is never called a club', () => {
+  assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort());
+  for (const [k, v] of [...Object.entries(en), ...Object.entries(es)]) {
+    assert.ok(String(v).trim(), `empty string ${k}`);
+    assert.doesNotMatch(String(v), /\bclub\b/i, k);
+  }
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal'].includes(k));
+  assert.deepEqual(same, [], 'every visible phrase is translated');
+});

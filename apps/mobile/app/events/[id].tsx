@@ -1,0 +1,69 @@
+import React, { useState } from 'react';
+import { Linking, Switch, Text, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Screen, H1, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
+import { api, url } from '../../src/lib/api';
+import { useLoad } from '../../src/lib/useLoad';
+import { useI18n } from '../../src/lib/i18n';
+import { useSession } from '../../src/lib/session';
+import { errorText } from '../../src/lib/errors';
+import { dateTime, money } from '../../src/lib/format';
+import { WEB_URL } from '../../src/lib/config';
+import type { EventRow } from '../../src/lib/types';
+import { color } from '../../src/theme';
+
+type Detail = { event: EventRow; myRegistration: { id: string; status: string } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
+
+export default function EventScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t, locale } = useI18n();
+  const { me } = useSession();
+  const [accept, setAccept] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null);
+  const { data, error, loading, offline, reload } = useLoad(() => api<Detail>(`/v1/events/${id}`), [id, me?.user.id], 'event-' + id);
+  const e = data?.event;
+  const free = data ? data.tickets.filter(x => x.priceCents === 0) : [];
+  const paidOnly = !!data && data.tickets.length > 0 && !free.length;
+  const rsvp = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api<{ status: string; paymentRequired: boolean }>(`/v1/events/${id}/register`, { body: { ticketTypeId: free[0]?.id, quantity: 1, policyAccepted: true, idempotencyKey: `m-${id}-${me!.user.id}`.slice(0, 80) } });
+      setMsg(r.paymentRequired ? { tone: 'info', text: t.paymentWebsite } : { tone: 'ok', text: r.status === 'waitlisted' ? t.waitlisted : t.registered });
+      reload();
+    } catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); } finally { setBusy(false); }
+  };
+  return (
+    <Screen testID="event" refreshing={loading} onRefresh={reload} edges={['bottom']}>
+      <Stack.Screen options={{ title: e?.title ?? t.events }} />
+      <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
+      {e ? <>
+        <Eyebrow>{e.kind.replace(/_/g, ' ')}</Eyebrow>
+        <H1>{e.title}</H1>
+        <Card>
+          <P><Text style={{ fontWeight: '700' }}>{t.when}: </Text>{dateTime(e.startsAt, locale, e.timeZone)}</P>
+          <P><Text style={{ fontWeight: '700' }}>{t.where}: </Text>{[e.venueName, e.address].filter(Boolean).join(', ') || (e.hasVirtualLink ? t.virtual : '')}</P>
+          {e.organizerName ? <P><Text style={{ fontWeight: '700' }}>{t.host}: </Text><Text style={{ color: color.gold700 }} onPress={() => e.organizerSlug && router.push(`/m/${e.organizerSlug}`)}>{e.organizerName}</Text></P> : null}
+          {e.spotsLeft != null ? <P muted>{e.spotsLeft} {t.spotsLeft}</P> : null}
+          {e.virtualUrl?.startsWith('https://') ? <Button kind="line" small title={t.virtual} onPress={() => Linking.openURL(e.virtualUrl!)} /> : null}
+        </Card>
+        {e.description ? <P>{e.description}</P> : null}
+        {data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id}>{x.name} · {x.priceCents ? money(x.priceCents, locale) : '0'}{x.membersOnly ? ` · ${t.membersOnly}` : ''}</P>)}</Card> : null}
+        {data!.policies.cancellation || data!.policies.refund ? <P muted style={{ fontSize: 13 }}>{[data!.policies.cancellation, data!.policies.refund].filter(Boolean).join('\n')}</P> : null}
+        {msg ? <Notice tone={msg.tone} testID="rsvp-result">{msg.text}</Notice> : null}
+        {data!.myRegistration ? <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : t.registered}</Notice>
+          : e.status === 'published' && me ? (paidOnly ? <>
+            <Notice>{t.paymentWebsite}</Notice>
+            <Button kind="line" title={t.open} onPress={() => Linking.openURL(`${WEB_URL}/events/${e.id}`)} />
+          </> : <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 }}>
+              <Switch testID="policy-accept" value={accept} onValueChange={setAccept} trackColor={{ true: color.gold500 }} accessibilityLabel={t.policyAccept} />
+              <Text style={{ flex: 1, color: color.ink }}>{t.policyAccept}</Text>
+            </View>
+            <Button testID="rsvp" title={t.register} disabled={!accept} busy={busy} onPress={rsvp} />
+          </>) : !me ? <Button title={t.signIn} onPress={() => router.push('/sign-in')} /> : null}
+        <Button kind="line" title={t.addCalendar} onPress={() => Linking.openURL(url(`/v1/events/${e.id}/calendar.ics`))} />
+      </> : null}
+    </Screen>
+  );
+}

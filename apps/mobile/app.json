@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "THE NET",
+    "slug": "the-net",
+    "scheme": "thenet",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f6f1e7",
+    "primaryColor": "#04140f",
+    "ios": {
+      "bundleIdentifier": "com.thenetdfw.app",
+      "supportsTablet": true,
+      "associatedDomains": ["applinks:thenetdfw.com", "applinks:www.thenetdfw.com"],
+      "infoPlist": {
+        "NSCameraUsageDescription": "THE NET uses the camera to scan member business card QR codes and to record videos and photos for your posts.",
+        "NSMicrophoneUsageDescription": "THE NET uses the microphone when you record a video for a post.",
+        "NSPhotoLibraryUsageDescription": "THE NET lets you choose photos and videos from your library for your posts.",
+        "NSFaceIDUsageDescription": "THE NET uses Face ID to unlock the app when you turn on biometric sign-in.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.thenetdfw.app",
+      "adaptiveIcon": { "backgroundColor": "#04140f" },
+      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.USE_BIOMETRIC", "android.permission.POST_NOTIFICATIONS"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "thenetdfw.com", "pathPrefix": "/c/" },
+            { "scheme": "https", "host": "thenetdfw.com", "pathPrefix": "/m/" },
+            { "scheme": "https", "host": "thenetdfw.com", "pathPrefix": "/events/" },
+            { "scheme": "https", "host": "thenetdfw.com", "pathPrefix": "/social/p/" },
+            { "scheme": "https", "host": "thenetdfw.com", "pathPrefix": "/spotlight" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-localization",
+      "expo-font",
+      "expo-sharing",
+      ["expo-camera", { "cameraPermission": "THE NET uses the camera to scan member business card QR codes and to record videos and photos for your posts.", "microphonePermission": "THE NET uses the microphone when you record a video for a post.", "recordAudioAndroid": true }],
+      ["expo-image-picker", { "photosPermission": "THE NET lets you choose photos and videos from your library for your posts.", "cameraPermission": "THE NET uses the camera to record videos and photos for your posts." }],
+      ["expo-local-authentication", { "faceIDPermission": "THE NET uses Face ID to unlock the app when you turn on biometric sign-in." }],
+      ["expo-notifications", { "color": "#c9a96e" }]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

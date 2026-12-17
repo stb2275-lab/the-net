@@ -1,0 +1,48 @@
+import React, { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Screen, H1, P, Chip, LoadState, Notice } from '../../src/components/ui';
+import { PostCard, CreatePostButton } from '../../src/components/blocks';
+import { api } from '../../src/lib/api';
+import { useLoad } from '../../src/lib/useLoad';
+import { useI18n } from '../../src/lib/i18n';
+import { useSession } from '../../src/lib/session';
+import { errorText } from '../../src/lib/errors';
+import type { Post } from '../../src/lib/types';
+
+const FILTERS = ['all', 'following', 'local', 'opportunities', 'events', 'spotlights', 'trending'] as const;
+
+export default function SocialTab() {
+  const { t } = useI18n();
+  const { me } = useSession();
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
+  const [msg, setMsg] = useState<string | null>(null);
+  const { data, error, loading, offline, reload, setData } = useLoad(() => api<{ posts: Post[] }>(`/v1/social/feed?filter=${filter}&limit=30`).then(r => r.posts), [filter, me?.user.id], 'feed-' + filter);
+  const label: Record<string, string> = { all: t.feedAll, following: t.feedFollowing, local: t.feedLocal, opportunities: t.feedOpportunities, events: t.feedEvents, spotlights: t.feedSpotlights, trending: t.feedTrending };
+  const patch = (id: string, f: (p: Post) => Post) => setData(d => d ? d.map(p => p.id === id ? f(p) : p) : d);
+  const react = async (p: Post) => {
+    setMsg(null);
+    try { await api(`/v1/social/posts/${p.id}/react`, { body: { kind: p.myReaction ? null : 'like' } });
+      patch(p.id, x => ({ ...x, myReaction: x.myReaction ? null : 'like', counts: { ...x.counts, reactions: x.counts.reactions + (x.myReaction ? -1 : 1) } })); }
+    catch (e) { setMsg(errorText(e, t)); }
+  };
+  const save = async (p: Post) => {
+    setMsg(null);
+    try { await api(`/v1/social/posts/${p.id}/save`, { body: { saved: !p.saved } }); patch(p.id, x => ({ ...x, saved: !x.saved })); }
+    catch (e) { setMsg(errorText(e, t)); }
+  };
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen testID="feed" refreshing={loading} onRefresh={reload}>
+        <H1>{t.tabSocial}</H1>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
+          {FILTERS.filter(f => me || f === 'all' || f === 'trending' || f === 'spotlights').map(f => <Chip key={f} testID={'filter-' + f} label={label[f]!} active={filter === f} onPress={() => setFilter(f)} />)}
+        </ScrollView>
+        {msg ? <Notice tone="error">{msg}</Notice> : null}
+        <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
+        {data && !data.length ? <P muted>{t.noPosts}</P> : null}
+        {data?.map(p => <PostCard key={p.id} p={p} onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} />)}
+      </Screen>
+      {me ? <CreatePostButton /> : null}
+    </View>
+  );
+}

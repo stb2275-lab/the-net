@@ -1,0 +1,73 @@
+import React, { useEffect, useState } from 'react';
+import { AppState, View, Text } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { I18nProvider, useI18n } from '../src/lib/i18n';
+import { SessionProvider, useSession } from '../src/lib/session';
+import { biometricEnabled, unlock } from '../src/lib/biometric';
+import { Button } from '../src/components/ui';
+import { color } from '../src/theme';
+
+function BiometricGate({ children }: { children: React.ReactNode }) {
+  const { me } = useSession();
+  const { t } = useI18n();
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    if (!me) { setLocked(false); return; }
+    biometricEnabled().then(on => { if (on) setLocked(true); });
+    const sub = AppState.addEventListener('change', st => { if (st === 'background') biometricEnabled().then(on => on && setLocked(true)); });
+    return () => sub.remove();
+  }, [me]);
+  if (!locked) return <>{children}</>;
+  return (
+    <View style={{ flex: 1, backgroundColor: color.emerald950, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+      <Text style={{ fontFamily: 'Georgia', color: color.gold400, fontSize: 34, marginBottom: 24 }}>THE NET</Text>
+      <Button title={t.unlock} onPress={async () => { if (await unlock(t.biometricPrompt)) setLocked(false); }} />
+    </View>
+  );
+}
+
+function Nav() {
+  const { t } = useI18n();
+  const { ready } = useSession();
+  if (!ready) return <View style={{ flex: 1, backgroundColor: color.emerald950 }} />;
+  const header = { headerStyle: { backgroundColor: color.emerald950 }, headerTintColor: color.gold400, headerTitleStyle: { color: color.ivory50, fontFamily: 'Georgia' }, headerBackTitle: t.back };
+  return (
+    <BiometricGate>
+      <Stack screenOptions={{ ...header, contentStyle: { backgroundColor: color.ivory100 } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="sign-in" options={{ title: t.signIn }} />
+        <Stack.Screen name="compose" options={{ title: t.composeTitle, presentation: 'modal' }} />
+        <Stack.Screen name="spotlight" options={{ title: t.spotlightOfMonth }} />
+        <Stack.Screen name="c/[token]" options={{ title: t.businessCard }} />
+        <Stack.Screen name="m/[slug]" options={{ title: '' }} />
+        <Stack.Screen name="events/index" options={{ title: t.events }} />
+        <Stack.Screen name="events/[id]" options={{ title: t.events }} />
+        <Stack.Screen name="social/p/[id]" options={{ title: t.tabSocial }} />
+        <Stack.Screen name="conversation/[id]" options={{ title: t.messagesTitle }} />
+        <Stack.Screen name="business/revenue" options={{ title: t.revenue }} />
+        <Stack.Screen name="business/referrals" options={{ title: t.referrals }} />
+        <Stack.Screen name="business/card" options={{ title: t.businessCard }} />
+        <Stack.Screen name="business/scan" options={{ title: t.scanQr }} />
+        <Stack.Screen name="business/notifications" options={{ title: t.notifications }} />
+        <Stack.Screen name="business/settings" options={{ title: t.settings }} />
+        <Stack.Screen name="business/drafts" options={{ title: t.drafts }} />
+        <Stack.Screen name="business/events" options={{ title: t.myEvents }} />
+      </Stack>
+    </BiometricGate>
+  );
+}
+
+export default function Root() {
+  return (
+    <SafeAreaProvider>
+      <I18nProvider>
+        <SessionProvider>
+          <StatusBar style="light" />
+          <Nav />
+        </SessionProvider>
+      </I18nProvider>
+    </SafeAreaProvider>
+  );
+}

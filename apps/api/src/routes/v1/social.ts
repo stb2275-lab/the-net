@@ -399,6 +399,22 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => ({ blocks: (await t.query('select user_id, display_name, blocked_at from app.my_blocks()')).rows.map(r => ({ userId: r.user_id, name: r.display_name ?? 'Former member', blockedAt: r.blocked_at })) }));
   });
 
+  // RR-61 (ported from V8 GET /v1/social/preferences, simple form): the member's own follows and mutes with names, so they can be undone. Blocks come from GET /blocks.
+  app.get('/preferences', { schema: { tags: ['social'] } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const follows = (await t.query(`select f.target_type, f.target_id, f.created_at, coalesce(u.display_name, b.display_name, 'Unavailable account') as name,
+          case when b.id is not null and app.biz_listed(b.id) then b.slug end as slug
+        from follows f left join public_people u on f.target_type = 'user' and u.id = f.target_id left join businesses b on f.target_type = 'business' and b.id = f.target_id
+        where f.follower_id = $1 order by name`, [a.userId])).rows;
+      const mutes = (await t.query(`select m.target_type, m.target_key, case when m.target_type = 'hashtag' then '#' || m.target_key else coalesce(u.display_name, b.display_name, 'Unavailable account') end as name
+        from mutes m left join public_people u on m.target_type = 'user' and u.id::text = m.target_key left join businesses b on m.target_type = 'business' and b.id::text = m.target_key
+        where m.user_id = $1 order by name`, [a.userId])).rows;
+      return { follows: follows.map(x => ({ targetType: x.target_type, targetId: x.target_id, name: x.name, slug: x.slug, followedAt: x.created_at })),
+        mutes: mutes.map(x => ({ targetType: x.target_type, targetKey: x.target_key, name: x.name })) };
+    });
+  });
+
   app.post('/mute', { schema: { tags: ['social'], body: z.object({ targetType: z.enum(['user', 'business', 'hashtag']), targetKey: z.string().min(1).max(60), mute: z.boolean() }) } }, async (req) => {
     const a = req.requireUser();
     await app.db.tx(req.ctx(), t => req.body.mute ? t.query('insert into mutes(user_id, target_type, target_key) values ($1,$2,$3) on conflict do nothing', [a.userId, req.body.targetType, req.body.targetKey.toLowerCase()])

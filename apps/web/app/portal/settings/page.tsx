@@ -48,6 +48,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
           <p className="small muted">To change your name, headline or photo, open My Profile.</p>
         </div>)}
       {tab === 'account' && <AiPermission back={back} />}
+      {tab === 'account' && <FollowsAndMutes back={back} />}
       {tab === 'account' && <Blocked back={back} />}
       {tab === 'account' && <DeleteAccount back={back} />}
     </>
@@ -136,6 +137,29 @@ async function MemberTexts() {
  const p=r.data;
  return <Act path="/v1/admin-messages/text/preferences" method="PUT" back="/portal/settings?tab=texts" bools={['updates','events']} className="panel"><h2>Member text preferences</h2><p>{p.textNotice}</p><p className="small muted">{p.verified?'Verified mobile: '+p.maskedPhone:'No verified mobile number on your account yet. Text sign-up opens once THE NET turns on mobile number checks.'} Text delivery is currently test-only.</p>
    {p.verified&&<><Check label="Network updates" name="updates:b" checked={p.updates}/><Check label="Event announcements" name="events:b" checked={p.events}/></>}<Btn>{p.verified?'Save preferences':'Withdraw any prior permission'}</Btn></Act>;
+}
+
+// RR-61: what the member follows and has muted, each with a button to undo it.
+async function FollowsAndMutes({ back }: { back: string }) {
+  const r = await api<{ follows: any[]; mutes: any[] }>('/v1/social/preferences');
+  if (!r.ok) return <div style={{ marginTop: 16 }}><ApiNotice error={r} /></div>;
+  const kind = (t: string) => t === 'business' ? 'Business' : t === 'user' ? 'Member' : 'Hashtag';
+  return (
+    <div className="grid g2" style={{ marginTop: 16 }}>
+      <div className="panel" data-testid="following-list"><h2>Following</h2>
+        {r.data.follows.length ? r.data.follows.map(f => (
+          <div key={f.targetType + f.targetId} className="row"><div><b>{f.slug ? <a href={`/m/${f.slug}`}>{f.name}</a> : f.name}</b><div className="small muted">{kind(f.targetType)}</div></div>
+            <Act path="/v1/social/follow" back={back} inline><input type="hidden" name="targetType" value={f.targetType} /><input type="hidden" name="targetId" value={f.targetId} /><input type="hidden" name="follow:b" value="false" /><Btn kind="line">Unfollow</Btn></Act></div>
+        )) : <p className="muted">You are not following anyone yet. Follow a business from its member page.</p>}
+      </div>
+      <div className="panel" data-testid="muted-list"><h2>Muted</h2>
+        {r.data.mutes.length ? r.data.mutes.map(m => (
+          <div key={m.targetType + m.targetKey} className="row"><div><b>{m.name}</b><div className="small muted">{kind(m.targetType)}</div></div>
+            <Act path="/v1/social/mute" back={back} inline><input type="hidden" name="targetType" value={m.targetType} /><input type="hidden" name="targetKey" value={m.targetKey} /><input type="hidden" name="mute:b" value="false" /><Btn kind="line">Unmute</Btn></Act></div>
+        )) : <p className="muted">You have not muted anyone. Muted members, businesses and hashtags stay out of your feed.</p>}
+      </div>
+    </div>
+  );
 }
 
 async function Blocked({ back }: { back: string }) {

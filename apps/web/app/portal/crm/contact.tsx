@@ -1,0 +1,68 @@
+import Link from 'next/link';
+import { api } from '@/lib/api';
+import { dateParts, money } from '@/lib/format';
+import { ApiNotice } from '@/components/Bits';
+import { Act, Btn, Field, Pick, Check, Tag, human } from '@/components/portal/Kit';
+
+const KINDS: [string, string][] = [['note', 'Note'], ['call', 'Call'], ['meeting', 'Meeting'], ['email', 'Email'], ['sms', 'Text'], ['social', 'Social'], ['event', 'Event'], ['quote', 'Quote'], ['reply', 'Reply']];
+
+/** One CRM contact: details and permissions, log an activity, a follow-up task, and the contact's timeline, tasks, deals and referrals. */
+export async function ContactDetail({ bizId, id }: { bizId: string; id: string }) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return <div className="panel"><p>This contact link is not complete.</p><Link href="/portal/crm">All contacts</Link></div>;
+  const base = `/v1/crm/${bizId}`; const back = `/portal/crm?contact=${id}`;
+  const r = await api<any>(`${base}/contacts/${id}`);
+  if (!r.ok) return <><ApiNotice error={r} /><Link href="/portal/crm">All contacts</Link></>;
+  const { contact: c, timeline, tasks, opportunities, referrals } = r.data;
+  const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone || 'Contact';
+  return (
+    <div data-testid="crm-contact">
+      <p className="small"><Link href="/portal/crm">All contacts</Link></p>
+      <h2>{name}</h2>
+      <p className="small muted">{[c.companyName, c.title, c.email, c.phone].filter(Boolean).join(' · ') || 'No company, email or phone on file'}{c.tags?.length ? <> · {c.tags.map((t: string) => <Tag key={t}>{t}</Tag>)}</> : null}</p>
+      <div className="grid g2">
+        <Act path={`${base}/contacts/${id}`} method="PATCH" back={back} bools={['emailOk', 'smsOk', 'doNotContact']} className="panel">
+          <h3>Details and permissions</h3>
+          <div className="grid g2"><Field label="First name" name="firstName" defaultValue={c.firstName ?? ''} /><Field label="Last name" name="lastName" defaultValue={c.lastName ?? ''} /></div>
+          <div className="grid g2"><Field label="Email" name="email" type="email" defaultValue={c.email ?? ''} /><Field label="Phone" name="phone" defaultValue={c.phone ?? ''} /></div>
+          <Field label="Job title" name="title" defaultValue={c.title ?? ''} />
+          <Check label="This person agreed to receive email" name="emailOk:b" checked={c.emailOk} />
+          <Check label="This person agreed to receive texts" name="smsOk:b" checked={c.smsOk} />
+          <Check label="Do not contact" name="doNotContact:b" checked={c.doNotContact} />
+          <div className="btns" style={{ marginTop: 10 }}><Btn>Save contact</Btn></div>
+        </Act>
+        <div>
+          <Act path={`${base}/activities`} back={back} className="panel">
+            <h3>Log an activity</h3><input type="hidden" name="contactId" value={id} />
+            <Pick label="Kind" name="kind" required options={KINDS} defaultValue="note" />
+            <Field label="What happened" name="body" type="textarea" rows={3} required />
+            <div className="btns"><Btn>Log it</Btn></div>
+          </Act>
+          <Act path={`${base}/tasks`} back={back} className="panel">
+            <h3>Follow-up task</h3><input type="hidden" name="contactId" value={id} />
+            <Field label="Task" name="title" required />
+            <Field label="Due, Central time" name="dueAt:dt" type="datetime-local" />
+            <div className="btns"><Btn kind="line">Add task</Btn></div>
+          </Act>
+        </div>
+      </div>
+      <div className="grid g2">
+        <div className="panel" data-testid="contact-timeline"><h3>Timeline</h3>
+          {timeline.length ? timeline.map((e: any) => <div key={e.id} className="row"><div><b>{human(KINDS.find(([k]) => k === e.kind)?.[1] ?? e.kind)}</b> <span className="small muted">{dateParts(e.at).long}</span><p style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0' }}>{e.body}</p></div></div>)
+            : <p className="muted">Nothing logged yet.</p>}
+        </div>
+        <div>
+          <div className="panel" data-testid="contact-tasks"><h3>Tasks</h3>
+            {tasks.length ? tasks.map((t: any) => <div key={t.id} className="row"><div><b>{t.title}</b><div className="small muted">{human(t.status)}{t.dueAt ? ` · due ${dateParts(t.dueAt).long}` : ''}</div></div>
+              {t.status === 'open' ? <Act path={`${base}/tasks/${t.id}`} method="PATCH" back={back} inline><input type="hidden" name="status" value="done" /><Btn kind="quiet">Done</Btn></Act> : null}</div>)
+              : <p className="muted">No tasks for this contact.</p>}
+          </div>
+          <div className="panel"><h3>Deals</h3>
+            {opportunities.length ? opportunities.map((o: any) => <div key={o.id} className="row"><div><b>{o.name}</b><div className="small muted">{human(o.status)} · stage {o.stage}</div></div><span>{o.valueCents != null ? money(o.valueCents) : ''}</span></div>)
+              : <p className="muted">No deals for this contact.</p>}
+          </div>
+          {referrals.length ? <div className="panel"><h3>Referrals</h3>{referrals.map((x: any) => <div key={x.id} className="row"><div><Link href="/portal/referrals"><b>Referral {x.referralNo}</b></Link><div className="small muted">{human(x.stage)} · {dateParts(x.createdAt).long}</div></div></div>)}</div> : null}
+        </div>
+      </div>
+    </div>
+  );
+}

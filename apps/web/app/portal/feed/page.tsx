@@ -7,20 +7,35 @@ import { dateParts } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn } from '@/components/portal/Kit';
+import { centralToIso } from '@/lib/central-time';
+
+// RR-72: the post types members can write here; photo and video types need an upload, which needs a storage service that is not active yet.
+const KINDS: [string, string][] = [['text', 'Update'], ['announcement', 'Announcement'], ['success_story', 'Success story'], ['opportunity', 'Business opportunity'], ['collaboration', 'Collaboration'],
+  ['referral_request', 'Referral request'], ['promotion', 'Promotion'], ['education', 'Tip or lesson'], ['job', 'Job opening'], ['community', 'Community'], ['poll', 'Poll']];
 
 async function post(form: FormData) {
   'use server';
   const body = String(form.get('body') ?? '').trim();
-  if (!body) return;
+  const kind = KINDS.some(([k]) => k === form.get('kind')) ? String(form.get('kind')) : 'text';
+  const pollOptions = form.getAll('pollOptions').map(v => String(v).trim()).filter(Boolean);
+  if (!body && kind !== 'poll') redirect('/portal/feed?err=' + encodeURIComponent('Write something to post.'));
   const businessId = String(form.get('businessId') ?? '') || undefined;
   const categoryId = String(form.get('categoryId') ?? '') || undefined;
-  const action = form.get('action') === 'draft' ? 'draft' : 'publish';
-  const r = await api<{ id: string; status: string }>('/v1/social/posts', { method: 'POST', body: { kind: 'text', body, visibility: 'members', businessId, categoryId, action } });
+  const visibility = form.get('visibility') === 'public' ? 'public' : 'members';
+  const locale = form.get('locale') === 'es' ? 'es' : 'en';
+  const linkUrl = String(form.get('linkUrl') ?? '').trim() || undefined;
+  const action = form.get('action') === 'draft' ? 'draft' : form.get('action') === 'schedule' ? 'schedule' : 'publish';
+  const when = String(form.get('scheduledAt') ?? '').trim();
+  if (action === 'schedule' && !when) redirect('/portal/feed?err=' + encodeURIComponent('Choose the date and time to publish, in Central time.'));
+  if (kind === 'poll' && pollOptions.length < 2) redirect('/portal/feed?err=' + encodeURIComponent('A poll needs at least two choices.'));
+  const r = await api<{ id: string; status: string }>('/v1/social/posts', { method: 'POST', body: { kind, body, visibility, locale, businessId, categoryId, linkUrl, action,
+    scheduledAt: action === 'schedule' ? centralToIso(when) : undefined, pollOptions: kind === 'poll' ? pollOptions : undefined } });
   revalidatePath('/portal/feed');
   // RR-54: a refused post says why; a held post says it is waiting for a moderator.
   if (!r.ok) redirect(`/portal/feed?err=${encodeURIComponent(r.message ?? r.error)}`);
   if (r.data.status === 'held_for_review') redirect('/portal/feed?held=1');
   if (action === 'draft') redirect('/portal/feed/manage?status=draft&ok=1');
+  if (action === 'schedule') redirect('/portal/feed/manage?status=scheduled&ok=1');
 }
 
 export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string; category?: string; err?: string; held?: string; ok?: string }> }) {
@@ -38,13 +53,24 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
       {err ? <div className="flash bad" role="alert">{err}</div> : null}
       {ok ? <div className="flash ok">Muted. Undo it any time in Settings, Account, Muted.</div> : null}
       {held ? <div className="flash ok" role="status">Your post is waiting for review. It contains words a moderator reviews before it appears.</div> : null}
-      <form action={post} className="panel">
+      <form action={post} className="panel" data-testid="composer">
         <label className="small muted" htmlFor="body">Share an update</label>
-        <textarea id="body" name="body" rows={3} maxLength={3000} required style={{ width: '100%', marginTop: 6 }} />
+        <textarea id="body" name="body" rows={3} maxLength={3000} style={{ width: '100%', marginTop: 6 }} />
         {biz ? <input type="hidden" name="businessId" value={biz.id} /> : null}
-        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
-          <label className="small muted">Category <select name="categoryId" defaultValue=""><option value="">None</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <span className="btns"><button className="btn btn-line" name="action" value="draft">Save as draft</button><button className="btn btn-gold" name="action" value="publish">Post to members</button></span></div>
+        <div className="grid g4" style={{ marginTop: 10 }}>
+          <label className="fld"><span>Post type</span><select name="kind" defaultValue="text">{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="fld"><span>Who sees it</span><select name="visibility" defaultValue="members"><option value="members">Members</option><option value="public">Everyone, on the public website</option></select></label>
+          <label className="fld"><span>Category</span><select name="categoryId" defaultValue=""><option value="">None</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className="fld"><span>Language</span><select name="locale" defaultValue="en"><option value="en">English</option><option value="es">Spanish</option></select></label>
+        </div>
+        <details style={{ marginTop: 8 }}><summary className="small">Add a link, poll choices or a scheduled time</summary>
+          <label className="fld"><span>Article or video link (https)</span><input type="url" name="linkUrl" pattern="https://.*" placeholder="https://" /></label>
+          <div className="small muted" style={{ marginTop: 6 }}>Poll choices, for the Poll post type. Two to six.</div>
+          <div className="grid g3">{[1, 2, 3, 4, 5, 6].map(i => <input key={i} name="pollOptions" maxLength={120} aria-label={`Poll choice ${i}`} placeholder={`Choice ${i}`} />)}</div>
+          <label className="fld"><span>Publish at, Central time (for Schedule)</span><input type="datetime-local" name="scheduledAt" /></label>
+        </details>
+        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+          <span className="btns"><button className="btn btn-line" name="action" value="draft">Save as draft</button><button className="btn btn-line" name="action" value="schedule">Schedule</button><button className="btn btn-gold" name="action" value="publish">Post</button></span></div>
       </form>
       <div className="small" style={{ marginTop: 10 }}><Link href="/portal/feed/manage" data-testid="my-posts-link">My posts</Link>: drafts, scheduled posts, edits and removals.</div>
       <div className="chips" style={{ margin: '14px 0' }}>

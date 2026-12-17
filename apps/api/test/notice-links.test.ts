@@ -45,9 +45,9 @@ describe('Notice and email links', () => {
     const links = new Set<string>();
     // Every string or template literal anywhere in the expression after "link:" (ternaries and fallbacks included).
     for (const f of files(SRC)) { const src = readFileSync(f, 'utf8'); for (const m of src.matchAll(/\blink:/g)) for (const l of literals(linkExpr(src, m.index! + 5))) links.add(l); }
-    for (const c of [null, { email: 'a+b@x.com' }, { first_name: 'Ana', last_name: 'Ruiz' }, {}]) links.add(crmLink(c as any));
+    for (const c of [null, { id: '7f1d0c0e-cccc-4ccc-8ccc-cccccccccccc' }, {}]) links.add(crmLink(c as any));
     expect(links.size).toBeGreaterThan(40);
-    expect(links.has('/portal/crm?q=a%2Bb%40x.com')).toBe(true);
+    expect(links.has('/portal/crm?contact=7f1d0c0e-cccc-4ccc-8ccc-cccccccccccc')).toBe(true);
     const missing = [...links].map(l => l.replace(/^\$\{[^}]*(PUBLIC_WEB_URL|web)\}/, '')).filter(l => l.startsWith('/'))
       .map(l => l.replace(/[?#].*$/, '').replace(/\$\{[^}]*\}/g, 'x')).filter(p => !hasPage(p));
     expect(missing).toEqual([]);

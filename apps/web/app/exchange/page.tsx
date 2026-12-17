@@ -37,7 +37,8 @@ export default async function Exchange({ searchParams }: { searchParams: Promise
                     <b className="serif" style={{ fontSize: 22 }}>{price(l)}</b>
                     {l.businessSlug ? <Link className="small" href={`/m/${l.businessSlug}`}>{l.businessName}</Link> : null}
                   </div>
-                  <Link className="small" href={`/like-this?kind=listing&id=${l.id}`}>Find me someone like this</Link>
+                  <div className="row" style={{ borderTop: 0 }}><Link className="small" href={`/exchange/ask/${l.id}`}>Ask about this</Link>
+                    <Link className="small" href={`/like-this?kind=listing&id=${l.id}`}>Find me someone like this</Link></div>
                 </div>
               ))}
             </div>

@@ -28,8 +28,8 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         <Stat n={r.data.sent.length} label="Sent by me" />
         <Stat n={r.data.sent.filter(x => ['replied', 'booked'].includes(x.status)).length} label="Answered" gold />
       </div>
-      <Tabs base="/portal/inquiries" current={tab} tabs={[['received', 'For my business'], ['sent', 'Sent by me']]} />
-      {tab === 'received' ? (!recv.length ? <Empty title="No inquiries yet" action={{ href: '/portal/storefront', label: 'Open my storefront' }}>Members can ask about or book anything published in your storefront.</Empty>
+      <Tabs base="/portal/inquiries" current={tab} tabs={biz ? [['received', 'For my business'], ['guests', 'From visitors'], ['sent', 'Sent by me']] : [['sent', 'Sent by me']]} />
+      {tab === 'guests' && biz ? <GuestInquiries bizId={biz.id} /> : tab === 'received' ? (!recv.length ? <Empty title="No inquiries yet" action={{ href: '/portal/storefront', label: 'Open my storefront' }}>Members can ask about or book anything published in your storefront.</Empty>
         : recv.map(q => (
           <div key={q.id} className="panel"><h3>{q.listing.name} <Tag gold>{human(q.status)}</Tag> <Tag>{q.kind === 'booking' ? 'Booking request' : 'Inquiry'}</Tag></h3>
             <div className="small muted">From {q.from.name}{q.from.business ? `, ${q.from.business}` : ''} · {dateParts(q.createdAt).long}{q.preferredAt ? ` · requested for ${dateParts(q.preferredAt).long} ${dateParts(q.preferredAt).time}` : ''}{q.quantity ? ` · quantity ${q.quantity}` : ''}</div>
@@ -48,6 +48,22 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
             {['new', 'replied'].includes(q.status) ? <Act path={`/v1/ecosystem/inquiries/${q.id}`} back={back}><input type="hidden" name="action" value="withdraw" /><Btn kind="quiet">Withdraw</Btn></Act> : null}</div>)))}
     </>
   );
+}
+
+// RR-65: questions from visitors who were not signed in. They become unverified CRM contacts with a reply task; reply from your own email.
+async function GuestInquiries({ bizId }: { bizId: string }) {
+  const r = await api<{ inquiries: { id: string; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; listing: { id: string; name: string } }[] }>(`/v1/ecosystem/guest-inquiries?businessId=${bizId}`);
+  if (!r.ok) return <ApiNotice error={r} />;
+  return (
+    <div data-testid="guest-inquiries">
+      <p className="small muted">Visitors who are not signed in can ask about anything public in your storefront. Their name and email are not checked, and they agreed to be contacted about their request only, not to marketing. Each request is added to your CRM with a reply task.</p>
+      {r.data.inquiries.length ? r.data.inquiries.map(q => (
+        <div key={q.id} className="panel" data-testid="guest-inquiry"><h3>{q.listing.name} <Tag>Not verified</Tag></h3>
+          <div className="small muted">From {q.name}, <a href={`mailto:${q.email}`}>{q.email}</a> · {dateParts(q.createdAt).long} {dateParts(q.createdAt).time}</div>
+          <p>{q.message}</p>
+          {q.crmContactId ? <Link className="small" href={`/portal/crm?q=${encodeURIComponent(q.email)}`}>Open in CRM</Link> : null}
+        </div>)) : <Empty title="No questions from visitors yet">Visitors reach you from Ask about this on the Business Exchange.</Empty>}
+    </div>);
 }
 
 async function NewInquiry({ listingId, bizId, sp }: { listingId: string; bizId: string | null; sp: { err?: string; ok?: string } }) {

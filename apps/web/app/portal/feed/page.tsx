@@ -14,11 +14,13 @@ async function post(form: FormData) {
   if (!body) return;
   const businessId = String(form.get('businessId') ?? '') || undefined;
   const categoryId = String(form.get('categoryId') ?? '') || undefined;
-  const r = await api<{ id: string; status: string }>('/v1/social/posts', { method: 'POST', body: { kind: 'text', body, visibility: 'members', businessId, categoryId, action: 'publish' } });
+  const action = form.get('action') === 'draft' ? 'draft' : 'publish';
+  const r = await api<{ id: string; status: string }>('/v1/social/posts', { method: 'POST', body: { kind: 'text', body, visibility: 'members', businessId, categoryId, action } });
   revalidatePath('/portal/feed');
   // RR-54: a refused post says why; a held post says it is waiting for a moderator.
   if (!r.ok) redirect(`/portal/feed?err=${encodeURIComponent(r.message ?? r.error)}`);
   if (r.data.status === 'held_for_review') redirect('/portal/feed?held=1');
+  if (action === 'draft') redirect('/portal/feed/manage?status=draft&ok=1');
 }
 
 export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string; category?: string; err?: string; held?: string; ok?: string }> }) {
@@ -42,8 +44,9 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
         {biz ? <input type="hidden" name="businessId" value={biz.id} /> : null}
         <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
           <label className="small muted">Category <select name="categoryId" defaultValue=""><option value="">None</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <button className="btn btn-gold">Post to members</button></div>
+          <span className="btns"><button className="btn btn-line" name="action" value="draft">Save as draft</button><button className="btn btn-gold" name="action" value="publish">Post to members</button></span></div>
       </form>
+      <div className="small" style={{ marginTop: 10 }}><Link href="/portal/feed/manage" data-testid="my-posts-link">My posts</Link>: drafts, scheduled posts, edits and removals.</div>
       <div className="chips" style={{ margin: '14px 0' }}>
         {filters.map(([k, l]) => <Link key={k} className="chip" aria-current={filter === k && !category ? 'true' : undefined} href={`/portal/feed?filter=${k}`}>{l}</Link>)}
       </div>

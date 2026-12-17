@@ -89,7 +89,7 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
       const items = (await t.query(`select s.kind, s.ref_id, s.note, s.saved_at,
           coalesce(b.display_name, e.title, j.title, r.title, x.title, d.title, c.title) as title,
           case s.kind when 'business' then '/m/' || b.slug when 'event' then '/portal/events?id=' || e.id::text when 'job' then '/portal/network?tab=jobs'
-            when 'resource' then '/portal/network?tab=resources' when 'exchange' then '/portal/network?tab=exchange' when 'discussion' then '/portal/network?tab=discussions'
+            when 'resource' then '/portal/network?tab=resources' when 'exchange' then '/portal/network?tab=' || x.kind || '&id=' || x.id::text when 'discussion' then '/portal/network?tab=discussions&id=' || d.id::text
             when 'course' then '/portal/classroom' end as href,
           e.starts_at
         from saved_items s

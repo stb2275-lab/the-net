@@ -144,11 +144,17 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(out);
   });
 
-  app.put('/posts/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: postBody.omit({ kind: true, pollOptions: true, quoteOf: true }) } }, async (req) => {
-    const a = req.requireUser(); const b = req.body;
+  // RR-70: an edit that leaves out media or member mentions keeps the ones the post already has, so an editor that changes only the text loses nothing.
+  app.put('/posts/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: postBody.omit({ kind: true, pollOptions: true, quoteOf: true })
+    .extend({ mediaAssetIds: z.array(uuid).max(10).optional(), mentionUserIds: z.array(uuid).max(20).optional(),
+      linkUrl: z.string().regex(/^https:\/\//).max(500).nullable().optional(), listingId: uuid.nullable().optional(), eventId: uuid.nullable().optional() }) } }, async (req) => {
+    const a = req.requireUser(); const raw = req.body;
     return app.db.tx(req.ctx(), async t => {
       const p = (await t.query('select * from posts where id = $1 and author_user_id = $2 for update', [req.params.id, a.userId])).rows[0];
       if (!p) throw notFound('post');
+      const b = { ...raw,
+        mediaAssetIds: raw.mediaAssetIds ?? (await t.query('select asset_id from post_media where post_id = $1 order by sort', [p.id])).rows.map(r => r.asset_id as string),
+        mentionUserIds: raw.mentionUserIds ?? (await t.query('select user_id from post_mentions where post_id = $1 and user_id is not null', [p.id])).rows.map(r => r.user_id as string) };
       if (['removed', 'deleted'].includes(p.status)) throw bad('post_not_editable');
       let status = p.status;
       if (p.status !== 'published') status = b.action === 'publish' ? 'published' : b.action === 'schedule' ? 'scheduled' : 'draft';
@@ -157,7 +163,8 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       const categoryId = b.categoryId === undefined ? p.category_id : await checkCategory(t, b.categoryId);
       await t.query(`update posts set body = $2, locale = $3, visibility = $4, link_url = $5, listing_id = $6, event_id = $7, status = $8, scheduled_at = $9,
         published_at = case when $8 = 'published' then coalesce(published_at, now()) else null end, edited_at = case when status = 'published' then now() else edited_at end, category_id = $10 where id = $1`,
-        [p.id, b.body, b.locale, b.visibility, b.linkUrl ?? null, b.listingId ?? null, b.eventId ?? null, status, status === 'scheduled' ? b.scheduledAt : null, categoryId]);
+        // Fields left out of the edit keep their saved values; send null to clear one.
+        [p.id, b.body, b.locale, b.visibility, b.linkUrl === undefined ? p.link_url : b.linkUrl, b.listingId === undefined ? p.listing_id : b.listingId, b.eventId === undefined ? p.event_id : b.eventId, status, status === 'scheduled' ? b.scheduledAt : null, categoryId]);
       const { bizIds } = await writeChildren(t, p.id, { ...b, kind: p.kind, quoteOf: undefined, pollOptions: undefined }, a.userId, false);
       if (held && status !== 'draft') {
         await t.query(`update posts set status = 'removed', removed_reason = $2, published_at = coalesce(published_at, now()), scheduled_at = null where id = $1`, [p.id, HELD]);
@@ -237,6 +244,19 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       // A post that matched two follow rows (author and business) is listed once.
       const seen = new Set<string>(); const rows = r.rows.filter(x => !seen.has(x.id) && seen.add(x.id));
       return { posts: await postView(t, rows, viewer), order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null };
+    });
+  });
+
+  // RR-70: the member's own posts, newest first, for My posts (edit, publish, remove).
+  app.get('/posts/mine', { schema: { tags: ['social'], querystring: z.object({ status: z.enum(['all', 'draft', 'scheduled', 'published', 'removed']).default('all'),
+    limit: z.coerce.number().int().min(1).max(50).default(50), offset: z.coerce.number().int().min(0).max(10000).default(0) }) } }, async (req) => {
+    const a = req.requireUser(); const q = req.query;
+    return app.db.tx(req.ctx(), async t => {
+      const v: unknown[] = [a.userId]; let w = `p.author_user_id = $1 and p.status <> 'deleted' and p.repost_of is null`;
+      if (q.status !== 'all') { v.push(q.status); w += ` and p.status = $${v.length}`; }
+      v.push(q.limit, q.offset);
+      const rows = (await t.query(`${BASE} where ${w} order by coalesce(p.published_at, p.scheduled_at, p.created_at) desc limit $${v.length - 1} offset $${v.length}`, v)).rows;
+      return { posts: (await postView(t, rows, a.userId)).map((x, i) => ({ ...x, removedReason: rows[i].status === 'removed' ? rows[i].removed_reason : null, canEdit: !['removed', 'deleted'].includes(rows[i].status) })) };
     });
   });
 

@@ -104,5 +104,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-92 | Governance page defects found by the mobile app thread (17 December 2026 20:39 and 21:02 UTC): Recognition awards and Group buying forms never shown; Advertising review buttons shown to every member | 1 | fbc359d | READY FOR VERIFICATION |
 | RR-93 | Steven, 17 December 2026 20:42:41 UTC: "it has to make sense inside the portal that's what's being done", and 20:43:56 UTC: "I think the scoreboard should be outside the portal of the individuals, don't you? So it's seen by everybody on the website." | 1 | edaa7c0 | READY FOR VERIFICATION |
 | RR-94 | S25-0230, S25-0231 and S25-0232, PROMPT 07 Find Me Someone Like This: "Search the approved THE NET business directory using: Service territory", "Business capabilities" and "Professional qualifications" (each Partly built: matched only as full text or under the local refinement) | 1 | b76a758 | READY FOR VERIFICATION |
+| RR-95 | S25-0501, PROMPT 14 My Numbers analytics dashboard: "Show the original source of each lead and attributable conversion." (Partly built: source per transaction shown; lead source not shown) | 1 | 75cdadb | READY FOR VERIFICATION |
+| RR-96 | Verifier note on RR-93, 17 December 2026: "the default month comes from the UTC date. On the last evening of a month in Central time, /scoreboard shows the next month, which is empty." | 1 | ab6922d | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

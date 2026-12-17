@@ -21,7 +21,7 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/offers?tab=x&redeem=bad'), { screen: 'offers', tab: 'browse' });
   assert.deepEqual(parseLink('thenet://portal/offers?tab=mine&redeem=ABCD234567'), { screen: 'offers', tab: 'mine', redeem: 'ABCD234567' });
   assert.equal(routeFor({ screen: 'offers', tab: 'mine', redeem: 'ABCD234567' }), '/business/offers?tab=mine&redeem=ABCD234567');
-  assert.equal(parseLink('https://thenetdfw.com/portal/crm'), null);
+  assert.equal(parseLink('https://thenetdfw.com/portal/rooms'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/settings?tab=account#privacy'), { screen: 'privacy' });
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });
@@ -43,6 +43,18 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'discussion', id: nid }), `/business/discussion/${nid}`);
   assert.equal(routeFor({ screen: 'exchange', id: nid }), `/business/exchange/${nid}`);
   assert.equal(routeFor({ screen: 'quote', id: nid }), `/business/quote/${nid}`);
+  assert.deepEqual(parseLink(`https://thenetdfw.com/portal/messages?id=${nid}`), { screen: 'conversation', id: nid });
+  assert.equal(parseLink('https://thenetdfw.com/portal/messages?id=x'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/numbers'), { screen: 'numbers' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm'), { screen: 'crm' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/referrals'), { screen: 'referrals' });
+  assert.deepEqual(parseLink(`https://thenetdfw.com/portal/appeal/${nid}`), { screen: 'appeal', id: nid });
+  assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=board'), null);
+  assert.equal(routeFor({ screen: 'appeal', id: nid }), `/business/appeal/${nid}`);
+  assert.equal(routeFor({ screen: 'conversation', id: nid }), `/conversation/${nid}`);
+  assert.equal(routeFor({ screen: 'numbers' }), '/business/numbers');
+  assert.equal(routeFor({ screen: 'crm' }), '/business/crm');
+  assert.equal(routeFor({ screen: 'referrals' }), '/business/referrals');
   assert.equal(routeFor({ screen: 'network', tab: 'jobs' }), '/business/network?tab=jobs');
   assert.equal(parseLink('https://thenetdfw.com/portal/settings?tab=account'), null);
   assert.deepEqual(parseLink(`thenet://c/${TOK}`), { screen: 'card', token: TOK });

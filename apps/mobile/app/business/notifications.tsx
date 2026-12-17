@@ -1,4 +1,5 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import { Screen, P, ListItem, LoadState, Button } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
@@ -16,7 +17,10 @@ export default function Notifications() {
   const open = async (n: N) => {
     await api('/v1/notifications/read', { body: { ids: [n.id] } }).catch(() => null);
     const target = n.link ? parseLink(n.link.startsWith('/') ? WEB_URL + n.link : n.link) : null;
-    if (target) router.push(routeFor(target) as never); else reload();
+    if (target) return router.push(routeFor(target) as never);
+    // A website page the app has no screen for yet (governance, classroom, rooms) opens on the website.
+    if (n.link && /^\/portal\//.test(n.link)) Linking.openURL(WEB_URL + n.link);
+    reload();
   };
   return (
     <Screen testID="notifications" refreshing={loading} onRefresh={reload} edges={['bottom']}>

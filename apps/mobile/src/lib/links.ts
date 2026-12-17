@@ -16,6 +16,11 @@ export type Target =
   | { screen: 'introductions' }
   | { screen: 'network'; tab: NetTab }
   | { screen: 'quote'; id: string }
+  | { screen: 'appeal'; id: string }
+  | { screen: 'conversation'; id: string }
+  | { screen: 'numbers' }
+  | { screen: 'crm' }
+  | { screen: 'referrals' }
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
   | { screen: 'home' };
@@ -73,6 +78,12 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // The API's discussion reply and exchange response notices link /portal/discussions/<id> and /portal/exchange/<id>.
   if (a === 'portal' && b === 'discussions' && c && UUID.test(c)) return { screen: 'discussion', id: c };
   if (a === 'portal' && b === 'exchange' && c && UUID.test(c)) return { screen: 'exchange', id: c };
+  // Website RR-69 notice links: messages, numbers, CRM tasks, referrals and moderation appeals.
+  if (a === 'portal' && b === 'messages' && !c) { const id = new URLSearchParams(query).get('id'); return id && UUID.test(id) ? { screen: 'conversation', id } : null; }
+  if (a === 'portal' && b === 'numbers' && !c) return { screen: 'numbers' };
+  if (a === 'portal' && b === 'crm' && !c) return { screen: 'crm' };
+  if (a === 'portal' && b === 'referrals' && !c) return { screen: 'referrals' };
+  if (a === 'portal' && b === 'appeal' && c && UUID.test(c)) return { screen: 'appeal', id: c };
   // Privacy request notices link to /portal/settings?tab=account#privacy.
   if (a === 'portal' && b === 'settings' && !c && new URLSearchParams(query).get('tab') === 'account' && /#privacy$/.test(s)) return { screen: 'privacy' };
   return null;
@@ -91,6 +102,11 @@ export function routeFor(t: Target): string {
     case 'introductions': return '/business/introductions';
     case 'network': return `/business/network?tab=${t.tab}`;
     case 'quote': return `/business/quote/${t.id}`;
+    case 'appeal': return `/business/appeal/${t.id}`;
+    case 'conversation': return `/conversation/${t.id}`;
+    case 'numbers': return '/business/numbers';
+    case 'crm': return '/business/crm';
+    case 'referrals': return '/business/referrals';
     case 'discussion': return `/business/discussion/${t.id}`;
     case 'exchange': return `/business/exchange/${t.id}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;

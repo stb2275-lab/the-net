@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import { API, buildAll, call, PASSWORD, setVerifiedPhone } from './fixture.mjs';
 import { serve } from './serve.mjs';
@@ -501,7 +502,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1651,6 +1652,46 @@ test('member network: discussions started, replied to and saved, a resource shar
   // A matched post leaves the open list.
   await go('/business/network?tab=barter');
   await tid('ex-row').filter({ hasText: `Bread for insurance review ${fx.tag}` }).waitFor({ state: 'detached' });
+});
+
+test('notice links: a message notice opens the conversation and a moderation notice opens the appeal, which files once, matching the API and database', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const { a, b } = fx;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const notes = async () => (await ok('GET', '/v1/notifications?limit=100', { token })).notifications;
+  // Alpha writes to Beta; the notice links /portal/messages?id=<conversation> and opens that conversation on the phone.
+  const conv = await ok('POST', '/v1/network/message-business', { token: a.user.token, body: { businessId: b.business.id } });
+  await ok('POST', `/v1/messages/conversations/${conv.id}/messages`, { token: a.user.token, body: { body: `Notice link check ${fx.tag}` } });
+  const mn = (await notes()).find(n => n.event === 'message.new' && n.link === `/portal/messages?id=${conv.id}`);
+  assert.ok(mn, 'message notice links the conversation');
+  await go('/business/notifications');
+  await tid('notification-row').filter({ hasText: mn.title }).first().click();
+  await page.waitForURL(`**/conversation/${conv.id}`);
+  await page.getByText(`Notice link check ${fx.tag}`).waitFor();
+
+  // A moderator warns Beta about a post; the notice links /portal/appeal/<action id>.
+  const post = await ok('POST', '/v1/social/posts', { token, body: { kind: 'text', body: `Appeal check post ${fx.tag}`, businessId: b.business.id, visibility: 'public' } });
+  const act = await ok('POST', '/v1/moderation/actions', { token: fx.admin.token, body: { targetType: 'post', targetId: post.id, action: 'warn', reason: 'Please keep posts about your business.' } });
+  const an = (await notes()).find(n => n.event === 'moderation.decision' && n.link === `/portal/appeal/${act.actionId}`);
+  assert.ok(an, 'moderation notice links the appeal page');
+  await go('/business/notifications');
+  await tid('notification-row').filter({ hasText: 'A moderator took action on your content' }).first().click();
+  await page.waitForURL(`**/business/appeal/${act.actionId}`);
+  assert.equal(await tid('appeal-send').isDisabled(), true, 'a statement under 10 characters cannot be sent');
+  await tid('appeal-statement').fill('The post is about our bakery catering for job sites.');
+  await tid('appeal-send').click();
+  await tid('appeal-done').filter({ hasText: 'Your appeal is filed.' }).waitFor();
+  const OWNER_DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const row = execFileSync('psql', [OWNER_DB, '-qtAX', '-c', `select user_id || '|' || status || '|' || statement from moderation_appeals where action_id = '${act.actionId}'`]).toString().trim();
+  assert.equal(row, `${b.user.id}|open|The post is about our bakery catering for job sites.`);
+  // A second appeal on the same decision is refused and the phone says it is already filed.
+  await go(`/business/appeal/${act.actionId}`);
+  await tid('appeal-statement').fill('Filing a second time to check the answer.');
+  await tid('appeal-send').click();
+  await tid('appeal-done').filter({ hasText: 'You already filed an appeal on this decision.' }).waitFor();
+  assert.equal(execFileSync('psql', [OWNER_DB, '-qtAX', '-c', `select count(*) from moderation_appeals where action_id = '${act.actionId}'`]).toString().trim(), '1');
+  await tid('appeal-back').click();
+  await page.waitForURL('**/business/notifications');
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

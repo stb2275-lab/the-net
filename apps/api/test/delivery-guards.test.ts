@@ -84,9 +84,19 @@ describe('BR-11 PAYMENTS_LIVE off: no payment call', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('no API code loads the Stripe library, so no charge can be made from this build', () => {
+  // Changed for M-22 (card payments in Stripe test mode): the Stripe library is now loaded by the payments route only, and that route opens a
+  // checkout only in test mode with a test key. With payments off the checkout is refused and no request leaves the server.
+  it('only the payments route loads the Stripe library, and with payments off it opens no checkout and calls nobody', async () => {
     const hits = srcFiles(join(__dirname, '../src')).filter(f => /from\s+['"]stripe['"]|require\(\s*['"]stripe['"]\s*\)/.test(readFileSync(f, 'utf8')));
-    expect(hits).toEqual([]);
+    expect(hits.map(f => f.replace(/\\/g, '/').split('/src/')[1])).toEqual(['routes/v1/payments.ts']);
+    const src = readFileSync(hits[0]!, 'utf8');
+    expect(src).toContain("app.cfg.PAYMENTS_LIVE === 'test' && !!app.cfg.STRIPE_SECRET_KEY?.startsWith('sk_test_')");
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const m = await makeActiveMember(t, admin, 'Guard Dues Co');
+    const r = await t.app.inject({ method: 'POST', url: '/v1/payments/checkout', headers: m.user.auth, payload: { purpose: 'dues', businessId: m.business.id } });
+    expect(r.statusCode).toBe(503);
+    expect(r.json().error).toBe('payments_not_enabled');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('refuses a live key in test mode and live mode without a live key and webhook secret', () => {

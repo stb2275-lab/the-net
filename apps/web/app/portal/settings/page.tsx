@@ -6,6 +6,7 @@ import { dateParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { PayButton } from '../payments/PayButton';
 
 type Prefs = { events: { event: string; channels: Record<'in_app' | 'push' | 'email' | 'sms', string> }[]; settings: { quiet_start: string | null; quiet_end: string | null; digest_hour: number } | null };
 const CH = [['in_app', 'In the app'], ['push', 'Phone'], ['email', 'Email'], ['sms', 'Text']] as const;
@@ -34,7 +35,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
       <Title sub="Your membership, how THE NET reaches you, and your account.">Membership and settings</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/settings" current={tab} tabs={[['membership', 'Membership'], ['notifications', 'Notifications'], ['account', 'Account']]} />
-      {tab === 'membership' && (biz ? <Membership bizId={biz.id} bizName={biz.name} back={back} isOwner={biz.role === 'owner'} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Membership belongs to a business.</Empty>)}
+      {tab === 'membership' && (biz ? <Membership bizId={biz.id} bizName={biz.name} back={back} isOwner={biz.role === 'owner'} canPay={biz.role === 'owner' || biz.role === 'manager'} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Membership belongs to a business.</Empty>)}
       {tab === 'notifications' && <Notifications />}
       {tab === 'account' && (
         <div className="panel"><h2>Account</h2>
@@ -48,10 +49,11 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
   );
 }
 
-async function Membership({ bizId, bizName, back, isOwner }: { bizId: string; bizName: string; back: string; isOwner: boolean }) {
-  const [r, acc, prog] = await Promise.all([api<{ membership: any; applications: any[] }>(`/v1/membership/status?businessId=${bizId}`),
-    api<any>(`/v1/membership/access?businessId=${bizId}`), api<any>('/v1/membership/program')]);
+async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: string; bizName: string; back: string; isOwner: boolean; canPay: boolean }) {
+  const [r, acc, prog, pay] = await Promise.all([api<{ membership: any; applications: any[] }>(`/v1/membership/status?businessId=${bizId}`),
+    api<any>(`/v1/membership/access?businessId=${bizId}`), api<any>('/v1/membership/program'), api<{ mode: string }>('/v1/payments/status')]);
   if (!r.ok) return <ApiNotice error={r} />;
+  const payOn = pay.ok && pay.data.mode === 'test';
   const m = r.data.membership;
   const a = acc.ok ? acc.data : null; const pg = prog.ok ? prog.data : null;
   const amt = (c: number | null, i: string | null) => c == null ? 'amount to be announced' : `${money(c)} ${i === 'year' ? 'a year' : i === 'month' ? 'a month' : 'one time'}`;
@@ -68,6 +70,10 @@ async function Membership({ bizId, bizName, back, isOwner }: { bizId: string; bi
           {m.paidThrough ? <div className="row"><span>Paid through</span><span>{dateParts(m.paidThrough).long}</span></div> : null}
           {m.currentPeriodEnd ? <div className="row"><span>Current period ends</span><span>{dateParts(m.currentPeriodEnd).long}</span></div> : null}
           {m.cancelAtPeriodEnd ? <p className="small">This membership is set to end at the close of the current period.</p> : null}
+          {payOn && canPay && !['suspended', 'canceled'].includes(m.status) && !m.complimentary ? <div style={{ marginTop: 12 }}>
+            {(pg?.drive?.running && !pg.drive.amountOpen) || m.plan?.priceCents ? <PayButton purpose="dues" back="/portal/settings" label="Pay dues by card" fields={{ businessId: bizId }} />
+              : <p className="small muted">Card payment opens once the membership office sets the dues amount.</p>}</div> : null}
+          <p className="small"><a href="/portal/payments">Payment history</a></p>
         </> : <p className="muted">No membership record yet.</p>}
         <h3 style={{ marginTop: 18 }}>Applications</h3>
         {r.data.applications.length ? r.data.applications.map(a => <div key={a.id} className="row"><span>Applied {dateParts(a.submittedAt).long}</span><Tag>{human(a.status)}</Tag></div>) : <p className="small muted">None.</p>}

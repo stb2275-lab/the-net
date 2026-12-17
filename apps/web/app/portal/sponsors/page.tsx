@@ -6,6 +6,7 @@ import { money, dateParts } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
+import { PayButton } from '../payments/PayButton';
 
 // Sponsorship join steps (Steven, 16 December 2026): clear steps to join inside the portal; the 501(c)(3) documents are provided once the contract
 // agreement is signed and the sponsorship is approved, then they are sent to the sponsor here with a notice. THE NET writes no contract or tax text:
@@ -78,7 +79,7 @@ function Doc({ d }: { d: any }) {
 }
 
 async function SponsorView({ id, me }: { id: string; me: string }) {
-  const r = await api<{ application: any }>(`/v1/sponsorship/applications/${id}`);
+  const [r, pay] = await Promise.all([api<{ application: any }>(`/v1/sponsorship/applications/${id}`), api<{ mode: string }>('/v1/payments/status')]);
   if (!r.ok) return <ApiNotice error={r} />;
   const a = r.data.application;
   const back = `${HERE}?app=${a.id}`;
@@ -100,6 +101,8 @@ async function SponsorView({ id, me }: { id: string; me: string }) {
       {a.status === 'approved' || a.status === 'ended' ? (
         <><h3>501(c)(3) documents</h3>{a.nonprofitDocuments.length ? a.nonprofitDocuments.map((d: any) => <Doc key={d.id} d={d} />)
           : <p className="muted">{a.status === 'ended' ? 'Access to the documents closed when the sponsorship ended.' : 'The network office has not added documents yet. You will get a notice when it does.'}</p>}</>) : null}
+      {a.status === 'approved' && pay.ok && pay.data.mode === 'test' ? <><h3>Sponsorship payment</h3>
+        <PayButton purpose="sponsorship" back={back} label="Pay sponsorship by card" fields={{ applicationId: a.id }} /></> : null}
       {a.decisionNote ? <p className="small">Note from the network office: {a.decisionNote}</p> : null}
     </div>
   );

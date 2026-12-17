@@ -34,7 +34,7 @@ export const PORTAL: { group: string; links: { href: string; label: string; icon
     { href: '/portal/governance', label: 'Governance', icon: 'crest' }, { href: '/portal/moderation', label: 'Moderation', icon: 'check' },
     { href: '/portal/leadership', label: 'Leadership', icon: 'mail' }, { href: '/portal/admin', label: 'Admin Console', icon: 'lock' } ] },
   { group: 'My account', links: [
-    { href: '/portal/settings', label: 'Membership and Settings', icon: 'user' } ] },
+    { href: '/portal/settings', label: 'Membership and Settings', icon: 'user' }, { href: '/portal/payments', label: 'Payments', icon: 'store' } ] },
 ];
 
 export function SideNav({ name, business }: { name: string; business: string | null }) {

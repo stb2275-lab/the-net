@@ -321,3 +321,4 @@ h1, h2, h3, .panel, .card, .row { overflow-wrap: break-word; }
 .sp-step.now { border-color: var(--gold-500); box-shadow: 0 0 0 2px rgba(201,169,110,.35); }
 .sp-step.now .num { background: var(--gold-500); color: var(--emerald-950, #04140f); }
 .sp-sign { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, rgba(0,0,0,.12)); display: grid; gap: 12px; }
+.pay-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

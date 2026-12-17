@@ -1,0 +1,192 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import Stripe from 'stripe';
+import { z } from 'zod';
+import { audit } from '../../lib/audit.js';
+import { ApiError, bad, conflict, notFound } from '../../lib/errors.js';
+import { requireBizRole } from '../../lib/guard.js';
+import { notify } from '../../lib/notify.js';
+import type { Tx } from '../../db.js';
+
+// Card payments through Stripe Checkout in TEST MODE ONLY (Steven, 15 December 2026: wire payments and dues to Stripe in test mode only, account
+// TruTech Services Inc; test keys come from the server settings he sets himself). The payer types card details on Stripe's own page; THE NET never sees
+// or stores them. Nothing here runs in live mode: PAYMENTS_LIVE must be "test" and the key must be a test key, or checkout answers 503.
+// A payment becomes paid only from a signature-checked Stripe webhook, and each webhook event is applied once.
+const uuid = z.string().uuid();
+
+/** The part of the Stripe client this route uses, so the tests can stand in for Stripe's servers. */
+export type CheckoutClient = {
+  checkout: { sessions: { create(p: Stripe.Checkout.SessionCreateParams, o?: Stripe.RequestOptions): Promise<{ id: string; url: string | null }> } };
+};
+export const paymentHooks: { client: CheckoutClient | null } = { client: null };
+
+type Quote = { businessId: string | null; description: string; amountCents: number; currency: string; periodStart: string | null; periodEnd: string | null };
+const addInterval = (from: Date, interval: string) => {
+  const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
+  if (interval === 'year') d.setUTCFullYear(d.getUTCFullYear() + 1);
+  else if (interval === 'quarter') d.setUTCMonth(d.getUTCMonth() + 3);
+  else d.setUTCMonth(d.getUTCMonth() + 1);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+const today = () => new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+
+// The amount always comes from THE NET's own records, never from the browser.
+async function quoteDues(t: Tx, businessId: string, planId?: string): Promise<Quote> {
+  const m = (await t.query('select * from memberships where business_id = $1', [businessId])).rows[0];
+  if (!m) throw notFound('membership');
+  if (m.status === 'suspended') throw conflict('membership_suspended', 'This membership is suspended. Contact the membership office.');
+  if (m.complimentary) throw conflict('membership_complimentary', 'This membership is complimentary; no dues are owed.');
+  const start = m.paid_through && new Date(m.paid_through) >= today() ? new Date(new Date(m.paid_through).getTime() + 864e5) : today();
+  const drive = (await t.query(`select * from membership_drives where status = 'active' and starts_on <= current_date and ends_on > current_date limit 1`)).rows[0];
+  if (drive && drive.price_cents != null && drive.price_cents > 0 && drive.billing_interval) {
+    const end = drive.billing_interval === 'one_time' ? new Date(new Date(drive.ends_on).getTime() - 864e5).toISOString().slice(0, 10) : addInterval(start, drive.billing_interval);
+    return { businessId, description: `${drive.name}: membership dues`, amountCents: drive.price_cents, currency: 'usd', periodStart: start.toISOString().slice(0, 10), periodEnd: end };
+  }
+  const pid = planId ?? m.plan_id;
+  if (!pid) throw conflict('dues_amount_not_set', 'The membership office has not set the dues amount yet.');
+  const p = (await t.query('select * from membership_plans where id = $1 and active', [pid])).rows[0];
+  if (!p) throw notFound('plan');
+  if (p.price_cents == null || p.price_cents <= 0) throw conflict('dues_amount_not_set', 'The membership office has not set the dues amount yet.');
+  return { businessId, description: `${p.name_en} membership dues`, amountCents: p.price_cents, currency: p.currency, periodStart: start.toISOString().slice(0, 10), periodEnd: addInterval(start, p.billing_interval) };
+}
+
+async function quoteSponsorship(t: Tx, applicationId: string): Promise<Quote> {
+  const a = (await t.query(`select a.*, st.name tier, st.price_cents, st.interval from sponsor_applications a join sponsor_tiers st on st.id = a.tier_id where a.id = $1`, [applicationId])).rows[0];
+  if (!a) throw notFound('application');
+  await requireBizRole(t, a.business_id, ['owner', 'manager']);
+  if (a.status !== 'approved') throw conflict('sponsorship_not_approved', 'Payment opens once the sponsorship is approved.');
+  if (a.price_cents == null || a.price_cents <= 0) throw conflict('sponsor_amount_not_set', 'The network office has not set the price for this tier yet.');
+  const last = (await t.query(`select max(period_end) e from payments where purpose = 'sponsorship' and reference_id = $1 and status = 'paid'`, [applicationId])).rows[0].e;
+  const start = last && new Date(last) >= today() ? new Date(new Date(last).getTime() + 864e5) : today();
+  const end = a.interval === 'event' || !a.interval ? null : addInterval(start, a.interval);
+  return { businessId: a.business_id, description: `${a.tier} sponsorship`, amountCents: a.price_cents, currency: 'usd', periodStart: start.toISOString().slice(0, 10), periodEnd: end };
+}
+
+async function quoteEvent(t: Tx, registrationId: string, userId: string): Promise<Quote> {
+  const r = (await t.query(`select r.*, e.title, tt.price_cents, tt.currency, tt.name ticket from event_registrations r join events e on e.id = r.event_id join ticket_types tt on tt.id = r.ticket_type_id where r.id = $1`, [registrationId])).rows[0];
+  if (!r || r.user_id !== userId) throw notFound('registration');
+  if (r.status !== 'pending_payment') throw conflict('nothing_to_pay', 'This registration has nothing to pay.');
+  if (!r.price_cents) throw conflict('nothing_to_pay', 'This ticket is free.');
+  return { businessId: null, description: `${r.title}: ${r.ticket} ticket${r.quantity > 1 ? ` x ${r.quantity}` : ''}`, amountCents: r.price_cents * r.quantity, currency: r.currency, periodStart: null, periodEnd: null };
+}
+
+const view = (p: any) => ({ id: p.id, purpose: p.purpose, referenceId: p.reference_id, businessId: p.business_id, description: p.description, amountCents: p.amount_cents, currency: p.currency,
+  status: p.status, testMode: !p.livemode, periodStart: p.period_start, periodEnd: p.period_end, createdAt: p.created_at, paidAt: p.paid_at });
+
+export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
+  const testReady = () => app.cfg.PAYMENTS_LIVE === 'test' && !!app.cfg.STRIPE_SECRET_KEY?.startsWith('sk_test_');
+  const client = (): CheckoutClient => paymentHooks.client ?? (new Stripe(app.cfg.STRIPE_SECRET_KEY!) as unknown as CheckoutClient);
+
+  // Whether card checkout can run here, so pages show the button only when it works.
+  app.get('/status', { schema: { tags: ['payments'] } }, async () => ({ mode: testReady() ? 'test' : 'off', webhook: !!app.cfg.STRIPE_WEBHOOK_SECRET }));
+
+  app.get('/', { schema: { tags: ['payments'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (req.query.businessId) await requireBizRole(t, req.query.businessId, ['owner', 'manager']);
+      const r = (await t.query(`select * from payments where ($1::uuid is null and user_id = $2) or business_id = $1 order by created_at desc limit 100`, [req.query.businessId ?? null, a.userId])).rows;
+      // Paid event tickets the member still owes, so the Payments page can offer them.
+      const owed = req.query.businessId ? [] : (await t.query(`select r.id, r.quantity, e.title, e.starts_at, tt.name ticket, tt.price_cents, tt.currency from event_registrations r join events e on e.id = r.event_id
+        join ticket_types tt on tt.id = r.ticket_type_id where r.user_id = $1 and r.status = 'pending_payment' and e.ends_at > now() order by e.starts_at limit 20`, [a.userId])).rows;
+      return { mode: testReady() ? 'test' : 'off', payments: r.map(view),
+        eventsOwed: owed.map(x => ({ registrationId: x.id, title: x.title, startsAt: x.starts_at, ticket: x.ticket, quantity: x.quantity, amountCents: x.price_cents * x.quantity, currency: x.currency })) };
+    });
+  });
+
+  app.post('/checkout', { schema: { tags: ['payments'], body: z.discriminatedUnion('purpose', [
+    z.object({ purpose: z.literal('dues'), businessId: uuid, planId: uuid.optional() }),
+    z.object({ purpose: z.literal('sponsorship'), applicationId: uuid }),
+    z.object({ purpose: z.literal('event'), registrationId: uuid }),
+  ]) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if (!testReady()) throw new ApiError(503, 'payments_not_enabled', 'Card payments are not turned on yet. They run in Stripe test mode once the test keys are set on the server.');
+    const row = await app.db.tx(req.ctx(), async t => {
+      if ((await t.query(`select app.control('payments.paused') as p`)).rows[0].p) throw bad('payments_paused', 'Payments are paused by the network office.');
+      let q: Quote; let ref: string;
+      if (b.purpose === 'dues') { await requireBizRole(t, b.businessId, ['owner', 'manager']); q = await quoteDues(t, b.businessId, b.planId); ref = b.businessId; }
+      else if (b.purpose === 'sponsorship') { q = await quoteSponsorship(t, b.applicationId); ref = b.applicationId; }
+      else { q = await quoteEvent(t, b.registrationId, a.userId); ref = b.registrationId; }
+      // Someone else at the same business may be paying right now; wait for their checkout. The payer's own earlier checkout is closed in THE NET
+      // when a new one starts. If Stripe still completes the earlier one, the webhook records it as paid all the same.
+      if ((await t.query(`select 1 from payments where purpose = $1 and reference_id = $2 and status in ('created','open') and user_id <> $3 and created_at > now() - interval '30 minutes'`, [b.purpose, ref, a.userId])).rowCount)
+        throw conflict('checkout_open', 'Someone at your business has a checkout open for this. Try again in 30 minutes.');
+      await t.query(`select app.close_checkouts($1, $2)`, [b.purpose, ref]);
+      return (await t.query(`insert into payments(business_id, user_id, purpose, reference_id, description, amount_cents, currency, period_start, period_end) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
+        [q.businessId, a.userId, b.purpose, ref, q.description, q.amountCents, q.currency, q.periodStart, q.periodEnd])).rows[0];
+    });
+    const back = b.purpose === 'dues' ? '/portal/settings' : b.purpose === 'sponsorship' ? `/portal/sponsors?app=${row.reference_id}` : '/portal/events';
+    const web = app.cfg.PUBLIC_WEB_URL.replace(/\/$/, '');
+    let session: { id: string; url: string | null };
+    try {
+      session = await client().checkout.sessions.create({
+        mode: 'payment', client_reference_id: row.id, metadata: { paymentId: row.id, purpose: row.purpose, association: req.association?.slug ?? '' },
+        line_items: [{ quantity: 1, price_data: { currency: row.currency, unit_amount: row.amount_cents, product_data: { name: row.description } } }],
+        success_url: `${web}/portal/payments?paid=${row.id}`, cancel_url: `${web}${back}${back.includes('?') ? '&' : '?'}err=${encodeURIComponent('Checkout was canceled. No payment was taken.')}`,
+      }, { idempotencyKey: 'thenet-checkout-' + row.id });
+    } catch (e) {
+      await app.db.system(t => t.query(`update payments set status = 'failed', closed_at = now() where id = $1`, [row.id]));
+      req.log?.warn({ err: (e as Error).message }, 'stripe checkout failed');
+      throw new ApiError(502, 'checkout_unavailable', 'Stripe did not open a checkout. No payment was taken.');
+    }
+    if (!session.url || !/^https:\/\/checkout\.stripe\.com\//.test(session.url)) {
+      await app.db.system(t => t.query(`update payments set status = 'failed', closed_at = now() where id = $1`, [row.id]));
+      throw new ApiError(502, 'checkout_unavailable', 'Stripe did not open a checkout. No payment was taken.');
+    }
+    await app.db.tx(req.ctx(), async t => {
+      await t.query(`update payments set status = 'open', stripe_session_id = $2, checkout_url = $3 where id = $1`, [row.id, session.id, session.url]);
+      await audit(t, { actor: a.userId, action: 'payment.checkout_opened', targetType: 'payment', targetId: row.id, businessId: row.business_id, detail: { purpose: row.purpose, amountCents: row.amount_cents, testMode: true } });
+    });
+    return reply.code(201).send({ paymentId: row.id, url: session.url, testMode: true });
+  });
+
+  // Stripe webhook. The raw body is needed for the signature check.
+  await app.register(async (hook) => {
+    hook.removeContentTypeParser('application/json');
+    hook.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
+    hook.post('/webhook', { config: { rawBody: true } as any, schema: { tags: ['payments'], hide: true } as any }, async (req, reply) => {
+      const secret = app.cfg.STRIPE_WEBHOOK_SECRET;
+      if (!secret || app.cfg.PAYMENTS_LIVE !== 'test') throw new ApiError(503, 'payments_not_enabled', 'Card payments are not turned on.');
+      const sig = req.headers['stripe-signature'];
+      let ev: Stripe.Event;
+      try { ev = Stripe.webhooks.constructEvent(req.body as Buffer, String(sig ?? ''), secret); }
+      catch { return reply.code(400).send({ error: 'bad_signature', message: 'The Stripe signature did not match.' }); }
+      if (ev.livemode) return reply.code(400).send({ error: 'live_event_refused', message: 'Live mode events are not accepted.' });
+      const outcome = await app.db.system(async t => {
+        if ((await t.query('select 1 from stripe_events where id = $1', [ev.id])).rowCount) return 'duplicate';
+        let result = 'ignored'; let paymentId: string | null = null;
+        if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded' || ev.type === 'checkout.session.expired' || ev.type === 'checkout.session.async_payment_failed') {
+          const s = ev.data.object as Stripe.Checkout.Session;
+          const p = (await t.query('select * from payments where stripe_session_id = $1 for update', [s.id])).rows[0];
+          if (!p) result = 'unknown_session';
+          else {
+            paymentId = p.id;
+            const paid = (ev.type === 'checkout.session.completed' && s.payment_status === 'paid') || ev.type === 'checkout.session.async_payment_succeeded';
+            if (paid && s.amount_total !== p.amount_cents) result = 'amount_mismatch';
+            else if (paid && p.status !== 'paid') { await applyPaid(t, p, typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null); result = 'paid'; }
+            else if (paid) result = 'already_paid';
+            else if (ev.type === 'checkout.session.expired' && p.status === 'open') { await t.query(`update payments set status = 'expired', closed_at = now() where id = $1`, [p.id]); result = 'expired'; }
+            else if (ev.type === 'checkout.session.async_payment_failed' && p.status === 'open') { await t.query(`update payments set status = 'failed', closed_at = now() where id = $1`, [p.id]); result = 'failed'; }
+            else if (ev.type === 'checkout.session.completed') result = 'awaiting_payment';
+          }
+        }
+        await t.query('insert into stripe_events(id, type, livemode, payment_id, outcome) values ($1,$2,$3,$4,$5)', [ev.id, ev.type, ev.livemode, paymentId, result]);
+        return result;
+      });
+      return { received: true, outcome };
+    });
+  });
+
+  // What a paid checkout does. Runs as the system inside the webhook transaction, scoped to the payment's own association.
+  async function applyPaid(t: Tx, p: any, intent: string | null) {
+    await t.query(`update payments set status = 'paid', paid_at = now(), closed_at = now(), stripe_payment_intent = $2 where id = $1`, [p.id, intent]);
+    if (p.purpose === 'dues') {
+      await t.query(`update memberships set status = 'active', paid_through = greatest(coalesce(paid_through, $2::date), $2::date), current_period_end = (greatest(coalesce(paid_through, $2::date), $2::date) + 1)::timestamptz,
+        started_at = coalesce(started_at, now()), grace_until = null, cancel_at_period_end = false, canceled_at = null where business_id = $1 and status <> 'suspended'`, [p.business_id, p.period_end]);
+    } else if (p.purpose === 'event') {
+      await t.query(`update event_registrations set status = 'confirmed' where id = $1 and status = 'pending_payment'`, [p.reference_id]);
+    }
+    await t.query(`select set_config('app.association_id', $1, true)`, [p.association_id]);
+    await notify(t, { userId: p.user_id, event: 'payment.received', title: `Payment received: ${p.description}`, body: 'Stripe test mode. No real money moved.', link: '/portal/payments', dedupeKey: `pay:${p.id}` });
+    await audit(t, { actor: null as any, kind: 'webhook', action: 'payment.paid', targetType: 'payment', targetId: p.id, businessId: p.business_id, associationId: p.association_id, detail: { purpose: p.purpose, amountCents: p.amount_cents, testMode: true } });
+  }
+};

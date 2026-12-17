@@ -58,6 +58,15 @@ describe('EI-16 Growth Advisor', () => {
     expect(r2.findings.find((x: any) => x.key === 'inactive_relationships')).toMatchObject({ action: 'Check in with Ga Beta Bookkeeping', missed: true });
   });
 
+  it('counts the business\'s published listings and the inquiries on them', async () => {
+    const l = (await t.db.system(s => s.query(`insert into listings(association_id, business_id, kind, name, pricing_mode, price_cents, status, primary_action) values ($1,$2,'service','Roof inspection','fixed',15000,'published','book_now'), ($1,$2,'physical','Shingle kit','fixed',9000,'published','buy_now') returning id, kind`, [assoc, a.business.id]))).rows;
+    await t.db.system(s => s.query(`insert into listing_inquiries(association_id, listing_id, business_id, from_user_id, kind, message, consent_given) values ($1,$2,$3,$4,'inquiry','When can you come out?', true)`, [assoc, l.find(x => x.kind === 'service').id, a.business.id, b.user.id]));
+    const r = (await get(a.user, a.business.id)).json();
+    expect(r.findings.find((x: any) => x.key === 'service_inquiries').finding).toBe('1 active service listing, 1 service inquiry in 90 days');
+    expect(r.findings.find((x: any) => x.key === 'product_listings').finding).toBe('1 active product listing, 0 product inquiries in 90 days');
+    expect(r.findings.find((x: any) => x.key === 'unanswered_inquiries').finding).toBe('None waiting');
+  });
+
   it('links to the latest monthly report for the business once one is built', async () => {
     const period = new Date().toISOString().slice(0, 7);
     expect((await t.app.inject({ method: 'POST', url: '/v1/monthly-reports/generate', headers: admin.auth, payload: { period } })).statusCode).toBe(200);

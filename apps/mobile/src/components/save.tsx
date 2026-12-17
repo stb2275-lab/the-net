@@ -9,7 +9,7 @@ import { errorText } from '../lib/errors';
 // The current state is read from GET /v1/ecosystem/saved. A save made on this phone wins over a read that started before it, so a screen that
 // re-renders while the save is on its way never shows the old state.
 const known = new Map<string, { saved: boolean; at: number }>();
-export function SaveButton({ kind, refId, testID, onError }: { kind: 'business' | 'event' | 'job' | 'resource' | 'exchange' | 'discussion'; refId: string; testID?: string; onError?: (text: string) => void }) {
+export function SaveButton({ kind, refId, testID, onError }: { kind: 'business' | 'event' | 'job' | 'resource' | 'exchange' | 'discussion' | 'course'; refId: string; testID?: string; onError?: (text: string) => void }) {
   const { t } = useI18n();
   const { me } = useSession();
   const key = `${kind}:${refId}`;

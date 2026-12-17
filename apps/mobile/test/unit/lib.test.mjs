@@ -55,6 +55,13 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'numbers' }), '/business/numbers');
   assert.equal(routeFor({ screen: 'crm' }), '/business/crm');
   assert.equal(routeFor({ screen: 'referrals' }), '/business/referrals');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/classroom'), { screen: 'classroom', tab: 'courses' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/classroom?tab=mentors'), { screen: 'classroom', tab: 'mentors' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/classroom?tab=leaders'), { screen: 'classroom', tab: 'levels' });
+  assert.deepEqual(parseLink(`https://thenetdfw.com/portal/classroom?id=${nid}`), { screen: 'course', id: nid });
+  assert.equal(parseLink('https://thenetdfw.com/portal/classroom?id=nope'), null);
+  assert.equal(routeFor({ screen: 'classroom', tab: 'mentors' }), '/business/classroom?tab=mentors');
+  assert.equal(routeFor({ screen: 'course', id: nid }), `/business/course/${nid}`);
   assert.equal(routeFor({ screen: 'network', tab: 'jobs' }), '/business/network?tab=jobs');
   assert.equal(parseLink('https://thenetdfw.com/portal/settings?tab=account'), null);
   assert.deepEqual(parseLink(`thenet://c/${TOK}`), { screen: 'card', token: TOK });

@@ -21,6 +21,8 @@ export type Target =
   | { screen: 'numbers' }
   | { screen: 'crm' }
   | { screen: 'referrals' }
+  | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
+  | { screen: 'course'; id: string }
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
   | { screen: 'home' };
@@ -84,6 +86,13 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'portal' && b === 'crm' && !c) return { screen: 'crm' };
   if (a === 'portal' && b === 'referrals' && !c) return { screen: 'referrals' };
   if (a === 'portal' && b === 'appeal' && c && UUID.test(c)) return { screen: 'appeal', id: c };
+  // Classroom: course published notices link ?id=<course>, mentorship requests ?tab=mentors.
+  if (a === 'portal' && b === 'classroom' && !c) {
+    const qs = new URLSearchParams(query); const id = qs.get('id'); const tb = qs.get('tab') ?? 'courses';
+    if (id) return UUID.test(id) ? { screen: 'course', id } : null;
+    if (tb === 'leaders') return { screen: 'classroom', tab: 'levels' };
+    if (tb === 'courses' || tb === 'mine' || tb === 'levels' || tb === 'mentors') return { screen: 'classroom', tab: tb };
+  }
   // Privacy request notices link to /portal/settings?tab=account#privacy.
   if (a === 'portal' && b === 'settings' && !c && new URLSearchParams(query).get('tab') === 'account' && /#privacy$/.test(s)) return { screen: 'privacy' };
   return null;
@@ -107,6 +116,8 @@ export function routeFor(t: Target): string {
     case 'numbers': return '/business/numbers';
     case 'crm': return '/business/crm';
     case 'referrals': return '/business/referrals';
+    case 'classroom': return `/business/classroom?tab=${t.tab}`;
+    case 'course': return `/business/course/${t.id}`;
     case 'discussion': return `/business/discussion/${t.id}`;
     case 'exchange': return `/business/exchange/${t.id}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;

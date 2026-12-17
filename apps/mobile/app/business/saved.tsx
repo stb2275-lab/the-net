@@ -29,6 +29,7 @@ export default function SavedScreen() {
     if (i.kind === 'exchange') return router.push(`/business/exchange/${i.refId}`);
     if (i.kind === 'job') return router.push('/business/network?tab=jobs');
     if (i.kind === 'resource') return router.push('/business/network?tab=resources');
+    if (i.kind === 'course') return router.push(`/business/course/${i.refId}`);
     if (i.href) return Linking.openURL(WEB_URL + i.href);
   };
   const kindName = (k: string) => (t as unknown as Record<string, string>)[`svKind_${k}`] ?? k;
@@ -44,7 +45,7 @@ export default function SavedScreen() {
         <P style={{ fontWeight: '700' }}>{i.title}</P>
         <P muted style={{ fontSize: 13 }}>{`${i.startsAt ? `${dateTime(i.startsAt, locale)} · ` : ''}${t.svSavedOn} ${day(i.savedAt, locale)}${i.note ? ` · ${i.note}` : ''}`}</P>
         <Row>
-          {!['business', 'event', 'discussion', 'exchange', 'job', 'resource'].includes(i.kind) && i.href ? <Button small kind="line" title={t.svOnWebsite} onPress={() => Linking.openURL(WEB_URL + i.href)} /> : null}
+          {!['business', 'event', 'discussion', 'exchange', 'job', 'resource', 'course'].includes(i.kind) && i.href ? <Button small kind="line" title={t.svOnWebsite} onPress={() => Linking.openURL(WEB_URL + i.href)} /> : null}
           <Button small kind="line" title={t.remove} onPress={remove(() => api('/v1/ecosystem/saved', { body: { kind: i.kind, refId: i.refId, saved: false } }))} testID="saved-item-remove" />
         </Row>
       </Card>)}</> : null}

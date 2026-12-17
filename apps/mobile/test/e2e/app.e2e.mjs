@@ -502,7 +502,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1692,6 +1692,118 @@ test('notice links: a message notice opens the conversation and a moderation not
   assert.equal(execFileSync('psql', [OWNER_DB, '-qtAX', '-c', `select count(*) from moderation_appeals where action_id = '${act.actionId}'`]).toString().trim(), '1');
   await tid('appeal-back').click();
   await page.waitForURL('**/business/notifications');
+});
+
+test('classroom: a course created on the phone, built, approved and completed with a scored quiz and certificate, levels shown, and mentorship asked, accepted and given a milestone, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const { a, c } = fx;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const pts0 = await ok('GET', '/v1/classroom/points/me', { token });
+  await go('/business/classroom');
+  await tid('classroom-level').filter({ hasText: `Your points: ${pts0.points} · Level ${pts0.level} · ${pts0.levelName}` }).waitFor();
+
+  // Beta creates a course on the phone and builds it.
+  await tid('classroom-tab-mine').click();
+  await tid('course-title').fill(`Grant basics ${fx.tag}`);
+  await tid('course-summary').fill('How to find and prepare grant applications.');
+  await tid('course-cat-grants').click();
+  await tid('course-create').click();
+  await page.waitForURL('**/business/course/**');
+  const courseId = page.url().split('/business/course/')[1].split(/[?#]/)[0];
+  let cd = await ok('GET', `/v1/classroom/courses/${courseId}`, { token });
+  assert.deepEqual([cd.course.title, cd.course.category, cd.course.status, cd.course.editor, cd.course.minLevel], [`Grant basics ${fx.tag}`, 'grants', 'draft', true, 1]);
+  await page.getByText('Grants · Draft').waitFor();
+  await tid('module-title').fill('Getting started');
+  await tid('module-add').click();
+  await tid('course-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const mod = tid('module').filter({ hasText: 'Getting started' });
+  await mod.getByTestId('lesson-title').fill('Welcome');
+  await mod.getByTestId('lesson-body').fill('Grants are funds you do not repay.');
+  await mod.getByTestId('lesson-add').click();
+  await mod.getByTestId('lesson').filter({ hasText: 'Welcome' }).waitFor();
+  await mod.getByTestId('lesson-title').fill('Where to look');
+  await mod.getByTestId('lesson-kind-video').click();
+  assert.equal(await mod.getByTestId('lesson-add').isDisabled(), true, 'a video needs its https link');
+  await mod.getByTestId('lesson-media-url').fill('https://www.grants.gov/learn-grants');
+  await mod.getByTestId('lesson-add').click();
+  await mod.getByTestId('lesson').filter({ hasText: 'Where to look' }).waitFor();
+  cd = await ok('GET', `/v1/classroom/courses/${courseId}`, { token });
+  assert.deepEqual(cd.modules[0].lessons.map(l => [l.title, l.kind, l.body, l.mediaUrl]).sort(), [['Welcome', 'text', 'Grants are funds you do not repay.', null], ['Where to look', 'video', null, 'https://www.grants.gov/learn-grants']].sort());
+  // A quiz goes in through the API, as on the website; Beta sends the course for approval and the office publishes it.
+  await ok('POST', `/v1/classroom/modules/${cd.modules[0].id}/lessons`, { token, body: { title: 'Check yourself', kind: 'quiz', position: 9, questions: [{ prompt: 'Do grants need to be repaid?', options: ['Yes', 'No'], correctIndex: 1 }] } });
+  await go(`/business/course/${courseId}`);
+  await tid('course-send-approval').click();
+  await page.getByText('Grants · Waiting for approval').waitFor();
+  assert.equal((await ok('GET', `/v1/classroom/courses/${courseId}`, { token })).course.status, 'pending');
+  await ok('POST', `/v1/classroom/courses/${courseId}/status`, { token: fx.admin.token, body: { status: 'published' } });
+
+  // The published notice opens the course on the phone.
+  const note = (await ok('GET', '/v1/notifications?limit=100', { token })).notifications.find(n => n.link === `/portal/classroom?id=${courseId}`);
+  assert.ok(note, 'course published notice links the course');
+  await go('/business/notifications');
+  await tid('notification-row').filter({ hasText: note.title }).first().click();
+  await page.waitForURL(`**/business/course/${courseId}`);
+  await page.getByText('Grants · Published').waitFor();
+
+  // Beta completes the lessons; a wrong quiz answer is scored and refused, the right one completes the course with a certificate.
+  for (const title of ['Welcome', 'Where to look']) {
+    await tid('lesson').filter({ hasText: title }).getByTestId('lesson-complete').click();
+    await tid('course-msg').filter({ hasText: 'Lesson completed.' }).waitFor();
+    await tid('lesson').filter({ hasText: title }).getByTestId('lesson-complete').waitFor({ state: 'detached' });
+  }
+  const quiz = tid('lesson').filter({ hasText: 'Check yourself' });
+  assert.equal(await quiz.getByTestId('lesson-complete').isDisabled(), true, 'every question needs an answer');
+  await quiz.getByTestId('quiz-option').filter({ hasText: 'Yes' }).click();
+  await quiz.getByTestId('lesson-complete').click();
+  await tid('course-msg').filter({ hasText: 'Score 0%. You need 70% to pass. Try again.' }).waitFor();
+  await quiz.getByTestId('quiz-option').filter({ hasText: 'No' }).click();
+  await quiz.getByTestId('lesson-complete').click();
+  await tid('course-msg').filter({ hasText: 'Course completed. Certificate NET-C-' }).waitFor();
+  cd = await ok('GET', `/v1/classroom/courses/${courseId}`, { token });
+  assert.ok(/^NET-C-\d{4}-\d{6}$/.test(cd.certificate.number));
+  assert.equal(cd.modules[0].lessons.find(l => l.title === 'Check yourself').quizScore, 100);
+  await tid('course-cert').filter({ hasText: `Certificate ${cd.certificate.number}` }).waitFor();
+  const check = await ok('GET', `/v1/classroom/certificates/${cd.certificate.number}`, {});
+  assert.equal(check.certificate.course, `Grant basics ${fx.tag}`);
+  const pts1 = await ok('GET', '/v1/classroom/points/me', { token });
+  await go('/business/classroom');
+  await tid('classroom-level').filter({ hasText: `Your points: ${pts1.points} · Level ${pts1.level} · ${pts1.levelName}` }).waitFor();
+  await tid('course-row').filter({ hasText: `Grant basics ${fx.tag}` }).getByText('3 done of 3').waitFor();
+
+  // Levels list the office's levels and point rules.
+  const lv = await ok('GET', '/v1/classroom/levels', { token });
+  await tid('classroom-tab-levels').click();
+  await tid('level-row').nth(lv.levels.length - 1).waitFor();
+  assert.equal(await tid('level-row').count(), lv.levels.length);
+  assert.equal(await tid('rule-row').count(), lv.rules.length);
+  await tid('rule-row').filter({ hasText: 'Lesson completed: 2 points, up to 40 a day' }).waitFor();
+
+  // Mentorship: Gamma offers to mentor; Beta asks from the phone. Beta offers to mentor; Alpha asks; Beta accepts and adds a milestone.
+  await ok('PUT', '/v1/classroom/mentor-profile', { token: c.user.token, body: { topics: 'Insurance for small contractors', capacity: 2, accepting: true } });
+  await tid('classroom-tab-mentors').click();
+  const gm = tid('mentor-row').filter({ hasText: 'Insurance for small contractors' });
+  await gm.getByTestId('mentor-goals').fill('Choosing liability coverage');
+  await gm.getByTestId('mentor-ask').click();
+  await tid('classroom-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const gms = (await ok('GET', '/v1/classroom/mentorships', { token: c.user.token })).mentorships;
+  assert.ok(gms.some(m => m.role === 'mentor' && m.goals === 'Choosing liability coverage' && m.status === 'requested'));
+  await tid('mentor-topics').fill('Running a bakery for catering');
+  await tid('mentor-capacity').fill('3');
+  await tid('mentor-save').click();
+  await tid('classroom-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const bm = (await ok('GET', '/v1/classroom/mentors', { token: a.user.token })).mentors.find(m => m.topics === 'Running a bakery for catering');
+  assert.equal(bm.openSlots, 3);
+  await ok('POST', '/v1/classroom/mentorships', { token: a.user.token, body: { mentorUserId: bm.userId, goals: 'Feeding crews on job sites' } });
+  await go('/business/classroom?tab=mentors');
+  const row = tid('mentorship-row').filter({ hasText: 'Feeding crews on job sites' });
+  await row.getByText('Requested · your role: mentor').waitFor();
+  await row.getByTestId('mentorship-accept').click();
+  await tid('classroom-msg').filter({ hasText: 'Saved.' }).waitFor();
+  await row.getByTestId('milestone-title').fill('Price a crew lunch');
+  await row.getByTestId('milestone-add').click();
+  await row.getByTestId('milestone').filter({ hasText: 'Open · Price a crew lunch' }).waitFor();
+  const am = (await ok('GET', '/v1/classroom/mentorships', { token: a.user.token })).mentorships.find(m => m.goals === 'Feeding crews on job sites');
+  assert.deepEqual([am.status, am.role, am.milestones], ['active', 'mentee', [{ title: 'Price a crew lunch', done: false }]]);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

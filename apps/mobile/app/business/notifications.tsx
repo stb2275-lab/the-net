@@ -18,7 +18,7 @@ export default function Notifications() {
     await api('/v1/notifications/read', { body: { ids: [n.id] } }).catch(() => null);
     const target = n.link ? parseLink(n.link.startsWith('/') ? WEB_URL + n.link : n.link) : null;
     if (target) return router.push(routeFor(target) as never);
-    // A website page the app has no screen for yet (governance, classroom, rooms) opens on the website.
+    // A website page the app has no screen for yet (governance, rooms) opens on the website.
     if (n.link && /^\/portal\//.test(n.link)) Linking.openURL(WEB_URL + n.link);
     reload();
   };

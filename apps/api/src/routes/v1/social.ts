@@ -37,7 +37,8 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
   const ids = rows.map(r => r.id);
   const media = (await t.query('select post_id, asset_id from post_media where post_id = any($1) order by sort', [ids])).rows;
   const tags = (await t.query('select post_id, tag from post_hashtags where post_id = any($1)', [ids])).rows;
-  const polls = (await t.query(`select o.post_id, o.id, o.label, (select count(*)::int from poll_votes v where v.option_id = o.id) as votes from poll_options o where o.post_id = any($1) order by o.sort`, [ids])).rows;
+  // RR-62: totals through app.poll_totals, since row security shows a reader only their own ballot.
+  const polls = (await t.query(`select o.post_id, o.id, o.label, coalesce(pt.votes, 0) as votes from poll_options o left join app.poll_totals($1) pt on pt.option_id = o.id where o.post_id = any($1) order by o.sort`, [ids])).rows;
   const mine = viewer ? (await t.query('select post_id, kind from reactions where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
   const saved = viewer ? (await t.query('select post_id from saved_posts where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
   const voted = viewer ? (await t.query('select post_id, option_id from poll_votes where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];

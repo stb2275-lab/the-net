@@ -74,5 +74,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M11 | Mobile notification settings and member text consent | 1 | c1ec8ac | READY FOR VERIFICATION |
 | RR-M12 | Mobile referrals actions, storefront inquiries and comment replies | 1 | 9438358 | READY FOR VERIFICATION |
 | RR-M13 | Mobile host events and event invites | 1 | 889a260 | READY FOR VERIFICATION |
+| RR-M14 | Mobile Bring Three | 1 | a84e2f8 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -34,6 +34,10 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });
   assert.equal(routeFor({ screen: 'inquiries' }), '/business/inquiries');
+  // Website RR-87: Invite to collaborate and invitation notices.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms?invite=0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d'), { screen: 'rooms', invite: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d' });
+  assert.equal(routeFor({ screen: 'rooms', invite: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d' }), '/business/rooms?invite=0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms?tab=invites'), { screen: 'rooms' });
   // Website RR-84: the CRM reports tab.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=reports'), { screen: 'crm', tab: 'reports' });
   assert.equal(routeFor({ screen: 'crm', tab: 'reports' }), '/business/crm?tab=reports');

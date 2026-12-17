@@ -29,7 +29,7 @@ export type Target =
   | { screen: 'myPosts'; status: 'all' | 'published' | 'draft' | 'scheduled' | 'removed' }
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
-  | { screen: 'rooms' }
+  | { screen: 'rooms'; invite?: string }
   | { screen: 'library' }
   | { screen: 'profile' }
   | { screen: 'room'; id: string }
@@ -115,7 +115,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   }
   if (a === 'portal' && b === 'library' && !c) return { screen: 'library' };
   if (a === 'portal' && b === 'profile' && !c) return { screen: 'profile' };
-  if (a === 'portal' && b === 'rooms' && !c) { const id = new URLSearchParams(query).get('id'); return id && UUID.test(id) ? { screen: 'room', id } : { screen: 'rooms' }; }
+  // Website RR-87: Invite to collaborate links /portal/rooms?invite=<businessId>; invitation notices link /portal/rooms?tab=invites.
+  if (a === 'portal' && b === 'rooms' && !c) {
+    const q = new URLSearchParams(query); const id = q.get('id'); const inv = q.get('invite');
+    return id && UUID.test(id) ? { screen: 'room', id } : inv && UUID.test(inv) ? { screen: 'rooms', invite: inv } : { screen: 'rooms' };
+  }
   if (a === 'portal' && b === 'bids' && !c) { const tb = new URLSearchParams(query).get('tab') ?? 'open'; if (tb === 'open' || tb === 'closed' || tb === 'add' || tb === 'sources') return { screen: 'bids', tab: tb }; }
   if (a === 'portal' && b === 'feed' && c === 'manage' && !parts[3]) {
     const st = new URLSearchParams(query).get('status') ?? 'all';
@@ -152,7 +156,7 @@ export function routeFor(t: Target): string {
     case 'referrals': return '/business/referrals';
     case 'classroom': return `/business/classroom?tab=${t.tab}`;
     case 'course': return `/business/course/${t.id}`;
-    case 'rooms': return '/business/rooms';
+    case 'rooms': return t.invite ? `/business/rooms?invite=${t.invite}` : '/business/rooms';
     case 'library': return '/business/library';
     case 'profile': return '/business/profile';
     case 'room': return `/business/room/${t.id}`;

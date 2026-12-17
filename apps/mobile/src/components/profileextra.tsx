@@ -184,3 +184,38 @@ export function TeamPanel({ biz }: { biz: string }) {
     </>
   );
 }
+
+const SIZE_KEYS = ['solo', '2_10', '11_50', '51_200', '201_plus'] as const;
+const AVAIL_KEYS = ['open', 'limited', 'closed'] as const;
+
+/** How other members find me (website RR-87): business size, availability and referrals wanted, which Find me someone like this filters by. */
+export function MatchProfile({ biz, b, onSaved }: { biz: string; b: { businessSize?: string | null; availabilityStatus?: string | null; referralPreferences?: string | null }; onSaved: () => void }) {
+  const { t } = useI18n();
+  const tx = t as unknown as Record<string, string>;
+  const [size, setSize] = useState(b.businessSize ?? '');
+  const [avail, setAvail] = useState(b.availabilityStatus ?? '');
+  const [wants, setWants] = useState(b.referralPreferences ?? '');
+  const [msg, setMsg] = useState<Msg>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      await api(`/v1/businesses/${biz}`, { method: 'PATCH', body: { ...(size ? { businessSize: size } : {}), ...(avail ? { availabilityStatus: avail } : {}), referralPreferences: wants.trim().slice(0, 1000) } });
+      setMsg({ tone: 'ok', text: t.pfSaved }); onSaved();
+    } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card testID="pf-match">
+      <H2>{t.mprTitle}</H2>
+      <P muted style={{ fontSize: 13 }}>{t.mprNote}</P>
+      <P muted style={{ fontSize: 13 }}>{t.mfSize}</P>
+      <Row style={{ marginBottom: 8 }}>{SIZE_KEYS.map(k => <Chip key={k} label={tx[`size_${k}`]!} active={size === k} onPress={() => setSize(k)} testID={`mp-size-${k}`} />)}</Row>
+      <P muted style={{ fontSize: 13 }}>{t.mfAvail}</P>
+      <Row style={{ marginBottom: 8 }}>{AVAIL_KEYS.map(k => <Chip key={k} label={tx[`avail_${k}`]!} active={avail === k} onPress={() => setAvail(k)} testID={`mp-avail-${k}`} />)}</Row>
+      <Field label={t.mprWants} value={wants} onChangeText={setWants} multiline maxLength={1000} testID="mp-wants" />
+      {msg ? <Notice tone={msg.tone} testID="mp-msg">{msg.text}</Notice> : null}
+      <Button kind="line" title={t.pfSave} busy={busy} onPress={save} testID="mp-save" />
+    </Card>
+  );
+}

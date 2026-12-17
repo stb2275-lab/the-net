@@ -7,7 +7,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Business } from '../../src/lib/types';
-import { Testimonials, Projects, TeamPanel, type Testimonial } from '../../src/components/profileextra';
+import { Testimonials, Projects, TeamPanel, MatchProfile, type Testimonial } from '../../src/components/profileextra';
 
 type Vis = 'public' | 'members' | 'private';
 type Section = { section_key: string; locale: 'en' | 'es'; body: string | null; visibility: Vis };
@@ -104,6 +104,7 @@ export default function Profile() {
             {listed ? <Button kind="line" title={t.pfViewPage} onPress={() => router.push(`/m/${business!.slug}`)} testID="pf-view" /> : null}
           </Row>
         </Card>
+        <MatchProfile biz={biz} b={data.business as Business & { businessSize?: string | null; availabilityStatus?: string | null; referralPreferences?: string | null }} onSaved={reload} />
         <Card testID="pf-page">
           <H2>{t.pfPageSettings}</H2>
           <Field label={t.pfTagline} value={pageF.tagline} onChangeText={v => setPageF({ ...pageF, tagline: v })} maxLength={200} testID="pf-tagline" />

@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2554,6 +2554,98 @@ test('CRM reports and linked deals: the reports tab shows lead conversion, follo
   assert.equal(await card.getByTestId('deal-stage-found').count(), 0);
   await card.getByTestId('deal-linked-open').click();
   await page.waitForURL(/\/business\/bids/);
+});
+
+test('matchmaker filters and invitations to collaborate: My Profile saves business size, availability and referrals wanted without resetting other fields, Find me someone like this filters by them as the API does, and invitations to a collaboration room are sent, accepted and declined from the phone', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business; const c = fx.c.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const bizB = async () => (await ok('GET', `/v1/businesses/by-slug/${b.slug}`, { token })).business;
+
+  // My Profile: how other members find me.
+  const was = await bizB();
+  await go('/business/profile');
+  const mp = tid('pf-match');
+  await mp.waitFor();
+  await mp.getByTestId('mp-size-2_10').click();
+  await mp.getByTestId('mp-avail-open').click();
+  await mp.getByTestId('mp-wants').fill(`Restaurants opening new locations ${fx.tag}`);
+  await mp.getByTestId('mp-save').click();
+  await mp.getByTestId('mp-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const now = await bizB();
+  assert.deepEqual([now.businessSize, now.availabilityStatus, now.referralPreferences], ['2_10', 'open', `Restaurants opening new locations ${fx.tag}`]);
+  assert.deepEqual([now.country, now.serviceScope, now.city], [was.country, was.serviceScope, was.city]);
+
+  // Gamma sets its own match profile through the API.
+  await ok('PATCH', `/v1/businesses/${c.id}`, { token: fx.c.user.token, body: { businessSize: '11_50', availabilityStatus: 'limited', referralPreferences: `Commercial fleets ${fx.tag}` } });
+
+  // Find me someone like this, from Alpha: each filter gives the same matches as the API, and each card shows the match profile.
+  const api = async (q) => (await ok('GET', `/v1/matchmaker/like-this?kind=business&id=${fx.a.business.id}${q}`, { token })).matches;
+  const names = async () => (await tid('like-match').allInnerTexts()).map(x => x.split('\n')[0]);
+  await go(`/like-this?kind=business&id=${fx.a.business.id}`);
+  await tid('match-filters').waitFor();
+  const all = await api('');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="like-match"]').length === n, all.length);
+  await tid('mf-size-11_50').click();
+  const sized = await api('&size=11_50');
+  // Gamma is in Alpha's industry, so it is a match; with the size filter it stays and Alpha-like businesses of other sizes drop out.
+  assert.ok(sized.length >= 1 && sized.some(m => m.businessId === c.id) && sized.length < all.length + 1);
+  assert.ok(sized.every(m => m.businessSize === '11_50'));
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="like-match"]').length === n || (n === 0 && document.querySelector('[data-testid="like-empty"]')), sized.length);
+  assert.deepEqual(await names(), sized.map(m => m.name));
+  await tid('mf-size-any').click();
+  await tid('mf-avail-open_or_limited').click();
+  await tid('mf-wants').fill(`fleets ${fx.tag}`);
+  await tid('mf-apply').click();
+  const wanted = await api(`&availability=open_or_limited&wants=${encodeURIComponent(`fleets ${fx.tag}`)}`);
+  assert.ok(wanted.some(m => m.businessId === c.id));
+  assert.ok(wanted.every(m => ['open', 'limited'].includes(m.availability) && m.referralsWanted.toLowerCase().includes('fleets')));
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="like-match"]').length === n || (n === 0 && document.querySelector('[data-testid="like-empty"]')), wanted.length);
+  assert.deepEqual(await names(), wanted.map(m => m.name));
+  assert.ok((await tid('like-match').filter({ hasText: fx.c.name }).getByTestId('match-profile').innerText()).includes(`Business size: 11 to 50 people · Availability: Limited availability\nReferrals wanted: Commercial fleets ${fx.tag}`));
+  {
+    await tid('mf-avail-any').click(); await tid('mf-wants').fill(''); await tid('mf-apply').click();
+    await page.waitForFunction((n) => document.querySelectorAll('[data-testid="like-match"]').length === n, all.length);
+    await tid('like-match').first().getByTestId('invite-collab').click();
+    await page.waitForURL(new RegExp(`/business/rooms\\?invite=${all[0].businessId}`));
+    await tid('room-invite-panel').filter({ hasText: `Invite ${all[0].name} to collaborate` }).waitFor();
+  }
+
+  // Beta invites Gamma: open a new project room and invite in one step; Gamma receives the invitation.
+  await go(`/business/rooms?invite=${c.id}`);
+  const panel = tid('room-invite-panel');
+  await panel.filter({ hasText: `Invite ${fx.c.name} to collaborate` }).waitFor();
+  await panel.getByTestId('ri-name').fill(`Fleet wraps project ${fx.tag}`);
+  await panel.getByTestId('ri-purpose').fill('Wrap the Gamma fleet together.');
+  await panel.getByTestId('ri-open').click();
+  await page.waitForURL(/\/business\/room\//);
+  let gInv = (await ok('GET', '/v1/spotlight/room-invites', { token: fx.c.user.token })).received.find(x => x.roomName === `Fleet wraps project ${fx.tag}`);
+  assert.deepEqual([gInv.status, gInv.business.id], ['pending', c.id]);
+  // A second invitation to the same room from the room list: Beta picks the room it opened.
+  await go(`/business/rooms?invite=${fx.a.business.id}`);
+  await tid('ri-room').filter({ hasText: `Fleet wraps project ${fx.tag}` }).click();
+  await tid('ri-note').fill('Alpha does the roof rack signs.');
+  await tid('ri-send').click();
+  await tid('rooms-msg').filter({ hasText: 'Invitation sent.' }).waitFor();
+  const aInv = (await ok('GET', '/v1/spotlight/room-invites', { token: fx.a.user.token })).received.find(x => x.roomName === `Fleet wraps project ${fx.tag}`);
+  assert.deepEqual([aInv.status, aInv.note], ['pending', 'Alpha does the roof rack signs.']);
+  await tid('room-invite-sent').filter({ hasText: `${fx.a.name} · Fleet wraps project ${fx.tag} · Pending` }).waitFor();
+
+  // Gamma invites Beta to two rooms; Beta accepts one and declines the other on the phone.
+  const r1 = (await ok('POST', '/v1/spotlight/rooms', { token: fx.c.user.token, body: { name: `Insurance fair ${fx.tag}`, kind: 'project', openToJoin: false, businessId: c.id, inviteBusinessId: b.id } })).id;
+  const r2 = (await ok('POST', '/v1/spotlight/rooms', { token: fx.c.user.token, body: { name: `Claims desk ${fx.tag}`, kind: 'project', openToJoin: false, businessId: c.id } })).id;
+  await ok('POST', `/v1/spotlight/rooms/${r2}/invites`, { token: fx.c.user.token, body: { businessId: b.id, fromBusinessId: c.id } });
+  await go('/business/rooms');
+  await tid('room-invite').filter({ hasText: `Claims desk ${fx.tag}` }).getByTestId('ri-decline').click();
+  await tid('rooms-msg').filter({ hasText: 'Invitation declined.' }).waitFor();
+  await tid('room-invite').filter({ hasText: `Insurance fair ${fx.tag}` }).filter({ hasText: `From ${fx.c.name} to ${fx.b.name}` }).getByTestId('ri-accept').click();
+  await page.waitForURL(new RegExp(`/business/room/${r1}`));
+  const sent = (await ok('GET', '/v1/spotlight/room-invites', { token: fx.c.user.token })).sent;
+  assert.deepEqual([sent.find(x => x.roomId === r1).status, sent.find(x => x.roomId === r2).status], ['accepted', 'declined']);
+  const rooms = (await ok('GET', '/v1/spotlight/rooms', { token })).rooms;
+  assert.equal(rooms.find(x => x.id === r1).joined, true);
+  // Beta never joined the declined room, so it stays hidden (404).
+  assert.equal((await call('GET', `/v1/spotlight/rooms/${r2}`, { token })).status, 404);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

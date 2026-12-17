@@ -103,21 +103,27 @@ export function Vault({ id, back, p }: { id: string; back: string; p: any }) {
       <div className="panel"><h2>Document vault</h2>
         {p.documents.length ? p.documents.map((d: any) => (
           <div key={d.id} className="row"><div><b>{d.title}</b> <Tag gold={d.status === 'verified' || d.status === 'signed_externally'}>{human(d.status)}</Tag>{d.required ? <Tag>Required</Tag> : null}
-            <div className="small muted">{[d.kind, d.version && `version ${d.version}`, d.filename && `${d.filename}, ${kb(d.sizeBytes)}`, d.sha256 && `SHA-256 ${d.sha256}`, d.filename && (d.scanned ? 'scanned' : 'no scanner configured')].filter(Boolean).join(' · ')}</div>
+            <div className="small muted">{[d.kind, d.version && `version ${d.version}`, d.filename && `${d.filename}, ${kb(d.sizeBytes)}`, d.sha256 && `SHA-256 ${d.sha256}`, d.filename && (d.scanned ? 'scanned' : 'no scanner configured'), d.pageCount != null && `${d.pageCount} pages${d.pageLimit ? ` of ${d.pageLimit} allowed` : ''}`, d.pageCount == null && d.pageLimit && `limit ${d.pageLimit} pages`, d.validUntil && (d.expired ? `expired ${d.validUntil}` : `current until ${d.validUntil}`)].filter(Boolean).join(' · ')}</div>
             {d.filename ? <a className="small" href={`/api/grants/${id}/vault?did=${d.id}`}>Download</a> : null}
             <form method="post" action={`/api/grants/${id}/upload`} encType="multipart/form-data" className="btns" style={{ marginTop: 6 }}><input type="hidden" name="did" value={d.id} />
               <input type="file" name="file" required /><button className="btn btn-quiet">{d.filename ? 'Replace file' : 'Upload file'}</button></form></div>
-            <Act path={`/v1/grants/projects/${id}/documents/${d.id}`} method="PATCH" back={back} inline><Pick label="Status" name="status" options={[['missing', 'Missing'], ['uploaded', 'Uploaded'], ['verified', 'Verified'], ['signed_externally', 'Signed outside the platform']]} required defaultValue={d.status} /><Btn kind="quiet">Update</Btn></Act>
+            <Act path={`/v1/grants/projects/${id}/documents/${d.id}`} method="PATCH" back={back} inline><Pick label="Status" name="status" options={[['missing', 'Missing'], ['uploaded', 'Uploaded'], ['verified', 'Verified'], ['signed_externally', 'Signed outside the platform']]} required defaultValue={d.status} />
+              <Field label="Page limit" name="pageLimit:n" type="number" min={1} defaultValue={d.pageLimit ?? ''} />{d.contentType !== 'application/pdf' ? <Field label="Pages" name="pageCount:n" type="number" min={0} defaultValue={d.pageCount ?? ''} /> : null}
+              <Field label="Current until" name="validUntil" type="date" defaultValue={d.validUntil ?? ''} /><Btn kind="quiet">Update</Btn></Act>
             <Act path={`/v1/grants/projects/${id}/documents/${d.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">List every attachment the notice requires, then upload each file.</p>}
         <p className="small muted">Allowed: PDF, Word, Excel, PowerPoint, OpenDocument, text, CSV, RTF, images and ZIP up to 5 MB. The file content must match its type and programs are refused. An owner or manager verifies documents.</p></div>
       <Act path={`/v1/grants/projects/${id}/documents`} back={back} className="panel" bools={['required']}><h2>Add a document</h2>
         <Field label="Title" name="title" required /><div className="grid g2"><Field label="Kind" name="kind" placeholder="Eligibility, financial, letter of support" /><Field label="Version" name="version" /></div>
+        <div className="grid g2"><Field label="Page limit in the notice" name="pageLimit:n" type="number" min={1} /><Field label="Current until" name="validUntil" type="date" /></div>
         <label className="small chk"><input type="checkbox" name="required:b" /> Required by the notice</label><Field label="Notes" name="notes" /><Btn>Add document</Btn></Act>
     </div>
     <div className="grid g2">
       <div className="panel"><h2>Official forms</h2>
         {p.forms.length ? p.forms.map((f: any) => (
-          <div key={f.id} className="row"><div><b>{f.title}</b>{f.formNumber ? ` (${f.formNumber})` : ''} <Tag gold={f.status === 'verified' || f.status === 'signed_externally'}>{human(f.status)}</Tag><div className="small muted">version {f.version}{f.signer ? ` · signer ${f.signer}` : ''}</div></div>
+          <div key={f.id} className="row"><div><b>{f.title}</b>{f.formNumber ? ` (${f.formNumber})` : ''} <Tag gold={f.status === 'verified' || f.status === 'signed_externally'}>{human(f.status)}</Tag><div className="small muted">version {f.version}{f.signer ? ` · signer ${f.signer}` : ''}</div>
+            {(f.fieldMap ?? []).map((m: any, i: number) => <div key={i} className="small">{m.checked ? 'Checked' : 'Open'}: {m.field} = {m.value || 'no value'}{m.source ? ` · source: ${m.source}` : ''}{m.validation ? ` · rule: ${m.validation}` : ''}{m.sourceId ? ` · source: ${(p.sources.find((s: any) => s.id === m.sourceId) ?? {}).title ?? ''}` : ''}</div>)}
+            <Act path={`/v1/grants/projects/${id}/forms/${f.id}`} method="PATCH" back={back} inline><details><summary className="small">Edit the field map</summary><Field label="Field map, one field per line: field | value | source | validation rule | checked (yes or no)" name="fieldMapText" type="textarea" rows={4}
+                defaultValue={(f.fieldMap ?? []).map((m: any) => [m.field, m.value, m.source ?? '', m.validation, m.checked ? 'yes' : 'no'].join(' | ')).join('\n')} /><Btn kind="quiet">Save field map</Btn></details></Act></div>
             <Act path={`/v1/grants/projects/${id}/forms/${f.id}`} method="PATCH" back={back} inline><Pick label="Status" name="status" options={o(['missing', 'draft', 'verified', 'signed_externally'])} required defaultValue={f.status} />
               <Pick label="Source" name="sourceId" options={srcOpts(p)} defaultValue={f.sourceId ?? ''} /><Pick label="Vault document" name="documentId" options={docOpts(p)} defaultValue={f.documentId ?? ''} /><Btn kind="quiet">Update</Btn></Act>
             <Act path={`/v1/grants/projects/${id}/forms/${f.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">Record each official form by number and the version the notice requires.</p>}</div>
@@ -136,7 +142,8 @@ export function ReviewsRisks({ id, back, p }: { id: string; back: string; p: any
           <div key={r.id} className="row"><div><b>{r.title}</b> <Tag gold={r.status === 'resolved'}>{human(r.status)}</Tag><Tag>{human(r.severity)}</Tag>
             <div className="small muted">{[r.criterion, r.location, r.owner && `owner ${r.owner}`, r.score != null && `score ${r.score} of ${r.maximum}`].filter(Boolean).join(' · ')}</div></div>
             {r.status !== 'resolved' ? <Act path={`/v1/grants/projects/${id}/reviews/${r.id}`} method="PATCH" back={back} inline><input type="hidden" name="status" value="resolved" /><Btn kind="quiet">Resolved</Btn></Act> : null}
-            <Act path={`/v1/grants/projects/${id}/reviews/${r.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">Record findings from a mock review against the scoring criteria. Blocking findings hold release.</p>}</div>
+            <Act path={`/v1/grants/projects/${id}/reviews/${r.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">Record findings from a mock review against the scoring criteria. Blocking findings hold release.</p>}
+        <p className="small muted">Findings are listed and resolved in priority order: blocking, then major, then minor.</p></div>
       <Act path={`/v1/grants/projects/${id}/reviews`} back={back} className="panel"><h2>Add a finding</h2>
         <Field label="Finding" name="title" required /><div className="grid g2"><Pick label="Severity" name="severity" options={o(['blocking', 'major', 'minor'])} required /><Field label="Owner" name="owner" /></div>
         <div className="grid g2"><Field label="Scoring criterion" name="criterion" /><Field label="Where in the application" name="location" /></div>
@@ -146,13 +153,13 @@ export function ReviewsRisks({ id, back, p }: { id: string; back: string; p: any
       <div className="panel"><h2>Risks</h2>
         {p.risks.length ? p.risks.map((r: any) => (
           <div key={r.id} className="row"><div><b>{r.title}</b> <Tag gold={r.status !== 'open'}>{human(r.status)}</Tag><Tag>{human(r.category)}</Tag>
-            <div className="small muted">likelihood {r.likelihood} · impact {r.impact}{r.owner ? ` · owner ${r.owner}` : ''}{r.dueOn ? ` · due ${r.dueOn}` : ''}{r.mitigation ? ` · ${r.mitigation}` : ''}</div></div>
-            <Act path={`/v1/grants/projects/${id}/risks/${r.id}`} method="PATCH" back={back} inline><Pick label="Status" name="status" options={o(['open', 'mitigated', 'accepted', 'closed'])} required defaultValue={r.status} /><Field label="Mitigation" name="mitigation" defaultValue={r.mitigation ?? ''} /><Btn kind="quiet">Update</Btn></Act>
+            <div className="small muted">likelihood {r.likelihood} · impact {r.impact}{r.owner ? ` · owner ${r.owner}` : ''}{r.dueOn ? ` · due ${r.dueOn}` : ''}</div>{r.trigger ? <div className="small muted">Trigger: {r.trigger}</div> : null}{r.mitigation ? <div className="small muted">Response: {r.mitigation}</div> : null}</div>
+            <Act path={`/v1/grants/projects/${id}/risks/${r.id}`} method="PATCH" back={back} inline><Pick label="Status" name="status" options={o(['open', 'mitigated', 'accepted', 'closed'])} required defaultValue={r.status} /><Field label="Response" name="mitigation" defaultValue={r.mitigation ?? ''} /><Btn kind="quiet">Update</Btn></Act>
             <Act path={`/v1/grants/projects/${id}/risks/${r.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">Open risks with high impact hold release.</p>}</div>
       <Act path={`/v1/grants/projects/${id}/risks`} back={back} className="panel"><h2>Add a risk</h2>
         <Field label="Risk" name="title" required /><div className="grid g3"><Pick label="Category" name="category" options={o(['legal', 'regulatory', 'funding', 'execution', 'structural', 'data', 'other'])} required />
           <Pick label="Likelihood" name="likelihood" options={o(['low', 'medium', 'high'])} required /><Pick label="Impact" name="impact" options={o(['low', 'medium', 'high'])} required /></div>
-        <div className="grid g2"><Field label="Owner" name="owner" /><Field label="Due" name="dueOn" type="date" /></div><Field label="Mitigation" name="mitigation" /><Btn>Add risk</Btn></Act>
+        <div className="grid g2"><Field label="Responsible role" name="owner" /><Field label="Due" name="dueOn" type="date" /></div><Field label="Trigger" name="trigger" /><Field label="Response" name="mitigation" /><Btn>Add risk</Btn></Act>
     </div>
   </>);
 }
@@ -163,12 +170,13 @@ export function MeasuresPartners({ id, back, p }: { id: string; back: string; p:
       <div className="panel"><h2>Performance measures</h2>
         {p.measures.length ? p.measures.map((m: any) => (
           <div key={m.id} className="row"><div><b>{m.title}</b> <Tag gold={m.status === 'verified'}>{human(m.status)}</Tag>
-            <div className="small muted">{[m.baseline != null && `baseline ${m.baseline}`, m.target != null && `target ${m.target}`, m.actual != null && `actual ${m.actual}`].filter(Boolean).join(' · ')} {m.unit}{m.period ? ` · ${m.period}` : ''}{m.dueOn ? ` · due ${m.dueOn}` : ''}</div></div>
+            <div className="small muted">{[m.baseline != null && `baseline ${m.baseline}`, m.target != null && `target ${m.target}`, m.actual != null && `actual ${m.actual}`].filter(Boolean).join(' · ')} {m.unit}{m.denominator ? ` of ${m.denominator}` : ''}{m.frequency ? ` · collected ${m.frequency}` : ''}{m.period ? ` · ${m.period}` : ''}{m.dueOn ? ` · due ${m.dueOn}` : ''}{m.owner ? ` · ${m.owner}` : ''}</div>{m.goal ? <div className="small muted">Goal: {m.goal}</div> : null}</div>
             <Act path={`/v1/grants/projects/${id}/measures/${m.id}`} method="PATCH" back={back} inline><Field label="Actual" name="actual:n" type="number" step="any" defaultValue={m.actual ?? ''} />
               <Pick label="Source" name="sourceId" options={srcOpts(p)} defaultValue={m.sourceId ?? ''} /><Pick label="Status" name="status" options={o(['planned', 'measured', 'verified'])} required defaultValue={m.status} /><Btn kind="quiet">Update</Btn></Act>
             <Act path={`/v1/grants/projects/${id}/measures/${m.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">Record each measure the notice asks you to report, with its baseline and target.</p>}</div>
       <Act path={`/v1/grants/projects/${id}/measures`} back={back} className="panel"><h2>Add a measure</h2>
-        <div className="grid g2"><Field label="Measure" name="title" required /><Field label="Unit" name="unit" required /></div>
+        <Field label="Funder priority or goal it serves" name="goal" /><div className="grid g2"><Field label="Measure" name="title" required /><Field label="Unit" name="unit" required /></div>
+        <div className="grid g2"><Field label="Denominator" name="denominator" placeholder="Participants who complete training" /><Field label="Collection frequency" name="frequency" placeholder="Quarterly" /></div>
         <div className="grid g3"><Field label="Baseline" name="baseline:n" type="number" step="any" /><Field label="Target" name="target:n" type="number" step="any" /><Field label="Period" name="period" /></div>
         <div className="grid g2"><Field label="Due" name="dueOn" type="date" /><Field label="Owner" name="owner" /></div><Btn>Add measure</Btn></Act>
     </div>

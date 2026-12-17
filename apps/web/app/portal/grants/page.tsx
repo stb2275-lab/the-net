@@ -103,6 +103,8 @@ async function Project({ id, tab, sp, ref_, adv }: { id: string; tab: string; sp
           <div className="grid g2"><Pick label="Funding type" name="fundingType" options={(dir?.fundingTypes ?? []).map((x: string) => [x, x] as [string, string])} defaultValue={g.fundingType ?? ''} />
             <Pick label="Jurisdiction" name="jurisdiction" options={(dir?.jurisdictions ?? []).map((j: any) => [j.code, j.name] as [string, string])} defaultValue={g.jurisdiction ?? ''} /></div>
           <div className="grid g2"><Field label="Indirect cost authority (rate agreement or de minimis basis)" name="indirectAuthority" defaultValue={g.indirectAuthority ?? ''} />
+            <Field label="Indirect cost base" name="indirectBase" defaultValue={g.indirectBase ?? ''} placeholder="Modified total direct costs" />
+            <Field label="Exclusions from the base" name="indirectExclusions" defaultValue={g.indirectExclusions ?? ''} />
             <Field label="Minimum award in dollars" name="minAwardCents:c" type="number" step="0.01" min={0} defaultValue={g.minAwardCents == null ? '' : g.minAwardCents / 100} /></div>
           <div className="grid g2"><Field label="Submission route" name="submissionRoute" defaultValue={g.submissionRoute ?? ''} placeholder="Grants.gov Workspace, funder portal or email address in the notice" /><Field label="Final owner" name="finalOwner" defaultValue={g.finalOwner ?? ''} /></div>
           <Btn>Save</Btn></Act>)}

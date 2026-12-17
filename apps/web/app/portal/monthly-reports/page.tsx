@@ -31,7 +31,7 @@ async function Office({ back }: { back: string }) {
   return (
     <div className="grid g2" style={{ marginTop: 28 }} data-testid="reports-office">
       <div className="panel"><h2>Build reports</h2>
-        <p className="small muted">Reports for last month are built automatically at 6 a.m. on the first of each month and every recipient is notified. You can also build any month now; building again replaces that month's reports.</p>
+        <p className="small muted">Reports for last month are built automatically early on the first of each month and every recipient is notified. You can also build any month now; building again replaces that month's reports.</p>
         <Act path="/v1/monthly-reports/generate" back={back}><Field label="Month" name="period" type="month" required defaultValue={new Date().toISOString().slice(0, 7)} /><Btn>Build reports for this month</Btn></Act>
         {d.generated.length ? d.generated.slice(0, 18).map((g: any) => <div key={g.period + g.kind} className="row small"><span>{monthName(g.period)} · {KIND[g.kind]}</span><b>{g.n}</b></div>) : <p className="muted small">No reports built yet.</p>}
       </div>

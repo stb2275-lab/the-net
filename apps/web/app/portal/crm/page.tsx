@@ -58,6 +58,8 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   if (tab === 'texas') return <><Title sub={`Private to ${biz.name}. Load a Texas business list, choose businesses by county, city, ZIP, industry or region, then add them to Prospecting or download them.`}>CRM</Title><Flash sp={sp} />{tabs}<TexasTab bizId={biz.id} sp={sp as any} /></>;
   if (tab === 'forms') return <><Title sub={`Private to ${biz.name}. Build a form, share its link, and every submission becomes a contact.`}>CRM</Title><Flash sp={sp} />{tabs}<FormsTab bizId={biz.id} /></>;
   const base = `/v1/crm/${biz.id}`;
+  const canSpot = await api<{ manage: boolean }>('/v1/spotlight/features/can');
+  const spot = canSpot.ok && canSpot.data.manage;
   const [contacts, opps, tasks] = await Promise.all([
     api<{ contacts: any[] }>(`${base}/contacts?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`),
     api<{ opportunities: any[] }>(`${base}/opportunities?status=open`),
@@ -81,7 +83,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
           {!contacts.ok ? <ApiNotice error={contacts} /> : contacts.data.contacts.length ? contacts.data.contacts.map(c => (
             <div key={c.id} className="row"><div><b>{[c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone}</b>
               <div className="small muted">{[c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}</div></div>
-              <span className="small muted">{c.doNotContact ? 'Do not contact' : c.emailOk ? 'Email allowed' : 'No permission'}</span></div>
+              <span className="small muted">{c.doNotContact ? 'Do not contact' : c.emailOk ? 'Email allowed' : 'No permission'}{spot && c.linkedBusinessId ? <> · <Link data-testid="make-spotlight" href={`/portal/admin?tab=spotlight&business=${c.linkedBusinessId}`}>Make Spotlight of the Month</Link></> : null}</span></div>
           )) : <p className="muted">No contacts yet.</p>}
         </div>
         <form action={addContact} className="panel">

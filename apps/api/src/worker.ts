@@ -11,6 +11,7 @@ import { tick as workflowTick } from './lib/workflows/engine.js';
 import { endExpiredComplimentary } from './routes/v1/membership-program.js';
 import { bringThreeFollowups } from './routes/v1/referrals.js';
 import { generateMonthly, previousPeriod } from './lib/monthly-reports.js';
+import { spotlightSync } from './routes/v1/spotlight.js';
 
 const cfg = loadConfig();
 const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER);
@@ -29,6 +30,7 @@ await boss.work('reports.monthly', async () => {
   const assocs = (await db.system(t => t.query(`select id from associations`))).rows;
   for (const a of assocs) await db.system(t => generateMonthly(t, a.id, previousPeriod()));
 });
+await boss.work('spotlight.sync', async () => { await db.system(t => spotlightSync(t)); });
 await boss.work('membership.comp_end', async () => { await db.system(t => endExpiredComplimentary(t)); });
 
 // Schedules are idempotent: pg-boss keeps one schedule per queue name.
@@ -40,6 +42,8 @@ await boss.schedule('crm.workflows', '* * * * *');
 await boss.schedule('bring_three.followups', '*/10 * * * *');
 // Monthly reports (EI-21): last month's reports for every association, 06:00 UTC on the 1st.
 await boss.schedule('reports.monthly', '0 6 1 * *');
+// Spotlight of the Month (P-01): publish approved spotlights at their time, archive the ones they replace, expire ended ones.
+await boss.schedule('spotlight.sync', '*/5 * * * *');
 // Complimentary memberships end after their last day.
 await boss.schedule('membership.comp_end', '7 * * * *');
 

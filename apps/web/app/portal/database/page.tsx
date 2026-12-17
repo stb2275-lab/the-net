@@ -6,7 +6,8 @@ import { ApiNotice, Empty } from '@/components/Bits';
 
 export default async function Database({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  const r = await api<{ businesses: any[] }>(`/v1/businesses?limit=50${q ? `&q=${encodeURIComponent(q.slice(0, 120))}` : ''}`);
+  const [r, can] = await Promise.all([api<{ businesses: any[] }>(`/v1/businesses?limit=50${q ? `&q=${encodeURIComponent(q.slice(0, 120))}` : ''}`), api<{ manage: boolean }>('/v1/spotlight/features/can')]);
+  const spot = can.ok && can.data.manage;
   return (
     <>
       <Title>Member Database</Title>
@@ -15,7 +16,7 @@ export default async function Database({ searchParams }: { searchParams: Promise
         {!r.ok ? <ApiNotice error={r} /> : r.data.businesses.length ? r.data.businesses.map(b => (
           <div key={b.id} className="row">
             <div className="member"><div className="avatar" style={{ width: 44, height: 44, fontSize: 16 }}>{initials(b.name)}</div><div><b>{b.name}</b><div className="small muted">{[b.city, b.region].filter(Boolean).join(', ')}</div></div></div>
-            <div style={{ display: 'flex', gap: 8 }}><Link className="btn btn-gold" href={`/m/${b.slug}`}>Support</Link><Link className="btn btn-dark" href={`/portal/feed`}>Message</Link></div>
+            <div style={{ display: 'flex', gap: 8 }}><Link className="btn btn-gold" href={`/m/${b.slug}`}>Support</Link><Link className="btn btn-dark" href={`/portal/feed`}>Message</Link>{spot ? <Link className="btn btn-line" data-testid="make-spotlight" href={`/portal/admin?tab=spotlight&business=${b.id}`}>Make Spotlight of the Month</Link> : null}</div>
           </div>
         )) : <Empty title="No members found" />}
       </div>

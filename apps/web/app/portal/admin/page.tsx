@@ -30,7 +30,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'ledger' && <Ledger back={back} month={sp.month ?? thisMonth()} />}
       {tab === 'agents' && <Agents back={back} />}
       {tab === 'calls' && <Calls back={back} call={sp.call} />}
-      {tab === 'spotlight' && <Spotlight back={back} feature={sp.feature} />}
+      {tab === 'spotlight' && <Spotlight back={back} business={(sp as any).business} />}
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
@@ -193,19 +193,57 @@ async function Calls({ back, call }: { back: string; call?: string }) {
   );
 }
 
-async function Spotlight({ back, feature }: { back: string; feature?: string }) {
+const SOCIAL_CH: [string, string][] = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['x', 'X'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['threads', 'Threads']];
+const SP_STATUS: Record<string, string> = { draft: 'Draft', pending_approval: 'Pending approval', scheduled: 'Scheduled', published: 'Published', expired: 'Expired', archived: 'Archived', withdrawn: 'Withdrawn' };
+async function Spotlight({ back, business }: { back: string; business?: string }) {
+  const sel = business && /^[0-9a-f-]{36}$/.test(business) ? business : undefined;
   const interviews = await api<{interviews:any[]}>('/v1/spotlight/interviews?status=approved');
-  const approved: [string,string][] = interviews.ok ? interviews.data.interviews.map((i):[string,string]=>[i.id, i.business.name+' · '+String(i.preferredMonth).slice(0,7)]) : [];
-  const [apps, tiers, biz] = await Promise.all([api<{ applications: any[] }>('/v1/spotlight/sponsors/applications'), api<{ tiers: any[] }>('/v1/spotlight/sponsors/tiers'), directory(null)]);
+  const approved: [string,string][] = interviews.ok ? interviews.data.interviews.filter((i: any) => !sel || i.business.id === sel).map((i):[string,string]=>[i.id, i.business.name+' · '+String(i.preferredMonth).slice(0,7)]) : [];
+  const [apps, tiers, biz, sched, lst] = await Promise.all([api<{ applications: any[] }>('/v1/spotlight/sponsors/applications'), api<{ tiers: any[] }>('/v1/spotlight/sponsors/tiers'), directory(null),
+    api<{ features: any[]; canPublish: boolean }>('/v1/spotlight/features/admin'), sel ? api<{ listings: any[] }>(`/v1/spotlight/features/listings/${sel}`) : Promise.resolve(null)]);
+  const horizon = (() => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 24); return d.toISOString().slice(0, 7); })();
+  const here = sel ? `${back}&business=${sel}` : back;
   return (
     <>
       <div className="grid g2">
-        <Act path="/v1/spotlight/features" back={back} next={`${back}&feature={id}`} className="panel"><h2>Spotlight of the Month</h2>
-          <div className="grid g2"><Field label="Month" name="month" type="month" required /><Pick label="Featured member" name="businessId" options={biz} required /></div>
-          <Pick label="Approved interview for this business" name="interviewId" options={approved} required /><Field label="Headline" name="headline" required /><Field label="Story" name="story" type="textarea" rows={5} required /><Field label="Video link" name="videoUrl" type="url" placeholder="https://" /><Btn>Save draft feature</Btn></Act>
-        <div className="panel"><h2>Publish</h2>{feature ? <><p className="small">The draft feature is saved. Publishing makes it visible starting in the selected month.</p>
-          <Act path={`/v1/spotlight/features/${feature}/publish`} back={back}><input type="hidden" name="publish:b" value="true" /><Btn>Publish this feature</Btn></Act></> : <p className="muted">Save a draft feature first. The member must have consented in their interview.</p>}
-          <h3 style={{ marginTop: 16 }}>Monthly pairings</h3><Act path="/v1/spotlight/pairings/generate" back={back}><Field label="Month" name="month" type="month" required /><Btn kind="line">Generate pairings</Btn></Act></div>
+        {!sel ? <div className="panel"><h2 data-testid="spotlight-panel">Make Spotlight of the Month</h2>
+          <p className="small muted">Schedule up to 24 months ahead. A spotlight publishes on the website and in the app at its publication time once it is approved, and the one before it moves to Spotlight History with its content kept.</p>
+          <form method="get" action="/portal/admin"><input type="hidden" name="tab" value="spotlight" /><Pick label="Featured member" name="business" options={biz} required /><button className="btn btn-line">Choose this member</button></form></div>
+        : <Act path="/v1/spotlight/features" back={here} className="panel" bools={['showWeb', 'showApp', 'submit']}><h2 data-testid="spotlight-panel">Make Spotlight of the Month</h2>
+          <p className="small muted">Schedule up to 24 months ahead. A spotlight publishes on the website and in the app at its publication time once it is approved, and the one before it moves to Spotlight History with its content kept.</p>
+          <><input type="hidden" name="businessId" value={sel} />
+            <p className="small">Featured member: <b>{biz.find(x => x[0] === sel)?.[1] ?? 'Selected member'}</b> · <a href={`${back}`}>Choose another</a></p>
+            <div className="grid g2"><Field label="Spotlight month" name="month" type="month" required min={new Date().toISOString().slice(0, 7)} max={horizon} /><Pick label="Approved interview" name="interviewId" options={approved} required /></div>
+            <Field label="Spotlight title" name="headline" required /><Field label="Business story" name="story" type="textarea" rows={5} required />
+            <div className="grid g2"><Field label="Cover photograph link" name="coverUrl" type="url" placeholder="https://" /><Field label="Introduction video link" name="videoUrl" type="url" placeholder="https://" /></div>
+            <fieldset className="fld"><span>Featured products and services</span>{lst && lst.ok && lst.data.listings.length ? lst.data.listings.map((l: any) => (
+              <label key={l.id} className="small chk"><input type="checkbox" name="listingIds:a" value={l.id} /> {l.name} <span className="muted">({['service', 'consultation'].includes(l.kind) ? 'service' : 'product'})</span></label>))
+              : <p className="small muted">This member has no published listings yet.</p>}</fieldset>
+            <div className="grid g2"><Field label="Publication date and time (Central)" name="publishAt:dt" type="datetime-local" /><Field label="Expiration date and time (Central)" name="expiresAt:dt" type="datetime-local" /></div>
+            <p className="small muted">Left blank, it publishes at the start of the month and expires at the start of the next.</p>
+            <div className="row"><Check label="Show on the website" name="showWeb:b" checked /><Check label="Show in the mobile app" name="showApp:b" checked /></div>
+            <fieldset className="fld"><span>Social media distribution</span>{SOCIAL_CH.map(([k, v]) => <label key={k} className="small chk"><input type="checkbox" name="socialChannels:a" value={k} /> {v}</label>)}</fieldset>
+            <Field label="Message for social posts" name="socialMessage" />
+            <p className="small muted">Social posts are not sent automatically. These settings record where the office will share the spotlight.</p>
+            {sched.ok && sched.data.canPublish ? <Check label="Allow more than one featured member this month" name="allowMultiple:b" /> : null}
+            <Check label="Send for approval now" name="submit:b" />
+            <Btn>Save spotlight</Btn></>
+        </Act>}
+        <div className="panel" data-testid="spotlight-schedule"><h2>Spotlight schedule</h2>
+          {!sched.ok ? <ApiNotice error={sched} /> : sched.data.features.length ? sched.data.features.map((f: any) => (
+            <div key={f.id} className="row small" data-testid="spotlight-row" style={{ display: 'block', padding: '8px 0' }}>
+              <div><b>{String(f.month).slice(0, 7)}</b> · {f.business.name} · {f.headline} <Tag gold={f.status === 'published' || f.status === 'scheduled'}>{SP_STATUS[f.status] ?? f.status}</Tag></div>
+              <div className="muted">Publishes {f.publishAt ? new Date(f.publishAt).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }) : 'not set'} · expires {f.expiresAt ? new Date(f.expiresAt).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }) : 'not set'} · {[f.showWeb && 'website', f.showApp && 'app'].filter(Boolean).join(' and ') || 'hidden'}{f.socialChannels.length ? ` · share on ${f.socialChannels.join(', ')}` : ''}</div>
+              <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                {f.status === 'draft' ? <Act path={`/v1/spotlight/features/${f.id}/status`} back={here} inline><input type="hidden" name="action" value="submit" /><Btn kind="line">Send for approval</Btn></Act> : null}
+                {['draft', 'pending_approval'].includes(f.status) && sched.data.canPublish ? <Act path={`/v1/spotlight/features/${f.id}/status`} back={here} inline><input type="hidden" name="action" value="approve" /><Btn>Approve and schedule</Btn></Act> : null}
+                {['pending_approval', 'scheduled'].includes(f.status) ? <Act path={`/v1/spotlight/features/${f.id}/status`} back={here} inline><input type="hidden" name="action" value="return" /><Btn kind="quiet">Return to draft</Btn></Act> : null}
+                {['draft', 'pending_approval', 'scheduled', 'published'].includes(f.status) ? <Act path={`/v1/spotlight/features/${f.id}/status`} back={here} inline><input type="hidden" name="action" value="withdraw" /><Btn kind="quiet">Withdraw</Btn></Act> : null}
+              </div>
+            </div>)) : <p className="muted">No spotlights scheduled yet.</p>}
+          <p className="small"><a href="/spotlight">Spotlight History on the website</a></p>
+          <h3 style={{ marginTop: 16 }}>Monthly pairings</h3><Act path="/v1/spotlight/pairings/generate" back={here}><Field label="Month" name="month" type="month" required /><Btn kind="line">Generate pairings</Btn></Act>
+        </div>
       </div>
       <div className="grid g2">
         <div className="panel"><h2>Sponsor applications</h2>{guard(apps) ? <p className="muted">Needs the sponsor manager role.</p> : !apps.ok ? <ApiNotice error={apps} /> : apps.data.applications.length ? apps.data.applications.map(a => (

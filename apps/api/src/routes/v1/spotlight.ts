@@ -60,42 +60,138 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
-  // ---------------------------------------------------------------- Spotlight of the Month
-  const fView = (f: any) => ({ id: f.id, month: f.month, headline: f.headline, story: f.story, videoUrl: f.video_url, status: f.status, publishedAt: f.published_at,
+  // ---------------------------------------------------------------- Spotlight of the Month (P-01 management)
+  const fView = (f: any, listings: any[] = []) => ({ id: f.id, month: f.month, headline: f.headline, story: f.story, videoUrl: f.video_url, coverUrl: f.cover_url, status: f.status,
+    publishAt: f.publish_at, expiresAt: f.expires_at, publishedAt: f.published_at, archivedAt: f.archived_at, showWeb: f.show_web, showApp: f.show_app,
+    socialChannels: f.social_channels, socialMessage: f.social_message, allowMultiple: f.allow_multiple, approvedAt: f.approved_at,
+    products: listings.filter(l => !['service', 'consultation'].includes(l.kind)).map(lView), services: listings.filter(l => ['service', 'consultation'].includes(l.kind)).map(lView),
     business: { id: f.business_id, name: f.display_name, slug: f.slug, city: f.city } });
-  app.get('/features', { schema: { tags: ['spotlight'], querystring: z.object({ limit: z.coerce.number().int().min(1).max(60).default(12) }) } }, async (req) => {
+  const lView = (l: any) => ({ id: l.id, name: l.name, kind: l.kind, priceCents: l.price_cents, pricingMode: l.pricing_mode });
+  const withListings = async (t: Tx, rows: any[]) => {
+    const ids = [...new Set(rows.flatMap(r => r.featured_listing_ids ?? []))];
+    const ls = ids.length ? (await t.query(`select id, name, kind, price_cents, pricing_mode from listings where id = any($1) and status = 'published'`, [ids])).rows : [];
+    return rows.map(r => fView(r, ls.filter(l => (r.featured_listing_ids ?? []).includes(l.id))));
+  };
+  const FSEL = `select f.*, b.display_name, b.slug, b.city from spotlight_features f join businesses b on b.id = f.business_id`;
+  // Public: the published spotlight(s), on the website or in the mobile app.
+  app.get('/features', { schema: { tags: ['spotlight'], querystring: z.object({ limit: z.coerce.number().int().min(1).max(60).default(12), channel: z.enum(['web', 'app']).default('web') }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {
-      const rows = (await t.query(`select f.*, b.display_name, b.slug, b.city from spotlight_features f join businesses b on b.id = f.business_id where f.status = 'published' and f.interview_id is not null and app.biz_listed(f.business_id) and f.month <= date_trunc('month',now() at time zone 'America/Chicago')::date order by f.month desc limit $1`, [req.query.limit])).rows;
-      return { features: rows.map(fView) };
+      const rows = (await t.query(`${FSEL} where f.status = 'published' and f.interview_id is not null and app.biz_listed(f.business_id) and ${req.query.channel === 'app' ? 'f.show_app' : 'f.show_web'}
+        order by f.month desc, f.publish_at desc limit $1`, [req.query.limit])).rows;
+      return { features: await withListings(t, rows) };
     });
   });
-  app.post('/features', { schema: { tags: ['spotlight'], body: z.object({ month, businessId: uuid, interviewId: uuid.optional(), headline: z.string().trim().min(5).max(160),
-    story: z.string().trim().min(20).max(8000), videoUrl: https.optional() }) } }, async (req, reply) => {
+  // Public: Spotlight History, every spotlight that has been published, including expired and archived ones.
+  app.get('/features/history', { schema: { tags: ['spotlight'], querystring: z.object({ limit: z.coerce.number().int().min(1).max(120).default(60) }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      const rows = (await t.query(`${FSEL} where f.status in ('published','expired','archived') and f.interview_id is not null and f.show_web and app.biz_listed(f.business_id) order by f.month desc, f.publish_at desc limit $1`, [req.query.limit])).rows;
+      return { features: await withListings(t, rows) };
+    });
+  });
+  // Office: every spotlight with its status, for the 24-month schedule.
+  app.get('/features/admin', { schema: { tags: ['spotlight'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'spotlight.manage');
+      const rows = (await t.query(`${FSEL} order by f.month desc, f.publish_at desc limit 200`)).rows;
+      const canPublish = (await t.query(`select app.has_perm('spotlight.publish') x`)).rows[0].x;
+      return { features: await withListings(t, rows), canPublish, horizonMonths: 24 };
+    });
+  });
+  app.get('/features/can', { schema: { tags: ['spotlight'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => (await t.query(`select app.has_perm('spotlight.manage') manage, app.has_perm('spotlight.publish') publish`)).rows[0]);
+  });
+  app.get('/features/listings/:businessId', { schema: { tags: ['spotlight'], params: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'spotlight.manage');
+      return { listings: (await t.query(`select id, name, kind, price_cents, pricing_mode from listings where business_id = $1 and status = 'published' order by kind, name`, [req.params.businessId])).rows.map(lView) };
+    });
+  });
+
+  const fBody = z.object({ month, businessId: uuid, interviewId: uuid.optional(), headline: z.string().trim().min(5).max(160), story: z.string().trim().min(20).max(8000),
+    videoUrl: https.optional(), coverUrl: https.optional(), listingIds: z.array(uuid).max(12).default([]), publishAt: z.string().datetime({ offset: true }).optional(), expiresAt: z.string().datetime({ offset: true }).optional(),
+    showWeb: z.boolean().default(true), showApp: z.boolean().default(true), socialChannels: z.array(z.enum(['facebook', 'instagram', 'linkedin', 'x', 'tiktok', 'youtube', 'threads'])).max(7).default([]),
+    socialMessage: z.string().trim().max(500).optional(), allowMultiple: z.boolean().default(false), submit: z.boolean().default(false) });
+  async function checkFeature(t: Tx, b: z.infer<typeof fBody>, selfId: string | null) {
+    if (!(await t.query('select app.biz_listed($1) x', [b.businessId])).rows[0].x) throw bad('not_active_member', 'Spotlight of the Month goes to an active member business.');
+    const h = (await t.query(`select $1::date > (date_trunc('month', now() at time zone 'America/Chicago') + interval '24 months')::date far, $1::date < date_trunc('month', now() at time zone 'America/Chicago')::date past`, [b.month])).rows[0];
+    if (h.far) throw bad('too_far_ahead', 'Spotlights can be scheduled up to 24 months ahead.');
+    if (h.past && !selfId) throw bad('month_passed', 'Choose this month or a later one.');
+    if (b.allowMultiple && !(await t.query(`select app.has_perm('spotlight.publish') x`)).rows[0].x) throw forbidden();
+    const others = (await t.query(`select allow_multiple from spotlight_features where month = $1 and status not in ('withdrawn') and ($2::uuid is null or id <> $2) for update`, [b.month, selfId])).rows;
+    if (others.length && !(b.allowMultiple && others.every(o => o.allow_multiple))) throw bad('month_taken', 'That month already has a Spotlight. An administrator who can publish may authorize more than one featured member for the month.');
+    if (!b.interviewId || !(await t.query('select 1 from spotlight_interviews where id=$1 and business_id=$2', [b.interviewId, b.businessId])).rowCount) throw bad('interview_required');
+    if (b.listingIds.length && (await t.query(`select count(*)::int n from listings where id = any($1) and business_id = $2 and status = 'published'`, [b.listingIds, b.businessId])).rows[0].n !== b.listingIds.length) throw bad('listing_not_found', 'Featured products and services must be active listings of the featured business.');
+  }
+  const pubSql = `coalesce($9::timestamptz, ($1::date::timestamp at time zone 'America/Chicago'))`;
+  const expSql = `coalesce($10::timestamptz, (($1::date + interval '1 month')::timestamp at time zone 'America/Chicago'))`;
+  const winSql = `${pubSql}, ${expSql}`;
+  const params = (b: z.infer<typeof fBody>) => [b.month, b.businessId, b.interviewId ?? null, b.headline, b.story, b.videoUrl ?? null, b.coverUrl ?? null, b.listingIds, b.publishAt ?? null, b.expiresAt ?? null,
+    b.showWeb, b.showApp, b.socialChannels, b.socialMessage ?? null, b.allowMultiple];
+  app.post('/features', { schema: { tags: ['spotlight'], body: fBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'spotlight.manage');
-      if (!(await t.query('select app.biz_listed($1) x', [b.businessId])).rows[0].x) throw bad('not_active_member', 'Spotlight of the Month goes to an active member business.');
-      if ((await t.query('select 1 from spotlight_features where month = $1', [b.month])).rowCount) throw bad('month_taken', 'That month already has a Spotlight.');
-      if (!b.interviewId || !(await t.query('select 1 from spotlight_interviews where id=$1 and business_id=$2',[b.interviewId,b.businessId])).rowCount) throw bad('interview_required');
-      return (await t.query(`insert into spotlight_features(month, business_id, interview_id, headline, story, video_url, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [b.month, b.businessId, b.interviewId ?? null, b.headline, b.story, b.videoUrl ?? null, a.userId])).rows[0];
+      await t.query(`select pg_advisory_xact_lock(hashtext('spotlight:' || $1))`, [b.month]);
+      await checkFeature(t, b, null);
+      return (await t.query(`insert into spotlight_features(month, business_id, interview_id, headline, story, video_url, cover_url, featured_listing_ids, publish_at, expires_at, show_web, show_app, social_channels, social_message, allow_multiple, created_by, status, submitted_by, submitted_at)
+        values ($1,$2,$3,$4,$5,$6,$7,$8, ${winSql}, $11,$12,$13,$14,$15,$16, $17, case when $17 = 'pending_approval' then $16::uuid end, case when $17 = 'pending_approval' then now() end) returning id, status`,
+        [...params(b), a.userId, b.submit ? 'pending_approval' : 'draft'])).rows[0];
     });
     return reply.code(201).send(out);
   });
-  app.post('/features/:id/publish', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ publish: z.boolean() }) } }, async (req) => {
-    req.requireUser();
+  app.patch('/features/:id', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: fBody.omit({ submit: true }) } }, async (req) => {
+    req.requireUser(); const b = { ...req.body, submit: false };
     return app.db.tx(req.ctx(), async t => {
-      await requirePerm(req, t, 'spotlight.publish');
-      const f = (await t.query('select * from spotlight_features where id = $1', [req.params.id])).rows[0];
+      await requirePerm(req, t, 'spotlight.manage');
+      const f = (await t.query('select status from spotlight_features where id = $1 for update', [req.params.id])).rows[0];
       if (!f) throw notFound('feature');
-      if (req.body.publish) {
-        if (!f.interview_id) throw bad('consent_required');
-        const iv = (await t.query("select honoree_consent_at from spotlight_interviews where id = $1 and business_id = $2 and status = 'approved' for update", [f.interview_id, f.business_id])).rows[0];
-        if (!iv?.honoree_consent_at) throw bad('consent_required', 'The member has not approved the recorded interview yet.');
-      }
-      await t.query(`update spotlight_features set status = $2, published_at = case when $2 = 'published' then now() else published_at end where id = $1`, [f.id, req.body.publish ? 'published' : 'withdrawn']);
+      if (!['draft', 'pending_approval', 'scheduled'].includes(f.status)) throw bad('not_editable', 'Published, expired and archived spotlights are kept as they ran.');
+      await t.query(`select pg_advisory_xact_lock(hashtext('spotlight:' || $1))`, [b.month]);
+      await checkFeature(t, b, req.params.id);
+      // An edit sends a scheduled spotlight back for approval.
+      await t.query(`update spotlight_features set month=$1, business_id=$2, interview_id=$3, headline=$4, story=$5, video_url=$6, cover_url=$7, featured_listing_ids=$8, publish_at=${pubSql}, expires_at=${expSql},
+        show_web=$11, show_app=$12, social_channels=$13, social_message=$14, allow_multiple=$15, updated_at=now(), status = case when status = 'scheduled' then 'pending_approval' else status end where id = $16`, [...params(b), req.params.id]);
       return { ok: true };
     });
+  });
+  // Workflow: submit for approval, approve (schedules it), return to draft, withdraw.
+  async function approve(t: Tx, f: any, by: string) {
+    if (!f.interview_id) throw bad('consent_required');
+    const iv = (await t.query("select honoree_consent_at from spotlight_interviews where id = $1 and business_id = $2 and status = 'approved' for update", [f.interview_id, f.business_id])).rows[0];
+    if (!iv?.honoree_consent_at) throw bad('consent_required', 'The member has not approved the recorded interview yet.');
+    await t.query(`update spotlight_features set status = 'scheduled', approved_by = $2, approved_at = now(), updated_at = now() where id = $1`, [f.id, by]);
+  }
+  app.post('/features/:id/status', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['submit', 'approve', 'return', 'withdraw']) }) } }, async (req) => {
+    const a = req.requireUser();
+    await app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, req.body.action === 'approve' ? 'spotlight.publish' : 'spotlight.manage');
+      const f = (await t.query('select * from spotlight_features where id = $1 for update', [req.params.id])).rows[0];
+      if (!f) throw notFound('feature');
+      const from: Record<string, string[]> = { submit: ['draft'], approve: ['draft', 'pending_approval'], return: ['pending_approval', 'scheduled'], withdraw: ['draft', 'pending_approval', 'scheduled', 'published'] };
+      if (!from[req.body.action]!.includes(f.status)) throw bad('wrong_status', `A ${f.status.replace('_', ' ')} spotlight cannot be changed that way.`);
+      if (req.body.action === 'submit') await t.query(`update spotlight_features set status = 'pending_approval', submitted_by = $2, submitted_at = now(), updated_at = now() where id = $1`, [f.id, a.userId]);
+      if (req.body.action === 'approve') await approve(t, f, a.userId);
+      if (req.body.action === 'return') await t.query(`update spotlight_features set status = 'draft', approved_by = null, approved_at = null, updated_at = now() where id = $1`, [f.id]);
+      if (req.body.action === 'withdraw') await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]);
+    });
+    await app.db.system(t => spotlightSync(t));
+    return { ok: true };
+  });
+  // Earlier one-step control, kept: publish = approve and schedule; publishing happens at the scheduled time. publish false = withdraw.
+  app.post('/features/:id/publish', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ publish: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    await app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'spotlight.publish');
+      const f = (await t.query('select * from spotlight_features where id = $1 for update', [req.params.id])).rows[0];
+      if (!f) throw notFound('feature');
+      if (req.body.publish) { if (['draft', 'pending_approval'].includes(f.status)) await approve(t, f, a.userId); }
+      else await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]);
+    });
+    await app.db.system(t => spotlightSync(t));
+    return { ok: true };
   });
 
   // ---------------------------------------------------------------- content library
@@ -409,3 +505,15 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 };
+
+/** Publishes approved spotlights whose time has come, archives the spotlights they replace (content and analytics kept), and expires spotlights past their end. */
+export async function spotlightSync(t: Tx) {
+  const due = (await t.query(`update spotlight_features set status = 'published', published_at = now(), updated_at = now() where status = 'scheduled' and publish_at <= now() returning id, association_id, business_id, month, headline`)).rows;
+  for (const f of due) {
+    await t.query(`update spotlight_features set status = 'archived', archived_at = now(), updated_at = now() where association_id = $1 and id <> $2 and status in ('published','expired') and month < $3`, [f.association_id, f.id, f.month]);
+    for (const u of (await t.query('select * from app.biz_leads($1) as u', [f.business_id])).rows)
+      await notify(t, { userId: u.u, event: 'spotlight.published', title: 'Your business is Spotlight of the Month', body: f.headline, link: '/spotlight', dedupeKey: `spotlight-pub:${f.id}` });
+  }
+  const exp = await t.query(`update spotlight_features set status = 'expired', expired_at = now(), updated_at = now() where status = 'published' and expires_at is not null and expires_at <= now()`);
+  return { published: due.length, expired: exp.rowCount ?? 0 };
+}

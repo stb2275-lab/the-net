@@ -10,7 +10,7 @@ export function SponsorBand({ sponsors }: { sponsors: { name: string; slug: stri
     <section className="sponsors" aria-label="Sponsors">
       <div className="wrap">
         <span className="lbl">Sponsors</span>
-        {sponsors.length ? sponsors.map(s => <Link key={s.slug} href={`/m/${s.slug}`} className={`tile${s.tierKey === 'platinum' ? ' platinum' : ''}`}>{s.name}</Link>)
+        {sponsors.length ? sponsors.map(s => <Link key={s.slug} href={`/sponsors/${s.slug}`} className={`tile${s.tierKey === 'platinum' ? ' platinum' : ''}`}>{s.name}</Link>)
           : <><span className="small muted">Founding sponsor positions are open.</span><Link className="btn btn-line" href="/sponsors">Become a sponsor</Link></>}
       </div>
     </section>

@@ -80,6 +80,21 @@ function Host({ back, bizId }: { back: string; bizId: string }) {
   );
 }
 
+// Sponsors named on the event; each sponsor's profile lists the events it sponsors.
+async function EventSponsors({ id, e, back }: { id: string; e: any; back: string }) {
+  const r = await api<{ sponsors: any[] }>('/v1/spotlight/sponsors/current', { auth: false });
+  const list = r.ok ? r.data.sponsors : [];
+  const chosen = new Set<string>(e.sponsorBusinessIds ?? []);
+  return (
+    <Act path={`/v1/events/${id}`} method="PATCH" back={back} className="panel"><h2>Event sponsors</h2>
+      <input type="hidden" name="sponsorBusinessIds:j" value="[]" />
+      {list.length ? <label className="fld"><span>Current sponsors of THE NET</span><select name="sponsorBusinessIds:a" multiple size={Math.min(6, list.length)} defaultValue={[...chosen]}>
+        {list.map(s => <option key={s.businessId} value={s.businessId}>{s.name}, {s.tier}</option>)}</select></label>
+        : <p className="muted">THE NET has no current sponsors to name yet.</p>}
+      <p className="small muted">Named sponsors show this event on their sponsor profile while their sponsorship is active.</p><Btn kind="line">Save sponsors</Btn></Act>
+  );
+}
+
 async function Hosting() {
   const r = await api<{ events: any[] }>('/v1/events?hosting=true&limit=60');
   if (!r.ok) return <ApiNotice error={r} />;
@@ -115,6 +130,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
               <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>
             <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>
           </div>
+          <EventSponsors id={id} e={e} back={back} />
           <WebsitePartners id={id} e={e} back={back} bizId={bizId} />
           {e.status !== 'canceled' ? <Act path={`/v1/events/${id}/cancel`} back={back} className="panel"><h2>Cancel this event</h2><Field label="Reason, sent to everyone registered" name="reason" required /><Check label="Cancel the whole series" name="wholeSeries:b" /><Btn kind="quiet">Cancel event</Btn></Act> : null}
         </>)}

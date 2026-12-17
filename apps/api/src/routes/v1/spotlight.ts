@@ -298,7 +298,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, b.businessId, ['owner', 'manager']);
-      if ((await t.query(`select 1 from sponsor_applications where business_id = $1 and status = 'pending'`, [b.businessId])).rowCount) throw bad('application_pending');
+      if ((await t.query(`select 1 from sponsor_applications where business_id = $1 and status in ('pending', 'agreement_sent', 'signed')`, [b.businessId])).rowCount) throw bad('application_pending');
       return (await t.query('insert into sponsor_applications(business_id, user_id, tier_id, message) values ($1,$2,$3,$4) returning id', [b.businessId, a.userId, b.tierId, b.message ?? null])).rows[0];
     });
     return reply.code(201).send(out);
@@ -309,22 +309,10 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       if (req.query.businessId) await requireBizRole(t, req.query.businessId, ANY_ROLE); else await requirePerm(req, t, 'sponsors.manage');
       const r = (await t.query(`select a.*, b.display_name, st.name tier from sponsor_applications a join businesses b on b.id = a.business_id join sponsor_tiers st on st.id = a.tier_id
         where ($1::uuid is null or a.business_id = $1) order by a.created_at desc limit 200`, [req.query.businessId ?? null])).rows;
-      return { applications: r.map(x => ({ id: x.id, business: x.display_name, tier: x.tier, message: x.message, status: x.status, startsOn: x.starts_on, endsOn: x.ends_on, decisionNote: x.decision_note, createdAt: x.created_at })) };
+      return { applications: r.map(x => ({ id: x.id, business: x.display_name, tier: x.tier, message: x.message, status: x.status, startsOn: x.starts_on, endsOn: x.ends_on, decisionNote: x.decision_note, createdAt: x.created_at, agreementSentAt: x.agreement_sent_at, signedAt: x.signed_at, documentsReleasedAt: x.docs_released_at })) };
     });
   });
-  // Approval places the sponsor on the site. No payment is taken here; sponsor billing stays off until merchant terms are approved.
-  app.post('/sponsors/applications/:id/decision', { schema: { tags: ['sponsors'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['approved', 'declined', 'ended']),
-    startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), note: z.string().min(3).max(500) }) } }, async (req) => {
-    const a = req.requireUser(); const b = req.body;
-    return app.db.tx(req.ctx(), async t => {
-      await requirePerm(req, t, 'sponsors.manage');
-      const s = (await t.query(`update sponsor_applications set status = $2, starts_on = coalesce($3, starts_on), ends_on = coalesce($4, ends_on), decided_by = $5, decided_at = now(), decision_note = $6
-        where id = $1 returning business_id`, [req.params.id, b.decision, b.startsOn ?? null, b.endsOn ?? null, a.userId, b.note])).rows[0];
-      if (!s) throw notFound('application');
-      for (const u of await leadsOf(t, s.business_id)) await notify(t, { userId: u, event: 'sponsor.decision', title: `Your sponsorship was ${b.decision}`, body: b.note, link: '/portal/sponsors', dedupeKey: `sp:${req.params.id}:${b.decision}:${u}` });
-      return { ok: true };
-    });
-  });
+  // Decisions moved to /v1/sponsorship/applications/:id/decision, where approval needs a signed agreement (M-21).
 
   // ---------------------------------------------------------------- collaboration rooms
   const enc = (room: string, body: string) => app.crypto.encrypt(body, 'room:' + room);

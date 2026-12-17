@@ -84,7 +84,13 @@ describe('sponsors', () => {
     const app1 = await inj(c.user, 'POST', '/sponsors/applications', { businessId: c.business.id, tierId: tier.json().id, message: 'We would like to support the network' });
     expect(app1.statusCode).toBe(201);
     expect((await inj(null, 'GET', '/sponsors/current')).json().sponsors.length).toBe(0);
-    expect((await inj(admin, 'POST', `/sponsors/applications/${app1.json().id}/decision`, { decision: 'approved', note: 'Welcome aboard' })).statusCode).toBe(200);
+    // Approval now follows the join steps in /v1/sponsorship (agreement, signature, approval); see sponsorship.test.ts.
+    const sp = (u: User, url: string, payload?: unknown) => t.app.inject({ method: 'POST', url: '/v1/sponsorship' + url, headers: u.auth, payload: payload as any });
+    const id = app1.json().id;
+    const pdf = Buffer.from('%PDF-1.4\n% agreement\n%%EOF').toString('base64');
+    const ag = (await sp(admin, `/applications/${id}/agreement`, { title: 'Sponsorship agreement', fileName: 'agreement.pdf', contentBase64: pdf })).json();
+    expect((await sp(c.user, `/applications/${id}/sign`, { fullName: 'Gamma Owner', title: 'Owner', agreementSha256: ag.sha256, agree: true })).statusCode).toBe(200);
+    expect((await sp(admin, `/applications/${id}/decision`, { decision: 'approved', note: 'Welcome aboard' })).statusCode).toBe(200);
     expect((await inj(null, 'GET', '/sponsors/current')).json().sponsors[0]).toMatchObject({ name: 'Gamma Plumbing', tier: 'Founding sponsor' });
   });
 });

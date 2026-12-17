@@ -210,8 +210,7 @@ async function Spotlight({ back, feature }: { back: string; feature?: string }) 
       <div className="grid g2">
         <div className="panel"><h2>Sponsor applications</h2>{guard(apps) ? <p className="muted">Needs the sponsor manager role.</p> : !apps.ok ? <ApiNotice error={apps} /> : apps.data.applications.length ? apps.data.applications.map(a => (
           <div key={a.id} className="row" style={{ display: 'block' }}><b>{a.business}</b> <Tag gold>{a.tier}</Tag> <Tag>{human(a.status)}</Tag>{a.message ? <p className="small">{a.message}</p> : null}
-            {a.status === 'pending' || a.status === 'approved' ? <Act path={`/v1/spotlight/sponsors/applications/${a.id}/decision`} back={back}><div className="grid g3">
-              <Pick label="Decision" name="decision" options={a.status === 'pending' ? [['approved', 'Approve'], ['declined', 'Decline']] : [['ended', 'End sponsorship']]} required /><Field label="Starts on" name="startsOn" type="date" /><Field label="Ends on" name="endsOn" type="date" /></div><Field label="Note" name="note" required /><Btn kind="line">Record decision</Btn></Act> : null}</div>))
+            <div><a href={`/portal/sponsors?view=office&app=${a.id}`}>Open in the sponsor office: agreement, signature, approval and 501(c)(3) documents</a></div></div>))
           : <p className="muted">No sponsor applications.</p>}</div>
         <Act path="/v1/spotlight/sponsors/tiers" back={back} className="panel"><h2>Sponsor tiers</h2>{tiers.ok ? tiers.data.tiers.map((t: any) => <div key={t.id} className="row small"><span>{t.name}</span><span>{t.priceCents != null ? `${money(t.priceCents)} per ${t.interval}` : 'Price on request'}</span></div>) : null}
           <div className="grid g3" style={{ marginTop: 12 }}><Field label="Key" name="key" placeholder="gold" required /><Field label="Name" name="name" required /><Field label="Rank" name="rank:n" type="number" /></div>

@@ -308,3 +308,16 @@ details.step summary { cursor: pointer; }
 h1, h2, h3, .panel, .card, .row { overflow-wrap: break-word; }
 @media (min-width: 961px) and (max-width: 1240px) { .nav a { padding: 8px 8px; font-size: 12px; letter-spacing: .04em; } .nav .btn { padding: 10px 14px; font-size: 11px; } .bar .wrap { gap: 16px; } }
 @media (min-width: 961px) and (max-width: 1040px) { .nav a { padding: 8px 6px; } .nav { gap: 2px; } }
+
+/* Sponsorship join steps (M-21) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.stack { display: grid; gap: 12px; }
+.stack label { display: grid; gap: 6px; }
+.sp-steps { list-style: none; padding: 0; margin: 12px 0 18px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); counter-reset: none; }
+.sp-step { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 12px; background: var(--ivory-100); }
+.sp-step p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.sp-step .num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-variant-numeric: lining-nums; background: var(--ivory-200, #ece4d4); color: var(--emerald-900); }
+.sp-step.done .num { background: var(--emerald-900); color: var(--gold-400); }
+.sp-step.now { border-color: var(--gold-500); box-shadow: 0 0 0 2px rgba(201,169,110,.35); }
+.sp-step.now .num { background: var(--gold-500); color: var(--emerald-950, #04140f); }
+.sp-sign { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, rgba(0,0,0,.12)); display: grid; gap: 12px; }

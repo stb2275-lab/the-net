@@ -67,5 +67,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M08 | Mobile report and block controls (store user content rules) | 1 | 6e1730a | VERIFIED |
 | RR-M09 | Mobile office inbox, daily dashboard and weekly report | 1 | 6257681 | VERIFIED |
 | RR-M10 | Mobile blocked members list, find me someone like this, polls and reposts | 1 | a801c49, 2dc9ac7 | READY FOR VERIFICATION |
+| RR-M11 | Mobile notification settings and member text consent | 1 | c1ec8ac | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -2,7 +2,10 @@ import { PgBoss } from 'pg-boss';
 import type { JobQueue } from './queue.js';
 
 export const QUEUES = ['media.process', 'posts.publish_due', 'events.reminders', 'events.series', 'outbox.deliver', 'spotlight.tick', 'sponsors.tick',
-  'notifications.digest', 'memberships.tick', 'analytics.rollup', 'agents.run', 'privacy.process'] as const;
+  'notifications.digest', 'memberships.tick', 'analytics.rollup', 'agents.run', 'privacy.process',
+  // RR-64: every queue the worker works or schedules, and every queue the API sends to, must exist first; pg-boss refuses the rest and the worker stopped at start.
+  'crm.workflows', 'bring_three.followups', 'reports.monthly', 'spotlight.sync', 'sponsors.expire', 'membership.comp_end', 'privacy.expire_copies',
+  'payments.refund_registration'] as const;
 
 export async function startQueue(url: string): Promise<JobQueue & { boss: PgBoss }> {
   const boss = new PgBoss({ connectionString: url, schema: 'pgboss' });

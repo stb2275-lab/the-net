@@ -55,6 +55,9 @@ async function Applications({ back, status }: { back: string; status: string }) 
         <div key={a.id} className="panel"><h3>{a.business.name} <Tag gold>{human(a.status)}</Tag></h3>
           <div className="small muted">{a.business.legalName ?? ''}{a.business.city ? ` · ${a.business.city}, ${a.business.region ?? ''}` : ''} · applied {dateParts(a.submittedAt).long} by {a.applicant.name}</div>
           {a.business.services ? <p className="small">{a.business.services}</p> : null}{a.business.website ? <a className="small" href={a.business.website} target="_blank" rel="noopener noreferrer">{a.business.website}</a> : null}
+          {a.possibleDuplicates?.length ? <div className="flash err" role="note" data-testid="possible-duplicates"><b>Check before approving: this may be a business or person already in THE NET.</b>
+            <ul className="small">{a.possibleDuplicates.map((d: any) => <li key={d.businessId}>{d.name} ({human(d.status)}): {d.reasons.join('; ')}</li>)}</ul>
+            <span className="small">One owner may run more than one business. Approve only when this is a different business.</span></div> : null}
           {['submitted', 'under_review'].includes(a.status) ? <div className="btns">{(['approve', 'under_review', 'reject'] as const).map(d => (
             <Act key={d} path={`/v1/admin/applications/${a.id}/decision`} back={here}><input type="hidden" name="decision" value={d} /><input name="note" placeholder="Note to the applicant" aria-label="Decision note" /><Btn kind={d === 'approve' ? 'gold' : 'quiet'}>{d === 'under_review' ? 'Mark under review' : human(d)}</Btn></Act>))}</div> : null}
         </div>)) : <div className="panel"><p className="muted">No applications in this list.</p></div>}

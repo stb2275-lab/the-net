@@ -15,7 +15,10 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'members.approve');
       const r = await t.query(`select a.*, b.display_name, b.legal_name, b.slug, b.city, b.region, b.website, b.services_text, u.display_name as applicant, u.email
         from membership_applications a join businesses b on b.id = a.business_id join users u on u.id = a.applicant_user_id where a.status = $1 order by a.submitted_at`, [req.query.status]);
-      return { applications: r.rows.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, answers: x.answers,
+      // RR-90 (S25-0400): other member businesses that look like the same business or the same people, for the reviewer to check.
+      const dups = new Map<string, any[]>();
+      for (const x of r.rows) dups.set(x.id, (await t.query('select * from app.possible_duplicates($1)', [x.business_id])).rows.map(d => ({ businessId: d.business_id, name: d.name, status: d.status, reasons: d.reasons })));
+      return { applications: r.rows.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, answers: x.answers, possibleDuplicates: dups.get(x.id) ?? [],
         business: { id: x.business_id, name: x.display_name, legalName: x.legal_name, slug: x.slug, city: x.city, region: x.region, website: x.website, services: x.services_text },
         applicant: { id: x.applicant_user_id, name: x.applicant, email: x.email } })) };
     });
@@ -42,7 +45,8 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         await enqueue(t, { userId: x.applicant_user_id, channel: 'email', to: u.email, template: status === 'approved' ? 'application_approved' : 'application_rejected',
           locale: u.locale, vars: { name: u.display_name, business: b.display_name, note: req.body.note ?? '', link: `${app.cfg.PUBLIC_WEB_URL}/portal` }, dedupeKey: `app-decision:${x.id}` });
       }
-      await audit(t, { actor: a.userId, action: 'membership.application_' + status, targetType: 'application', targetId: x.id, businessId: x.business_id, detail: { note: req.body.note ?? null } });
+      const dup = (await t.query('select business_id, reasons from app.possible_duplicates($1)', [x.business_id])).rows.map(d => ({ businessId: d.business_id, reasons: d.reasons }));
+      await audit(t, { actor: a.userId, action: 'membership.application_' + status, targetType: 'application', targetId: x.id, businessId: x.business_id, detail: { note: req.body.note ?? null, possibleDuplicates: dup } });
       return { ok: true, status };
     });
   });

@@ -501,7 +501,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1544,6 +1544,113 @@ test('member network: one-to-ones requested from a member page and accepted on a
   await tid('network-msg').filter({ hasText: 'Saved.' }).waitFor();
   assert.ok(!(await jobs()).some(j => j.id === job.id));
   await tid('job-row').filter({ hasText: `Morning baker ${fx.tag}` }).waitFor({ state: 'detached' });
+});
+
+test('member network: discussions started, replied to and saved, a resource shared with its review date, Business Wanted answered and bartering accepted, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const { a, b, c } = fx;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const ct = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
+  // Discussions: Beta starts one on the phone and lands on it.
+  await go('/business/network?tab=discussions');
+  await tid('disc-cat-marketing').click();
+  await tid('disc-title').fill(`Holiday catering ideas ${fx.tag}`);
+  await tid('disc-body').fill('What worked for your crews this season?');
+  await tid('disc-post').click();
+  await page.waitForURL('**/business/discussion/**');
+  const dlist = (await ok('GET', '/v1/network/discussions', { token: c.user.token })).discussions;
+  const disc = dlist.find(d => d.title === `Holiday catering ideas ${fx.tag}`);
+  assert.deepEqual([disc.category, disc.body, disc.replies], ['marketing', 'What worked for your crews this season?', 0]);
+  assert.ok(page.url().endsWith(`/business/discussion/${disc.id}`));
+  await tid('disc-no-replies').waitFor();
+  // Gamma replies through the API; Beta sees it and answers on the phone.
+  await ok('POST', `/v1/network/discussions/${disc.id}/replies`, { token: c.user.token, body: { body: 'Box lunches with a sign-up sheet.' } });
+  await go(`/business/discussion/${disc.id}`);
+  await tid('disc-reply').filter({ hasText: 'Box lunches with a sign-up sheet.' }).waitFor();
+  await tid('disc-reply-body').fill('Thanks, trying that Friday.');
+  await tid('disc-reply-send').click();
+  await tid('disc-msg').filter({ hasText: 'Saved.' }).waitFor();
+  await tid('disc-reply').filter({ hasText: 'Thanks, trying that Friday.' }).waitFor();
+  const dd = await ok('GET', `/v1/network/discussions/${disc.id}`, { token: a.user.token });
+  assert.deepEqual(dd.replies.map(r => r.body), ['Box lunches with a sign-up sheet.', 'Thanks, trying that Friday.']);
+  // Beta saves it; the Saved list holds it and opens it again on the phone.
+  await tid('disc-save').click();
+  await tid('disc-save').filter({ hasText: 'Saved' }).waitFor();
+  assert.ok((await ok('GET', '/v1/ecosystem/saved', { token })).items.some(i => i.kind === 'discussion' && i.refId === disc.id));
+  await go('/business/saved');
+  await tid('saved-item').filter({ hasText: `Holiday catering ideas ${fx.tag}` }).click();
+  await page.waitForURL(`**/business/discussion/${disc.id}`);
+
+  // Resources: Beta shares a checklist with its source, rights and review date, then moves the review date up so it is due.
+  await go('/business/network?tab=resources');
+  const reviewOn = ct(new Date(Date.now() + 90 * 864e5)), dueOn = ct(new Date(Date.now() - 864e5));
+  await tid('res-title').fill(`Food safety checklist ${fx.tag}`);
+  await tid('res-kind-checklist').click();
+  await tid('res-category').fill('Operations');
+  await tid('res-url').fill('https://www.dshs.texas.gov/retail-food-establishments');
+  await tid('res-description').fill('State rules for retail food.');
+  await tid('res-source').fill('Texas Department of State Health Services');
+  await tid('res-rights-public_domain').click();
+  await tid('res-version').fill('2026');
+  await tid('res-review-on').fill(reviewOn);
+  await tid('res-share').click();
+  await tid('network-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const resList = async (tk) => (await ok('GET', '/v1/network/resources', { token: tk })).resources;
+  const res = (await resList(token)).find(r => r.title === `Food safety checklist ${fx.tag}`);
+  assert.deepEqual([res.kind, res.category, res.source, res.usageRights, res.version, res.reviewOn, res.reviewDue, res.mine], ['checklist', 'Operations', 'Texas Department of State Health Services', 'public_domain', '2026', reviewOn, false, true]);
+  assert.equal((await resList(a.user.token)).find(r => r.id === res.id).mine, false);
+  const rr = tid('res-row').filter({ hasText: `Food safety checklist ${fx.tag}` });
+  await rr.getByText('Public domain').waitFor();
+  await rr.getByTestId('res-review').fill(dueOn);
+  await rr.getByTestId('res-review-save').click();
+  await tid('network-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const res2 = (await resList(token)).find(r => r.id === res.id);
+  assert.deepEqual([res2.reviewOn, res2.reviewDue], [dueOn, true]);
+  await tid('res-row').filter({ hasText: `Food safety checklist ${fx.tag}` }).getByText('Checklist · Review due').waitFor();
+
+  // Business Wanted: Alpha posts through the API; Beta answers on the phone; Alpha accepts and the phone shows it matched.
+  const wanted = await ok('POST', '/v1/network/exchange', { token: a.user.token, body: { businessId: a.business.id, kind: 'wanted', title: `Lunch for 40 roofers ${fx.tag}`, details: 'Friday crew lunch in Plano.', estimatedValueCents: 60000 } });
+  await go('/business/network?tab=wanted');
+  await tid('ex-row').filter({ hasText: `Lunch for 40 roofers ${fx.tag}` }).click();
+  await page.waitForURL(`**/business/exchange/${wanted.id}`);
+  await page.getByText('estimated value $600').waitFor();
+  await tid('ex-response-text').fill('We can do sandwiches and cookies for 40.');
+  await tid('ex-respond-send').click();
+  await tid('ex-msg').filter({ hasText: 'Saved.' }).waitFor();
+  await tid('ex-respond').waitFor({ state: 'detached' });
+  const wd = await ok('GET', `/v1/network/exchange/${wanted.id}`, { token: a.user.token });
+  assert.deepEqual(wd.responses.map(r => [r.business.id, r.message, r.status]), [[b.business.id, 'We can do sandwiches and cookies for 40.', 'sent']]);
+  await ok('POST', `/v1/network/exchange/${wanted.id}/responses/${wd.responses[0].id}`, { token: a.user.token, body: { decision: 'accepted' } });
+  await go(`/business/exchange/${wanted.id}`);
+  await page.getByText('Business Wanted · Matched').waitFor();
+  await tid('ex-response').getByText('Accepted').waitFor();
+
+  // Bartering: Beta offers a trade on the phone; Gamma responds through the API; Beta accepts on the phone.
+  await go('/business/network?tab=barter');
+  await tid('ex-title').fill(`Bread for insurance review ${fx.tag}`);
+  await tid('ex-details').fill('A month of bread for a policy review.');
+  await tid('ex-offering').fill('Four loaves a week');
+  await tid('ex-seeking').fill('Commercial policy review');
+  await tid('ex-value').fill('150.25');
+  await tid('ex-post').click();
+  await tid('network-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const mine = (await ok('GET', `/v1/network/exchange?kind=barter&businessId=${b.business.id}`, { token })).posts.find(p => p.title === `Bread for insurance review ${fx.tag}`);
+  const bd0 = await ok('GET', `/v1/network/exchange/${mine.id}`, { token });
+  assert.deepEqual([bd0.post.kind, bd0.post.offering, bd0.post.seeking, bd0.post.estimatedValueCents, bd0.post.status, bd0.post.owner], ['barter', 'Four loaves a week', 'Commercial policy review', 15025, 'open', true]);
+  await ok('POST', `/v1/network/exchange/${mine.id}/responses`, { token: c.user.token, body: { businessId: c.business.id, message: 'Happy to review your policy for bread.' } });
+  await tid('ex-row').filter({ hasText: `Bread for insurance review ${fx.tag}` }).click();
+  await page.waitForURL(`**/business/exchange/${mine.id}`);
+  await tid('ex-offering-text').filter({ hasText: 'Offering: Four loaves a week' }).waitFor();
+  await tid('ex-respond').waitFor({ state: 'detached' });
+  await tid('ex-response').filter({ hasText: 'Happy to review your policy for bread.' }).getByTestId('ex-accept').click();
+  await tid('ex-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const bd = await ok('GET', `/v1/network/exchange/${mine.id}`, { token });
+  assert.deepEqual([bd.post.status, bd.responses[0].status, bd.responses[0].business.id], ['matched', 'accepted', c.business.id]);
+  await tid('ex-accept').waitFor({ state: 'detached' });
+  // A matched post leaves the open list.
+  await go('/business/network?tab=barter');
+  await tid('ex-row').filter({ hasText: `Bread for insurance review ${fx.tag}` }).waitFor({ state: 'detached' });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

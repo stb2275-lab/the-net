@@ -5,11 +5,11 @@ import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { errorText } from '../lib/errors';
 
-// Save or unsave a member business or an event to the member's private Saved list (POST /v1/ecosystem/saved, the same list as the website's /portal/saved).
+// Save or unsave a member business, event, job, resource, exchange post or discussion to the member's private Saved list (POST /v1/ecosystem/saved, the same list as the website's /portal/saved).
 // The current state is read from GET /v1/ecosystem/saved. A save made on this phone wins over a read that started before it, so a screen that
 // re-renders while the save is on its way never shows the old state.
 const known = new Map<string, { saved: boolean; at: number }>();
-export function SaveButton({ kind, refId, testID, onError }: { kind: 'business' | 'event'; refId: string; testID?: string; onError?: (text: string) => void }) {
+export function SaveButton({ kind, refId, testID, onError }: { kind: 'business' | 'event' | 'job' | 'resource' | 'exchange' | 'discussion'; refId: string; testID?: string; onError?: (text: string) => void }) {
   const { t } = useI18n();
   const { me } = useSession();
   const key = `${kind}:${refId}`;

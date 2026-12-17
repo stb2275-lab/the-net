@@ -14,9 +14,14 @@ export type Target =
   | { screen: 'privacy' }
   | { screen: 'inquiries' }
   | { screen: 'introductions' }
-  | { screen: 'network'; tab: 'meetings' | 'quotes' | 'jobs' }
+  | { screen: 'network'; tab: NetTab }
+  | { screen: 'quote'; id: string }
+  | { screen: 'discussion'; id: string }
+  | { screen: 'exchange'; id: string }
   | { screen: 'home' };
 
+type NetTab = 'meetings' | 'quotes' | 'jobs' | 'discussions' | 'resources' | 'wanted' | 'barter';
+const NET_TABS: NetTab[] = ['meetings', 'quotes', 'jobs', 'discussions', 'resources', 'wanted', 'barter'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{24}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -54,7 +59,20 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'portal' && b === 'introductions' && !c) return { screen: 'introductions' };
   // Member network notices: one-to-ones (the API's /portal/one-to-ones link and /portal/network?tab=meetings), quotes and jobs.
   if (a === 'portal' && b === 'one-to-ones' && !c) return { screen: 'network', tab: 'meetings' };
-  if (a === 'portal' && b === 'network' && !c) { const tb = new URLSearchParams(query).get('tab'); if (!tb || tb === 'meetings' || tb === 'quotes' || tb === 'jobs') return { screen: 'network', tab: (tb ?? 'meetings') as 'meetings' | 'quotes' | 'jobs' }; }
+  // A tab with an id opens that quote, discussion or exchange post; the saved list's tab=exchange opens Business Wanted.
+  if (a === 'portal' && b === 'network' && !c) {
+    const qs = new URLSearchParams(query); const tb = qs.get('tab') ?? 'meetings'; const id = qs.get('id');
+    if (id && UUID.test(id)) {
+      if (tb === 'quotes') return { screen: 'quote', id };
+      if (tb === 'discussions') return { screen: 'discussion', id };
+      if (tb === 'wanted' || tb === 'barter' || tb === 'exchange') return { screen: 'exchange', id };
+    }
+    if (tb === 'exchange') return { screen: 'network', tab: 'wanted' };
+    if ((NET_TABS as string[]).includes(tb)) return { screen: 'network', tab: tb as NetTab };
+  }
+  // The API's discussion reply and exchange response notices link /portal/discussions/<id> and /portal/exchange/<id>.
+  if (a === 'portal' && b === 'discussions' && c && UUID.test(c)) return { screen: 'discussion', id: c };
+  if (a === 'portal' && b === 'exchange' && c && UUID.test(c)) return { screen: 'exchange', id: c };
   // Privacy request notices link to /portal/settings?tab=account#privacy.
   if (a === 'portal' && b === 'settings' && !c && new URLSearchParams(query).get('tab') === 'account' && /#privacy$/.test(s)) return { screen: 'privacy' };
   return null;
@@ -72,6 +90,9 @@ export function routeFor(t: Target): string {
     case 'inquiries': return '/business/inquiries';
     case 'introductions': return '/business/introductions';
     case 'network': return `/business/network?tab=${t.tab}`;
+    case 'quote': return `/business/quote/${t.id}`;
+    case 'discussion': return `/business/discussion/${t.id}`;
+    case 'exchange': return `/business/exchange/${t.id}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
     case 'home': return '/';
   }

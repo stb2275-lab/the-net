@@ -136,5 +136,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M37 | Mobile Content Library | 1 | 36b450b | READY FOR VERIFICATION |
 | RR-M38 | Mobile My Profile, story page, sections and publishing | 1 | ff17697 | READY FOR VERIFICATION |
 | RR-M39 | Mobile testimonials, portfolio projects and team on My Profile | 1 | 0c03bcd | READY FOR VERIFICATION |
+| RR-M40 | Mobile questions from member pages, Spotlight pages and page QR scans | 1 | 82ed673 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

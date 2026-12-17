@@ -97,5 +97,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M22 | Mobile Member Offers | 1 | d96b36e | READY FOR VERIFICATION |
 | RR-M23 | Mobile mute from the feed, Following and Muted in Settings | 1 | 5df96b2 | READY FOR VERIFICATION |
 | RR-M24 | Mobile Saved list, Save on member and event pages | 1 | 8fc1e73 | READY FOR VERIFICATION |
+| RR-M25 | Mobile privacy requests; wrong confirmation password no longer signs out | 1 | f6fe99a | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

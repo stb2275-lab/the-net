@@ -19,7 +19,8 @@ export type Target =
   | { screen: 'appeal'; id: string }
   | { screen: 'conversation'; id: string }
   | { screen: 'numbers' }
-  | { screen: 'crm' }
+  | { screen: 'crm'; tab?: 'deals'; pipelineId?: string; segment?: string; q?: string }
+  | { screen: 'crmContact'; id: string }
   | { screen: 'referrals' }
   | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
   | { screen: 'course'; id: string }
@@ -87,7 +88,16 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // Website RR-69 notice links: messages, numbers, CRM tasks, referrals and moderation appeals.
   if (a === 'portal' && b === 'messages' && !c) { const id = new URLSearchParams(query).get('id'); return id && UUID.test(id) ? { screen: 'conversation', id } : null; }
   if (a === 'portal' && b === 'numbers' && !c) return { screen: 'numbers' };
-  if (a === 'portal' && b === 'crm' && !c) return { screen: 'crm' };
+  if (a === 'portal' && b === 'crm' && !c) {
+    // Website RR-71/73/74/77: a contact, the deals tab of a pipeline, a saved segment, or a search (older notices).
+    const sp = new URLSearchParams(query); const tb = sp.get('tab');
+    const contact = sp.get('contact'); if (contact && UUID.test(contact)) return { screen: 'crmContact', id: contact };
+    if (tb === 'deals') { const pid = sp.get('pipelineId'); return pid && UUID.test(pid) ? { screen: 'crm', tab: 'deals', pipelineId: pid } : { screen: 'crm', tab: 'deals' }; }
+    if (tb && tb !== 'contacts') return null;
+    const seg = sp.get('segment'); if (seg && UUID.test(seg)) return { screen: 'crm', segment: seg };
+    const q = sp.get('q')?.trim().slice(0, 120); if (q) return { screen: 'crm', q };
+    return { screen: 'crm' };
+  }
   if (a === 'portal' && b === 'referrals' && !c) return { screen: 'referrals' };
   if (a === 'portal' && b === 'appeal' && c && UUID.test(c)) return { screen: 'appeal', id: c };
   // Classroom: course published notices link ?id=<course>, mentorship requests ?tab=mentors.
@@ -124,7 +134,12 @@ export function routeFor(t: Target): string {
     case 'appeal': return `/business/appeal/${t.id}`;
     case 'conversation': return `/conversation/${t.id}`;
     case 'numbers': return '/business/numbers';
-    case 'crm': return '/business/crm';
+    case 'crm': {
+      const u = new URLSearchParams();
+      if (t.tab) u.set('tab', t.tab); if (t.pipelineId) u.set('pipelineId', t.pipelineId); if (t.segment) u.set('segment', t.segment); if (t.q) u.set('q', t.q);
+      return u.size ? `/business/crm?${u}` : '/business/crm';
+    }
+    case 'crmContact': return `/business/contact/${t.id}`;
     case 'referrals': return '/business/referrals';
     case 'classroom': return `/business/classroom?tab=${t.tab}`;
     case 'course': return `/business/course/${t.id}`;

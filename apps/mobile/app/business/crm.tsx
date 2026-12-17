@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, H2, P, Card, Field, Button, ListItem, LoadState, Notice, Chip, Row, Eyebrow } from '../../src/components/ui';
 import { api, ApiError } from '../../src/lib/api';
 import { usePaged, offsetPage } from '../../src/lib/usePaged';
@@ -9,20 +9,56 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { money, day } from '../../src/lib/format';
 import { contactName, type Contact, type Task } from '../../src/lib/crm';
+import { DealsTab } from '../../src/components/deals';
 
 type Reports = { forecast: { currency: string; openDeals: number; openValueCents: number; weightedCents: number }[]; won: number; lost: number; winRate: number | null };
 const PAGE = 25;
+type Segment = { id: string; name: string; contactCount: number; filter: { q?: string; tag?: string; source?: string; ownerUserId?: string } };
+const SOURCES = ['manual', 'import', 'referral', 'event', 'directory', 'storefront', 'spotlight', 'social', 'qr', 'matchmaker', 'email_campaign', 'website', 'bring_three', 'bid', 'grant', 'sponsor', 'other'] as const;
 
 // The business's own CRM on the phone: contacts with search, the open task list, adding a contact and the pipeline totals.
 export default function Crm() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const biz = business!.id;
-  const [tab, setTab] = useState<'contacts' | 'tasks'>('contacts');
-  const [q, setQ] = useState('');
-  const [query, setQuery] = useState('');
+  const tx = t as unknown as Record<string, string>;
+  const params = useLocalSearchParams<{ tab?: string; pipelineId?: string; segment?: string; q?: string }>();
+  const [tab, setTab] = useState<'contacts' | 'deals' | 'tasks'>(params.tab === 'deals' || params.tab === 'tasks' ? params.tab : 'contacts');
+  const [pipelineId, setPipelineId] = useState<string | undefined>(params.pipelineId);
+  const [q, setQ] = useState(params.q ?? '');
+  const [query, setQuery] = useState(params.q?.trim() ?? '');
+  const [tag, setTag] = useState('');
+  const [tagQuery, setTagQuery] = useState('');
+  const [source, setSource] = useState('');
+  const [segment, setSegment] = useState(params.segment ?? '');
+  const [showFilters, setShowFilters] = useState(false);
+  const [segName, setSegName] = useState('');
   useEffect(() => { const h = setTimeout(() => setQuery(q.trim()), 350); return () => clearTimeout(h); }, [q]);
-  const list = usePaged<Contact>(c => offsetPage((limit, offset) => api<{ contacts: Contact[] }>(`/v1/crm/${biz}/contacts?limit=${limit}&offset=${offset}${query ? '&q=' + encodeURIComponent(query) : ''}`).then(r => r.contacts), c, PAGE), [biz, query]);
+  useEffect(() => { const h = setTimeout(() => setTagQuery(tag.trim()), 350); return () => clearTimeout(h); }, [tag]);
+  const filterQs = () => {
+    const u = new URLSearchParams();
+    if (query) u.set('q', query); if (tagQuery) u.set('tag', tagQuery); if (source) u.set('source', source); if (segment) u.set('segmentId', segment);
+    return u.toString();
+  };
+  const list = usePaged<Contact>(c => offsetPage((limit, offset) => api<{ contacts: Contact[] }>(`/v1/crm/${biz}/contacts?limit=${limit}&offset=${offset}${filterQs() ? '&' + filterQs() : ''}`).then(r => r.contacts), c, PAGE), [biz, query, tagQuery, source, segment]);
+  const segs = useLoad(() => api<{ segments: Segment[] }>(`/v1/crm/${biz}/segments`).then(r => r.segments).catch(e => { if (e instanceof ApiError && e.status === 403) return [] as Segment[]; throw e; }), [biz]);
+  const activeSeg = segs.data?.find(x => x.id === segment);
+  const saveSegment = async () => {
+    setMsg(null);
+    const filter: Record<string, string> = {};
+    // The typed words, not the debounced copies, so a quick save keeps every filter the member sees.
+    if (q.trim()) filter.q = q.trim(); if (tag.trim()) filter.tag = tag.trim(); if (source) filter.source = source;
+    try {
+      const r = await api<{ segment: { id: string } }>(`/v1/crm/${biz}/segments`, { body: { name: segName.trim(), filter } });
+      setSegName(''); setQ(''); setQuery(''); setTag(''); setTagQuery(''); setSource(''); setSegment(r.segment.id); segs.reload(); setMsg({ tone: 'ok', text: t.sgSaved });
+    } catch (e) { setMsg({ tone: 'error', text: e instanceof ApiError && e.code === 'segment_name_taken' ? t.sgTaken : errorText(e, t) }); }
+  };
+  const deleteSegment = async (id: string) => {
+    setMsg(null);
+    try { await api(`/v1/crm/${biz}/segments/${id}`, { method: 'DELETE' }); setSegment(''); segs.reload(); setMsg({ tone: 'ok', text: t.sgDeleted }); }
+    catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+  };
+  const segWords = (f: Segment['filter']) => [f.q && `${t.sgText} "${f.q}"`, f.tag && `${t.sgTag.toLowerCase()} ${f.tag}`, f.source && `${t.sgSource.toLowerCase()} ${tx[`src_${f.source}`] ?? f.source}`].filter(Boolean).join(', ');
   const [taskStatus, setTaskStatus] = useState<'open' | 'done'>('open');
   const tasks = useLoad(() => api<{ tasks: Task[] }>(`/v1/crm/${biz}/tasks?status=${taskStatus}`).then(r => r.tasks), [biz, taskStatus]);
   const reports = useLoad(() => api<Reports>(`/v1/crm/${biz}/reports`).catch(e => { if (e instanceof ApiError && e.status === 403) return null; throw e; }), [biz]);
@@ -49,7 +85,7 @@ export default function Crm() {
   };
   const pipe = reports.data?.forecast?.[0];
   return (
-    <Screen testID="crm" refreshing={list.loading} onRefresh={() => { list.reload(); tasks.reload(); reports.reload(); }} edges={['bottom']}>
+    <Screen testID="crm" refreshing={list.loading} onRefresh={() => { list.reload(); tasks.reload(); reports.reload(); segs.reload(); }} edges={['bottom']}>
       {reports.data ? <Card testID="crm-pipeline">
         <Eyebrow>{t.pipeline}</Eyebrow>
         <P>{`${pipe?.openDeals ?? 0} ${t.openDeals} · ${money(pipe?.openValueCents ?? 0, locale)} · ${t.weighted} ${money(pipe?.weightedCents ?? 0, locale)}`}</P>
@@ -57,6 +93,7 @@ export default function Crm() {
       </Card> : null}
       <Row style={{ marginBottom: 12 }}>
         <Chip testID="crm-tab-contacts" label={t.contacts} active={tab === 'contacts'} onPress={() => setTab('contacts')} />
+        <Chip testID="crm-tab-deals" label={t.crmTabDeals} active={tab === 'deals'} onPress={() => setTab('deals')} />
         <Chip testID="crm-tab-tasks" label={t.tasks} active={tab === 'tasks'} onPress={() => setTab('tasks')} />
       </Row>
       {msg ? <Notice tone={msg.tone} testID="crm-result">{msg.text}</Notice> : null}
@@ -78,13 +115,37 @@ export default function Crm() {
             <Button kind="line" title={t.cancel} onPress={() => { setAdding(false); setDups(null); }} />
           </Row>
         </Card> : <Button testID="crm-add-open" kind="dark" title={t.addContact} onPress={() => setAdding(true)} />}
+        {segs.data?.length ? <>
+          <P muted style={{ fontSize: 13 }}>{t.sgTitle}</P>
+          <Row style={{ marginBottom: 8 }}>
+            {segs.data.map(x => <Chip key={x.id} label={`${x.name} (${x.contactCount})`} active={x.id === segment} onPress={() => setSegment(x.id === segment ? '' : x.id)} testID="segment-chip" />)}
+            {segment ? <Chip label={t.sgShowAll} active={false} onPress={() => setSegment('')} testID="segment-all" /> : null}
+          </Row>
+        </> : null}
+        {activeSeg ? <Card testID="segment-active">
+          <P style={{ fontSize: 14 }}>{`${t.sgShowing} ${activeSeg.name}: ${segWords(activeSeg.filter)}`}</P>
+          <Button small kind="line" title={t.sgDelete} onPress={() => deleteSegment(activeSeg.id)} testID="segment-delete" />
+        </Card> : null}
         <Field label={t.searchContacts} value={q} onChangeText={setQ} testID="crm-search" autoCorrect={false} returnKeyType="search" />
+        <Row style={{ marginBottom: 8 }}><Chip label={t.sgFilters} active={showFilters || !!tag || !!source} onPress={() => setShowFilters(!showFilters)} testID="crm-filters" /></Row>
+        {showFilters ? <>
+          <Field label={t.sgTag} value={tag} onChangeText={setTag} maxLength={40} autoCorrect={false} autoCapitalize="none" testID="crm-tag" />
+          <P muted style={{ fontSize: 13 }}>{t.sgSource}</P>
+          <Row style={{ marginBottom: 8 }}>
+            <Chip label={t.sgAny} active={!source} onPress={() => setSource('')} testID="crm-source-any" />
+            {SOURCES.map(k => <Chip key={k} label={tx[`src_${k}`]!} active={source === k} onPress={() => setSource(k)} testID={`crm-source-${k}`} />)}
+          </Row>
+        </> : null}
+        {(q.trim() || tag.trim() || source) && !segment ? <Card testID="segment-form">
+          <Field label={t.sgName} value={segName} onChangeText={setSegName} maxLength={80} testID="segment-name" />
+          <Button small kind="line" title={t.sgSave} disabled={!segName.trim()} onPress={saveSegment} testID="segment-save" />
+        </Card> : null}
         <LoadState loading={list.loading} error={list.error} onRetry={list.reload} hasData={!!list.rows} />
         {list.rows && !list.rows.length ? <P muted>{t.noContacts}</P> : null}
         {list.rows?.map(c => <ListItem key={c.id} testID="crm-contact" title={contactName(c)} subtitle={[c.title, c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}
           onPress={() => router.push(`/business/contact/${c.id}`)} right={c.doNotContact ? <P muted>{t.doNotContact}</P> : undefined} />)}
         {list.hasMore ? <Button testID="crm-more" kind="line" title={t.loadMore} busy={list.loadingMore} onPress={list.loadMore} /> : null}
-      </> : <>
+      </> : tab === 'deals' ? <DealsTab biz={biz} pipelineId={pipelineId} onPipeline={setPipelineId} /> : <>
         <Row style={{ marginBottom: 8 }}>
           <Chip testID="tasks-open" label={t.openTasks} active={taskStatus === 'open'} onPress={() => setTaskStatus('open')} />
           <Chip testID="tasks-done" label={t.doneTasks} active={taskStatus === 'done'} onPress={() => setTaskStatus('done')} />

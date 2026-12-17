@@ -502,7 +502,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1985,10 +1985,15 @@ test('collaboration rooms: a project room opened on the phone, a post kept encry
   await tid('room-member').first().filter({ hasText: 'Host' }).waitFor();
 
   // Monthly pairings: the administrator pairs listed businesses; each pair gets an invite-only room. Beta sees its pairing and opens the room; a member outside the pair cannot join or read it and does not see it listed.
-  const mon = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
-  await ok('POST', '/v1/spotlight/pairings/generate', { token: fx.admin.token, body: { month: mon } });
-  const pr = (await ok('GET', `/v1/spotlight/pairings?businessId=${fx.b.business.id}`, { token })).pairings.find(p => String(p.month).startsWith(mon));
-  assert.ok(pr && pr.roomId, 'Beta has a pairing this month');
+  // The pairing order is random, so with an odd number of listed businesses Beta can sit a month out; the next month is generated then.
+  let pr;
+  for (let i = 0; i < 6 && !pr; i++) {
+    const d0 = new Date(); d0.setUTCDate(15); d0.setUTCMonth(d0.getUTCMonth() + i);
+    const mon = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(d0).slice(0, 7);
+    await ok('POST', '/v1/spotlight/pairings/generate', { token: fx.admin.token, body: { month: mon } });
+    pr = (await ok('GET', `/v1/spotlight/pairings?businessId=${fx.b.business.id}`, { token })).pairings.find(p => String(p.month).startsWith(mon));
+  }
+  assert.ok(pr && pr.roomId, 'Beta has a pairing');
   const outsider = pr.partner.name === a.name ? c : a;
   // A room outside a member's reach answers 404 (hidden), the same for join and read, and is not listed.
   const hidden = async (id, tok) => {
@@ -2030,6 +2035,117 @@ test('collaboration rooms: a project room opened on the phone, a post kept encry
   assert.deepEqual((await ok('GET', '/v1/spotlight/rooms', { token: a.user.token })).rooms.filter(r => r.id === roomId).map(r => [r.joined, r.members]), [[true, 1]]);
   assert.equal((await call('GET', `/v1/spotlight/rooms/${roomId}`, { token })).status, 403);
   await tid('room-row').filter({ hasText: name }).getByTestId('room-join').waitFor();
+});
+
+test('CRM segments and deals: a tag and source search saved as a segment and reopened from a link, a duplicate name refused, a deal added with its contact and moved to lost with a reason and to won, and the notice links of the website open the same screens, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const biz = fx.b.business.id; const base = `/v1/crm/${biz}`;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const tg = 'seg' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-10);
+  const mk = (firstName, source) => ok('POST', `${base}/contacts`, { token, body: { firstName, lastName: 'Segment', email: `${firstName.toLowerCase()}.${tg}@example.com`, source, tags: [tg] } }).then(r => r.contact);
+  const ev = await mk('Evelyn', 'event');
+  const man = await mk('Manny', 'manual');
+
+  // Contacts: filter by tag and source on the phone, then save the search as a segment.
+  await go('/business/crm');
+  await tid('crm-filters').click();
+  await tid('crm-tag').fill(tg);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="crm-contact"]').length === 2);
+  await tid('crm-contact').filter({ hasText: 'Manny Segment' }).waitFor();
+  await tid('crm-contact').filter({ hasText: 'Evelyn Segment' }).waitFor();
+  await tid('crm-source-event').click();
+  await tid('crm-contact').filter({ hasText: 'Manny Segment' }).waitFor({ state: 'detached' });
+  assert.equal(await tid('crm-contact').count(), 1);
+  await tid('segment-name').fill(`Event guests ${fx.tag}`);
+  await tid('segment-save').click();
+  await tid('crm-result').filter({ hasText: 'Segment saved.' }).waitFor();
+  let segs = (await ok('GET', `${base}/segments`, { token })).segments;
+  const seg = segs.find(x => x.name === `Event guests ${fx.tag}`);
+  assert.deepEqual([seg.filter, seg.contactCount], [{ tag: tg, source: 'event' }, 1]);
+  await tid('segment-active').filter({ hasText: `Showing segment Event guests ${fx.tag}: tag ${tg}, source Event` }).waitFor();
+  await tid('segment-chip').filter({ hasText: `Event guests ${fx.tag} (1)` }).waitFor();
+  assert.deepEqual(await tid('crm-contact').allInnerTexts().then(x => x.map(s => s.split('\n')[0])), ['Evelyn Segment']);
+
+  // The same name again is refused with the member's wording.
+  await tid('segment-all').click();
+  if (!(await tid('crm-tag').count())) await tid('crm-filters').click();
+  await tid('crm-tag').fill(tg);
+  await tid('segment-name').fill(`event guests ${fx.tag}`);
+  await tid('segment-save').click();
+  await tid('crm-result').filter({ hasText: 'A segment with that name already exists.' }).waitFor();
+
+  // A website link to the segment opens it on the phone; deleting it removes it from the API.
+  await go(`/business/crm?segment=${seg.id}`);
+  await tid('segment-active').waitFor();
+  assert.equal(await tid('crm-contact').count(), 1);
+  await tid('segment-delete').click();
+  await tid('crm-result').filter({ hasText: 'Segment deleted.' }).waitFor();
+  segs = (await ok('GET', `${base}/segments`, { token })).segments;
+  assert.ok(!segs.some(x => x.id === seg.id));
+
+  // An older notice link with a search opens the CRM with the search filled in.
+  await go(`/business/crm?q=${encodeURIComponent(man.email)}`);
+  assert.equal(await tid('crm-search').inputValue(), man.email);
+  await tid('crm-contact').filter({ hasText: 'Manny Segment' }).waitFor();
+  assert.equal(await tid('crm-contact').count(), 1);
+
+  // Deals: add a deal in Qualified with a contact, a value and a close date.
+  const pipe = (await ok('GET', `${base}/pipelines`, { token })).pipelines.find(p => p.kind === 'sales');
+  await go(`/business/crm?tab=deals&pipelineId=${pipe.id}`);
+  await tid('deal-form').waitFor();
+  await tid('deal-name').fill(`Phone deal ${fx.tag}`);
+  await tid('deal-new-stage-qualified').click();
+  await tid('deal-contact-find').fill('Evelyn Seg');
+  await tid('deal-contact-pick').filter({ hasText: 'Evelyn Segment' }).click();
+  await tid('deal-contact-chosen').waitFor();
+  await tid('deal-value').fill('1,500');
+  await tid('deal-new-close').fill('2027-03-15');
+  await tid('deal-add').click();
+  await tid('deals-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const opps = async () => (await ok('GET', `${base}/opportunities?pipelineId=${pipe.id}`, { token })).opportunities;
+  let d = (await opps()).find(o => o.name === `Phone deal ${fx.tag}`);
+  assert.deepEqual([d.stage, d.status, d.valueCents, d.contactId, String(d.expectedClose).slice(0, 10), d.probability], ['qualified', 'open', 150000, ev.id, '2027-03-15', 40]);
+  let card = tid('deal').filter({ hasText: `Phone deal ${fx.tag}` });
+  await card.getByTestId('deal-meta').filter({ hasText: '$1,500 · Evelyn Segment · close March 15, 2027' }).waitFor();
+  const open = (await opps()).filter(o => o.status === 'open');
+  const value = open.reduce((s, o) => s + (o.valueCents ?? 0), 0);
+  const weighted = open.reduce((s, o) => s + Math.round((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
+  const usd = (c) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: c % 100 === 0 ? 0 : 2 }).format(c / 100);
+  await tid('deals-open').filter({ hasText: `Open deals: ${open.length}` }).waitFor();
+  await tid('deals-value').filter({ hasText: usd(value) }).waitFor();
+  await tid('deals-weighted').filter({ hasText: usd(weighted) }).waitFor();
+
+  // Lost needs a reason: without one the phone asks for it; with one the API records it.
+  await card.getByTestId('deal-stage-lost').click();
+  await card.getByTestId('deal-save').click();
+  await card.getByTestId('deal-error').filter({ hasText: 'Say why the deal was lost.' }).waitFor();
+  assert.equal((await opps()).find(o => o.id === d.id).status, 'open');
+  await card.getByTestId('deal-reason').fill('Chose a larger supplier');
+  await card.getByTestId('deal-save').click();
+  card = tid('deal').filter({ hasText: `Phone deal ${fx.tag}` });
+  await card.getByTestId('deal-lost').filter({ hasText: 'Lost: Chose a larger supplier' }).waitFor();
+  d = (await opps()).find(o => o.id === d.id);
+  assert.deepEqual([d.stage, d.status, d.lossReason], ['lost', 'lost', 'Chose a larger supplier']);
+  // The API refuses lost without a reason too.
+  const d2 = (await ok('POST', `${base}/opportunities`, { token, body: { pipelineId: pipe.id, name: `Second deal ${fx.tag}`, valueCents: 50000 } })).opportunity;
+  const nr = await call('PATCH', `${base}/opportunities/${d2.id}`, { token, body: { stage: 'lost' } });
+  assert.deepEqual([nr.status, nr.json.error], [400, 'loss_reason_required']);
+
+  // Won from the phone.
+  await page.reload(); await page.waitForLoadState('networkidle');
+  card = tid('deal').filter({ hasText: `Second deal ${fx.tag}` });
+  await card.getByTestId('deal-stage-won').click();
+  await card.getByTestId('deal-save').click();
+  await tid('deal').filter({ hasText: `Second deal ${fx.tag} · Won` }).waitFor();
+  assert.equal((await opps()).find(o => o.id === d2.id).status, 'won');
+
+  // Another business cannot read these deals or segments.
+  assert.equal((await call('GET', `${base}/opportunities`, { token: fx.c.user.token })).status, 403);
+  assert.equal((await call('GET', `${base}/segments`, { token: fx.c.user.token })).status, 403);
+
+  // The deal's contact opens the contact page, the same screen /portal/crm?contact= opens.
+  await tid('deal').filter({ hasText: `Phone deal ${fx.tag}` }).getByTestId('deal-contact').click();
+  await page.waitForURL(new RegExp(`/business/contact/${ev.id}`));
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

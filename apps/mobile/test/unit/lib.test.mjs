@@ -51,6 +51,17 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(parseLink('https://thenetdfw.com/portal/messages?id=x'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/numbers'), { screen: 'numbers' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm'), { screen: 'crm' });
+  const U = '8f1c2d3e-1111-4222-8333-944455566677';
+  assert.deepEqual(parseLink(`https://thenetdfw.com/portal/crm?contact=${U}`), { screen: 'crmContact', id: U });
+  assert.equal(routeFor({ screen: 'crmContact', id: U }), `/business/contact/${U}`);
+  assert.deepEqual(parseLink(`https://thenetdfw.com/portal/crm?tab=deals&pipelineId=${U}`), { screen: 'crm', tab: 'deals', pipelineId: U });
+  assert.equal(routeFor({ screen: 'crm', tab: 'deals', pipelineId: U }), `/business/crm?tab=deals&pipelineId=${U}`);
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=deals'), { screen: 'crm', tab: 'deals' });
+  assert.deepEqual(parseLink(`https://thenetdfw.com/portal/crm?segment=${U}`), { screen: 'crm', segment: U });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?q=ana%40example.com'), { screen: 'crm', q: 'ana@example.com' });
+  assert.equal(routeFor({ screen: 'crm', q: 'ana@example.com' }), '/business/crm?q=ana%40example.com');
+  assert.equal(parseLink('https://thenetdfw.com/portal/crm?tab=marketing'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?contact=bad'), { screen: 'crm' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/referrals'), { screen: 'referrals' });
   assert.deepEqual(parseLink(`https://thenetdfw.com/portal/appeal/${nid}`), { screen: 'appeal', id: nid });
   assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=board'), null);

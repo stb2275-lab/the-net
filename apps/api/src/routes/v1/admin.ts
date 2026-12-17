@@ -40,7 +40,7 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         const u = (await t.query('select email, display_name, locale from users where id = $1', [x.applicant_user_id])).rows[0];
         const b = (await t.query('select display_name from businesses where id = $1', [x.business_id])).rows[0];
         await enqueue(t, { userId: x.applicant_user_id, channel: 'email', to: u.email, template: status === 'approved' ? 'application_approved' : 'application_rejected',
-          locale: u.locale, vars: { name: u.display_name, business: b.display_name, note: req.body.note ?? '', link: `${app.cfg.PUBLIC_WEB_URL}/dashboard/membership` }, dedupeKey: `app-decision:${x.id}` });
+          locale: u.locale, vars: { name: u.display_name, business: b.display_name, note: req.body.note ?? '', link: `${app.cfg.PUBLIC_WEB_URL}/portal` }, dedupeKey: `app-decision:${x.id}` });
       }
       await audit(t, { actor: a.userId, action: 'membership.application_' + status, targetType: 'application', targetId: x.id, businessId: x.business_id, detail: { note: req.body.note ?? null } });
       return { ok: true, status };

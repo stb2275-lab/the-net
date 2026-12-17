@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import { portalContext, people, type SP } from '@/lib/portal';
+import { portalContext, people, directory, type SP } from '@/lib/portal';
 import { dateParts } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
@@ -13,16 +13,17 @@ export default async function PortalEvents({ searchParams }: { searchParams: SP 
   const { biz } = await portalContext('/portal/events');
   const tab = sp.tab ?? 'calendar';
   const back = `/portal/events?tab=${tab}`;
-  if (sp.id) return <Manage id={sp.id} sp={sp} />;
+  if (sp.id) return <Manage id={sp.id} sp={sp} bizId={biz?.id ?? null} />;
   return (
     <>
       <Title sub="THE NET events and member-hosted events. Any active member can host, send instant invites and collect one-tap RSVPs.">Events</Title>
       <Flash sp={sp} />
-      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Host an event'], ['hosting', 'Events I host']]} />
+      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Host an event'], ['hosting', 'Events I host'], ['partner', 'On my website']]} />
       {tab === 'calendar' && <Calendar back={back} />}
       {tab === 'invites' && <Invites back={back} />}
       {tab === 'host' && (biz ? <Host back={back} bizId={biz.id} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Events are hosted by a member business.</Empty>)}
       {tab === 'hosting' && <Hosting />}
+      {tab === 'partner' && (biz ? <OnMySite bizId={biz.id} back={back} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Partner businesses place events on their own websites.</Empty>)}
     </>
   );
 }
@@ -86,7 +87,7 @@ async function Hosting() {
     : <div className="panel"><p className="muted">You aren’t hosting any upcoming events.</p></div>;
 }
 
-async function Manage({ id, sp }: { id: string; sp: { err?: string; ok?: string } }) {
+async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: string }; bizId: string | null }) {
   const r = await api<any>(`/v1/events/${id}`);
   if (!r.ok) return (<><Title>Event</Title><ApiNotice error={r} /></>);
   const e = r.data.event;
@@ -113,9 +114,59 @@ async function Manage({ id, sp }: { id: string; sp: { err?: string; ok?: string 
               <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>
             <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>
           </div>
+          <WebsitePartners id={id} e={e} back={back} bizId={bizId} />
           {e.status !== 'canceled' ? <Act path={`/v1/events/${id}/cancel`} back={back} className="panel"><h2>Cancel this event</h2><Field label="Reason, sent to everyone registered" name="reason" required /><Check label="Cancel the whole series" name="wholeSeries:b" /><Btn kind="quiet">Cancel event</Btn></Act> : null}
         </>)}
       <p className="small"><a href="/portal/events">All events</a></p>
     </>
   );
+}
+
+// E-09 Add to My Site, host side: invite member businesses to place this public event on their websites and see what each link brought in.
+async function WebsitePartners({ id, e, back, bizId }: { id: string; e: any; back: string; bizId: string | null }) {
+  if (e.visibility !== 'public') return <div className="panel"><h2>Website partners</h2><p className="muted">Only events shown on the public site can be placed on partner websites. This event is for members.</p></div>;
+  const [r, dir] = await Promise.all([api<{ partners: any[]; directRegistrations: number }>(`/v1/event-partners/events/${id}`), directory(bizId)]);
+  if (!r.ok) return <ApiNotice error={r} />;
+  const taken = new Set(r.data.partners.filter(p => ['invited', 'approved'].includes(p.status)).map(p => p.business.id));
+  return (
+    <div className="panel" data-testid="website-partners"><h2>Website partners</h2>
+      <p className="small muted">Approved partners get an embed, a link card and their own referral links. Every link fills this event's one registration list, so capacity, the waitlist and duplicate checks apply once. {r.data.directRegistrations} registered directly on THE NET.</p>
+      {r.data.partners.length ? r.data.partners.map(p => (
+        <div key={p.id} className="row"><div><b>{p.business.name}</b> <Tag gold={p.status === 'approved'}>{human(p.status)}</Tag>
+          <div className="small muted">{p.links.length ? p.links.map((l: any) => `${human(l.channel)}: ${l.clicks} clicks, ${l.registrations} registered`).join(' · ') : 'No links yet'}</div></div>
+          {['invited', 'approved'].includes(p.status) ? <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="remove" /><Btn kind="quiet">Remove</Btn></Act> : null}</div>)) : <p className="muted">No partners yet.</p>}
+      {['canceled', 'completed'].includes(e.status) ? null : <Act path={`/v1/event-partners/events/${id}`} back={back}>
+        <Pick label="Invite a member business" name="businessId" options={dir.filter(([v]) => !taken.has(v))} required /><Btn kind="line">Invite partner</Btn></Act>}
+    </div>
+  );
+}
+
+// E-09 Add to My Site, partner side: answer invitations, list the websites allowed to show the embed, and copy the embed, link card and referral links.
+async function OnMySite({ bizId, back }: { bizId: string; back: string }) {
+  const r = await api<{ partners: any[] }>(`/v1/event-partners/mine?businessId=${bizId}`);
+  if (!r.ok) return <ApiNotice error={r} />;
+  if (!r.data.partners.length) return <Empty title="No events to place yet">When a host invites your business, the event appears here with an embed and links for your website.</Empty>;
+  const site = process.env.SITE_URL ?? '';
+  return (<>{r.data.partners.map(p => {
+    const embed = p.links.find((l: any) => l.channel === 'embed');
+    const card = p.links.find((l: any) => l.channel === 'link_card');
+    const d = dateParts(p.eventStartsAt, 'America/Chicago');
+    return (
+      <div key={p.id} className="panel" data-testid={`partner-${p.id}`}><h2>{p.eventTitle}</h2>
+        <p className="small muted">{d.long} · hosted by {p.hostName} · <Tag gold={p.status === 'approved'}>{human(p.status)}</Tag> {p.eventStatus === 'canceled' ? <Tag>Canceled</Tag> : p.embedReady ? null : <Tag>Waiting for THE NET to approve the event</Tag>}</p>
+        {p.status === 'invited' ? <div className="btns">
+          <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="approve" /><Btn>Place it on my website</Btn></Act>
+          <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="decline" /><Btn kind="quiet">Decline</Btn></Act></div> : null}
+        {p.status === 'approved' ? (<>
+          <Act path={`/v1/event-partners/${p.id}/origins`} method="PUT" back={back}>
+            <Field label="Websites allowed to show the embed, separated by commas, like https://www.example.com" name="origins:a" type="textarea" rows={2} defaultValue={p.allowedOrigins.join(', ')} /><Btn kind="line">Save websites</Btn></Act>
+          <div className="btns">{['embed', 'link_card', 'website', 'email', 'social', 'print'].filter(c => !p.links.some((l: any) => l.channel === c)).map(c => (
+            <Act key={c} path={`/v1/event-partners/${p.id}/links`} back={back}><input type="hidden" name="channel" value={c} /><Btn kind="line">{`Get ${human(c)} link`}</Btn></Act>))}</div>
+          {p.links.map((l: any) => <div key={l.id} className="row small"><span>{human(l.channel)}: <code>{l.url}</code></span><span>{l.clicks} clicks · {l.registrations} registered</span></div>)}
+          {embed ? <Field label="Embed code for your website" name="embedcode" type="textarea" rows={3} defaultValue={`<iframe src="${site}/embed/${embed.token}" title="${p.eventTitle.replace(/"/g, '')}" style="width:100%;min-height:360px;border:0" loading="lazy"></iframe>`} /> : null}
+          {card ? <Field label="Link card for your website" name="cardcode" type="textarea" rows={3} defaultValue={`<a href="${card.url}" style="display:block;padding:16px;border:1px solid #c9a96e;border-radius:8px;text-decoration:none;color:#04140f"><b>${p.eventTitle.replace(/[<>"]/g, '')}</b><br>${d.long}<br>Register on THE NET</a>`} /> : null}
+          {embed ? <p className="small"><a href={`/embed/${embed.token}`} target="_blank" rel="noopener">Preview the embed</a> · <a href={`/api/events/${p.eventId}/ics`}>Add-to-calendar file</a></p> : null}
+        </>) : null}
+      </div>);
+  })}</>);
 }

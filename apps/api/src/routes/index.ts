@@ -11,6 +11,7 @@ import { paymentRoutes } from './v1/payments.js';
 import { offerRoutes } from './v1/offers.js';
 import { cardRoutes } from './v1/cards.js';
 import { shareKitRoutes } from './v1/share-kit.js';
+import { eventPartnerRoutes } from './v1/event-partners.js';
 import { referralLeaderRoutes } from './v1/referral-leaders.js';
 import { metaRoutes } from './v1/meta.js';
 import { referralRoutes } from './v1/referrals.js';
@@ -64,6 +65,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(offerRoutes, { prefix: '/offers' });
     await v1.register(cardRoutes, { prefix: '/cards' });
     await v1.register(shareKitRoutes, { prefix: '/share-kit' });
+    await v1.register(eventPartnerRoutes, { prefix: '/event-partners' });
     await v1.register(referralLeaderRoutes, { prefix: '/referral-leaders' });
     await v1.register(mediaRoutes, { prefix: '/media' });
     await v1.register(pageRoutes, { prefix: '/pages' });

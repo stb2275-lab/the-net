@@ -1,0 +1,13 @@
+delete from notification_event_defaults where event_key = 'event.partner';
+drop function if exists app.event_stop_scheduled_posts(uuid);
+drop function if exists app.event_link_regs(uuid);
+drop function if exists app.event_link_for(text, uuid);
+drop function if exists app.event_link_click(text);
+drop function if exists app.event_embed(text);
+drop function if exists app.event_link_live(text);
+alter table event_registrations drop column if exists partner_link_id;
+drop function if exists app.event_partner_info(uuid);
+drop table if exists event_partner_links;
+drop table if exists event_partners;
+drop function if exists app.event_partner_event(uuid);
+drop function if exists app.event_partner_biz(uuid);

@@ -1,0 +1,55 @@
+import Link from 'next/link';
+import { api, currentUser } from '@/lib/api';
+import { dateParts } from '@/lib/format';
+import { ApiNotice } from '@/components/Bits';
+import { Act, Btn, Field, Flash } from '@/components/portal/Kit';
+
+export const dynamic = 'force-dynamic';
+type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
+const okRef = (r?: string) => (r && /^[A-Za-z0-9_-]{16}$/.test(r) ? r : undefined);
+
+// The link card: sharing an event link shows its title, date and place.
+export async function generateMetadata({ params }: P) {
+  const { id } = await params;
+  const r = await api<{ event: any }>(`/v1/events/${id}`, { auth: false });
+  if (!r.ok) return { title: 'Event' };
+  const e = r.data.event; const d = dateParts(e.startsAt, e.timeZone);
+  const desc = `${d.long} ${d.time} · ${e.venueName ?? (e.hasVirtualLink ? 'Online' : '')} · Hosted by ${e.organizerName}`;
+  return { title: e.title, description: desc, openGraph: { title: e.title, description: desc, type: 'website' }, twitter: { card: 'summary', title: e.title, description: desc } };
+}
+
+export default async function EventPage({ params, searchParams }: P) {
+  const { id } = await params; const sp = await searchParams;
+  const ref = okRef(sp.ref);
+  const me = await currentUser();
+  const r = await api<{ event: any; myRegistration?: any }>(`/v1/events/${id}`, { auth: !!me });
+  if (!r.ok) return <section className="section"><div className="wrap"><ApiNotice error={r} /><p><Link href="/events">All events</Link></p></div></section>;
+  const e = r.data.event; const d = dateParts(e.startsAt, e.timeZone);
+  const back = `/events/${id}${ref ? `?ref=${ref}` : ''}`;
+  const mine = r.data.myRegistration;
+  return (
+    <section className="section">
+      <div className="wrap" style={{ maxWidth: 820 }}>
+        <p className="eyebrow">Event · Hosted by {e.organizerSlug ? <Link href={`/m/${e.organizerSlug}`}>{e.organizerName}</Link> : e.organizerName}</p>
+        <h1>{e.title}</h1>
+        {e.status === 'canceled' ? <div className="notice" role="alert" data-testid="canceled-notice"><b>This event was canceled.</b>{e.canceledReason ? ` ${e.canceledReason}` : ''}</div> : null}
+        <p className="lede">{d.long} · {d.time} · {e.venueName ?? (e.hasVirtualLink ? 'Online' : '')}{e.address ? ` · ${e.address}` : ''}</p>
+        {e.description ? <p style={{ whiteSpace: 'pre-wrap' }}>{e.description}</p> : null}
+        <p className="small muted">{e.spotsLeft != null ? (e.spotsLeft > 0 ? `${e.spotsLeft} spots left` : 'Full. New registrations join the waitlist.') : 'Open registration'}</p>
+        <p><a className="btn btn-line" href={`/api/events/${id}/ics`}>Add to my calendar</a></p>
+        <Flash sp={sp as any} />
+        {e.status !== 'published' ? null : mine ? <div className="notice">You are registered{mine.status === 'waitlisted' ? ` on the waitlist, position ${mine.waitlist_position ?? ''}` : ''}.</div>
+          : me ? (
+            <Act path={`/v1/events/${id}/register`} back={back} className="panel"><input type="hidden" name="policyAccepted:b" value="true" />{ref ? <input type="hidden" name="ref" value={ref} /> : null}<Btn>Register</Btn></Act>
+          ) : e.guestEligibility === 'public' ? (
+            <Act path={`/v1/events/${id}/register-guest`} back={back} className="panel"><h2>Register</h2>
+              <div className="grid g2"><Field label="Name" name="name" required /><Field label="Email" name="email" type="email" required /></div>
+              <input type="hidden" name="policyAccepted:b" value="true" />{ref ? <input type="hidden" name="ref" value={ref} /> : null}
+              {e.cancellationPolicy ? <p className="small muted">Cancellation policy: {e.cancellationPolicy}</p> : null}
+              <Btn>Register</Btn></Act>
+          ) : <p><Link className="btn btn-gold" href={`/login?next=${encodeURIComponent(back)}`}>Sign in to register</Link></p>}
+        <p className="small"><Link href="/events">All events</Link></p>
+      </div>
+    </section>
+  );
+}

@@ -32,6 +32,12 @@ const eventBody = z.object({
     membersOnly: z.boolean().default(false), salesStart: z.string().datetime({ offset: true }).optional(), salesEnd: z.string().datetime({ offset: true }).optional() })).max(10).default([{ name: 'General admission', priceCents: 0, membersOnly: false }]),
 });
 
+// An edit changes only the fields it sends. Defaults belong to creation; applying them on an edit would silently reset fields
+// such as visibility and guest eligibility (found while building E-09: a date change turned a public event into a members event).
+const eventPatchBody = z.object(Object.fromEntries(Object.entries(eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true }).shape)
+  .map(([k, v]) => [k, ((v as any).def?.type === 'default' ? (v as any).unwrap() : v).optional()]))) as unknown as ReturnType<typeof eventPatchTyped>;
+function eventPatchTyped() { return eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true }).partial(); }
+
 function validTz(tz: string) { try { Intl.DateTimeFormat(undefined, { timeZone: tz }); return true; } catch { return false; } }
 
 function eventView(e: any, viewerRegistered: boolean) {
@@ -103,7 +109,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(out);
   });
 
-  app.patch('/:id', { schema: { tags: ['events'], params: z.object({ id: uuid }), body: eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true }).partial() } }, async (req) => {
+  app.patch('/:id', { schema: { tags: ['events'], params: z.object({ id: uuid }), body: eventPatchBody } }, async (req) => {
     const a = req.requireUser(); const b = req.body;
     if (b.timeZone && !validTz(b.timeZone)) throw bad('bad_time_zone');
     return app.db.tx(req.ctx(), async t => {
@@ -161,9 +167,9 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
         canceled_reason = case when $2 = 'canceled' then $4 else canceled_reason end where id = $1 returning *`, [req.params.id, st, a.userId, req.body.reason])).rows[0];
       if (!e) throw notFound('event');
       await syncEventPost(t, e.id);
-      if (st === 'canceled') await notifyRegistrantsCanceled(t, e);
+      if (st === 'canceled') { await t.query('select app.event_stop_scheduled_posts($1)', [e.id]); await notifyRegistrantsCanceled(t, e); }
       const hosts = (await t.query(`select user_id from business_members where business_id = $1 and status = 'active' and role in ('owner','manager')`, [e.organizer_business_id])).rows;
-      for (const h of hosts) await notify(t, { userId: h.user_id, event: 'moderation.decision', title: `Your event "${e.title}" was ${st === 'published' ? 'approved' : st.replace('_', ' ')}`, body: req.body.reason, link: `/dashboard/events/${e.id}`, dedupeKey: `ev-review:${e.id}:${st}:${Date.now()}` });
+      for (const h of hosts) await notify(t, { userId: h.user_id, event: 'moderation.decision', title: `Your event "${e.title}" was ${st === 'published' ? 'approved' : st.replace('_', ' ')}`, body: req.body.reason, link: `/portal/events?id=${e.id}`, dedupeKey: `ev-review:${e.id}:${st}:${Date.now()}` });
       await audit(t, { actor: a.userId, action: 'event.' + req.body.decision, targetType: 'event', targetId: e.id, businessId: e.organizer_business_id, detail: { reason: req.body.reason } });
       return { ok: true, status: st };
     });
@@ -187,6 +193,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       const targets = req.body.wholeSeries && e.series_id ? (await t.query(`select * from events where series_id = $1 and starts_at >= now() and status not in ('canceled','completed')`, [e.series_id])).rows : [e];
       for (const x of targets) {
         await t.query(`update events set status = 'canceled', canceled_reason = $2 where id = $1`, [x.id, req.body.reason]);
+        await t.query('select app.event_stop_scheduled_posts($1)', [x.id]);
         await syncEventPost(t, x.id);
         await notifyRegistrantsCanceled(t, { ...x, canceled_reason: req.body.reason });
       }
@@ -231,9 +238,18 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // Registration. Capacity is enforced under a row lock on the event, so two people cannot take the last seat at the same time.
   // Paid tickets are held as pending_payment until the payments module confirms the charge.
-  async function register(t: Tx, eventId: string, userId: string | null, ticketTypeId: string | null, quantity: number, followupConsent: boolean, ip: string, idem: string | null, guest?: { name: string; email: string }) {
+  async function register(t: Tx, eventId: string, userId: string | null, ticketTypeId: string | null, quantity: number, followupConsent: boolean, ip: string, idem: string | null, guest?: { name: string; email: string }, ref?: string | null) {
     if (idem) { const dup = (await t.query('select id, status from event_registrations where idempotency_key = $1', [idem])).rows[0]; if (dup) return dup; }
     await lockEvent(t, eventId);
+    // One registration list: the same person arriving through several partner links or the event page holds one seat.
+    const existing = userId
+      ? (await t.query(`select id, status, waitlist_position from event_registrations where event_id = $1 and user_id = $2 and status in ('confirmed','pending_payment','waitlisted')`, [eventId, userId])).rows[0]
+      : (await t.query(`select id, status, waitlist_position from event_registrations where event_id = $1 and guest_email = $2 and status in ('confirmed','pending_payment','waitlisted')`, [eventId, guest!.email])).rows[0];
+    if (existing) return { ...existing, duplicate: true, waitlistPosition: existing.waitlist_position, title: '', event: null };
+    let partnerLinkId: string | null = null;
+    if (ref) {
+      partnerLinkId = (await t.query('select app.event_link_for($1, $2) as l', [ref, eventId])).rows[0].l ?? null;
+    }
     const e = (await t.query(`select * from events where id = $1`, [eventId])).rows[0];
     if (!e || e.status !== 'published') throw notFound('open event');
     if (e.registration_deadline && new Date(e.registration_deadline) < new Date()) throw bad('registration_closed');
@@ -259,18 +275,19 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     }
     const status = full ? 'waitlisted' : tt.price_cents > 0 ? 'pending_payment' : 'confirmed';
     const pos = full ? (await t.query(`select app.event_waitlist_count($1) + 1 as n`, [eventId])).rows[0].n : null;
-    const r = await t.query(`insert into event_registrations(event_id, ticket_type_id, user_id, guest_name, guest_email, status, quantity, qr_token_hash, followup_consent, consent_record_id, waitlist_position, idempotency_key)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id, status`,
-      [eventId, tt.id, userId, guest?.name ?? null, guest?.email ?? null, status, quantity, hashToken(qr), followupConsent, consentId, pos, idem]);
+    const r = await t.query(`insert into event_registrations(event_id, ticket_type_id, user_id, guest_name, guest_email, status, quantity, qr_token_hash, followup_consent, consent_record_id, waitlist_position, idempotency_key, partner_link_id)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id, status`,
+      [eventId, tt.id, userId, guest?.name ?? null, guest?.email ?? null, status, quantity, hashToken(qr), followupConsent, consentId, pos, idem, partnerLinkId]);
     return { ...r.rows[0], qrToken: status === 'confirmed' ? qr : null, waitlistPosition: pos, priceCents: tt.price_cents, title: e.title, event: e };
   }
 
   app.post('/:id/register', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } }, schema: { tags: ['events'], params: z.object({ id: uuid }), body: z.object({
     ticketTypeId: uuid.optional(), quantity: z.number().int().min(1).max(10).default(1), followupConsent: z.boolean().default(false), policyAccepted: z.literal(true),
-    idempotencyKey: z.string().min(8).max(80).optional() }) } }, async (req, reply) => {
+    idempotencyKey: z.string().min(8).max(80).optional(), ref: z.string().regex(/^[A-Za-z0-9_-]{16}$/).optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
-      const r = await register(t, req.params.id, a.userId, b.ticketTypeId ?? null, b.quantity, b.followupConsent, req.ip, b.idempotencyKey ? `${a.userId}:${b.idempotencyKey}` : null);
+      const r = await register(t, req.params.id, a.userId, b.ticketTypeId ?? null, b.quantity, b.followupConsent, req.ip, b.idempotencyKey ? `${a.userId}:${b.idempotencyKey}` : null, undefined, b.ref ?? null);
+      if (r.duplicate) return { registrationId: r.id, status: r.status, qrToken: null, waitlistPosition: r.waitlistPosition ?? null, paymentRequired: r.status === 'pending_payment', alreadyRegistered: true };
       if (r.status === 'confirmed') await notify(t, { userId: a.userId, event: 'event.registration', title: `You're registered for ${r.title}`, link: `/events/${req.params.id}`, dedupeKey: `reg:${r.id}` });
       await t.query(`update event_invites set response = 'going', responded_at = now(), registration_id = $3 where event_id = $1 and user_id = $2`, [req.params.id, a.userId, r.id]);
       await notifyChange(t, 'event', req.params.id, { public: true });
@@ -281,12 +298,13 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // Guests without an account can register for public events that admit guests. Their email gets the confirmation; nothing else is shared.
   app.post('/:id/register-guest', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, schema: { tags: ['events'], params: z.object({ id: uuid }), body: z.object({
-    name: z.string().trim().min(1).max(120), email: z.string().email().max(254), ticketTypeId: uuid.optional(), policyAccepted: z.literal(true) }) } }, async (req, reply) => {
+    name: z.string().trim().min(1).max(120), email: z.string().email().max(254), ticketTypeId: uuid.optional(), policyAccepted: z.literal(true), ref: z.string().regex(/^[A-Za-z0-9_-]{16}$/).optional() }) } }, async (req, reply) => {
     const b = req.body;
     const out = await app.db.system(async t => {
       const e = (await t.query(`select guest_eligibility, visibility from events where id = $1`, [req.params.id])).rows[0];
       if (!e || e.visibility !== 'public' || e.guest_eligibility !== 'public') throw forbidden('guests_not_allowed', 'Sign in or join THE NET to register for this event.');
-      const r = await register(t, req.params.id, null, b.ticketTypeId ?? null, 1, false, req.ip, null, { name: b.name, email: b.email.toLowerCase() });
+      const r = await register(t, req.params.id, null, b.ticketTypeId ?? null, 1, false, req.ip, null, { name: b.name, email: b.email.toLowerCase() }, b.ref ?? null);
+      if (r.duplicate) return { registrationId: r.id, status: r.status, alreadyRegistered: true };
       if (r.status === 'pending_payment') throw bad('guest_paid_tickets_not_supported', 'Create a free account to buy tickets.');
       await enqueue(t, { userId: null, channel: 'email', to: b.email, template: 'event_registration_guest', locale: 'en', vars: { name: b.name, title: r.title, link: `${app.cfg.PUBLIC_WEB_URL}/events/${req.params.id}`,
         ticket: r.qrToken ? `${app.cfg.API_PUBLIC_URL}/v1/events/registrations/${r.id}/ticket.png?token=${r.qrToken}` : '' }, dedupeKey: `guest-reg:${r.id}` });

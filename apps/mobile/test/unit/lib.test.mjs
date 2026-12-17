@@ -92,6 +92,9 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=credentials'), { screen: 'governance', tab: 'credentials' });
   assert.equal(routeFor({ screen: 'governance', tab: 'policy' }), '/business/governance?tab=policy');
   assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=ledger'), null);
+  // Spotlight interview notices.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/interviews'), { screen: 'interviews' });
+  assert.equal(routeFor({ screen: 'interviews' }), '/business/interviews');
   // Whiteboards.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/whiteboard?id=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'whiteboard', id: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.equal(routeFor({ screen: 'whiteboard' }), '/business/whiteboard');

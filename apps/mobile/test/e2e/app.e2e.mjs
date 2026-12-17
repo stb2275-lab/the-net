@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3071,6 +3071,54 @@ test('whiteboard on the phone: a business board is created, notes are added with
   assert.equal(await tid('wb-add').count(), 0);
   assert.ok(!(await ok('GET', `/v1/ecosystem/whiteboards?businessId=${b.id}`, { token })).boards.some(x => x.id === id));
   assert.equal((await call('POST', `/v1/ecosystem/whiteboards/${id}/notes`, { token, body: { body: 'Late note' } })).json.error, 'board_archived');
+});
+
+test('Spotlight interviews on the phone: the owner asks for an interview, the Spotlight team schedules and records it, the owner gives consent from the phone, a second request is canceled, and the published Spotlights match the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const msg = (text) => tid('iv-msg').filter({ hasText: text }).waitFor();
+  const b = fx.b.business;
+  const list = async () => (await ok('GET', `/v1/spotlight/interviews?businessId=${b.id}`, { token })).interviews;
+
+  await go('/business/interviews');
+  await tid('iv-none').waitFor();
+  await tid('iv-month').fill('2027-03');
+  await tid('iv-topics').fill(`How Beta Bakery ${fx.tag} feeds job sites`);
+  await tid('iv-send').click();
+  await msg('Saved.');
+  const card = tid('iv-request').filter({ hasText: `How Beta Bakery ${fx.tag} feeds job sites` });
+  await card.filter({ hasText: '2027-03 · Requested' }).filter({ hasText: 'Not scheduled yet' }).waitFor();
+  assert.equal(await card.getByTestId('iv-consent').count(), 0);
+  let iv = (await list()).find(x => x.topics === `How Beta Bakery ${fx.tag} feeds job sites`);
+  assert.deepEqual([iv.preferredMonth.slice(0, 10), iv.status, iv.consented], ['2027-03-01', 'requested', false]);
+
+  // The Spotlight team schedules and records it; only then can the owner consent.
+  await ok('POST', `/v1/spotlight/interviews/${iv.id}`, { token: fx.admin.token, body: { action: 'schedule', scheduledAt: '2027-03-04T16:00:00Z', location: 'THE NET studio' } });
+  await ok('POST', `/v1/spotlight/interviews/${iv.id}`, { token: fx.admin.token, body: { action: 'recorded' } });
+  await go('/business/interviews');
+  await card.filter({ hasText: 'Recorded, waiting for your consent' }).filter({ hasText: 'THE NET studio' }).waitFor();
+  assert.equal(await card.getByTestId('iv-cancel').count(), 0);
+  await card.getByTestId('iv-consent').click();
+  await msg('Saved.');
+  await card.filter({ hasText: 'Approved · Consent given' }).waitFor();
+  iv = (await list()).find(x => x.id === iv.id);
+  assert.deepEqual([iv.status, iv.consented], ['approved', true]);
+
+  // A second request, canceled by the owner.
+  await tid('iv-month').fill('2027-09');
+  await tid('iv-topics').fill(`Fall catering ${fx.tag}`);
+  await tid('iv-send').click();
+  await msg('Saved.');
+  const c2 = tid('iv-request').filter({ hasText: `Fall catering ${fx.tag}` });
+  await c2.getByTestId('iv-cancel').click();
+  await msg('Saved.');
+  await c2.filter({ hasText: '2027-09 · Canceled' }).waitFor();
+  assert.equal((await list()).find(x => x.topics === `Fall catering ${fx.tag}`).status, 'canceled');
+
+  // Published Spotlights.
+  const fs = (await ok('GET', '/v1/spotlight/features?limit=12', { token })).features;
+  assert.equal(await tid('iv-feature').count(), fs.length);
+  if (fs.length) await tid('iv-feature').first().filter({ hasText: fs[0].headline }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

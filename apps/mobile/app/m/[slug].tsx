@@ -20,6 +20,13 @@ export default function MemberScreen() {
   const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
   const b = data?.business;
   const listings = useLoad(() => b ? api<{ listings: PublicListing[] }>(`/v1/listings?businessId=${b.id}&limit=30`).then(r => r.listings) : Promise.resolve([] as PublicListing[]), [b?.id, me?.user.id]);
+  // Follow a member business (website RR-58: GET /v1/social/following reads the state and the follower count; POST /v1/social/follow changes it).
+  const fol = useLoad(() => b ? api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${b.id}`) : Promise.resolve(null), [b?.id, me?.user.id]);
+  const own = !!me?.businesses.some(x => x.id === b?.id);
+  const toggleFollow = async () => {
+    setErr(null);
+    try { await api('/v1/social/follow', { body: { targetType: 'business', targetId: b!.id, follow: !fol.data?.following } }); fol.reload(); } catch (e) { setErr(errorText(e, t)); }
+  };
   const message = async () => {
     setErr(null);
     try {
@@ -35,6 +42,8 @@ export default function MemberScreen() {
         {b.verified ? <Eyebrow>{t.verified}</Eyebrow> : null}
         <H1>{b.name}</H1>
         <P muted>{[b.city, b.region].filter(Boolean).join(', ')}{data!.industries.length ? ' · ' + data!.industries.map(i => locale === 'es' ? i.nameEs : i.nameEn).join(', ') : ''}</P>
+        {fol.data ? <P muted testID="member-followers" style={{ fontSize: 13 }}>{`${fol.data.followers} ${fol.data.followers === 1 ? t.followerOne : t.followersCount}`}</P> : null}
+        {me && !own && fol.data ? <Button small kind={fol.data.following ? 'line' : 'gold'} title={fol.data.following ? t.followingBtn : t.follow} onPress={toggleFollow} testID="member-follow" /> : null}
         {b.summary ? <P>{b.summary}</P> : null}
         {b.services ? <Card><Eyebrow>{t.services}</Eyebrow><P>{b.services}</P></Card> : null}
         {b.offersToMembers ? <Card><Eyebrow>{t.offersToMembers}</Eyebrow><P>{b.offersToMembers}</P></Card> : null}

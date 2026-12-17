@@ -13,7 +13,7 @@ import type { EventRow } from '../../src/lib/types';
 import { kindLabel } from '../../src/lib/events';
 import { color } from '../../src/theme';
 
-type Detail = { event: EventRow; myRegistration: { id: string; status: string } | null; myInvite: { id: string; response: string | null } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
+type Detail = { event: EventRow; myRegistration: { id: string; status: string; checked_in_at?: string | null } | null; myInvite: { id: string; response: string | null } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
 
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -75,7 +75,7 @@ export default function EventScreen() {
         </Card> : null}
         {data!.myRegistration ? <>
             <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : t.registered}</Notice>
-            {e.status !== 'canceled' && new Date(e.startsAt).getTime() > Date.now() ? confirming ? <View style={{ flexDirection: 'row', gap: 8 }}>
+            {e.status !== 'canceled' && !data!.myRegistration.checked_in_at && new Date(e.startsAt).getTime() > Date.now() ? confirming ? <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button small kind="danger" title={t.confirmCancelRegistration} onPress={cancelReg} testID="reg-cancel-confirm" />
               <Button small kind="line" title={t.keepRegistration} onPress={() => setConfirming(false)} testID="reg-cancel-keep" />
             </View> : <Button small kind="line" title={t.cancelRegistration} onPress={() => setConfirming(true)} testID="reg-cancel" /> : null}

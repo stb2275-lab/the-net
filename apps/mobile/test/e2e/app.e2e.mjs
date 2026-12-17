@@ -501,7 +501,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`,
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -997,6 +997,30 @@ test('a member cancels their own event registration from the event page after co
   assert.equal(after.myRegistration, null);
   assert.equal(after.event.spotsLeft, 1, 'the seat is free again');
   await tid('rsvp').waitFor();
+});
+
+test('follow: a member follows and unfollows a member business from its page, and the follower count matches the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a;
+  const state = async () => (await call('GET', `/v1/social/following?targetType=business&targetId=${a.business.id}`, { token })).json;
+  const s0 = await state();
+  assert.equal(s0.following, false);
+  await go(`/m/${a.business.slug}`);
+  await tid('member-followers').filter({ hasText: `${s0.followers} ` }).waitFor();
+  await tid('member-follow').filter({ hasText: 'Follow' }).click();
+  await tid('member-follow').filter({ hasText: 'Following' }).waitFor();
+  const s1 = await state();
+  assert.equal(s1.following, true);
+  assert.equal(s1.followers, s0.followers + 1);
+  await tid('member-followers').filter({ hasText: `${s1.followers} ${s1.followers === 1 ? 'follower' : 'followers'}` }).waitFor();
+  await tid('member-follow').click();
+  await tid('member-follow').filter({ hasText: /^Follow$/ }).waitFor();
+  const s2 = await state();
+  assert.deepEqual([s2.following, s2.followers], [false, s0.followers]);
+  // A member does not get a Follow button on their own business page.
+  await go(`/m/${fx.b.business.slug}`);
+  await tid('member-followers').waitFor();
+  assert.equal(await tid('member-follow').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

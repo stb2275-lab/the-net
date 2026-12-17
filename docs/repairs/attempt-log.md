@@ -66,5 +66,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-56 | Member Texts package README line MT-0007 "Assign contacts and deals in their edit forms." (Partly built after RR-52: contacts were assigned only from the Marketing tab and a deal could not be assigned on its own) | 1 | ad1a979 | READY FOR VERIFICATION |
 | RR-57 | App store review requirement found by the mobile app thread (17 December 2026 14:02 UTC): Apple App Review Guideline 5.1.2(i), explicit permission before personal data is shared with a third-party AI service; the assistants had no permission step for the day the provider is switched on | 1 | e5cc961 | READY FOR VERIFICATION |
 | RR-56 | Member Texts package README line MT-0007 "Assign contacts and deals in their edit forms." (Partly built after RR-52: contacts were assigned only from the Marketing tab and a deal could not be assigned on its own) | 2 | c900c7f | READY FOR VERIFICATION |
+| RR-58 | Mobile app thread asks: member cancels own event registration on the website; follow state read and Follow button on /m/[slug] | 1 | d4b7cdf | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

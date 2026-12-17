@@ -20,7 +20,7 @@ export const DEFAULT_PIPELINES: Record<string, { name: string; stages: { key: st
   sales: { name: 'Sales', stages: [
     { key: 'new_lead', name: 'New lead', probability: 10 }, { key: 'contacted', name: 'Contacted', probability: 20 }, { key: 'qualified', name: 'Qualified', probability: 40 },
     { key: 'appointment', name: 'Appointment', probability: 50 }, { key: 'proposal', name: 'Proposal', probability: 60 }, { key: 'negotiation', name: 'Negotiation', probability: 80 },
-    { key: 'won', name: 'Won', probability: 100, terminal: 'won' }, { key: 'lost', name: 'Lost', probability: 0, terminal: 'lost' }] },
+    { key: 'follow_up', name: 'Follow-up required', probability: 30 }, { key: 'won', name: 'Won', probability: 100, terminal: 'won' }, { key: 'lost', name: 'Lost', probability: 0, terminal: 'lost' }] },
   prospecting: { name: 'Prospecting', stages: [
     { key: 'identified', name: 'Identified', probability: 5 }, { key: 'researched', name: 'Researched', probability: 10 }, { key: 'contacted', name: 'Contacted', probability: 20 },
     { key: 'converted', name: 'Converted to lead', probability: 100, terminal: 'won' }, { key: 'not_a_fit', name: 'Not a fit', probability: 0, terminal: 'lost' }] },

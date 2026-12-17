@@ -570,7 +570,10 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       const day = new Date().toISOString().slice(0, 10);
       const h = createHash('sha256').update(`${req.ip}|${req.headers['user-agent'] ?? ''}|${day}|${req.params.id}`).digest('hex').slice(0, 32);
       await t.query('insert into ad_clicks(ad_id, visitor_hash) values ($1,$2) on conflict do nothing', [req.params.id, h]);
-      return ad.target_url as string;
+      // RR-91: a placement that points to the sponsor's own page on THE NET carries the campaign, so a question asked there names it.
+      const target = ad.target_url as string;
+      let own = false; try { const u = new URL(target); own = u.host === new URL(app.cfg.PUBLIC_WEB_URL).host && /^\/sponsors\/[a-z0-9-]{3,80}$/.test(u.pathname) && !u.search && !u.hash; } catch { own = false; }
+      return own ? `${target}?ad=${req.params.id}` : target;
     });
     return reply.redirect(url, 302);
   });

@@ -127,7 +127,7 @@ export async function metricRecords(t: Tx, biz: string, key: string, from: strin
         select i.created_at at, ${name('fb.display_name')} f, coalesce(l.name, '') a, 'Member inquiry' k from listing_inquiries i left join businesses fb on fb.id = i.from_business_id left join listings l on l.id = i.listing_id
           where i.business_id = $1 and ${day('i.created_at')} between $2 and $3
         union all select g.created_at, g.guest_name, coalesce(l.name, ''), 'Guest inquiry' from showcase_guest_inquiries g left join listings l on l.id = g.listing_id where g.business_id = $1 and ${day('g.created_at')} between $2 and $3
-        union all select p.created_at, p.guest_name, case when p.page = 'spotlight' then 'Spotlight page' else 'Member page' end, case when p.via = 'qr' then 'QR code question' else 'Page question' end
+        union all select p.created_at, p.guest_name, case when p.page = 'spotlight' then 'Spotlight page' when p.page = 'sponsor' then 'Sponsor page' else 'Member page' end, case when p.via = 'qr' then 'QR code question' else 'Page question' end
           from page_inquiries p where p.business_id = $1 and ${day('p.created_at')} between $2 and $3) x order by at desc`, [biz, from, to]))
         .map(r => [new Date(r.at).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }), r.f, r.a, r.k]) };
     case 'website_clicks':

@@ -24,6 +24,22 @@ describe('follow state', () => {
   });
 });
 
+describe('follow notice (RR-60)', () => {
+  it('tells the followed business\'s owner, with a link to the follower\'s business page', async () => {
+    await t.app.inject({ method: 'POST', url: '/v1/social/follow', headers: fan.user.auth, payload: { targetType: 'business', targetId: host.business.id, follow: false } });
+    await t.db.system(q => q.query(`delete from notifications where event_key = 'follower.new' and user_id = $1`, [host.user.id]));
+    expect((await t.app.inject({ method: 'POST', url: '/v1/social/follow', headers: fan.user.auth, payload: { targetType: 'business', targetId: host.business.id, follow: true } })).statusCode).toBe(200);
+    const slug = (await t.db.system(q => q.query('select slug from businesses where id = $1', [fan.business.id]))).rows[0].slug;
+    const n = (await t.db.system(q => q.query(`select title, link from notifications where event_key = 'follower.new' and user_id = $1`, [host.user.id]))).rows;
+    expect(n).toEqual([{ title: expect.stringMatching(/started following your business$/), link: `/m/${slug}` }]);
+    // A member following their own business gets no notice.
+    await t.app.inject({ method: 'POST', url: '/v1/social/follow', headers: host.user.auth, payload: { targetType: 'business', targetId: host.business.id, follow: true } });
+    expect((await t.db.system(q => q.query(`select count(*)::int n from notifications where event_key = 'follower.new' and user_id = $1`, [host.user.id]))).rows[0].n).toBe(1);
+    await t.app.inject({ method: 'POST', url: '/v1/social/follow', headers: host.user.auth, payload: { targetType: 'business', targetId: host.business.id, follow: false } });
+    await t.app.inject({ method: 'POST', url: '/v1/social/follow', headers: fan.user.auth, payload: { targetType: 'business', targetId: host.business.id, follow: false } });
+  });
+});
+
 describe('my registrations list', () => {
   it('gives the member\'s own registration id, which cancels the registration', async () => {
     const r = await t.app.inject({ method: 'POST', url: '/v1/events', headers: host.user.auth, payload: { organizerBusinessId: host.business.id, kind: 'networking', title: 'Cancel Mixer',

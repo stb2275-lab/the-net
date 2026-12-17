@@ -369,8 +369,13 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await t.query('insert into follows(follower_id, target_type, target_id) values ($1,$2,$3) on conflict do nothing', [a.userId, b.targetType, b.targetId]);
       if (r.rowCount) {
         const name = (await t.query('select display_name from users where id = $1', [a.userId])).rows[0].display_name;
-        const recipients = b.targetType === 'user' ? [b.targetId] : (await t.query(`select user_id from business_members where business_id = $1 and status = 'active' and role in ('owner','manager')`, [b.targetId])).rows.map(x => x.user_id);
-        for (const u of recipients) await notify(t, { userId: u, event: 'follower.new', title: `${name} started following ${b.targetType === 'user' ? 'you' : 'your business'}`, link: `/m/${a.userId}`, dedupeKey: `follow:${a.userId}:${b.targetType}:${b.targetId}` });
+        // RR-60: row security hides another business's team from the follower, so its owners and managers come through the app.biz_leads definer.
+        const recipients = b.targetType === 'user' ? [b.targetId] : (await t.query('select app.biz_leads($1) as user_id', [b.targetId])).rows.map(x => x.user_id);
+        // The notice links to the follower's public business page when one is live; a member has no page of their own.
+        const page = (await t.query(`select b.slug from business_members m join businesses b on b.id = m.business_id where m.user_id = $1 and m.status = 'active' and app.biz_listed(b.id)
+          order by (m.role = 'owner') desc, b.created_at limit 1`, [a.userId])).rows[0];
+        const link = page ? `/m/${page.slug}` : '/portal/notifications';
+        for (const u of recipients) if (u !== a.userId) await notify(t, { userId: u, event: 'follower.new', title: `${name} started following ${b.targetType === 'user' ? 'you' : 'your business'}`, link, dedupeKey: `follow:${a.userId}:${b.targetType}:${b.targetId}` });
       }
       return { ok: true };
     });

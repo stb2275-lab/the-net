@@ -65,6 +65,7 @@ export default function Grants() {
         <H2>{t.upcomingDue}</H2>
         {cal.data.due.slice(0, 8).map((d, i) => <ListItem key={i} testID="grant-due" title={d.title} subtitle={`${day(d.dueOn, locale)} · ${d.name}`} onPress={() => open(d.projectId)} />)}
       </> : null}
+      <ListItem testID="grants-leads-link" title={t.fundingSources} onPress={() => router.push('/business/grant-leads')} />
       <H2>{t.grantProjects}</H2>
       <LoadState loading={list.loading} error={list.error} onRetry={list.reload} hasData={!!list.data} />
       {list.data && !list.data.length ? <P muted>{t.noGrantProjects}</P> : null}

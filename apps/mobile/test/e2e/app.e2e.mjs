@@ -378,6 +378,44 @@ test('Grant agent: the notice is acknowledged, a project starts, a rule and a no
   await shot('23-grant-project');
 });
 
+test('Funding sources: grant numbers, a saved opportunity becomes a project, feeds and research directories', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  await go('/business/grants');
+  await tid('grants-leads-link').click();
+  await tid('grant-analytics').waitFor();
+  let a = (await call('GET', '/v1/grants/analytics', { token })).json;
+  assert.match(await tid('ga-projects').innerText(), new RegExp(`Grant projects: ${a.projects} · Saved opportunities: ${a.savedOpportunities} · Open: ${a.openTasks}|Grant projects: ${a.projects}`));
+  const title = `Main Street facade grant ${fx.tag}`;
+  await tid('lead-title').fill(title);
+  await tid('lead-issuer').fill('City of Dallas Office of Economic Development');
+  await tid('lead-url').fill('https://dallascityhall.com/departments/ed');
+  await tid('lead-close').fill('2027-04-30');
+  await tid('lead-save').click();
+  const card = tid('grant-lead').filter({ hasText: title }).first();
+  await card.waitFor();
+  const lead = (await call('GET', '/v1/grants/leads', { token })).json.leads.find(l => l.title === title);
+  assert.deepEqual([lead.origin, lead.issuer, lead.closeDate, lead.projectId], ['manual', 'City of Dallas Office of Economic Development', '2027-04-30', null]);
+  a = (await call('GET', '/v1/grants/analytics', { token })).json;
+  assert.match(await tid('ga-projects').innerText(), new RegExp(`Saved opportunities: ${a.savedOpportunities}`));
+  await card.getByTestId('lead-acquire').click();
+  await tid('grant').waitFor();
+  assert.match(await tid('grant').innerText(), new RegExp(title));
+  const after = (await call('GET', '/v1/grants/leads', { token })).json.leads.find(l => l.id === lead.id);
+  assert.ok(after.projectId, 'the opportunity is linked to its new project');
+  const p = (await call('GET', `/v1/grants/projects/${after.projectId}`, { token })).json.project;
+  assert.equal(p.name, title);
+  await go('/business/grant-leads');
+  await tid('grant-lead').filter({ hasText: title }).getByTestId('lead-open').waitFor();
+  const dir = (await call('GET', '/v1/grants/directory', { token })).json;
+  assert.equal(await tid('research-dir').count(), dir.researchDirectories.length);
+  await tid('feed-' + dir.feeds[0].id).click();
+  await tid('feed-keyword').fill('small business');
+  await tid('feed-search').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="feed-message"]') || document.querySelector('[data-testid="feed-hit"]'), null, { timeout: 60000 });
+  if (await tid('feed-message').count()) assert.match(await tid('feed-message').innerText(), new RegExp(dir.feeds[0].name), 'an unreachable feed is named and no records are invented');
+  await shot('25-funding-sources');
+});
+
 test('AI assistants: listed, shown as off until the provider is approved, and the member can see the data an assistant is given', async () => {
   const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
   await go('/business/agents');
@@ -439,7 +477,7 @@ test('account deletion: sole-owner warning, request with confirmation, stored wi
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants',
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads',
     `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);

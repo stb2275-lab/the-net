@@ -64,6 +64,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M05 | M-01 canceled events on mobile home and events list | 1 | 2db00c0 | VERIFIED |
 | RR-M06 | Grant funding sources in the mobile app (54d9af4 mobile side) | 1 | ce46cc4 | VERIFIED |
 | RR-M07 | Mobile accessibility check, S25-0549 | 1 | 5d146e7 | VERIFIED |
-| RR-M08 | Mobile report and block controls (store user content rules) | 1 | 6e1730a | READY FOR VERIFICATION |
+| RR-M08 | Mobile report and block controls (store user content rules) | 1 | 6e1730a | VERIFIED |
+| RR-M09 | Mobile office inbox, daily dashboard and weekly report | 1 | 6257681 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

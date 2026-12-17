@@ -108,5 +108,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M28 | Mobile one-to-ones, quotes and jobs | 1 | 4891b89 | READY FOR VERIFICATION |
 | RR-M29 | Mobile discussions, resources, Business Wanted and bartering | 1 | 78cefc7 | READY FOR VERIFICATION |
 | RR-M30 | Mobile corrected notice links and moderation appeals | 1 | 1e76fd7 | READY FOR VERIFICATION |
+| RR-M31 | Mobile Classroom and mentorship | 1 | c2dff76 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2735,6 +2735,100 @@ test('governance on the phone: a board member votes on an open motion by secret 
   assert.deepEqual([mine.status, mine.honoreePublic, mine.honoree], ['decided', true, fx.b.user.name]);
   // Alpha now sees the announced honoree too.
   assert.equal((await ok('GET', '/v1/governance/awards', { token: fx.a.user.token })).awards.find(x => x.id === a2).honoree, fx.b.user.name);
+});
+
+test('governance member tabs on the phone: a credential is submitted with only its last four digits shown, verified by an administrator and withdrawn; followed policy topics are saved and an association position shows only once approved; a group purchase takes a private quantity and the final price is accepted; and a sponsored placement is requested and its review shows, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const adm = fx.admin.token; const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const msg = (text) => tid('gov-msg').filter({ hasText: text }).waitFor();
+
+  // Credentials.
+  await go('/business/governance?tab=credentials');
+  await tid('cred-none').waitFor();
+  await tid('cred-kind-1').click();
+  await tid('cred-issuer').fill(`Texas Department of Licensing ${fx.tag}`);
+  await tid('cred-number').fill('TX-ACR-998877');
+  await tid('cred-expires').fill('2027-06-30');
+  await tid('cred-url').fill('https://www.tdlr.texas.gov/');
+  await tid('cred-send').click();
+  await msg('Saved.');
+  const card = tid('credential').filter({ hasText: `Texas Department of Licensing ${fx.tag}` });
+  await card.filter({ hasText: 'Submitted' }).filter({ hasText: 'Contractor license' }).filter({ hasText: 'ending 8877 · expires 2027-06-30' }).waitFor();
+  assert.ok(!(await card.innerText()).includes('998877'));
+  let cr = (await ok('GET', `/v1/governance/credentials?businessId=${b.id}`, { token })).credentials;
+  assert.deepEqual(cr.map(c => [c.kind, c.status, c.numberLast4, c.expiresOn, c.verifyUrl, c.showOnProfile]), [['Contractor license', 'submitted', '8877', '2027-06-30', 'https://www.tdlr.texas.gov/', true]]);
+  assert.equal((await ok('GET', `/v1/governance/credentials/${cr[0].id}/number`, { token })).number, 'TX-ACR-998877');
+  await ok('POST', `/v1/governance/credentials/${cr[0].id}/review`, { token: adm, body: { decision: 'verified', note: 'Checked on the state lookup.' } });
+  await go('/business/governance?tab=credentials');
+  await card.filter({ hasText: 'Verified' }).getByTestId('credential-note').filter({ hasText: 'Checked on the state lookup.' }).waitFor();
+  await card.getByTestId('credential-withdraw').click();
+  await msg('Saved.');
+  await card.filter({ hasText: 'Withdrawn' }).waitFor();
+  assert.equal(await card.getByTestId('credential-withdraw').count(), 0);
+  assert.equal((await ok('GET', `/v1/governance/credentials?businessId=${b.id}`, { token })).credentials[0].status, 'withdrawn');
+
+  // Government affairs: Beta follows two topics; the association's draft position stays hidden until approved.
+  await tid('gov-tab-policy').click();
+  await tid('policy-topics').fill('Permits, zoning');
+  await tid('policy-follow-save').click();
+  await msg('Saved.');
+  assert.deepEqual((await ok('GET', '/v1/governance/policy', { token })).following, ['permits', 'zoning']);
+  const ident = `HB ${fx.tag}`;
+  const pol = (await ok('POST', '/v1/governance/policy', { token: adm, body: { jurisdiction: 'Texas Legislature', ident, title: 'Permit timelines for small contractors', stage: 'In committee', officialUrl: 'https://capitol.texas.gov/', summary: 'Sets a 30 day deadline for city permit decisions.', topics: ['permits'], commentClosesOn: '2027-02-15', position: 'The association supports a firm deadline.' } })).id;
+  await go('/business/governance?tab=policy');
+  const pc = tid('policy-item').filter({ hasText: `${ident} Permit timelines for small contractors` });
+  await pc.filter({ hasText: 'Texas Legislature · In committee' }).filter({ hasText: 'comments close 2027-02-15' }).waitFor();
+  assert.equal(await pc.getByTestId('policy-position').count(), 0);
+  assert.equal((await ok('GET', '/v1/governance/policy', { token })).items.find(x => x.id === pol).position, null);
+  await ok('POST', `/v1/governance/policy/${pol}/approve-position`, { token: adm });
+  await go('/business/governance?tab=policy');
+  await pc.getByTestId('policy-position').filter({ hasText: 'Association position: The association supports a firm deadline.' }).waitFor();
+
+  // Group buying: Beta's quantity is saved privately; once the final offer is chosen, Beta accepts it.
+  const gb = (await ok('POST', '/v1/governance/group-buys', { token: adm, body: { title: `Shop towels ${fx.tag}`, item: 'Blue shop towels', unit: 'case', interestClosesOn: '2027-01-15' } })).id;
+  await tid('gov-tab-groupbuy').click();
+  const g = tid('group-buy').filter({ hasText: `Shop towels ${fx.tag}` });
+  await g.filter({ hasText: 'Taking interest' }).waitFor();
+  await g.getByTestId('gb-qty').fill('12');
+  await g.getByTestId('gb-note').fill('Deliver to the Plano shop.');
+  await g.getByTestId('gb-save').click();
+  await msg('Saved.');
+  await g.getByTestId('gb-mine').filter({ hasText: 'My interest: 12 case' }).waitFor();
+  let mine = (await ok('GET', `/v1/governance/group-buys?businessId=${b.id}`, { token })).groupBuys.find(x => x.id === gb);
+  assert.deepEqual([mine.mine.qty, mine.mine.note, mine.currentTotal], [12, 'Deliver to the Plano shop.', undefined]);
+  const offer = (await ok('POST', `/v1/governance/group-buys/${gb}/offers`, { token: adm, body: { supplier: 'Lone Star Supply', unitPriceCents: 450, minQty: 10, deliveryTerms: 'Delivered in two weeks' } })).id;
+  assert.equal((await ok('POST', `/v1/governance/group-buys/${gb}/final`, { token: adm, body: { offerId: offer } })).status, 'offer_chosen');
+  await go('/business/governance?tab=groupbuy');
+  await g.getByTestId('gb-final-offer').filter({ hasText: 'Lone Star Supply: $4.50 per case, minimum 10 · Delivered in two weeks · Final' }).waitFor();
+  assert.equal(await g.getByTestId('gb-qty').count(), 0);
+  await g.getByTestId('gb-accept').click();
+  await msg('Saved.');
+  await g.getByTestId('gb-mine').filter({ hasText: 'My interest: 12 case · accepted' }).waitFor();
+  mine = (await ok('GET', `/v1/governance/group-buys?businessId=${b.id}`, { token })).groupBuys.find(x => x.id === gb);
+  assert.equal(mine.mine.accepted_final, true);
+
+  // Sponsored placements: Beta sees only its own business's placements.
+  await ok('POST', '/v1/governance/ads', { token: fx.c.user.token, body: { sponsorName: fx.c.name, businessId: fx.c.business.id, slot: 'home', headline: `Gamma insurance ${fx.tag}`, targetUrl: 'https://example.com/', startsOn: '2027-01-01', endsOn: '2027-01-31' } });
+  await tid('gov-tab-ads').click();
+  await tid('placement-none').waitFor();
+  assert.equal(await tid('ad-sponsor').inputValue(), fx.b.name);
+  await tid('ad-slot-feed').click();
+  await tid('ad-headline').fill(`Beta winter special ${fx.tag}`);
+  await tid('ad-body').fill('Ten percent off for members.');
+  await tid('ad-url').fill('https://example.com/beta');
+  await tid('ad-start').fill('2027-02-01');
+  await tid('ad-end').fill('2027-02-28');
+  await tid('ad-send').click();
+  await msg('Saved.');
+  const pl = tid('placement').filter({ hasText: `Beta winter special ${fx.tag}` });
+  await pl.filter({ hasText: 'Waiting for review · Feed' }).filter({ hasText: `${fx.b.name} · 2027-02-01 to 2027-02-28 · 0 clicks` }).waitFor();
+  assert.equal(await tid('placement').count(), 1);
+  const ad = (await ok('GET', '/v1/governance/ads', { token })).ads.find(x => x.headline === `Beta winter special ${fx.tag}`);
+  assert.deepEqual([ad.status, ad.slot, ad.businessId, ad.body, ad.targetUrl, ad.exclusive], ['pending', 'feed', b.id, 'Ten percent off for members.', 'https://example.com/beta', false]);
+  await ok('POST', `/v1/governance/ads/${ad.id}/review`, { token: adm, body: { decision: 'rejected', note: 'Add the offer end date to the headline.' } });
+  await go('/business/governance?tab=ads');
+  await pl.filter({ hasText: 'Rejected' }).getByTestId('placement-note').filter({ hasText: 'Add the offer end date to the headline.' }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

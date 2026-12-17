@@ -30,7 +30,7 @@ export type Target =
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
   | { screen: 'rooms'; invite?: string }
-  | { screen: 'governance'; tab: 'board' | 'committees' | 'recognition' }
+  | { screen: 'governance'; tab: 'board' | 'committees' | 'recognition' | 'credentials' | 'policy' | 'groupbuy' | 'ads' }
   | { screen: 'library' }
   | { screen: 'profile' }
   | { screen: 'room'; id: string }
@@ -116,10 +116,10 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   }
   if (a === 'portal' && b === 'library' && !c) return { screen: 'library' };
   if (a === 'portal' && b === 'profile' && !c) return { screen: 'profile' };
-  // Governance notices: board motions, committee records and recognition awards open the phone's Governance screen; the other tabs stay on the website for now.
+  // Governance notices open the matching tab of the phone's Governance screen.
   if (a === 'portal' && b === 'governance' && !c) {
     const tb = new URLSearchParams(query).get('tab') ?? 'board';
-    return tb === 'board' || tb === 'committees' || tb === 'recognition' ? { screen: 'governance', tab: tb } : null;
+    return tb === 'board' || tb === 'committees' || tb === 'recognition' || tb === 'credentials' || tb === 'policy' || tb === 'groupbuy' || tb === 'ads' ? { screen: 'governance', tab: tb } : null;
   }
   // Website RR-87: Invite to collaborate links /portal/rooms?invite=<businessId>; invitation notices link /portal/rooms?tab=invites.
   if (a === 'portal' && b === 'rooms' && !c) {

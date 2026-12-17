@@ -34,7 +34,7 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });
   assert.equal(routeFor({ screen: 'inquiries' }), '/business/inquiries');
-  // Governance: board, committees and recognition open on the phone; other governance tabs stay on the website.
+  // Governance: every website tab opens on the phone; an unknown tab stays on the website.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=board'), { screen: 'governance', tab: 'board' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=recognition'), { screen: 'governance', tab: 'recognition' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance'), { screen: 'governance', tab: 'board' });
@@ -87,7 +87,11 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?contact=bad'), { screen: 'crm' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/referrals'), { screen: 'referrals' });
   assert.deepEqual(parseLink(`https://thenetdfw.com/portal/appeal/${nid}`), { screen: 'appeal', id: nid });
-  assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=ads'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=ads'), { screen: 'governance', tab: 'ads' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=groupbuy'), { screen: 'governance', tab: 'groupbuy' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=credentials'), { screen: 'governance', tab: 'credentials' });
+  assert.equal(routeFor({ screen: 'governance', tab: 'policy' }), '/business/governance?tab=policy');
+  assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=ledger'), null);
   assert.equal(routeFor({ screen: 'appeal', id: nid }), `/business/appeal/${nid}`);
   assert.equal(routeFor({ screen: 'conversation', id: nid }), `/conversation/${nid}`);
   assert.equal(routeFor({ screen: 'numbers' }), '/business/numbers');
@@ -154,7 +158,7 @@ test('English and Spanish carry the same words, none empty, and THE NET is never
     assert.ok(String(v).trim(), `empty string ${k}`);
     assert.doesNotMatch(String(v), /\bclub\b/i, k);
   }
-  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no'].includes(k));
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal'].includes(k));
   assert.deepEqual(same, [], 'every visible phrase is translated');
 });
 

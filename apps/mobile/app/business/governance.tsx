@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { dateTime } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
+import { CredentialsTab, PolicyTab, GroupBuyTab, AdsTab } from '../../src/components/govmore';
 
 type Tally = { yes: number; no: number; abstain: number; recused: number; participated: number };
 type Motion = { id: string; text: string; method: 'secret' | 'roll_call'; majority: 'simple' | 'two_thirds'; quorum: number; eligible: number; canVote: boolean; status: string; result: string | null;
@@ -18,8 +19,8 @@ type Committee = { id: string; name: string; charter: string; status: string; me
 type Rec = { id: string; kind: string; title: string; body: string; meetsOn: string | null; author: string };
 type Award = { id: string; category: string; title: string; criteria: string; period: string; status: string; nominationsClose: string | null; honoree: string | null; needsMyConsent: boolean; conflicted: boolean };
 type Person = { userId: string; name: string; business: string };
-export type GovTab = 'board' | 'committees' | 'recognition';
-const TABS: GovTab[] = ['board', 'committees', 'recognition'];
+export type GovTab = 'board' | 'committees' | 'recognition' | 'credentials' | 'policy' | 'groupbuy' | 'ads';
+const TABS: GovTab[] = ['board', 'committees', 'recognition', 'credentials', 'policy', 'groupbuy', 'ads'];
 const KINDS = ['agenda', 'minutes', 'report', 'decision'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 type Msg = { tone: 'ok' | 'error'; text: string } | null;
@@ -167,14 +168,16 @@ function RecognitionTab({ setMsg }: { setMsg: (m: Msg) => void }) {
   );
 }
 
-// Governance, the same records as the website's /portal/governance (/v1/governance): the board portal for directors, committees and recognition awards.
+// Governance, the same records as the website's /portal/governance (/v1/governance): the board portal for directors, committees, recognition awards,
+// credentials, government affairs, group buying and sponsored placements.
 export default function Governance() {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const p = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<GovTab>(TABS.includes(p.tab as GovTab) ? p.tab as GovTab : 'board');
   const [msg, setMsg] = useState<Msg>(null);
-  const body = useMemo(() => tab === 'board' ? <BoardTab setMsg={setMsg} /> : tab === 'committees' ? <CommitteesTab setMsg={setMsg} /> : <RecognitionTab setMsg={setMsg} />, [tab]);
+  const body = useMemo(() => tab === 'board' ? <BoardTab setMsg={setMsg} /> : tab === 'committees' ? <CommitteesTab setMsg={setMsg} /> : tab === 'recognition' ? <RecognitionTab setMsg={setMsg} />
+    : tab === 'credentials' ? <CredentialsTab setMsg={setMsg} /> : tab === 'policy' ? <PolicyTab setMsg={setMsg} /> : tab === 'groupbuy' ? <GroupBuyTab setMsg={setMsg} /> : <AdsTab setMsg={setMsg} />, [tab]);
   return (
     <Screen testID="governance" edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.gvNote}</P>

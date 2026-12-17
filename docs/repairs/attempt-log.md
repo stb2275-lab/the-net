@@ -77,10 +77,10 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M10 | Mobile blocked members list, find me someone like this, polls and reposts | 1 | a801c49, 2dc9ac7 | VERIFIED |
 | RR-M11 | Mobile notification settings and member text consent | 1 | c1ec8ac | VERIFIED |
 | RR-M12 | Mobile referrals actions, storefront inquiries and comment replies | 1 | 9438358 | VERIFIED |
-| RR-M13 | Mobile host events and event invites | 1 | 889a260 | READY FOR VERIFICATION |
-| RR-M14 | Mobile Bring Three | 1 | a84e2f8 | READY FOR VERIFICATION |
-| RR-M15 | Mobile content filter messages and RSVP names | 1 | 378d8fe | READY FOR VERIFICATION |
-| RR-M16 | Mobile storefront booking requests | 1 | 18f4fd2 | READY FOR VERIFICATION |
+| RR-M13 | Mobile host events and event invites | 1 | 889a260 | VERIFIED |
+| RR-M14 | Mobile Bring Three | 1 | a84e2f8 | VERIFIED |
+| RR-M15 | Mobile content filter messages and RSVP names | 1 | 378d8fe | VERIFIED |
+| RR-M16 | Mobile storefront booking requests | 1 | 18f4fd2 | VERIFIED |
 | RR-M17 | Mobile cancel my event registration | 1 | 686be48 | READY FOR VERIFICATION |
 | RR-M18 | Mobile AI permission step | 1 | 3a728ab | READY FOR VERIFICATION |
 

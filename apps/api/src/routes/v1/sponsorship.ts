@@ -105,6 +105,7 @@ export const sponsorshipRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!s) throw notFound('application');
       if (b.decision === 'approved' && s.status !== 'signed') throw conflict('agreement_not_signed', 'Approve after the sponsor signs the agreement.');
       if (b.decision === 'ended' && s.status !== 'approved') throw conflict('not_active', 'Only an approved sponsorship can be ended.');
+      if (b.decision === 'ended' && (await t.query(`select 1 from sponsor_agreements where application_id = $1 and status in ('offered', 'accepted', 'active')`, [s.id])).rowCount) throw conflict('agreement_open', 'End or cancel the open sponsorship agreement first.');
       if (b.decision === 'declined' && !['pending', 'agreement_sent', 'signed'].includes(s.status)) throw conflict('already_decided');
       const released = b.decision === 'approved';
       await t.query(`update sponsor_applications set status = $2, starts_on = coalesce($3, starts_on), ends_on = coalesce($4, ends_on), decided_by = $5, decided_at = now(), decision_note = $6,

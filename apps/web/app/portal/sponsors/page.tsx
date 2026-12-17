@@ -1,3 +1,4 @@
+import { SponsorAgreements, SponsorPipeline } from '@/components/portal/SponsorAgreements';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
@@ -160,6 +161,8 @@ async function OfficeView({ app: pick }: { app?: string }) {
               <Btn kind="line">Record decision</Btn>
             </Act>) : null}
         </div>) : null}
+      <SponsorPipeline office={OFFICE} />
+      <SponsorAgreements back={back} />
     </>
   );
 }
@@ -194,6 +197,7 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
               <div key={t.id} className="row" style={{ alignItems: 'flex-start' }}><div><b>{t.name}</b><div className="small muted">{t.priceCents != null ? `${money(t.priceCents)} per ${t.interval}` : 'Price set by the network office'}</div>
                 {(t.benefits ?? []).length ? <p className="small">{t.benefits.join('. ')}</p> : null}</div></div>)) : <p className="muted">The network office has not published tiers yet.</p>}</div>
           </div>
+          {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorAgreements businessId={biz.id} canAccept={biz.role === 'owner'} back={HERE} /> : null}
           <div className="grid g2">
             <div className="panel"><h2>Your applications</h2>{mine.length ? mine.map(a => (
               <div key={a.id} className="row"><span><b>{a.tier}</b><span className="small muted"> · {dateParts(a.createdAt).long}</span></span><span><Tag gold>{human(a.status)}</Tag> <a href={`${HERE}?app=${a.id}#application`}>Open</a></span></div>)) : <p className="muted">No applications.</p>}</div>

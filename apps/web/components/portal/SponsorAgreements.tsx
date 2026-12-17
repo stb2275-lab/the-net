@@ -1,0 +1,68 @@
+import { api } from '@/lib/api';
+import { money } from '@/lib/format';
+import { ApiNotice } from '@/components/Bits';
+import { Act, Btn, Check, Field, Pick, Tag, human } from './Kit';
+
+type Agreement = {id:string;applicationId:string;businessId:string;business:string;tier:string;startsOn:string;endsOn:string;amountCents:number;currency:string;slot:string;exclusive:boolean;terms:string;status:string;acceptedAt:string|null;paidAt:string|null;paidReference:string|null;activatedAt:string|null;endedAt:string|null;endReason:string|null;renewalDue:boolean;applicationStatus:string;deliverables:{id:string;label:string;completedAt:string|null;evidence:string|null}[]};
+type AgreementList = {agreements:Agreement[];nextOffset:number|null};
+const base='/v1/spotlight/sponsors/agreements';
+const slots:[string,string][]=[['network','Network-wide recognition'],['home','Home page'],['feed','Community feed'],['events','Events'],['directory_footer','Directory footer'],['newsletter','Newsletter']];
+
+export async function SponsorAgreements({businessId,canAccept=false,offset=0,back}:{businessId?:string;canAccept?:boolean;offset?:number;back:string}) {
+ const admin=!businessId;
+ const qs=new URLSearchParams({offset:String(offset)}); if(businessId)qs.set('businessId',businessId);
+ const [result,apps]=await Promise.all([api<AgreementList>(base+'?'+qs),admin?api<{applications:{id:string;business:string;tier:string;status:string}[]}>('/v1/spotlight/sponsors/applications'):null]);
+ if(!result.ok)return <ApiNotice error={result}/>;
+ const agreements=result.data.agreements,approved=apps?.ok?apps.data.applications.filter(a=>a.status==='approved'):[];
+ return <section style={{marginTop:20}}>
+  <h2>{admin?'Sponsorship agreement desk':'Your sponsorship agreements'}</h2>
+  <p className="muted">Review fixed terms, dates, placement and deliverables. Once an approved sponsorship has an agreement here, it shows publicly only while that agreement is active. This desk records payments received outside THE NET and takes no card payment.</p>
+  {admin&&approved.length>0&&<Act path={base} back={back} className="panel"><h3>Offer a new agreement or renewal</h3>
+    <Pick label="Approved application" name="applicationId" required options={approved.map(a=>[a.id,a.business+' · '+a.tier])}/>
+    <div className="grid g3"><Field label="Start date" name="startsOn" type="date" required/><Field label="End date" name="endsOn" type="date" required/><Field label="Total for this term (USD)" name="amountCents:c" type="number" min={0} max={1000000000} step="0.01" required/></div>
+    <Pick label="Recognition placement" name="slot" options={slots} required/><Check label="Exclusive placement during these dates" name="exclusive:b"/>
+    <Field label="Agreement terms, payment arrangement and end conditions" name="terms" type="textarea" rows={5} required/>
+    <Field label="Deliverables, separated by commas" name="deliverables:a" required/>
+    <p className="small muted">The amount is the exact full-term total, not a recurring charge. The business owner must accept the immutable offer. Only externally received payments may be recorded.</p><Btn>Send agreement for acceptance</Btn>
+  </Act>}
+  {admin&&apps&&!apps.ok&&<ApiNotice error={apps}/>}
+  {!agreements.length&&<div className="panel"><p className="muted">No agreements on this page. {admin?'Approve a sponsor application before offering terms.':'After your application is approved, the network office can send you terms here.'}</p></div>}
+  <div className="grid g2" style={{marginTop:12,alignItems:'start'}}>
+  {agreements.map(g=><article key={g.id} className="panel">
+   <div className="row"><h3>{admin?g.business+' · ':''}{g.tier}</h3><Tag gold={g.status==='active'}>{human(g.status)}</Tag></div>
+   {g.renewalDue&&<p className="flash ok" role="status">Renewal due within 30 days. {admin?'Offer new dates above.':'Contact the office for renewal terms.'}</p>}
+   <div className="grid g2"><div><div className="small muted">Total term amount</div><b>{money(g.amountCents)}</b></div><div><div className="small muted">Term</div><b>{g.startsOn} to {g.endsOn}</b></div><div><div className="small muted">Placement</div>{slots.find(s=>s[0]===g.slot)?.[1]??human(g.slot)}{g.exclusive?' · Exclusive':''}</div><div><div className="small muted">Payment record</div>{g.amountCents===0?'No payment due':g.paidAt?'External receipt recorded':'Not recorded'}</div></div>
+   <h4>Agreed offer</h4><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{g.terms}</p>
+   {g.acceptedAt&&<p className="small muted">Accepted {new Date(g.acceptedAt).toLocaleDateString('en-US')}</p>}
+   {g.paidReference&&<p className="small">External receipt reference: {g.paidReference}</p>}
+   {g.endReason&&<p className="small">Closed: {g.endReason}</p>}
+   <h4>Deliverables</h4>
+   {g.deliverables.map(d=><div className="row" key={d.id} style={{display:'block'}}><b>{d.label}</b> <Tag gold={!!d.completedAt}>{d.completedAt?'Complete':'Pending'}</Tag>{d.evidence&&<p className="small" style={{overflowWrap:'anywhere'}}>{d.evidence}</p>}
+    {admin&&!d.completedAt&&['active','ended'].includes(g.status)&&<Act path={base+'/'+g.id+'/deliverables/'+d.id} back={back}><Field label="Completion record or evidence reference" name="evidence" required/><Btn kind="line">Record fulfillment</Btn></Act>}
+   </div>)}
+   {!admin&&canAccept&&g.status==='offered'&&g.applicationStatus==='approved'&&<>
+    <Act path={base+'/'+g.id+'/respond'} back={back}><input type="hidden" name="decision" value="accept"/><label className="small chk"><input required type="checkbox" name="attest:b"/> I am authorized to accept these exact terms and consent to sponsor recognition after activation.</label><Btn>Accept agreement</Btn></Act>
+    <Act path={base+'/'+g.id+'/respond'} back={back}><input type="hidden" name="decision" value="decline"/><Btn kind="line">Decline offer</Btn></Act>
+   </>}
+   {admin&&g.status==='accepted'&&g.applicationStatus==='approved'&&<>
+    {g.amountCents>0&&!g.paidAt?<Act path={base+'/'+g.id+'/receipt'} back={back}><h4>Record external receipt</h4><Field label="Receipt reference (not card information)" name="reference" required/><input type="hidden" name="amountCents:n" value={g.amountCents}/><label className="small chk"><input type="checkbox" name="confirmed:b" required/> I verified receipt of exactly {money(g.amountCents)} outside THE NET.</label><Btn kind="line">Record verified receipt</Btn></Act>:
+    <Act path={base+'/'+g.id+'/activate'} back={back}><label className="small chk"><input type="checkbox" name="confirmed:b" required/> Authorize publication during the agreed dates.</label><Btn>Activate sponsorship</Btn></Act>}
+   </>}
+   {admin&&['offered','accepted','active'].includes(g.status)&&<Act path={base+'/'+g.id+'/end'} back={back}><Field label="Reason for closing this agreement" name="reason" required/><p className="muted small">Closing removes this agreement from public recognition. It does not make a refund or move funds.</p><Btn kind="line">{g.status==='active'?'End agreement':'Cancel agreement'}</Btn></Act>}
+  </article>)}
+  </div>
+  <nav className="chips" aria-label="Agreement pages">{offset>0&&<a className="chip" href={back+(back.includes('?')?'&':'?')+'offset='+Math.max(0,offset-50)}>Previous</a>}{result.data.nextOffset!==null&&<a className="chip" href={back+(back.includes('?')?'&':'?')+'offset='+result.data.nextOffset}>Next</a>}</nav>
+ </section>;
+}
+
+const STAGE_NAMES:Record<string,string>={prospecting:'Applied',agreement:'Agreement and signature',offer:'Terms offered',accepted:'Accepted, awaiting activation',active:'Active',renewal:'Renewal due in 30 days',ended:'Ended',declined:'Declined'};
+type Pipeline={stages:{key:string;items:{applicationId:string;business:string;tier:string;agreementStatus:string|null;amountCents:number|null;paid:boolean;endsOn:string|null}[]}[]};
+/** Staff pipeline: every sponsor application in exactly one stage. */
+export async function SponsorPipeline({office}:{office:string}) {
+ const r=await api<Pipeline>('/v1/spotlight/sponsors/pipeline');
+ if(!r.ok)return <ApiNotice error={r}/>;
+ return <section className="panel" style={{marginTop:20}} aria-label="Sponsor pipeline"><h2>Sponsor pipeline</h2>
+  <div className="grid g4">{r.data.stages.map(s=><div key={s.key} data-stage={s.key}><h3 className="small">{STAGE_NAMES[s.key]??human(s.key)} <Tag>{String(s.items.length)}</Tag></h3>
+   {s.items.length?s.items.map(i=><div key={i.applicationId} className="small"><a href={office+'&app='+i.applicationId}>{i.business}</a> · {i.tier}{i.amountCents!=null?' · '+money(i.amountCents):''}{i.endsOn?' · ends '+i.endsOn:''}</div>):<p className="small muted">None</p>}</div>)}</div>
+ </section>;
+}

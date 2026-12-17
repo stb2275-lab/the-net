@@ -114,7 +114,7 @@ describe('card payments in Stripe test mode', () => {
     const r = await call(t, m.user, 'POST', '/checkout', { purpose: 'sponsorship', applicationId: ap });
     expect(r.statusCode).toBe(201);
     expect(created.at(-1).p.line_items[0].price_data.unit_amount).toBe(120000);
-    expect((await call(t, stranger, 'POST', '/checkout', { purpose: 'sponsorship', applicationId: ap })).statusCode).toBe(403);
+    expect((await call(t, stranger, 'POST', '/checkout', { purpose: 'sponsorship', applicationId: ap })).statusCode).toBe(404); // RR-53: approved applications are no longer readable by other members, so a stranger cannot learn the application exists.
     await q(`update sponsor_applications set status = 'ended' where id = $1`, [ap]);
   });
 

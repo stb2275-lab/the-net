@@ -1,0 +1,10 @@
+drop function if exists app.current_sponsor_rows();
+drop policy if exists sa_r on sponsor_applications;
+create policy sa_r on sponsor_applications for select using (status = 'approved' or app.in_biz(business_id) or app.has_perm('sponsors.manage'));
+drop function if exists app.sponsor_live(uuid);
+drop trigger if exists sponsor_terms_immutable on sponsor_agreements;
+drop function if exists app.guard_sponsor_agreement();
+drop table if exists sponsor_deliverables;
+drop table if exists sponsor_agreements;
+drop index if exists sponsor_app_assoc_id;
+delete from notification_event_defaults where event_key in ('sponsor.offer','sponsor.active','sponsor.canceled','sponsor.ended');

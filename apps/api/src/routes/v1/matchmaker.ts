@@ -97,8 +97,7 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
           case when cardinality($4::text[]) > 0 then ts_rank(b.search, to_tsquery('simple', array_to_string($4::text[], ' | '))) else 0 end as text_rank,
           lower(concat_ws(' ', b.display_name, b.services_text, b.summary, b.offers_to_members, b.qualifications)) as hay,
           ${named(REFINE_SQL.customer)} as wants_this,
-          (select st.name from sponsor_applications sa join sponsor_tiers st on st.id = sa.tier_id where sa.business_id = b.id and sa.status = 'approved'
-             and (sa.starts_on is null or sa.starts_on <= current_date) and (sa.ends_on is null or sa.ends_on >= current_date) order by st.rank limit 1) as sponsor_tier
+          (select cs.tier from app.current_sponsor_rows() cs where cs.business_id = b.id order by cs.rank limit 1) as sponsor_tier
         from businesses b left join industries i on i.id = b.primary_industry_id
         where ${where.map(w => `(${w})`).join(' and ')} limit 400`, params)).rows;
 

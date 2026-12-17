@@ -352,10 +352,10 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       if (!(await t.query('select app.event_owner($1) as o', [req.params.id])).rows[0].o) throw forbidden();
+      // RR-55: names and businesses of other members come through app.event_attendee_names, since row security hides their users rows from the host.
       const r = await t.query(`select r.id, r.status, r.quantity, r.checked_in_at, r.followup_consent, r.created_at, r.waitlist_position, r.user_id,
-        coalesce(u.display_name, r.guest_name) as name, app.attendee_email(r.id) as email,
-        (select b.display_name from business_members bm join businesses b on b.id = bm.business_id where bm.user_id = r.user_id and bm.status = 'active' limit 1) as business
-        from event_registrations r left join users u on u.id = r.user_id where r.event_id = $1 order by r.created_at`, [req.params.id]);
+        n.name, app.attendee_email(r.id) as email, n.business
+        from event_registrations r left join app.event_attendee_names($1) n on n.registration_id = r.id where r.event_id = $1 order by r.created_at`, [req.params.id]);
       const rows = r.rows;
       const confirmed = rows.filter(x => x.status === 'confirmed');
       return { attendees: rows.map(x => ({ id: x.id, name: x.name, business: x.business, status: x.status, quantity: x.quantity, checkedInAt: x.checked_in_at,

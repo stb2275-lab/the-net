@@ -57,6 +57,10 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-47 | Grant agent AI-use values and conflicting evidence hold (Grant Agent V4 package) | 1 | 0dc51bf | READY FOR VERIFICATION |
 | RR-48 | Grant agent register details GA-0079, GA-0108, GA-0124, GA-0132, GA-0134, GA-0142 (Grant Agent V4 package) | 1 | d012042 | READY FOR VERIFICATION |
 | RR-49 | Community Platform Specification A-05 personalized daily dashboard, register lines C21-0328 to C21-0339 and C21-0343 | 1 | 7a597ce | READY FOR VERIFICATION |
+| RR-50 | Blocked members list for app store review (mobile thread request, Apple guideline 1.2 and Google Play user generated content policy), and the defect the mobile thread found in it | 1 | 40ad538, 497faea | READY FOR VERIFICATION |
+| RR-51 | Member Texts package README lines MT-0035 to MT-0040 (CRM Member texts: choose an update or upcoming event, optionally only Going, preview deduplicated numbers, save a test, no delivery; member preferences), taken from the V8 engineering source | 1 | 863a11e | READY FOR VERIFICATION |
+| RR-52 | Member Texts package README lines MT-0005 to MT-0010 (CRM Marketing: campaign with destination URL, assign contacts and deals, enter lifetime costs and counts, use the paid link; manual assignment with deal inheritance), simple form of the V8 engineering source design | 1 | b273c96 | READY FOR VERIFICATION |
+| RR-53 | Prompt 09 sponsorship lines S25-0324 (contract terms and duration), S25-0345 (sponsorship pipeline), S25-0348 (automatically deactivate expired placements), S25-0349 (no private member data to sponsors), S25-0350 (contract management and renewal reminders), from the V8 engineering source docs/api/SPONSORSHIP.md and migration 0049 | 1 | 2e12ed6 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

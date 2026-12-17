@@ -547,6 +547,72 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // ---------------------------------------------------------------- marketing returns (MT-0005 to MT-0010)
+  // Private to the business owner and managers. Spend, impressions and ad clicks are typed in by hand. A contact belongs to a campaign when its
+  // source detail names the campaign (set by the campaign link or chosen on the contact); its deals count for that campaign. Won value is the deal value.
+  const marketingReport = async (t: Tx, biz: string) => {
+    if (!['owner', 'manager'].includes((await role(t, biz)) ?? '')) throw forbidden();
+    const campaigns = (await t.query(`select c.id, c.name, c.channel, m.spend_cents, m.impressions, m.ad_clicks, m.captured_on,
+        (select count(*)::int from link_clicks k join tracked_links l on l.id = k.link_id where l.campaign_id = c.id and not k.is_bot) tracked_clicks,
+        (select count(*)::int from crm_contacts x where x.business_id = c.business_id and x.merged_into is null and (x.source_detail = 'campaign:' || c.id::text)) leads,
+        (select count(*)::int from crm_opportunities o join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and x.merged_into is null and (x.source_detail = 'campaign:' || c.id::text)) won,
+        (select coalesce(sum(o.value_cents), 0) from crm_opportunities o join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and lower(o.currency) = 'usd' and x.merged_into is null and (x.source_detail = 'campaign:' || c.id::text)) won_value
+      from crm_campaigns c left join crm_campaign_metrics m on m.campaign_id = c.id where c.business_id = $1 order by c.created_at desc`, [biz])).rows;
+    const plan = (await t.query('select id, month::text, objective, channel, budget_cents, lead_goal, status from crm_marketing_plan where business_id = $1 order by month, created_at', [biz])).rows;
+    const sources = (await t.query('select source, count(*)::int contacts from crm_contacts where business_id = $1 and merged_into is null group by source order by contacts desc, source', [biz])).rows;
+    return {
+      campaigns: campaigns.map(c => { const spend = c.spend_cents === null ? null : Number(c.spend_cents);
+        return { id: c.id, name: c.name, channel: c.channel, spentCents: spend, impressions: c.impressions === null ? null : Number(c.impressions), adClicks: c.ad_clicks === null ? null : Number(c.ad_clicks), capturedOn: c.captured_on,
+          trackedClicks: c.tracked_clicks, leads: c.leads, won: c.won, wonValueCents: Number(c.won_value),
+          costPerLeadCents: spend !== null && c.leads > 0 ? Math.round(spend / c.leads) : null, wonValueToSpend: spend !== null && spend > 0 ? Number(c.won_value) / spend : null }; }),
+      plan: plan.map(p => ({ id: p.id, month: p.month, objective: p.objective, channel: p.channel, budgetCents: Number(p.budget_cents), leadGoal: p.lead_goal, status: p.status })),
+      sources,
+      definitions: 'Leads are contacts whose source is the campaign (from its tracked link or chosen on the contact). Won deals and won value are deals marked won for those contacts, in US dollars. Spend, impressions and ad clicks are entered by hand for the campaign lifetime; nothing is pulled from ad networks.',
+    };
+  };
+  app.get('/:businessId/marketing', { schema: { tags: ['crm'], params: P, querystring: z.object({ format: z.enum(['json', 'csv']).default('json'), section: z.enum(['campaigns', 'plan', 'sources']).default('campaigns') }) } }, async (req, reply) => {
+    req.requireUser();
+    const r = await app.db.tx(req.ctx(), t => marketingReport(t, req.params.businessId));
+    if (req.query.format === 'json') return r;
+    const s = req.query.section;
+    const csv = s === 'campaigns' ? toCsv(['Campaign', 'Channel', 'Tracked clicks', 'Leads', 'Won deals', 'Won deal value (USD cents)', 'Spend (USD cents, entered by hand)', 'Ad impressions', 'Ad clicks', 'Cost per lead (USD cents)'],
+        r.campaigns.map(c => [c.name, c.channel, c.trackedClicks, c.leads, c.won, c.wonValueCents, c.spentCents, c.impressions, c.adClicks, c.costPerLeadCents]))
+      : s === 'plan' ? toCsv(['Month', 'Objective', 'Channel', 'Budget (USD cents)', 'Lead goal', 'Status'], r.plan.map(p => [p.month.slice(0, 7), p.objective, p.channel, p.budgetCents, p.leadGoal, p.status]))
+      : toCsv(['Lead source', 'Contacts'], r.sources.map((x: any) => [x.source, x.contacts]));
+    return reply.header('cache-control', 'private, no-store').header('content-disposition', `attachment; filename="thenet-marketing-${s}.csv"`).type('text/csv; charset=utf-8').send(csv);
+  });
+  const amount = z.number().int().min(0).max(100000000000);
+  app.put('/:businessId/marketing/campaigns/:campaignId', { schema: { tags: ['crm'], params: P.extend({ campaignId: uuid }),
+    body: z.object({ spendCents: amount, impressions: amount, adClicks: amount }).refine(b => b.adClicks <= b.impressions, 'Ad clicks cannot be more than impressions.') } }, async (req) => {
+    const u = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (!['owner', 'manager'].includes((await role(t, req.params.businessId)) ?? '')) throw forbidden();
+      if (!(await t.query('select 1 from crm_campaigns where id = $1 and business_id = $2', [req.params.campaignId, req.params.businessId])).rowCount) throw notFound('campaign');
+      await t.query(`insert into crm_campaign_metrics(campaign_id, business_id, spend_cents, impressions, ad_clicks, updated_by) values ($1,$2,$3,$4,$5,$6)
+        on conflict (campaign_id) do update set spend_cents = excluded.spend_cents, impressions = excluded.impressions, ad_clicks = excluded.ad_clicks, updated_by = excluded.updated_by, captured_on = current_date, updated_at = now()`,
+        [req.params.campaignId, req.params.businessId, req.body.spendCents, req.body.impressions, req.body.adClicks, u.userId]);
+      return { ok: true };
+    });
+  });
+  app.post('/:businessId/marketing/plan', { schema: { tags: ['crm'], params: P, body: z.object({ month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/), objective: z.string().trim().min(1).max(200),
+    channel: z.string().trim().min(1).max(80), budgetCents: amount.default(0), leadGoal: z.number().int().min(0).max(1000000).default(0) }) } }, async (req, reply) => {
+    const u = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      if (!['owner', 'manager'].includes((await role(t, req.params.businessId)) ?? '')) throw forbidden();
+      return (await t.query('insert into crm_marketing_plan(business_id, month, objective, channel, budget_cents, lead_goal, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id',
+        [req.params.businessId, b.month + '-01', b.objective, b.channel, b.budgetCents, b.leadGoal, u.userId])).rows[0];
+    });
+    return reply.code(201).send(out);
+  });
+  app.patch('/:businessId/marketing/plan/:id', { schema: { tags: ['crm'], params: P.extend({ id: uuid }), body: z.object({ status: z.enum(['planned', 'active', 'completed', 'canceled']) }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (!['owner', 'manager'].includes((await role(t, req.params.businessId)) ?? '')) throw forbidden();
+      if (!(await t.query('update crm_marketing_plan set status = $3 where id = $1 and business_id = $2', [req.params.id, req.params.businessId, req.body.status])).rowCount) throw notFound('plan item');
+      return { ok: true };
+    });
+  });
+
   // ---------------------------------------------------------------- reports
   app.get('/:businessId/reports', { schema: { tags: ['crm'], params: P } }, async (req) => {
     req.requireUser();

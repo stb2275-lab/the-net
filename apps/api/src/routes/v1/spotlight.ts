@@ -379,9 +379,9 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     return { tiers: r.map(x => ({ id: x.id, key: x.key, name: x.name, priceCents: x.price_cents == null ? null : Number(x.price_cents), interval: x.interval, benefits: x.benefits })) };
   }));
   app.get('/sponsors/current', { schema: { tags: ['sponsors'] } }, async (req) => app.db.tx(req.ctx(), async t => {
-    const r = (await t.query(`select b.display_name, b.slug, st.name tier, st.key tier_key, st.rank from sponsor_applications a join businesses b on b.id = a.business_id join sponsor_tiers st on st.id = a.tier_id
-      where a.status = 'approved' and (a.starts_on is null or a.starts_on <= current_date) and (a.ends_on is null or a.ends_on >= current_date) order by st.rank, b.display_name`)).rows;
-    return { sponsors: r.map(x => ({ name: x.display_name, slug: x.slug, tier: x.tier, tierKey: x.tier_key })) };
+    // RR-53: a sponsorship run through the agreement desk shows only while an agreement is active today (null from app.sponsor_live means none is).
+    const r = (await t.query(`select display_name, slug, tier, tier_key, slots from app.current_sponsor_rows() order by rank, display_name`)).rows;
+    return { sponsors: r.map(x => ({ name: x.display_name, slug: x.slug, tier: x.tier, tierKey: x.tier_key, placements: x.slots })) };
   }));
   app.post('/sponsors/tiers', { schema: { tags: ['sponsors'], body: z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{1,29}$/), name: z.string().min(2).max(60), rank: z.number().int().default(100),
     priceCents: z.number().int().min(0).optional(), interval: z.enum(['month', 'quarter', 'year', 'event']).optional(), benefits: z.array(z.string().max(200)).max(20).default([]) }) } }, async (req, reply) => {

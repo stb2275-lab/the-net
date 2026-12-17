@@ -15,9 +15,10 @@ const REFINE: [string, string][] = [['local', 'Local'], ['national', 'National']
 
 type Match = { businessId: string; name: string; slug: string; city: string | null; region: string | null; industry: string | null; verified: boolean;
   sponsored: { label: string } | null; reasons: string[]; businessSize: string | null; availability: string | null; referralsWanted: string | null;
+  serviceArea: string | null; serviceScope: string; qualifications: string | null;
   actions: { view: string; requestIntroduction: string | null; sendMessage: string | null; requestQuote: string | null; createReferral: string | null; inviteToCollaborate: string | null; saveBusiness: unknown; addToCrm: unknown } };
 
-export default async function LikeThis({ searchParams }: { searchParams: Promise<{ kind?: string; id?: string; refine?: string; ok?: string; err?: string; size?: string; wants?: string; availability?: string }> }) {
+export default async function LikeThis({ searchParams }: { searchParams: Promise<{ kind?: string; id?: string; refine?: string; ok?: string; err?: string; size?: string; wants?: string; availability?: string; territory?: string; capability?: string; qualification?: string }> }) {
   const sp = await searchParams;
   if (!sp.kind || !KINDS.includes(sp.kind) || !sp.id || !/^[0-9a-f-]{36}$/.test(sp.id)) {
     // Opened without a starting point: choose a member business to start from.
@@ -46,7 +47,9 @@ export default async function LikeThis({ searchParams }: { searchParams: Promise
   const size = SIZE_LABELS.some(([k]) => k === sp.size) ? sp.size! : '';
   const avail = ['open', 'open_or_limited'].includes(sp.availability ?? '') ? sp.availability! : '';
   const wants = (sp.wants ?? '').trim().slice(0, 100);
-  const filt = `${size ? `&size=${size}` : ''}${avail ? `&availability=${avail}` : ''}${wants ? `&wants=${encodeURIComponent(wants)}` : ''}`;
+  const territory = (sp.territory ?? '').trim().slice(0, 100), capability = (sp.capability ?? '').trim().slice(0, 100), qualification = (sp.qualification ?? '').trim().slice(0, 100);
+  const filt = `${size ? `&size=${size}` : ''}${avail ? `&availability=${avail}` : ''}${wants ? `&wants=${encodeURIComponent(wants)}` : ''}`
+    + `${territory ? `&territory=${encodeURIComponent(territory)}` : ''}${capability ? `&capability=${encodeURIComponent(capability)}` : ''}${qualification ? `&qualification=${encodeURIComponent(qualification)}` : ''}`;
   const r = await api<{ source: { label: string }; matches: Match[]; message: string | null; external: { note: string } }>(
     `/v1/matchmaker/like-this?kind=${sp.kind}&id=${sp.id}${active.length ? `&refine=${active.join(',')}` : ''}${filt}`);
   if (!r.ok && r.status === 404) notFound();
@@ -67,6 +70,9 @@ export default async function LikeThis({ searchParams }: { searchParams: Promise
           <label className="fld"><span>Business size</span><select name="size" defaultValue={size}><option value="">Any</option>{SIZE_LABELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="fld"><span>Availability</span><select name="availability" defaultValue={avail}><option value="">Any</option><option value="open">Taking new work</option><option value="open_or_limited">Taking new or limited work</option></select></label>
           <label className="fld"><span>Wants referrals for</span><input name="wants" defaultValue={wants} maxLength={100} /></label>
+          <label className="fld"><span>Service territory</span><input name="territory" defaultValue={territory} maxLength={100} placeholder="City, county or state" /></label>
+          <label className="fld"><span>Capability</span><input name="capability" defaultValue={capability} maxLength={100} /></label>
+          <label className="fld"><span>Qualification</span><input name="qualification" defaultValue={qualification} maxLength={100} /></label>
           <button className="btn btn-line">Filter</button>
         </form>
         {sp.ok ? <div className="notice">Saved.</div> : null}
@@ -81,7 +87,9 @@ export default async function LikeThis({ searchParams }: { searchParams: Promise
                     <div className="small muted">{[m.industry, [m.city, m.region].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
                     <div style={{ marginTop: 6 }}>{m.verified ? <span className="tag gold">Verified member</span> : null} {m.sponsored ? <span className="tag">{m.sponsored.label}</span> : null}</div></div>
                 </div>
-                <div className="small muted" data-testid="match-profile" style={{ marginBottom: 8 }}>Business size: {label(SIZE_LABELS, m.businessSize)} · Availability: {label(AVAIL_LABELS, m.availability)}<br />Referrals wanted: {m.referralsWanted || 'Not given'}</div>
+                <div className="small muted" data-testid="match-profile" style={{ marginBottom: 8 }}>Business size: {label(SIZE_LABELS, m.businessSize)} · Availability: {label(AVAIL_LABELS, m.availability)}<br />Referrals wanted: {m.referralsWanted || 'Not given'}
+                  <br />Service territory: {m.serviceArea || (m.serviceScope === 'national' ? 'Nationwide' : m.serviceScope === 'international' ? 'International' : 'Not given')}
+                  <br />Qualifications: {m.qualifications || 'Not given'}</div>
                 <div className="small"><b>Why this match</b></div>
                 <ul className="small" style={{ margin: '4px 0 12px', paddingLeft: 18 }}>{m.reasons.map(x => <li key={x}>{x}</li>)}</ul>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

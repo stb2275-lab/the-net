@@ -36,7 +36,7 @@ const COLS: Record<string, string> = { legalName: 'legal_name', displayName: 'di
 export const publicBusiness = (b: Record<string, any>) => ({
   id: b.id, slug: b.slug, name: b.display_name, primaryIndustryId: b.primary_industry_id, summary: b.summary, services: b.services_text,
   offersToMembers: b.offers_to_members, seeksFromMembers: b.seeks_from_members, website: b.website, city: b.city, region: b.region, country: b.country,
-  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, verified: b.verification_status === 'verified',
+  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, qualifications: b.qualifications ?? null, verified: b.verification_status === 'verified',
   logoAssetId: b.logo_asset_id,
 });
 

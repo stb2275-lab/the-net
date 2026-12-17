@@ -36,7 +36,7 @@ export const networkRevenueRoutes: FastifyPluginAsyncZod = async (app) => {
         retentionRate: d.atStart ? Math.round(((d.atStart - d.ended) / d.atStart) * 1000) / 10 : null, cancellationRate: d.atStart ? Math.round((d.ended / d.atStart) * 1000) / 10 : null },
       byState: d.byState.map((x: any) => ({ ...x, revenueCents: Number(x.revenueCents) })), byCity: d.byCity, byCategory: d.byCategory.map((x: any) => ({ ...x, revenueCents: Number(x.revenueCents) })),
       businesses: d.businesses.map((x: any) => ({ ...x, revenueCents: Number(x.revenueCents) })),
-      notAvailable: ['Filtering by transaction source: revenue reports do not record how the members met', 'Payment-verified and mutually confirmed revenue: not tracked by Steven\'s direction'],
+      notAvailable: ['Filtering by transaction source: revenue reports do not record how the members met', 'Payment-verified and mutually confirmed revenue: not tracked; members report revenue for information only'],
       method: NETWORK_METHOD };
   }
   app.get('/', { schema: { tags: ['economic'], querystring: q } }, async (req) => { req.requireUser(); return app.db.tx(req.ctx(), t => load(req, t)); });

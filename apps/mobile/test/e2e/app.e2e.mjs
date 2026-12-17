@@ -487,7 +487,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`,
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -504,7 +504,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly', '/business/hosting', `/business/host/${fx.canceledId}`,
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three',
     `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);
@@ -821,6 +821,66 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   assert.equal(after.canceledReason, 'The kitchen is being repaired that week.');
   assert.equal((await call('GET', `/v1/events/${mine.id}`, { token: a.user.token })).json.myRegistration, null);
   assert.equal(await tid('host-cancel').count(), 0);
+});
+
+test('Bring Three: invitations are added, marked invited, paused and resumed, a reply and an opt-out are recorded, timing is saved, and the opted-out contact cannot be added again', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const bid = fx.b.business.id;
+  await go('/business');
+  await tid('menu-bring-three').click();
+  await tid('bring-three').waitFor();
+  await tid('b3-credited').filter({ hasText: '0 / 3 credited' }).waitFor();
+  const add = async (name, extra) => {
+    await tid('b3-business').fill(name);
+    for (const [k, v] of Object.entries(extra)) await tid(k).fill(v);
+    await tid('b3-add').click();
+    await tid('b3-msg').filter({ hasText: 'Added to your list.' }).waitFor();
+  };
+  await add(`Cedar Florist ${fx.tag}`, { 'b3-contact': 'Dana Cedar', 'b3-email': `dana-${fx.tag}@example.org`, 'b3-next': 'Coffee next Tuesday' });
+  await tid('b3-ch-email').click();
+  const list = async () => (await call('GET', `/v1/referrals/bring-three/${bid}`, { token })).json.invites;
+  let cedar = (await list()).find(i => i.businessName === `Cedar Florist ${fx.tag}`);
+  assert.equal(cedar.status, 'draft');
+  assert.equal(cedar.contactEmail, `dana-${fx.tag}@example.org`);
+  assert.equal(cedar.nextStep, 'Coffee next Tuesday');
+  const row = tid('b3-row').filter({ hasText: `Cedar Florist ${fx.tag}` });
+  await row.getByTestId('b3-invited').click();
+  await row.getByTestId('b3-note').filter({ hasText: 'Follow-up tasks are on.' }).waitFor();
+  cedar = (await list()).find(i => i.id === cedar.id);
+  assert.equal(cedar.status, 'invited');
+  assert.ok(cedar.sentAt);
+  await row.getByTestId('b3-pause').click();
+  await row.getByTestId('b3-note').filter({ hasText: 'Follow-ups paused.' }).waitFor();
+  assert.ok((await list()).find(i => i.id === cedar.id).pausedAt);
+  await row.getByTestId('b3-pause').filter({ hasText: 'Resume follow-ups' }).click();
+  await row.getByTestId('b3-note').filter({ hasText: 'Follow-up tasks are on.' }).waitFor();
+  assert.equal((await list()).find(i => i.id === cedar.id).pausedAt, null);
+  await row.getByTestId('b3-replied').click();
+  await row.getByTestId('b3-note').filter({ hasText: 'Replied. Follow-ups stopped.' }).waitFor();
+  assert.ok((await list()).find(i => i.id === cedar.id).repliedAt);
+  const st = (await call('GET', `/v1/referrals/bring-three/${bid}/settings`, { token })).json;
+  const replyTask = st.tasks.find(k => k.title === `Answer the reply from Cedar Florist ${fx.tag} to your Bring Three invitation`);
+  assert.ok(replyTask, 'a task to answer the reply is in the CRM');
+  await tid('b3-task').filter({ hasText: replyTask.title }).waitFor();
+  await tid('b3-first').fill('2');
+  await tid('b3-final').fill('5');
+  await tid('b3-save-timing').click();
+  await tid('b3-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const st2 = (await call('GET', `/v1/referrals/bring-three/${bid}/settings`, { token })).json;
+  assert.deepEqual([st2.firstDays, st2.finalDays], [2, 5]);
+  await shot('34-bring-three');
+  // An opt-out keeps the contact off every member's list.
+  await add(`Dogwood Cafe ${fx.tag}`, { 'b3-phone': '214-555-0163' });
+  const dog = tid('b3-row').filter({ hasText: `Dogwood Cafe ${fx.tag}` });
+  await dog.getByTestId('b3-invited').click();
+  await dog.getByTestId('b3-optout').click();
+  await dog.getByTestId('b3-note').filter({ hasText: 'Asked not to be contacted. Follow-ups stopped.' }).waitFor();
+  assert.ok((await list()).find(i => i.businessName === `Dogwood Cafe ${fx.tag}`).optedOutAt);
+  await tid('b3-business').fill(`Dogwood Cafe again ${fx.tag}`);
+  await tid('b3-phone').fill('(214) 555-0163');
+  await tid('b3-add').click();
+  await tid('b3-msg').filter({ hasText: 'This contact asked not to receive invitations from THE NET.' }).waitFor();
+  assert.equal((await list()).filter(i => i.businessName.startsWith('Dogwood Cafe')).length, 1);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

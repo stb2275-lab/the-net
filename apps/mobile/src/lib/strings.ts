@@ -132,6 +132,15 @@ export const en = {
   rs_confirmed: 'Registered', rs_waitlisted: 'Waitlisted', rs_pending_payment: 'Payment pending', rs_canceled: 'Canceled',
   k_networking: 'Networking', k_grand_opening: 'Grand opening', k_ribbon_cutting: 'Ribbon cutting', k_product_launch: 'Product launch', k_seminar: 'Seminar', k_workshop: 'Workshop', k_webinar: 'Webinar',
   k_training: 'Training', k_conference: 'Conference', k_trade_show: 'Trade show', k_community: 'Community', k_member_appreciation: 'Member appreciation', k_virtual_meeting: 'Virtual meeting', k_industry: 'Industry',
+  bringThree: 'Bring Three', b3Credited: 'credited', b3Note: 'Credit comes only from the membership records when an invited business joins. You record interest by hand.', b3Empty: 'No invitations yet.',
+  b3Invite: 'Invite a business', b3Business: 'Business name', b3ContactName: 'Contact name', b3Email: 'Contact email', b3Phone: 'Contact phone', b3Channel: 'Preferred channel',
+  chInPerson: 'In person', chPhone: 'Phone', b3Relationship: 'How you know them', b3NextStep: 'Next step', b3Add: 'Add to my list', b3Added: 'Added to your list.',
+  b3MarkInvited: 'Mark invited', b3Interested: 'Interested', b3Declined: 'Declined', b3Replied: 'They replied', b3OptOut: 'Asked not to be contacted', b3Pause: 'Pause follow-ups', b3Resume: 'Resume follow-ups',
+  b3OptedOutNote: 'Asked not to be contacted. Follow-ups stopped.', b3RepliedNote: 'Replied. Follow-ups stopped.', b3PausedNote: 'Follow-ups paused.', b3OnNote: 'Follow-up tasks are on.', b3Saved: 'Saved.',
+  b3Followups: 'Follow-up tasks', b3FollowNote: 'After you mark an invitation as invited, a follow-up task appears in your CRM after the first wait and a final task after the second. They stop when the business replies, declines, asks not to be contacted, applies or the invitation expires, or when you pause them. Nothing is sent to the business for you.',
+  b3First: 'First follow-up after (days)', b3Final: 'Final follow-up after (days)', b3SaveTiming: 'Save timing', b3NoTasks: 'No follow-up tasks yet.', taskOpen: 'open', taskDone: 'done', taskCancelled: 'cancelled', nextLabel: 'next',
+  b3_draft: 'Draft', b3_invited: 'Invited', b3_delivered: 'Delivered', b3_interested: 'Interested', b3_applied: 'Applied', b3_approved: 'Approved', b3_commitment_accepted: 'Commitment accepted',
+  b3_first_payment_settled: 'First payment settled', b3_active: 'Active member', b3_declined: 'Declined', b3_expired: 'Expired', b3_invalid: 'Invalid', b3_credited: 'Credited',
 };
 
 export type Strings = typeof en;
@@ -268,6 +277,15 @@ export const es: Strings = {
   rs_confirmed: 'Inscrito', rs_waitlisted: 'En lista de espera', rs_pending_payment: 'Pago pendiente', rs_canceled: 'Cancelado',
   k_networking: 'Networking de negocios', k_grand_opening: 'Gran inauguración', k_ribbon_cutting: 'Corte de listón', k_product_launch: 'Lanzamiento de producto', k_seminar: 'Seminario', k_workshop: 'Taller', k_webinar: 'Seminario web',
   k_training: 'Capacitación', k_conference: 'Conferencia', k_trade_show: 'Feria comercial', k_community: 'Comunidad', k_member_appreciation: 'Reconocimiento a miembros', k_virtual_meeting: 'Reunión virtual', k_industry: 'Industria',
+  bringThree: 'Traiga Tres', b3Credited: 'acreditados', b3Note: 'El crédito viene solo de los registros de membresía cuando un negocio invitado se une. Usted registra el interés a mano.', b3Empty: 'Aún no hay invitaciones.',
+  b3Invite: 'Invitar a un negocio', b3Business: 'Nombre del negocio', b3ContactName: 'Nombre del contacto', b3Email: 'Correo del contacto', b3Phone: 'Teléfono del contacto', b3Channel: 'Canal preferido',
+  chInPerson: 'En persona', chPhone: 'Teléfono', b3Relationship: 'Cómo los conoce', b3NextStep: 'Siguiente paso', b3Add: 'Agregar a mi lista', b3Added: 'Agregado a su lista.',
+  b3MarkInvited: 'Marcar como invitado', b3Interested: 'Interesado', b3Declined: 'Rechazó', b3Replied: 'Respondieron', b3OptOut: 'Pidió no ser contactado', b3Pause: 'Pausar seguimientos', b3Resume: 'Reanudar seguimientos',
+  b3OptedOutNote: 'Pidió no ser contactado. Los seguimientos se detuvieron.', b3RepliedNote: 'Respondió. Los seguimientos se detuvieron.', b3PausedNote: 'Seguimientos en pausa.', b3OnNote: 'Las tareas de seguimiento están activas.', b3Saved: 'Guardado.',
+  b3Followups: 'Tareas de seguimiento', b3FollowNote: 'Después de marcar una invitación como invitada, aparece una tarea de seguimiento en su CRM tras la primera espera y una tarea final tras la segunda. Se detienen cuando el negocio responde, rechaza, pide no ser contactado, solicita o la invitación vence, o cuando usted las pausa. No se envía nada al negocio en su nombre.',
+  b3First: 'Primer seguimiento después de (días)', b3Final: 'Seguimiento final después de (días)', b3SaveTiming: 'Guardar tiempos', b3NoTasks: 'Aún no hay tareas de seguimiento.', taskOpen: 'abierta', taskDone: 'hecha', taskCancelled: 'cancelada', nextLabel: 'siguiente',
+  b3_draft: 'Borrador', b3_invited: 'Invitado', b3_delivered: 'Entregado', b3_interested: 'Interesado', b3_applied: 'Solicitó', b3_approved: 'Aprobado', b3_commitment_accepted: 'Compromiso aceptado',
+  b3_first_payment_settled: 'Primer pago liquidado', b3_active: 'Miembro activo', b3_declined: 'Rechazó', b3_expired: 'Vencido', b3_invalid: 'No válido', b3_credited: 'Acreditado',
 };
 
 export const dictionaries = { en, es };

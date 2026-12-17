@@ -47,6 +47,7 @@ export function EventCard({ e }: { e: EventRow }) {
   const { t, locale } = useI18n();
   return (
     <Card testID="event-card" onPress={() => router.push(`/events/${e.id}`)} label={e.title}>
+      {e.status === 'canceled' ? <Text testID="event-canceled" style={{ color: color.danger, fontWeight: '700', fontSize: 13, letterSpacing: 1, marginBottom: 4 }}>{t.canceled.toUpperCase()}</Text> : null}
       <Eyebrow>{dateTime(e.startsAt, locale, e.timeZone)}</Eyebrow>
       <Text style={{ fontSize: 17, fontWeight: '700', color: color.emerald950, marginBottom: 4 }}>{e.title}</Text>
       <P muted numberOfLines={2}>{e.venueName ?? (e.hasVirtualLink ? t.virtual : '')}{e.organizerName ? ` · ${e.organizerName}` : ''}</P>

@@ -40,6 +40,7 @@ export default function EventScreen() {
       {e ? <>
         <Eyebrow>{e.kind.replace(/_/g, ' ')}</Eyebrow>
         <H1>{e.title}</H1>
+        {e.status === 'canceled' ? <Notice tone="error" testID="event-canceled-notice">{t.eventCanceled}{e.canceledReason ? ` ${e.canceledReason}` : ''}</Notice> : null}
         <Card>
           <P><Text style={{ fontWeight: '700' }}>{t.when}: </Text>{dateTime(e.startsAt, locale, e.timeZone)}</P>
           <P><Text style={{ fontWeight: '700' }}>{t.where}: </Text>{[e.venueName, e.address].filter(Boolean).join(', ') || (e.hasVirtualLink ? t.virtual : '')}</P>

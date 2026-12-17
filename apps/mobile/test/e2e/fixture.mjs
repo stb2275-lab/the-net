@@ -79,8 +79,8 @@ export async function makeSpotlight(admin, m, { showApp, showWeb = true, headlin
   return f.id;
 }
 
-export async function makeEvent(admin, m, title) {
-  const start = new Date(Date.now() + 5 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
+export async function makeEvent(admin, m, title, daysAhead = 5) {
+  const start = new Date(Date.now() + daysAhead * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
   const e = await ok('POST', '/v1/events', { token: m.user.token, body: { organizerBusinessId: m.business.id, kind: 'networking', title, description: 'Members meet and trade referrals.',
     startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public',
     cancellationPolicy: 'Cancel any time before the event.' } });
@@ -125,6 +125,9 @@ export async function buildAll() {
   const spotWebOnly = await makeSpotlight(admin, c, { showApp: false, headline: `Gamma Insurance ${tag} web only story` });
   const eventId = await makeEvent(admin, a, `Rooftop Mixer ${tag}`);
   const cardToken = await makeCard(a);
+  // A canceled event that starts sooner than the mixer: the API still lists it, the app must not put it on the home strip unlabeled.
+  const canceledId = await makeEvent(admin, b, `Canceled Breakfast ${tag}`, 1);
+  await ok('POST', `/v1/events/${canceledId}/cancel`, { token: b.user.token, body: { reason: 'The venue closed for repairs.' } });
   await reportRevenue(a, c, 125000);
   await reportRevenue(b, a, 40000);
   await reportRevenue(c, b, 10000);
@@ -132,5 +135,5 @@ export async function buildAll() {
   await makePosts(c, tag);
   // This month's reports, built the way the monthly worker builds them on the first of the month.
   await ok('POST', '/v1/monthly-reports/generate', { token: admin.token, body: { period: new Date().toISOString().slice(0, 7) } });
-  return { admin, a, b, c, tag, spotApp, spotWebOnly, eventId, cardToken, contactIds };
+  return { admin, a, b, c, tag, spotApp, spotWebOnly, eventId, canceledId, cardToken, contactIds };
 }

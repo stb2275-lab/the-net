@@ -63,6 +63,26 @@ test('a member signs in with a mobile session', async () => {
   await shot('03-home-member');
 });
 
+test('canceled events stay off the home strip and are labeled Canceled in the events list and on the event page', async () => {
+  const ev = (await call('GET', `/v1/events?limit=12&from=${encodeURIComponent(new Date().toISOString())}`)).json.events;
+  assert.ok(ev.some(e => e.id === fx.canceledId && e.status === 'canceled'), 'the API lists the canceled event');
+  await go('/');
+  await tid('event-card').first().waitFor();
+  const home = await tid('home').innerText();
+  assert.doesNotMatch(home, new RegExp(`Canceled Breakfast ${fx.tag}`));
+  assert.match(home, new RegExp(`Rooftop Mixer ${fx.tag}`));
+  await go('/events');
+  const card = tid('event-card').filter({ hasText: `Canceled Breakfast ${fx.tag}` }).first();
+  await card.waitFor();
+  assert.equal(await card.getByTestId('event-canceled').innerText(), 'CANCELED');
+  assert.equal(await tid('event-card').filter({ hasText: `Rooftop Mixer ${fx.tag}` }).getByTestId('event-canceled').count(), 0);
+  await card.click();
+  await tid('event-canceled-notice').waitFor();
+  assert.match(await tid('event-canceled-notice').innerText(), /This event was canceled\. The venue closed for repairs\./);
+  assert.equal(await tid('rsvp').count(), 0, 'no RSVP on a canceled event');
+  await shot('24-canceled-event');
+});
+
 test('Discover finds a member, the member page opens, and Message starts a real conversation', async () => {
   await go('/discover');
   await tid('directory-search').fill(`Alpha Roofing ${fx.tag}`);
@@ -300,6 +320,64 @@ test('Business numbers match the API by period, with the Growth Advisor and the 
   await shot('19-monthly-report');
 });
 
+test('Grant agent: the notice is acknowledged, a project starts, a rule and a notice check are recorded, a task is done', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  await go('/business');
+  await tid('menu-grants').click();
+  await tid('grant-advisory').waitFor();
+  const adv = (await call('GET', '/v1/grants/advisory', { token })).json;
+  assert.equal(adv.acknowledged, false);
+  assert.match(await tid('grant-advisory').innerText(), new RegExp(adv.title, 'i'));
+  await tid('grant-ack').click();
+  await tid('grant-acked').waitFor();
+  assert.equal((await call('GET', '/v1/grants/advisory', { token })).json.acknowledged, true);
+  await tid('gtype-Smallbusiness').click();
+  await tid('grant-search').fill('small business');
+  await tid('grant-search-go').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="grant-search-off"]') || document.querySelector('[data-testid="grant-hit"]'));
+  const off = await tid('grant-search-off').count();
+  if (off) assert.match(await tid('grant-search-off').innerText(), /Grants\.gov/, 'when Grants.gov cannot be reached the app says so and shows no made-up results');
+  await shot('22-grants');
+  const name = `Workforce training grant ${fx.tag}`;
+  await tid('grant-name').fill(name);
+  await tid('grant-funder').fill('Texas Workforce Commission');
+  await tid('grant-close').fill('2027-03-31');
+  await tid('grant-start').click();
+  await tid('grant').waitFor();
+  const list = (await call('GET', '/v1/grants/projects', { token })).json.projects;
+  const g = list.find(x => x.name === name);
+  assert.ok(g, 'project saved');
+  let d = (await call('GET', `/v1/grants/projects/${g.id}`, { token })).json;
+  assert.equal(d.project.applicantType, 'Small business');
+  assert.equal(d.project.funder, 'Texas Workforce Commission');
+  assert.equal(await tid('grant-task').count(), d.tasks.length, 'standard opening tasks are listed');
+  await tid('rcat-geography').click();
+  await tid('rule-text').fill('Applicant must be located in Texas');
+  await tid('rule-cite').fill('Notice section 3.1');
+  await tid('rule-save').click();
+  const card = tid('grant-rule').filter({ hasText: 'Applicant must be located in Texas' });
+  await card.waitFor();
+  await card.getByTestId('rule-pass').click();
+  let r;
+  for (let i = 0; i < 20; i++) {
+    r = (await call('GET', `/v1/grants/projects/${g.id}`, { token })).json.rules.find(x => x.rule === 'Applicant must be located in Texas');
+    if (r.result === 'pass') break;
+    await page.waitForTimeout(250);
+  }
+  assert.deepEqual([r.category, r.citation, r.result], ['geography', 'Notice section 3.1', 'pass']);
+  await tid('check-note').fill('Checked the notice page and the amendments list');
+  await tid('check-save').click();
+  await tid('grant-checked').waitFor();
+  d = (await call('GET', `/v1/grants/projects/${g.id}`, { token })).json;
+  assert.ok(d.project.noticeCheckedAt);
+  const first = d.tasks[0];
+  await tid('grant-task').filter({ hasText: first.title }).getByText('Mark done').click();
+  await tid('grant-task').filter({ hasText: first.title }).getByText('Reopen').waitFor();
+  d = (await call('GET', `/v1/grants/projects/${g.id}`, { token })).json;
+  assert.equal(d.tasks.find(x => x.id === first.id).done, true);
+  await shot('23-grant-project');
+});
+
 test('AI assistants: listed, shown as off until the provider is approved, and the member can see the data an assistant is given', async () => {
   const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
   await go('/business/agents');
@@ -361,7 +439,7 @@ test('account deletion: sole-owner warning, request with confirmation, stored wi
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents',
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants',
     `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);

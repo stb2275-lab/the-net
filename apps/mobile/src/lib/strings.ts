@@ -74,6 +74,14 @@ export const en = {
   aiAssistants: 'AI assistants', agentsOff: 'The AI assistants are off until a network administrator approves the AI provider. Nothing leaves THE NET while they are off.',
   askAgent: 'Ask a question', agentDraft: 'Answers are drafts. A person reviews anything before it is sent or published.', clearChat: 'Clear conversation', showData: 'Show what the assistant can see', hideData: 'Hide data',
   agentTurnedOff: 'Turned off', noChat: 'No messages yet.', taskSaved: 'Task added.', duplicateFound: 'This looks like a contact you already have. Open it, or save a new one anyway.', saveAnyway: 'Save as a new contact', listingStatus: 'Status',
+  canceled: 'Canceled', eventCanceled: 'This event was canceled.',
+  grants: 'Grant agent', grantNoticeAck: 'I have read and understand this notice', grantProjects: 'Grant projects', noGrantProjects: 'No grant projects yet.', grantSearch: 'Search Grants.gov',
+  grantSearchHint: 'Keyword, such as small business or workforce', search: 'Search', startProject: 'Start a project', projectName: 'Project name', funder: 'Funder', closeDate: 'Closing date (YYYY-MM-DD, optional)',
+  applicantType: 'Applicant type', upcomingDue: 'Coming due', closes: 'Closes', eligibility: 'Eligibility', eligPass: 'Meets the recorded rules', eligFail: 'Does not meet a recorded rule', eligUnresolved: 'Not yet confirmed', eligNone: 'No rules recorded yet',
+  aiUse: 'AI use under the notice', noticeCheck: 'Notice recheck', noticeCheckNote: 'What you checked', amendmentFound: 'An amendment was found', noticeChecked: 'Last checked', recordCheck: 'Record the check',
+  rules: 'Eligibility rules', addRule: 'Add rule', ruleText: 'Rule from the notice', citation: 'Where it appears in the notice (optional)', resPass: 'Pass', resFail: 'Fail', resUnresolved: 'Unresolved', resNa: 'Does not apply',
+  evidence: 'Evidence', noEvidence: 'No evidence recorded.', approve: 'Approve', approved: 'Approved', staleTag: 'Out of date', award: 'Award', awardAmount: 'Award', spent: 'Spent', remaining: 'Remaining', noAward: 'No award recorded.',
+  releaseIssues: 'Before the package can be released', stagesOnWebsite: 'Write the 23 stages, budget and package on TheNetDFW.com.', grantSaved: 'Project started.', checkSaved: 'Check recorded.', ruleSaved: 'Rule added.',
 };
 
 export type Strings = typeof en;
@@ -152,6 +160,14 @@ export const es: Strings = {
   aiAssistants: 'Asistentes de IA', agentsOff: 'Los asistentes de IA están apagados hasta que un administrador de la red apruebe el proveedor de IA. Nada sale de THE NET mientras estén apagados.',
   askAgent: 'Hacer una pregunta', agentDraft: 'Las respuestas son borradores. Una persona revisa todo antes de enviarlo o publicarlo.', clearChat: 'Borrar conversación', showData: 'Ver lo que el asistente puede ver', hideData: 'Ocultar datos',
   agentTurnedOff: 'Apagado', noChat: 'Aún no hay mensajes.', taskSaved: 'Tarea agregada.', duplicateFound: 'Parece un contacto que ya tiene. Ábralo o guarde uno nuevo de todos modos.', saveAnyway: 'Guardar como contacto nuevo', listingStatus: 'Estado',
+  canceled: 'Cancelado', eventCanceled: 'Este evento fue cancelado.',
+  grants: 'Agente de subvenciones', grantNoticeAck: 'He leído y entiendo este aviso', grantProjects: 'Proyectos de subvención', noGrantProjects: 'Aún no hay proyectos de subvención.', grantSearch: 'Buscar en Grants.gov',
+  grantSearchHint: 'Palabra clave, como pequeña empresa o fuerza laboral', search: 'Buscar', startProject: 'Iniciar un proyecto', projectName: 'Nombre del proyecto', funder: 'Financiador', closeDate: 'Fecha de cierre (AAAA-MM-DD, opcional)',
+  applicantType: 'Tipo de solicitante', upcomingDue: 'Próximos vencimientos', closes: 'Cierra', eligibility: 'Elegibilidad', eligPass: 'Cumple las reglas registradas', eligFail: 'No cumple una regla registrada', eligUnresolved: 'Aún sin confirmar', eligNone: 'Aún no hay reglas registradas',
+  aiUse: 'Uso de IA según el aviso', noticeCheck: 'Nueva revisión del aviso', noticeCheckNote: 'Qué revisó', amendmentFound: 'Se encontró una enmienda', noticeChecked: 'Última revisión', recordCheck: 'Registrar la revisión',
+  rules: 'Reglas de elegibilidad', addRule: 'Agregar regla', ruleText: 'Regla del aviso', citation: 'Dónde aparece en el aviso (opcional)', resPass: 'Cumple', resFail: 'No cumple', resUnresolved: 'Sin resolver', resNa: 'No aplica',
+  evidence: 'Evidencia', noEvidence: 'No hay evidencia registrada.', approve: 'Aprobar', approved: 'Aprobada', staleTag: 'Desactualizada', award: 'Adjudicación', awardAmount: 'Monto adjudicado', spent: 'Gastado', remaining: 'Restante', noAward: 'No hay adjudicación registrada.',
+  releaseIssues: 'Antes de poder entregar el paquete', stagesOnWebsite: 'Redacte las 23 etapas, el presupuesto y el paquete en TheNetDFW.com.', grantSaved: 'Proyecto iniciado.', checkSaved: 'Revisión registrada.', ruleSaved: 'Regla agregada.',
 };
 
 export const dictionaries = { en, es };

@@ -59,6 +59,8 @@ function Nav() {
         <Stack.Screen name="business/store" options={{ title: t.storefront }} />
         <Stack.Screen name="business/numbers" options={{ title: t.businessNumbers }} />
         <Stack.Screen name="business/report/[id]" options={{ title: t.monthlyReports }} />
+        <Stack.Screen name="business/grants" options={{ title: t.grants }} />
+        <Stack.Screen name="business/grant/[id]" options={{ title: t.grants }} />
         <Stack.Screen name="business/agents" options={{ title: t.aiAssistants }} />
         <Stack.Screen name="business/agent/[key]" options={{ title: t.aiAssistants }} />
       </Stack>

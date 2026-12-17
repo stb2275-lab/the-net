@@ -22,9 +22,9 @@ export default function HomeTab() {
       api<{ features: Spotlight[] }>('/v1/spotlight/features?channel=app&limit=1', { auth: false }),
       api<{ network: Network }>('/v1/revenue-reports/network', { auth: false }).catch(() => null),
       api<{ sponsors: Home['sponsors'] }>('/v1/spotlight/sponsors/current', { auth: false }).catch(() => ({ sponsors: [] })),
-      api<{ events: EventRow[] }>(`/v1/events?limit=3&from=${encodeURIComponent(new Date().toISOString())}`),
+      api<{ events: EventRow[] }>(`/v1/events?limit=12&from=${encodeURIComponent(new Date().toISOString())}`),
     ]);
-    return { spotlights: sp.features, network: rev?.network ?? null, sponsors: spons.sponsors, events: ev.events };
+    return { spotlights: sp.features, network: rev?.network ?? null, sponsors: spons.sponsors, events: ev.events.filter(e => e.status !== 'canceled').slice(0, 3) };
   }, [me?.user.id], 'home');
   return (
     <View style={{ flex: 1 }}>

@@ -30,8 +30,13 @@ export default function Settings() {
   const [blocks, setBlocks] = useState<{ userId: string; name: string; blockedAt: string }[] | null>(null);
   const loadBlocks = () => me && api<{ blocks: { userId: string; name: string; blockedAt: string }[] }>('/v1/social/blocks').then(r => setBlocks(r.blocks)).catch(() => setBlocks(null));
   const unblock = async (id: string) => { await api('/v1/social/block', { body: { userId: id, block: false } }).catch(e => setMsg({ tone: 'error', text: errorText(e, t) })); loadBlocks(); };
+  type Prefs = { follows: { targetType: 'user' | 'business'; targetId: string; name: string; slug: string | null; followedAt: string }[]; mutes: { targetType: 'user' | 'business' | 'hashtag'; targetKey: string; name: string }[] };
+  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const loadPrefs = () => me && api<Prefs>('/v1/social/preferences').then(setPrefs).catch(() => setPrefs(null));
+  const undo = async (path: string, body: object) => { setMsg(null); await api(path, { body }).catch(e => setMsg({ tone: 'error', text: errorText(e, t) })); loadPrefs(); };
+  const kind = (k: string) => (k === 'user' ? t.kindMember : k === 'business' ? t.kindBusiness : t.kindHashtag);
   const loadSessions = () => me && api<{ sessions: Sess[] }>('/v1/auth/sessions').then(r => setSessions(r.sessions)).catch(() => setSessions(null));
-  useEffect(() => { biometricAvailable().then(setBioAvail); biometricEnabled().then(setBio); pushState().then(setPush); loadSessions(); loadDeletion(); loadBlocks(); }, [me?.user.id]);
+  useEffect(() => { biometricAvailable().then(setBioAvail); biometricEnabled().then(setBio); pushState().then(setPush); loadSessions(); loadDeletion(); loadBlocks(); loadPrefs(); }, [me?.user.id]);
   const changeLocale = async (l: 'en' | 'es') => { setLocale(l); if (me) await api('/v1/auth/me', { method: 'PATCH', body: { locale: l } }).catch(() => null); };
   // Account deletion request (Prompt 16 and the app store rule): the office completes it; until then the member can cancel.
   const deletion = async () => {
@@ -75,6 +80,17 @@ export default function Settings() {
           right={s.current ? null : <P muted onPress={async () => { await api(`/v1/auth/sessions/${s.id}`, { method: 'DELETE' }).catch(() => null); loadSessions(); }}>{t.signOutDevice}</P>} />)}
         <Divider />
         <Button kind="dark" title={t.signOut} testID="sign-out" onPress={async () => { await disablePush(); await signOut(); router.replace('/'); }} />
+        <Divider />
+        <H2>{t.prefFollowing}</H2>
+        {prefs && !prefs.follows.length ? <P muted testID="following-empty">{t.noFollowing}</P> : null}
+        {prefs?.follows.map(f => <ListItem key={f.targetType + f.targetId} testID="following-row" title={f.name} subtitle={`${kind(f.targetType)} · ${t.followedOn} ${day(f.followedAt, locale)}`}
+          onPress={f.slug ? () => router.push(`/m/${f.slug}`) : undefined}
+          right={<P muted onPress={() => undo('/v1/social/follow', { targetType: f.targetType, targetId: f.targetId, follow: false })} testID="unfollow">{t.unfollow}</P>} />)}
+        <Divider />
+        <H2>{t.prefMuted}</H2>
+        {prefs && !prefs.mutes.length ? <P muted testID="muted-empty">{t.noMuted}</P> : null}
+        {prefs?.mutes.map(m => <ListItem key={m.targetType + m.targetKey} testID="muted-row" title={m.name} subtitle={kind(m.targetType)}
+          right={<P muted onPress={() => undo('/v1/social/mute', { targetType: m.targetType, targetKey: m.targetKey, mute: false })} testID="unmute">{t.unmute}</P>} />)}
         <Divider />
         <H2>{t.blockedMembers}</H2>
         {blocks && !blocks.length ? <P muted testID="blocks-empty">{t.noBlocked}</P> : null}

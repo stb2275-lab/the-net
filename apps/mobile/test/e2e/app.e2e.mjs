@@ -1185,6 +1185,54 @@ test('member offers: a member claims a pass and confirms the saving, posts an of
   assert.ok(!(await ok('GET', '/v1/offers', { token: a.user.token })).offers.some(o => o.id === bo.id));
 });
 
+test('mute and follow settings: a member mutes a business and an author from the feed, sees both in Settings with the follows, and undoes each, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const c = fx.c;
+  const prefs = async () => (await call('GET', '/v1/social/preferences', { token })).json;
+  assert.deepEqual((await prefs()).mutes, []);
+  const latest = `Paging post 30 ${fx.tag}`;
+  const feedHasC = async () => (await tid('post-card').filter({ hasText: c.name }).count()) > 0;
+  await go('/feed');
+  const card = tid('post-card').filter({ hasText: latest });
+  await card.waitFor();
+  // No mute buttons on the member's own posts.
+  assert.equal(await tid('post-card').filter({ hasText: fx.b.name }).getByTestId('post-mute-author').count(), 0);
+  await card.getByTestId('post-mute-business').click();
+  await tid('feed-muted').waitFor();
+  assert.equal(await feedHasC(), false);
+  assert.deepEqual((await prefs()).mutes.map(m => [m.targetType, m.targetKey, m.name]), [['business', c.business.id, c.name]]);
+  // The feed from the API leaves the business out too, so a reload keeps it hidden.
+  await go('/feed');
+  await tid('post-card').first().waitFor();
+  assert.equal(await feedHasC(), false);
+  // Follow Alpha through the API so the Following list has a row to undo.
+  assert.equal((await call('POST', '/v1/social/follow', { token, body: { targetType: 'business', targetId: fx.a.business.id, follow: true } })).status, 200);
+  await go('/business/settings');
+  await tid('muted-row').filter({ hasText: c.name }).waitFor();
+  await tid('following-row').filter({ hasText: fx.a.name }).waitFor();
+  assert.equal(await tid('following-row').count(), (await prefs()).follows.length);
+  await tid('muted-row').filter({ hasText: c.name }).getByTestId('unmute').click();
+  await tid('muted-empty').waitFor();
+  assert.deepEqual((await prefs()).mutes, []);
+  await tid('following-row').filter({ hasText: fx.a.name }).getByTestId('unfollow').click();
+  await tid('following-row').filter({ hasText: fx.a.name }).waitFor({ state: 'detached' });
+  assert.ok(!(await prefs()).follows.some(f => f.targetId === fx.a.business.id));
+  // Mute the author from the feed, then undo it from Settings.
+  await go('/feed');
+  await card.waitFor();
+  const authorId = (await call('GET', '/v1/social/feed?filter=all&limit=50&offset=0', { token })).json.posts.find(x => x.body === latest).author.id;
+  await card.getByTestId('post-mute-author').click();
+  await tid('feed-muted').waitFor();
+  assert.equal(await tid('post-card').filter({ hasText: latest }).count(), 0);
+  assert.deepEqual((await prefs()).mutes.map(m => [m.targetType, m.targetKey]), [['user', authorId]]);
+  await go('/business/settings');
+  await tid('muted-row').getByTestId('unmute').click();
+  await tid('muted-empty').waitFor();
+  assert.deepEqual((await prefs()).mutes, []);
+  await go('/feed');
+  await tid('post-card').filter({ hasText: latest }).waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

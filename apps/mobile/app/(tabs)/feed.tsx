@@ -18,6 +18,7 @@ export default function SocialTab() {
   const { me } = useSession();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [msg, setMsg] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
   const [offline, setOffline] = useState(false);
   // First page is kept on the phone so the feed still shows, marked offline, without a connection.
   const page = async (c: number | null) => {
@@ -45,6 +46,14 @@ export default function SocialTab() {
     try { await api(`/v1/social/posts/${p.id}/save`, { body: { saved: !p.saved } }); patch(p.id, x => ({ ...x, saved: !x.saved })); }
     catch (e) { setMsg(errorText(e, t)); }
   };
+  // Mute an author or a business (POST /v1/social/mute, the same as the website feed); their posts leave the feed now and on every later load.
+  const mute = async (p: Post, type: 'user' | 'business') => {
+    setMsg(null); setMuted(false);
+    const key = type === 'user' ? p.author.id : p.business!.id;
+    try { await api('/v1/social/mute', { body: { targetType: type, targetKey: key, mute: true } });
+      setData(d => d ? d.filter(x => type === 'user' ? x.author.id !== key : x.business?.id !== key) : d); setMuted(true); }
+    catch (e) { setMsg(errorText(e, t)); }
+  };
   return (
     <View style={{ flex: 1 }}>
       <Screen testID="feed" refreshing={loading} onRefresh={reload}>
@@ -53,9 +62,10 @@ export default function SocialTab() {
           {FILTERS.filter(f => me || f === 'all' || f === 'trending' || f === 'spotlights').map(f => <Chip key={f} testID={'filter-' + f} label={label[f]!} active={filter === f} onPress={() => setFilter(f)} />)}
         </ScrollView>
         {msg ? <Notice tone="error">{msg}</Notice> : null}
+        {muted ? <Notice tone="ok" testID="feed-muted">{t.mutedNotice}</Notice> : null}
         <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
         {data && !data.length ? <P muted>{t.noPosts}</P> : null}
-        {data?.map(p => <PostCard key={p.id} p={p} onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} />)}
+        {data?.map(p => <PostCard key={p.id} p={p} onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
         {hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       </Screen>
       {me ? <CreatePostButton /> : null}

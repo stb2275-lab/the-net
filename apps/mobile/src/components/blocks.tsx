@@ -59,7 +59,7 @@ export function EventCard({ e }: { e: EventRow }) {
   );
 }
 
-export function PostCard({ p, onReact, onSave }: { p: Post; onReact?: () => void; onSave?: () => void }) {
+export function PostCard({ p, onReact, onSave, onMute }: { p: Post; onReact?: () => void; onSave?: () => void; onMute?: (type: 'user' | 'business') => void }) {
   const { t, locale } = useI18n();
   const { me, business } = useSession();
   const [poll, setPoll] = React.useState(p.poll ?? null);
@@ -103,6 +103,10 @@ export function PostCard({ p, onReact, onSave }: { p: Post; onReact?: () => void
         {me && me.user.id !== p.author.id ? <Button small kind="line" testID="post-report" title={t.report}
           onPress={() => router.push({ pathname: '/report', params: { type: 'post', id: p.id, userId: p.author.id, name: p.author.name } })} /> : null}
       </Row>
+      {onMute && me && me.user.id !== p.author.id ? <Row style={{ marginTop: space(2) }}>
+        <Button small kind="line" testID="post-mute-author" title={`${t.mute} ${p.author.name}`} onPress={() => onMute('user')} />
+        {p.business && !me.businesses.some(b => b.id === p.business!.id) ? <Button small kind="line" testID="post-mute-business" title={`${t.mute} ${p.business.name}`} onPress={() => onMute('business')} /> : null}
+      </Row> : null}
       <P testID="post-like-this" accessibilityRole="link" style={{ fontSize: 13, marginTop: space(2) }}
         onPress={() => router.push({ pathname: '/like-this', params: { kind: 'post', id: p.id } })}>{t.likeThis}</P>
     </Card>

@@ -1,0 +1,11 @@
+drop function if exists app.community_remove(uuid, uuid);
+drop function if exists app.community_join_for(uuid, uuid);
+drop function if exists app.community_leave(uuid);
+drop function if exists app.community_join(uuid);
+drop table if exists industry_community_sponsors;
+drop table if exists industry_community_members;
+drop table if exists industry_community_moderators;
+drop table if exists industry_community_industries;
+drop table if exists industry_communities;
+drop function if exists app.community_mod(uuid);
+drop function if exists app.community_visible(uuid);

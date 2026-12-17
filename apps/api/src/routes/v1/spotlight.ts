@@ -450,21 +450,59 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/rooms', { schema: { tags: ['rooms'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
-      const r = (await t.query(`select r.*, i.name_en industry, app.room_member_count(r.id) members, app.room_member(r.id) joined
-        from collab_rooms r left join industries i on i.id = r.industry_id where r.status = 'active' order by joined desc, r.created_at desc limit 200`)).rows;
-      return { rooms: r.map(x => ({ id: x.id, name: x.name, kind: x.kind, industry: x.industry, description: x.description, members: x.members, joined: x.joined, openToJoin: x.open_to_join })), me: a.userId };
+      const r = (await t.query(`select r.*, i.name_en industry, app.room_member_count(r.id) members, app.room_member(r.id) joined, exists (select 1 from collab_room_members hm where hm.room_id = r.id and hm.user_id = $1 and hm.role = 'host') host
+        from collab_rooms r left join industries i on i.id = r.industry_id where r.status = 'active' order by joined desc, r.created_at desc limit 200`, [a.userId])).rows;
+      return { rooms: r.map(x => ({ id: x.id, name: x.name, kind: x.kind, industry: x.industry, description: x.description, members: x.members, joined: x.joined, host: x.host, openToJoin: x.open_to_join })), me: a.userId };
     });
   });
   app.post('/rooms', { schema: { tags: ['rooms'], body: z.object({ name: z.string().trim().min(3).max(120), kind: z.enum(['industry', 'project']), industryId: z.number().int().optional(),
-    description: z.string().max(2000).optional(), openToJoin: z.boolean().default(true), businessId: uuid.optional() }) } }, async (req, reply) => {
+    description: z.string().max(2000).optional(), openToJoin: z.boolean().default(true), businessId: uuid.optional(), inviteBusinessId: uuid.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
       const r = (await t.query('insert into collab_rooms(name, kind, industry_id, description, open_to_join, created_by) values ($1,$2,$3,$4,$5,$6) returning id', [b.name, b.kind, b.industryId ?? null, b.description ?? null, b.openToJoin, a.userId])).rows[0];
       await t.query(`insert into collab_room_members(room_id, user_id, business_id, role) values ($1,$2,$3,'host')`, [r.id, a.userId, b.businessId ?? null]);
+      if (b.inviteBusinessId) await inviteToRoom(t, r.id, b.inviteBusinessId, b.businessId ?? null, null);
       return r;
     });
     return reply.code(201).send(out);
+  });
+  // RR-87 (S25-0258) Invite to collaborate: a room host invites a member business; anyone on its team can accept and join.
+  async function inviteToRoom(t: Tx, room: string, biz: string, fromBiz: string | null, note: string | null) {
+    const id = (await t.query('select app.room_invite($1,$2,$3,$4) id', [room, biz, fromBiz, note])).rows[0].id as string | null;
+    if (!id) throw notFound('room or business');
+    const v = (await t.query(`select i.status, i.room_name, coalesce(fb.display_name, p.display_name) who from collab_room_invites i join public_people p on p.id = i.invited_by
+      left join businesses fb on fb.id = i.from_business_id where i.id = $1`, [id])).rows[0];
+    if (v.status === 'pending') for (const u of (await t.query('select * from app.biz_leads($1) as u', [biz])).rows.map(x => x.u as string))
+      await notify(t, { userId: u, event: 'room.invite', title: `${v.who} invited you to collaborate in ${v.room_name}`, link: '/portal/rooms?tab=invites', dedupeKey: `rinv:${id}:${u}` });
+    return { id, status: v.status as string };
+  }
+  app.post('/rooms/:id/invites', { schema: { tags: ['rooms'], params: z.object({ id: uuid }), body: z.object({ businessId: uuid, fromBusinessId: uuid.optional(), note: z.string().trim().max(500).optional() }) } }, async (req, reply) => {
+    req.requireUser();
+    const out = await app.db.tx(req.ctx(), async t => {
+      if (!(await t.query(`select exists (select 1 from collab_room_members where room_id = $1 and user_id = app.uid() and role = 'host') x`, [req.params.id])).rows[0].x) throw forbidden('host_only', 'Only the person who opened the room can invite.');
+      return inviteToRoom(t, req.params.id, req.body.businessId, req.body.fromBusinessId ?? null, req.body.note ?? null);
+    });
+    return reply.code(201).send(out);
+  });
+  app.get('/room-invites', { schema: { tags: ['rooms'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const rows = (await t.query(`select i.*, b.display_name biz, fb.display_name from_biz, p.display_name who from collab_room_invites i join businesses b on b.id = i.business_id
+        join public_people p on p.id = i.invited_by left join businesses fb on fb.id = i.from_business_id
+        where app.in_biz(i.business_id) or app.room_member(i.room_id) order by i.created_at desc limit 200`)).rows;
+      const view = (x: any) => ({ id: x.id, roomId: x.room_id, roomName: x.room_name, business: { id: x.business_id, name: x.biz }, from: { name: x.who, business: x.from_biz }, note: x.note, status: x.status, createdAt: x.created_at });
+      const mine = new Set((await t.query(`select business_id from business_members where user_id = app.uid() and status = 'active'`)).rows.map(r => r.business_id));
+      return { received: rows.filter(x => mine.has(x.business_id)).map(view), sent: rows.filter(x => !mine.has(x.business_id)).map(view) };
+    });
+  });
+  app.post('/room-invites/:id', { schema: { tags: ['rooms'], params: z.object({ id: uuid }), body: z.object({ accept: z.boolean() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const room = (await t.query('select app.room_invite_answer($1,$2) r', [req.params.id, req.body.accept])).rows[0].r;
+      if (!room) throw notFound('invitation');
+      return { ok: true, roomId: req.body.accept ? room : null };
+    });
   });
   app.post('/rooms/:id/join', { schema: { tags: ['rooms'], params: z.object({ id: uuid }), body: z.object({ businessId: uuid.optional(), leave: z.boolean().default(false) }) } }, async (req) => {
     const a = req.requireUser();

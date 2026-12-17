@@ -14,6 +14,7 @@ const uuid = z.string().uuid();
 export const SOURCE_KINDS = ['post', 'business', 'listing', 'spotlight', 'event'] as const;
 export const REFINE = ['local', 'national', 'industry', 'product', 'service', 'partnership', 'supplier', 'vendor', 'subcontractor', 'professional_services', 'customer'] as const;
 type Refine = typeof REFINE[number];
+export const SIZES = ['solo', '2_10', '11_50', '51_200', '201_plus'] as const;
 
 const STOP = new Set(('the and for with that this from your our you are was were have has had will can not but all any about into over more most such than then them they their there these those '
   + 'what when where which while who whom why how also just very each other some only own same so too out off per via its it’s it\'s we us my me be been being do does did done '
@@ -79,7 +80,9 @@ const REFINE_SQL: Record<Refine, string> = {
 
 export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/like-this', { config: { rateLimit: { max: 60, timeWindow: '1 hour' } }, schema: { tags: ['matchmaker'], querystring: z.object({
-    kind: z.enum(SOURCE_KINDS), id: uuid, refine: z.string().max(300).optional(), limit: z.coerce.number().int().min(1).max(40).default(20) }) } }, async (req) => {
+    kind: z.enum(SOURCE_KINDS), id: uuid, refine: z.string().max(300).optional(), limit: z.coerce.number().int().min(1).max(40).default(20),
+    // RR-87 (S25-0233, S25-0236, S25-0237): business size, referral preferences and availability. A business that has not set one only shows when that filter is any.
+    size: z.enum(['any', ...SIZES]).default('any'), wants: z.string().trim().max(100).optional(), availability: z.enum(['any', 'open', 'open_or_limited']).default('any') }) } }, async (req) => {
     const q = req.query; const viewer = req.auth?.userId ?? null;
     const refine = [...new Set((q.refine ?? '').split(',').map(s => s.trim()).filter((s): s is Refine => (REFINE as readonly string[]).includes(s)))];
     return app.db.tx(req.ctx(), async t => {
@@ -92,7 +95,12 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
         `($5::uuid is null or not exists (select 1 from business_members bm where bm.business_id = b.id and bm.user_id = $5 and bm.status = 'active'))`,
         named(`(${REFINE_SQL.industry} or (cardinality($terms::text[]) > 0 and b.search @@ to_tsquery('simple', array_to_string($terms::text[], ' | '))) or ($city::text is not null and lower(b.city) = lower($city)))`),
         ...refine.map(r => named(REFINE_SQL[r]))];
-      const rows = (await t.query(`select b.id, b.display_name, b.slug, b.city, b.region, b.service_scope, b.verification_status, b.partnership_preferences,
+      if (q.size !== 'any') { params.push(q.size); where.push(`b.business_size = $${params.length}`); }
+      if (q.availability !== 'any') where.push(q.availability === 'open' ? `b.availability_status = 'open'` : `b.availability_status in ('open', 'limited')`);
+      const wantTerms = seedTerms(q.wants ?? '', 6);
+      if (q.wants && !wantTerms.length) wantTerms.push(...(q.wants.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).slice(0, 6));
+      if (wantTerms.length) { params.push(wantTerms); where.push(`(select bool_and(lower(coalesce(b.referral_preferences, '')) like '%' || w || '%') from unnest($${params.length}::text[]) w)`); }
+      const rows = (await t.query(`select b.id, b.display_name, b.slug, b.city, b.region, b.service_scope, b.verification_status, b.partnership_preferences, b.business_size, b.availability_status, b.referral_preferences,
           i.name_en industry, i.name_es industry_es,
           ${named(REFINE_SQL.industry)} as same_industry,
           ($3::text is not null and lower(b.city) = lower($3)) as same_city,
@@ -116,7 +124,8 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
         if (r.verification_status === 'verified') { score += 0.5; reasons.push('Verified business information'); }
         return { businessId: r.id as string, name: r.display_name as string, slug: r.slug as string, city: r.city, region: r.region, industry: r.industry, industryEs: r.industry_es,
           verified: r.verification_status === 'verified', sponsored: r.sponsor_tier ? { label: `Sponsor, ${r.sponsor_tier}`, affectsRank: false } : null,
-          score: Math.round(score * 100) / 100, reasons };
+          score: Math.round(score * 100) / 100, reasons,
+          businessSize: r.business_size ?? null, availability: r.availability_status ?? null, referralsWanted: r.referral_preferences ?? null };
       }).filter(m => m.score > 0).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, q.limit);
 
       if (viewer) await t.query(`insert into match_searches(user_id, source_kind, source_id, refine, result_business_ids) values ($1,$2,$3,$4,$5)`,
@@ -124,7 +133,7 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return {
         source: { kind: q.kind, id: q.id, label: seed.label, businessId: seed.businessId },
-        refine, terms,
+        refine, terms, filters: { size: q.size, wants: q.wants ?? null, availability: q.availability },
         matches: scored.map(m => ({ ...m, actions: {
           view: `/m/${m.slug}`,
           requestIntroduction: viewer ? `/portal/introductions?to=${m.businessId}` : null,
@@ -132,7 +141,7 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
           requestQuote: viewer ? `/portal/network?tab=quotes&to=${m.businessId}` : null,
           saveBusiness: viewer ? { method: 'POST', path: '/v1/ecosystem/saved', body: { kind: 'business', refId: m.businessId } } : null,
           createReferral: viewer ? `/portal/referrals?tab=new&to=${m.businessId}` : null,
-          inviteToCollaborate: viewer ? `/portal/network?tab=meetings&to=${m.businessId}` : null,
+          inviteToCollaborate: viewer ? `/portal/rooms?invite=${m.businessId}` : null,
           addToCrm: viewer ? { method: 'POST', path: '/v1/matchmaker/to-crm', body: { matchBusinessId: m.businessId } } : null,
         } })),
         message: scored.length ? null : 'No verified match was found in THE NET member directory.',

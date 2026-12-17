@@ -39,9 +39,12 @@ test('a public workshop placed on two partner sites keeps one registration list,
   const b = await chromium.launch();
   try {
     const hc = await b.newContext(); await hc.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const hp = await hc.newPage();
-    // The workshop is on the group calendar.
-    await hp.goto(WEB + '/events');
-    await hp.getByRole('link', { name: title }).first().waitFor();
+    // The workshop is on the group calendar: found by title in the public event list (not by its place in the first 50, which
+    // canceled test events from earlier runs can fill), and its public page opens.
+    const listed = (await (await fetch(API + `/v1/events?q=${encodeURIComponent(title)}`, { headers: { 'x-thenet-association': 'the-net' } })).json()).events;
+    assert.ok(listed.some(e => e.id === ev), 'event is in the public event list');
+    await hp.goto(WEB + `/events/${ev}`);
+    await hp.getByText(title).first().waitFor();
 
     // The host invites both partners. The invitation goes through the API because the partner picker lists the first 50 businesses.
     for (const p of [pa, pb]) assert.equal((await fetch(API + `/v1/event-partners/events/${ev}`, { method: 'POST', headers: h, body: JSON.stringify({ businessId: p.businessId }) })).status, 201);

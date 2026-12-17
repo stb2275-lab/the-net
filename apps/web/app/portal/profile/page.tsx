@@ -7,6 +7,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
 import type { SP } from '@/lib/portal';
 import { TeamPanel } from './team';
+import { SIZE_LABELS, AVAIL_LABELS } from '@/lib/match-profile';
 
 async function save(form: FormData) {
   'use server';
@@ -44,6 +45,12 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-gold">Save</button>{bizListed(biz) ? <Link className="btn btn-quiet" href={`/m/${biz.slug}`}>View my public page</Link> : null}</div>
         </form>
       )}
+      {b.ok ? <Act path={`/v1/businesses/${biz.id}`} method="PATCH" back={back} className="panel"><h2 data-testid="match-profile">How other members find me</h2>
+        <p className="small muted">Find me someone like this can filter members by these. Businesses that leave one blank show Not given and only appear when that filter is Any.</p>
+        <div className="grid g2"><Pick label="Business size" name="businessSize" options={SIZE_LABELS} defaultValue={b.data.business.businessSize ?? ''} />
+          <Pick label="Availability" name="availabilityStatus" options={AVAIL_LABELS} defaultValue={b.data.business.availabilityStatus ?? ''} /></div>
+        <Field label="Referrals I want" name="referralPreferences" type="textarea" rows={2} defaultValue={b.data.business.referralPreferences ?? ''} />
+        <Btn kind="line">Save</Btn></Act> : null}
       <TeamPanel bizId={biz.id} back={back} />
       {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} pj={pj} /> : <ApiNotice error={pg} />}
     </>

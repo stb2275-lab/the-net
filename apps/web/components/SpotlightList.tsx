@@ -19,6 +19,7 @@ function Feature({ x, home }: { x: Story; home: boolean }) {
         {x.services.length ? <div><h3>Featured services</h3>{x.services.map(i => <div key={i.id} className="small">{i.name}{price(i)}</div>)}</div> : null}
       </div> : null}
       <div className="actions"><Link className="btn" href={'/m/' + encodeURIComponent(x.business.slug)}>Meet {x.business.name}</Link>
+        <Link className="btn" href={'/spotlight/ask/' + x.id} data-testid="spotlight-ask">Ask {x.business.name} a question</Link>
         <Link className="btn" href={'/like-this?kind=spotlight&id=' + x.id}>Find me someone like this</Link>
         {home ? <Link className="btn" href="/spotlight">Read all stories</Link> : x.videoUrl?.startsWith('https://') && <a href={x.videoUrl}>Watch the interview</a>}</div>
     </article>

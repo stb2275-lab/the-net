@@ -4,6 +4,7 @@ import { api, currentUser } from '@/lib/api';
 import { Act, Btn, Flash } from '@/components/portal/Kit';
 import { initials } from '@/lib/format';
 import { Icon } from '@/components/Icon';
+import { AskBusiness, AskSent } from '@/components/AskBusiness';
 
 export const dynamic = 'force-dynamic';
 const BASE = process.env.SITE_URL ?? 'https://thenetdfw.com';
@@ -28,6 +29,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const fs = await api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${biz.id}`, { auth: !!me });
   const following = fs.ok && fs.data.following; const followers = fs.ok ? fs.data.followers : null;
   const back = `/m/${slug}`;
+  const qr = sp.src === 'qr'; const mine = !!me?.businesses.some(x => x.id === biz.id);
   return (
     <section className="section">
       <div className="wrap profile">
@@ -61,7 +63,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             </div>
             {story ? <p>{typeof story === 'string' ? story : story.text}</p> : null}
             {biz.services ? <p className="small muted">{biz.services}</p> : null}
-            <Flash sp={sp as any} />
+            <Flash sp={(sp.asked ? {} : sp) as any} />
             <div className="row small" data-testid="follow-state">
               <span className="muted">{followers == null ? '' : `${followers} ${followers === 1 ? 'follower' : 'followers'}`}</span>
               {me ? <Act path="/v1/social/follow" back={back} inline><input type="hidden" name="targetType" value="business" /><input type="hidden" name="targetId" value={biz.id} />
@@ -76,6 +78,8 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               <Link className="btn btn-line btn-block" href={`/like-this?kind=business&id=${biz.id}`}><Icon name="members" size={16} />Find me someone like this</Link>
             </div>
           </div>
+          {mine ? null : sp.asked ? <AskSent name={biz.name} /> : <AskBusiness name={biz.name} slug={slug} via={qr ? 'qr' : undefined}
+            back={qr ? `${back}?src=qr` : back} done={`${back}?asked=1`} />}
           <div className="panel" style={{ background: 'var(--emerald-900)', color: 'var(--ivory-100)', borderColor: 'var(--gold-500)' }}>
             <div className="eyebrow">At the exhibit table</div>
             <p className="small" style={{ color: 'var(--ivory-200)' }}>This page is the QR code target for the member banner and table.</p>

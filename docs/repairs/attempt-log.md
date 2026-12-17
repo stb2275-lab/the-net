@@ -94,6 +94,9 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-82 | Collaboration rooms list shows 0 members to anyone who has not joined (reported by the mobile app thread) | 1 | 7e554a9 | READY FOR VERIFICATION |
 | RR-83 | S25-0449 "Include role-based permissions for business owners, managers, sales representatives and assistants." (Partly built: sales representative and assistant roles not built) | 1 | 7ecf2d6 | READY FOR VERIFICATION |
 | RR-84 | S25-0450 "Build dashboards for lead conversion, referral performance, revenue, follow-up activity and customer retention." (Partly built: CRM reports built; retention dashboard not built) | 1 | 5459450 | READY FOR VERIFICATION |
+| RR-85 | S25-0413 "Integrate leads from: Grant opportunities" and S25-0414 "Integrate leads from: Government bidding opportunities" (Not built: grant and bid opportunities not linked to CRM leads) | 1 | 7ffd8a6 | READY FOR VERIFICATION |
+| RR-86 | S25-0403 "Integrate leads from: Member storytelling pages", S25-0404 "Integrate leads from: Spotlight pages" (Not built: page inquiries do not create CRM leads) and S25-0412 "Integrate leads from: QR-code scans" (Partly built: a scan of the member page QR code is not turned into a CRM lead) | 1 | f4a7cb8 | READY FOR VERIFICATION |
+| RR-87 | S25-0233 business size, S25-0236 referral preferences, S25-0237 availability (matchmaker filters) and S25-0258 "Invite to Collaborate" (PROMPT 07, Not built or Partly built) | 1 | a01e9d9 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

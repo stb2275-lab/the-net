@@ -28,8 +28,8 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
         <Stat n={r.data.sent.length} label="Sent by me" />
         <Stat n={r.data.sent.filter(x => ['replied', 'booked'].includes(x.status)).length} label="Answered" gold />
       </div>
-      <Tabs base="/portal/inquiries" current={tab} tabs={biz ? [['received', 'For my business'], ['guests', 'From visitors'], ['sent', 'Sent by me']] : [['sent', 'Sent by me']]} />
-      {tab === 'guests' && biz ? <GuestInquiries bizId={biz.id} /> : tab === 'received' ? (!recv.length ? <Empty title="No inquiries yet" action={{ href: '/portal/storefront', label: 'Open my storefront' }}>Members can ask about or book anything published in your storefront.</Empty>
+      <Tabs base="/portal/inquiries" current={tab} tabs={biz ? [['received', 'For my business'], ['guests', 'From visitors'], ['pages', 'From my pages'], ['sent', 'Sent by me']] : [['sent', 'Sent by me']]} />
+      {tab === 'guests' && biz ? <GuestInquiries bizId={biz.id} /> : tab === 'pages' && biz ? <PageInquiries bizId={biz.id} /> : tab === 'received' ? (!recv.length ? <Empty title="No inquiries yet" action={{ href: '/portal/storefront', label: 'Open my storefront' }}>Members can ask about or book anything published in your storefront.</Empty>
         : recv.map(q => (
           <div key={q.id} className="panel"><h3>{q.listing.name} <Tag gold>{human(q.status)}</Tag> <Tag>{q.kind === 'booking' ? 'Booking request' : 'Inquiry'}</Tag></h3>
             <div className="small muted">From {q.from.name}{q.from.business ? `, ${q.from.business}` : ''} · {dateParts(q.createdAt).long}{q.preferredAt ? ` · requested for ${dateParts(q.preferredAt).long} ${dateParts(q.preferredAt).time}` : ''}{q.quantity ? ` · quantity ${q.quantity}` : ''}</div>
@@ -63,6 +63,23 @@ async function GuestInquiries({ bizId }: { bizId: string }) {
           <p>{q.message}</p>
           {q.crmContactId ? <Link className="small" href={`/portal/crm?q=${encodeURIComponent(q.email)}`}>Open in CRM</Link> : null}
         </div>)) : <Empty title="No questions from visitors yet">Visitors reach you from Ask about this on the Business Exchange.</Empty>}
+    </div>);
+}
+
+// RR-86: questions asked on my storytelling page, my Spotlight page, or after a scan of my page QR code. Each one is a CRM lead with a reply task.
+const PAGE_LABEL = (q: { page: string; via: string; spotlight: string | null }) => q.page === 'spotlight' ? `Spotlight page${q.spotlight ? `: ${q.spotlight}` : ''}` : q.via === 'qr' ? 'Member page QR code' : 'Storytelling page';
+async function PageInquiries({ bizId }: { bizId: string }) {
+  const r = await api<{ inquiries: { id: string; page: string; via: string; spotlight: string | null; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; signedIn: boolean }[] }>(`/v1/pages/${bizId}/inquiries`);
+  if (!r.ok) return <ApiNotice error={r} />;
+  return (
+    <div data-testid="page-inquiries">
+      <p className="small muted">Anyone can ask you a question from your storytelling page, your Spotlight page, or after scanning your page QR code. They agreed to be contacted about their question only, not to marketing. Names and emails of visitors who were not signed in are not checked. Each question is added to your CRM with a reply task.</p>
+      {r.data.inquiries.length ? r.data.inquiries.map(q => (
+        <div key={q.id} className="panel" data-testid="page-inquiry"><h3>{PAGE_LABEL(q)} <Tag>{q.signedIn ? 'Signed in' : 'Not verified'}</Tag></h3>
+          <div className="small muted">From {q.name}, <a href={`mailto:${q.email}`}>{q.email}</a> · {dateParts(q.createdAt).long} {dateParts(q.createdAt).time}</div>
+          <p>{q.message}</p>
+          {q.crmContactId ? <Link className="small" href={`/portal/crm?contact=${q.crmContactId}`}>Open in CRM</Link> : null}
+        </div>)) : <Empty title="No questions from your pages yet">Visitors ask from Ask a question on your member page and Spotlight page.</Empty>}
     </div>);
 }
 

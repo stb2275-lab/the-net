@@ -22,18 +22,21 @@ const bizBody = z.object({
   serviceScope: z.enum(['local', 'regional', 'national', 'international']).default('local'),
   businessSize: z.enum(['solo', '2_10', '11_50', '51_200', '201_plus']).optional(),
   targetCustomers: z.string().max(1000).optional(), partnershipPreferences: z.string().max(1000).optional(),
-  referralPreferences: z.string().max(1000).optional(), availability: z.string().max(500).optional(), qualifications: z.string().max(2000).optional(),
+  referralPreferences: z.string().max(1000).optional(), availability: z.string().max(500).optional(), availabilityStatus: z.enum(['open', 'limited', 'closed']).optional(), qualifications: z.string().max(2000).optional(),
 });
+
+// A change sends only the fields being changed: no defaults, so a save never resets country or service scope (found in RR-87).
+const bizPatch = bizBody.extend({ country: z.string().length(2).optional(), serviceScope: z.enum(['local', 'regional', 'national', 'international']).optional() }).partial();
 
 const COLS: Record<string, string> = { legalName: 'legal_name', displayName: 'display_name', primaryIndustryId: 'primary_industry_id', summary: 'summary',
   servicesText: 'services_text', offersToMembers: 'offers_to_members', seeksFromMembers: 'seeks_from_members', website: 'website', city: 'city', region: 'region',
   country: 'country', postalCode: 'postal_code', serviceArea: 'service_area', serviceScope: 'service_scope', businessSize: 'business_size',
-  targetCustomers: 'target_customers', partnershipPreferences: 'partnership_preferences', referralPreferences: 'referral_preferences', availability: 'availability', qualifications: 'qualifications' };
+  targetCustomers: 'target_customers', partnershipPreferences: 'partnership_preferences', referralPreferences: 'referral_preferences', availability: 'availability', availabilityStatus: 'availability_status', qualifications: 'qualifications' };
 
 export const publicBusiness = (b: Record<string, any>) => ({
   id: b.id, slug: b.slug, name: b.display_name, primaryIndustryId: b.primary_industry_id, summary: b.summary, services: b.services_text,
   offersToMembers: b.offers_to_members, seeksFromMembers: b.seeks_from_members, website: b.website, city: b.city, region: b.region, country: b.country,
-  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, verified: b.verification_status === 'verified',
+  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, verified: b.verification_status === 'verified',
   logoAssetId: b.logo_asset_id,
 });
 
@@ -61,7 +64,7 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(out);
   });
 
-  app.patch('/:id', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }), body: bizBody.partial() } }, async (req) => {
+  app.patch('/:id', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }), body: bizPatch } }, async (req) => {
     const a = req.requireUser();
     await app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.params.id, ['owner', 'manager']);
@@ -108,6 +111,15 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!b) throw notFound('business');
       const inds = (await t.query('select bi.industry_id, bi.trades, i.slug, i.name_en, i.name_es from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = $1', [b.id])).rows;
       return { business: publicBusiness(b), industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
+    });
+  });
+
+  // RR-87: a listed member business by id (the public fields only), for Invite to collaborate.
+  app.get('/:id', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }) } }, async (req) => {
+    return app.db.tx(req.ctx(), async t => {
+      const b = (await t.query(`select b.* from businesses b where b.id = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.id])).rows[0];
+      if (!b) throw notFound('business');
+      return { business: publicBusiness(b) };
     });
   });
 

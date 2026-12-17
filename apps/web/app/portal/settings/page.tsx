@@ -45,6 +45,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
           <div className="row"><div><b>Email address</b></div><Tag>{me.user.emailVerified ? 'Confirmed' : 'Not confirmed yet'}</Tag></div>
           <p className="small muted">To change your name, headline or photo, open My Profile.</p>
         </div>)}
+      {tab === 'account' && <Blocked back={back} />}
       {tab === 'account' && <DeleteAccount back={back} />}
     </>
   );
@@ -123,6 +124,18 @@ async function Notifications() {
               {(c === 'in_app' ? ['immediate', 'off'] : ['immediate', 'daily', 'weekly', 'off']).map(o => <option key={o} value={o}>{human(o)}</option>)}</select></td>))}</tr>)}</tbody></table></div>
       <button className="btn btn-gold" style={{ marginTop: 12 }}>Save preferences</button>
     </form>
+  );
+}
+
+async function Blocked({ back }: { back: string }) {
+  const r = await api<{ blocks: { userId: string; name: string; blockedAt: string }[] }>('/v1/social/blocks');
+  return (
+    <div className="panel" data-testid="blocked-members" style={{ marginTop: 16 }}><h2>Blocked members</h2>
+      {!r.ok ? <ApiNotice error={r} /> : r.data.blocks.length ? r.data.blocks.map(b => (
+        <div key={b.userId} className="row"><div><b>{b.name}</b><div className="small muted">Blocked {new Date(b.blockedAt).toLocaleDateString('en-US', { timeZone: 'America/Chicago' })}</div></div>
+          <Act path="/v1/social/block" back={back} inline><input type="hidden" name="userId" value={b.userId} /><input type="hidden" name="block:b" value="false" /><Btn kind="line">Unblock</Btn></Act></div>
+      )) : <p className="muted">You have not blocked anyone. Blocked members cannot see your posts and you do not see theirs.</p>}
+    </div>
   );
 }
 

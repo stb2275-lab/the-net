@@ -103,7 +103,12 @@ describe('posting and visibility', () => {
     expect(afterBlock.posts.some((x: any) => x.author.id === B.user.id)).toBe(false);
     const theirView = (await t.app.inject({ method: 'GET', url: '/v1/social/feed', headers: B.user.auth })).json();
     expect(theirView.posts.some((x: any) => x.author.id === A.user.id)).toBe(false);
+    const list = (await t.app.inject({ method: 'GET', url: '/v1/social/blocks', headers: A.user.auth })).json().blocks;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ userId: B.user.id, name: expect.any(String), blockedAt: expect.any(String) });
+    expect((await t.app.inject({ method: 'GET', url: '/v1/social/blocks', headers: B.user.auth })).json().blocks).toHaveLength(0);
     await t.app.inject({ method: 'POST', url: '/v1/social/block', headers: A.user.auth, payload: { userId: B.user.id, block: false } });
+    expect((await t.app.inject({ method: 'GET', url: '/v1/social/blocks', headers: A.user.auth })).json().blocks).toHaveLength(0);
   });
 
   it('pausing public publishing hides public posts from visitors at once', async () => {

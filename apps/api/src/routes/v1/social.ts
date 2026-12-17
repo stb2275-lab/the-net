@@ -346,6 +346,13 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     return { ok: true };
   });
 
+  // Members the signed-in member has blocked, for Settings to list and unblock (POST /block with block false).
+  app.get('/blocks', { schema: { tags: ['social'] } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => ({ blocks: (await t.query(`select b.blocked_user_id, b.created_at, u.display_name from blocks b left join users u on u.id = b.blocked_user_id
+      where b.user_id = $1 order by b.created_at desc`, [a.userId])).rows.map(r => ({ userId: r.blocked_user_id, name: r.display_name ?? 'Former member', blockedAt: r.created_at })) }));
+  });
+
   app.post('/mute', { schema: { tags: ['social'], body: z.object({ targetType: z.enum(['user', 'business', 'hashtag']), targetKey: z.string().min(1).max(60), mute: z.boolean() }) } }, async (req) => {
     const a = req.requireUser();
     await app.db.tx(req.ctx(), t => req.body.mute ? t.query('insert into mutes(user_id, target_type, target_key) values ($1,$2,$3) on conflict do nothing', [a.userId, req.body.targetType, req.body.targetKey.toLowerCase()])

@@ -61,7 +61,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.post('/login', {
-    config: { rateLimit: { max: 20, timeWindow: '15 minutes' } },
+    config: { rateLimit: { max: Number(process.env.LOGIN_LIMIT_PER_15_MIN ?? 20), timeWindow: '15 minutes' } },
     schema: { tags: ['auth'], body: z.object({ email, password: z.string().max(256), client: z.enum(['web', 'mobile']).default('web') }) },
   }, async (req, reply) => {
     const b = req.body;

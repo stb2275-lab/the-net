@@ -45,6 +45,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
           <div className="row"><div><b>Email address</b></div><Tag>{me.user.emailVerified ? 'Confirmed' : 'Not confirmed yet'}</Tag></div>
           <p className="small muted">To change your name, headline or photo, open My Profile.</p>
         </div>)}
+      {tab === 'account' && <DeleteAccount back={back} />}
     </>
   );
 }
@@ -123,4 +124,25 @@ async function Notifications() {
       <button className="btn btn-gold" style={{ marginTop: 12 }}>Save preferences</button>
     </form>
   );
+}
+
+async function DeleteAccount({ back }: { back: string }) {
+  const r = await api<any>('/v1/auth/me/deletion-request');
+  if (!r.ok) return <ApiNotice error={r} />;
+  const q = r.data.request;
+  return (
+    <div className="panel" id="delete-account" data-testid="delete-account" style={{ marginTop: 16 }}><h2>Delete your account</h2>
+      <p className="small">{r.data.whatHappens}</p>
+      {r.data.soleOwnerOf.length ? <p className="small">You are the only owner of {r.data.soleOwnerOf.map((b: any) => b.name).join(', ')}. Add another owner first if the business should stay with someone.</p> : null}
+      {q?.status === 'requested' ? (<>
+        <div className="row"><div><b>Deletion requested</b><div className="small muted">Asked on {String(q.requestedAt).slice(0, 10)}{q.reason ? ` · ${q.reason}` : ''}</div></div><Tag gold>Waiting for the office</Tag></div>
+        <Act path="/v1/auth/me/deletion-request/cancel" back={back}><Btn kind="quiet">Cancel my deletion request</Btn></Act>
+      </>) : (
+        <Act path="/v1/auth/me/deletion-request" back={back} bools={['confirm']}>
+          {q?.status === 'cancelled' ? <p className="small muted">You cancelled your last request on {String(q.cancelledAt).slice(0, 10)}.</p> : null}
+          <Field label="Reason, optional" name="reason" />
+          <label className="small chk"><input type="checkbox" name="confirm:b" required /> I want my account deleted. My other signed-in sessions end now.</label>
+          <Btn>Ask to delete my account</Btn>
+        </Act>)}
+    </div>);
 }

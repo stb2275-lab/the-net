@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -34,6 +34,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
+      {tab === 'deletions' && <Deletions back={back} status={sp.status ?? 'requested'} />}
       {tab === 'controls' && <Controls back={back} />}
     </>
   );
@@ -257,6 +258,25 @@ async function Spotlight({ back, business }: { back: string; business?: string }
       </div>
     </>
   );
+}
+
+async function Deletions({ back, status }: { back: string; status: string }) {
+  const r = await api<{ requests: any[] }>(`/v1/admin/deletion-requests?status=${status}`);
+  return (
+    <div className="panel" data-testid="deletion-queue"><h2>Account deletion requests</h2>
+      <p className="small muted">Members ask from Settings on the website or in the app. Completing removes the person's sign-in, name, email address, photo, followers and devices, ends every session and takes them off their businesses. Business records stay with the business. Where the person is the only owner of a business, arrange who keeps it first.</p>
+      <nav className="chips">{['requested', 'completed', 'cancelled'].map(s => <a key={s} className="chip" aria-current={s === status ? 'true' : undefined} href={`${back}&status=${s}`}>{human(s)}</a>)}</nav>
+      {!r.ok ? <ApiNotice error={r} /> : r.data.requests.length ? r.data.requests.map(q => (
+        <div key={q.id} className="row" data-testid="deletion-row" style={{ alignItems: 'flex-start' }}>
+          <div><b>{q.user.name ?? 'Member'}</b> <span className="small muted">{q.user.email ?? ''}</span>
+            <div className="small muted">Asked {String(q.requestedAt).slice(0, 10)} from the {q.client === 'mobile' ? 'mobile app' : 'website'}{q.reason ? ` · ${q.reason}` : ''}{q.completedAt ? ` · completed ${String(q.completedAt).slice(0, 10)}` : ''}{q.officeNote ? ` · ${q.officeNote}` : ''}</div>
+            {q.soleOwnerOf.length ? <div className="small">Only owner of {q.soleOwnerOf.map((b: any) => b.name).join(', ')}</div> : null}</div>
+          {q.status === 'requested' ? <Act path={`/v1/admin/deletion-requests/${q.id}/complete`} back={back} bools={['confirm']}>
+            <Field label="Office note, optional" name="note" />
+            <label className="small chk"><input type="checkbox" name="confirm:b" required /> Remove this person's sign-in and personal details</label>
+            <Btn>Complete deletion</Btn></Act> : <Tag>{human(q.status)}</Tag>}
+        </div>)) : <p className="muted">No {human(status).toLowerCase()} requests.</p>}
+    </div>);
 }
 
 async function Controls({ back }: { back: string }) {

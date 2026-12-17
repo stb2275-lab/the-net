@@ -92,5 +92,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-80 | Verifier note on RR-74: the Deals tab rounds each weighted deal to the cent while the API forecast drops the fraction, so the two estimates can differ by under a cent per open deal | 1 | 0fc821c | READY FOR VERIFICATION |
 | RR-81 | S25-0408 "Integrate leads from: Business matchmaking" (Not built: matchmaking does not create CRM leads) | 1 | 686200c | READY FOR VERIFICATION |
 | RR-82 | Collaboration rooms list shows 0 members to anyone who has not joined (reported by the mobile app thread) | 1 | 7e554a9 | READY FOR VERIFICATION |
+| RR-83 | S25-0449 "Include role-based permissions for business owners, managers, sales representatives and assistants." (Partly built: sales representative and assistant roles not built) | 1 | 7ecf2d6 | READY FOR VERIFICATION |
+| RR-84 | S25-0450 "Build dashboards for lead conversion, referral performance, revenue, follow-up activity and customer retention." (Partly built: CRM reports built; retention dashboard not built) | 1 | 5459450 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

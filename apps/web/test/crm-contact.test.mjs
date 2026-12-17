@@ -42,7 +42,8 @@ test('a contact page edits details, logs activity and works its tasks', async ()
     const row = p.getByTestId('contact-tasks').locator('.row', { hasText: `Send revised quote ${stamp}` });
     await row.getByRole('button', { name: 'Done' }).click();
     await p.waitForURL(/ok=1/);
-    await p.getByTestId('contact-tasks').locator('.row', { hasText: `Send revised quote ${stamp}` }).getByText(/^Done/).waitFor();
+    // The row's own Done button also reads "Done", so wait for the button to go, which happens once the task is done.
+    await p.getByTestId('contact-tasks').locator('.row', { hasText: `Send revised quote ${stamp}` }).getByRole('button', { name: 'Done' }).waitFor({ state: 'detached' });
     const c2 = await (await fetch(crm + `/contacts/${cid}`, { headers: h })).json();
     assert.equal(c2.tasks.find(t => t.title === `Send revised quote ${stamp}`).status, 'done');
     // A contact link that is not complete says so.

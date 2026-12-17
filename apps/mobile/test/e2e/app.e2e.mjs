@@ -487,7 +487,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -659,6 +659,77 @@ test('notification settings: a channel mode and quiet hours are saved, and membe
   await page.waitForTimeout(500);
   tp = (await call('GET', '/v1/admin-messages/text/preferences', { token })).json;
   assert.deepEqual([tp.updates, tp.events], [false, false]);
+});
+
+test('referrals, storefront inquiries and comment replies: the member works each one from the phone and the API records it', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a, b = fx.b;
+  // Referral received from Alpha: accept, then move it forward one stage.
+  const inRef = (await call('POST', '/v1/referrals', { token: a.user.token, body: { fromBusinessId: a.business.id, toBusinessId: b.business.id, prospectLabel: `Plano office build ${fx.tag}`, summary: 'Needs a bakery for a weekly client breakfast.' } })).json;
+  await go('/business/referrals');
+  const row = tid('referral-row').filter({ hasText: `Plano office build ${fx.tag}` });
+  await row.getByTestId('referral-accept').click();
+  await row.getByTestId('referral-next').waitFor();
+  assert.equal((await call('GET', `/v1/referrals/${inRef.id}`, { token })).json.referral.stage, 'accepted');
+  await row.getByTestId('referral-next').click();
+  await row.filter({ hasText: 'contact established' }).waitFor();
+  // A new referral sent to Alpha from the phone, then withdrawn.
+  await tid('referral-new-open').click();
+  await tid('referral-search').fill(a.name);
+  await tid('referral-search-go').click();
+  await tid('referral-pick').filter({ hasText: a.name }).first().click();
+  await tid('referral-label').fill(`Arlington warehouse roof ${fx.tag}`);
+  await tid('referral-summary').fill('Warehouse owner asked for a roof inspection this month.');
+  await tid('referral-send').click();
+  await tid('referral-result').filter({ hasText: 'Referral sent' }).waitFor();
+  const sent = (await call('GET', `/v1/referrals?businessId=${b.business.id}&box=sent`, { token })).json.referrals.find(r => r.prospectLabel === `Arlington warehouse roof ${fx.tag}`);
+  assert.equal(sent.to.name, a.name);
+  assert.equal(sent.stage, 'submitted');
+  const outRow = tid('referral-row').filter({ hasText: `Arlington warehouse roof ${fx.tag}` });
+  await outRow.getByTestId('referral-withdraw').click();
+  await outRow.filter({ hasText: 'withdrawn' }).waitFor();
+
+  // Inquiry to Alpha's published service from Alpha's member page.
+  const lst = (await call('POST', '/v1/listings', { token: a.user.token, body: { businessId: a.business.id, kind: 'service', name: `Roof inspection ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } })).json;
+  assert.equal((await call('POST', `/v1/listings/${lst.id}/publish`, { token: a.user.token, body: { publish: true } })).status, 200);
+  await go(`/m/${a.business.slug}`);
+  const card = tid('listing-card').filter({ hasText: `Roof inspection ${fx.tag}` });
+  await card.getByTestId('inquiry-open').click();
+  await card.getByTestId('inquiry-message').fill('Can you inspect our bakery roof next week.');
+  assert.equal(await card.getByTestId('inquiry-send').isDisabled(), true, 'consent is required');
+  await card.getByTestId('inquiry-consent').click();
+  await card.getByTestId('inquiry-send').click();
+  await card.getByTestId('inquiry-result').waitFor();
+  const recv = (await call('GET', `/v1/ecosystem/inquiries?businessId=${a.business.id}`, { token: a.user.token })).json.received.find(q => q.listing.id === lst.id);
+  assert.equal(recv.message, 'Can you inspect our bakery roof next week.');
+  assert.equal(recv.from.businessId, b.business.id);
+  // An inquiry Beta's business received, answered from the Storefront inquiries screen.
+  const own = (await call('POST', '/v1/listings', { token, body: { businessId: b.business.id, kind: 'physical', name: `Breakfast trays ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } })).json;
+  await call('POST', `/v1/listings/${own.id}/publish`, { token, body: { publish: true } });
+  const q2 = (await call('POST', `/v1/ecosystem/listings/${own.id}/inquiries`, { token: a.user.token, body: { kind: 'inquiry', message: 'Forty trays for Friday please.', consent: true } })).json;
+  await go('/business/inquiries');
+  const irow = tid('inquiry-row').filter({ hasText: 'Forty trays for Friday please.' });
+  await irow.getByTestId('inquiry-reply').fill('Yes, ready by 7 am.');
+  await irow.getByTestId('inquiry-reply-send').click();
+  await irow.getByTestId('inquiry-reply-text').waitFor();
+  const q2r = (await call('GET', `/v1/ecosystem/inquiries?businessId=${b.business.id}`, { token })).json.received.find(q => q.id === q2.id);
+  assert.deepEqual([q2r.status, q2r.sellerReply], ['replied', 'Yes, ready by 7 am.']);
+  await tid('inq-sent').click();
+  await tid('inquiry-row').filter({ hasText: 'Can you inspect our bakery roof' }).getByTestId('inquiry-withdraw').click();
+  await tid('inquiry-row').filter({ hasText: 'Can you inspect our bakery roof' }).filter({ hasText: 'Withdrawn' }).waitFor();
+  await shot('37-inquiries');
+
+  // Comment reply.
+  const post = (await call('POST', '/v1/social/posts', { token: a.user.token, body: { kind: 'text', body: `Reply check ${fx.tag}`, businessId: a.business.id, visibility: 'public' } })).json;
+  const c1 = (await call('POST', `/v1/social/posts/${post.id}/comments`, { token: a.user.token, body: { body: 'Who can cater Friday.' } })).json;
+  await go(`/social/p/${post.id}`);
+  await tid('comment-reply-start').first().click();
+  await tid('replying-to').waitFor();
+  await tid('comment-body').fill('We can, message me.');
+  await tid('comment-send').click();
+  await tid('comment-reply').filter({ hasText: 'We can, message me.' }).waitFor();
+  const cs = (await call('GET', `/v1/social/posts/${post.id}/comments`, { token })).json.comments;
+  assert.equal(cs.find(c => c.body === 'We can, message me.').parentId, c1.id);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

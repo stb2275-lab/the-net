@@ -38,7 +38,7 @@ export function DailyDashboard({ d }: { d: Daily }) {
         <Tile testID="d-referrals" n={c.referralsAwaiting} label={t.dReferrals} onPress={() => router.push('/business/referrals')} />
         <Tile testID="d-matches" n={c.newMatches} label={t.dMatches} onPress={() => router.push('/discover')} />
         <Tile testID="d-tasks" n={c.outstandingTasks} label={t.dTasks} onPress={() => router.push('/business/crm')} />
-        <Tile testID="d-inquiries" n={c.newInquiries} label={t.dInquiries} onPress={() => router.push('/business/store')} />
+        <Tile testID="d-inquiries" n={c.newInquiries} label={t.dInquiries} onPress={() => router.push('/business/inquiries')} />
         <Tile testID="d-grants" n={c.savedGrants} label={t.dGrants} onPress={() => router.push('/business/grant-leads')} />
       </View>
       {d.referrals.some(r => r.needsYou) ? <>

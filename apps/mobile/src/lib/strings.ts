@@ -109,6 +109,13 @@ export const en = {
   notifSettings: 'Notification settings', memberTexts: 'Texts from THE NET', verifiedMobile: 'Verified mobile:', noVerifiedMobile: 'No verified mobile number on your account yet. Text sign-up opens once THE NET turns on mobile number checks.',
   textUpdates: 'Member updates', textEvents: 'Events', withdrawTexts: 'Withdraw all text consent', textsTestOnly: 'Test mode. No live texts are sent.', prefsSaved: 'Saved.',
   quietHours: 'Quiet hours', quietStart: 'Start', quietEnd: 'End', chInApp: 'In app', chPush: 'Push', chEmail: 'Email', chSms: 'Text', mImmediate: 'Right away', mDaily: 'Daily', mWeekly: 'Weekly', mOff: 'Off',
+  newReferral: 'New referral', referTo: 'Referral to', findMember: 'Find the member business', prospectLabel: 'Who the opportunity is for (no private contact details)', opportunity: 'Describe the opportunity',
+  prospectPrivacy: 'Do not share a prospect\'s private contact details without their permission.', sendReferral: 'Send referral', referralSent: 'Referral sent.', referralUpdated: 'Referral updated.',
+  accept: 'Accept', decline: 'Decline', declineReason: 'Reason for declining', moveTo: 'Move to', markLost: 'Mark lost', withdraw: 'Withdraw',
+  productsTitle: 'Products and services', inquire: 'Send an inquiry', inquiryMessage: 'Your message', inquiryConsent: 'I agree to share my name and message with this business so it can reply.', inquirySent: 'Inquiry sent. The business will reply on THE NET.',
+  inquiriesScreen: 'Storefront inquiries', inquiriesReceived: 'Received', inquiriesSent: 'Sent', noInquiries: 'No inquiries.', replyToInquiry: 'Reply', sendReply: 'Send reply', closeInquiry: 'Close', inquiryUpdated: 'Inquiry updated.', from: 'From', yourReply: 'Reply',
+  replyComment: 'Reply', replyingTo: 'Replying to', memberPrice: 'Member price',
+  inq_new: 'New', inq_replied: 'Replied', inq_booked: 'Booked', inq_declined: 'Declined', inq_closed: 'Closed', inq_withdrawn: 'Withdrawn',
 };
 
 export type Strings = typeof en;
@@ -222,6 +229,13 @@ export const es: Strings = {
   notifSettings: 'Configuración de notificaciones', memberTexts: 'Mensajes de texto de THE NET', verifiedMobile: 'Móvil verificado:', noVerifiedMobile: 'Todavía no hay un número móvil verificado en su cuenta. La inscripción a textos se abre cuando THE NET active la verificación de números.',
   textUpdates: 'Novedades para miembros', textEvents: 'Eventos', withdrawTexts: 'Retirar todo consentimiento de textos', textsTestOnly: 'Modo de prueba. No se envían textos reales.', prefsSaved: 'Guardado.',
   quietHours: 'Horas de silencio', quietStart: 'Inicio', quietEnd: 'Fin', chInApp: 'En la app', chPush: 'Avisos', chEmail: 'Correo', chSms: 'Texto', mImmediate: 'De inmediato', mDaily: 'Diario', mWeekly: 'Semanal', mOff: 'Apagado',
+  newReferral: 'Nueva referencia', referTo: 'Referencia para', findMember: 'Buscar el negocio miembro', prospectLabel: 'Para quién es la oportunidad (sin datos de contacto privados)', opportunity: 'Describa la oportunidad',
+  prospectPrivacy: 'No comparta los datos de contacto privados de un prospecto sin su permiso.', sendReferral: 'Enviar referencia', referralSent: 'Referencia enviada.', referralUpdated: 'Referencia actualizada.',
+  accept: 'Aceptar', decline: 'Rechazar', declineReason: 'Motivo del rechazo', moveTo: 'Pasar a', markLost: 'Marcar como perdida', withdraw: 'Retirar',
+  productsTitle: 'Productos y servicios', inquire: 'Enviar una consulta', inquiryMessage: 'Su mensaje', inquiryConsent: 'Acepto compartir mi nombre y mensaje con este negocio para que pueda responder.', inquirySent: 'Consulta enviada. El negocio responderá en THE NET.',
+  inquiriesScreen: 'Consultas de la tienda', inquiriesReceived: 'Recibidas', inquiriesSent: 'Enviadas', noInquiries: 'No hay consultas.', replyToInquiry: 'Responder', sendReply: 'Enviar respuesta', closeInquiry: 'Cerrar', inquiryUpdated: 'Consulta actualizada.', from: 'De', yourReply: 'Respuesta',
+  replyComment: 'Responder', replyingTo: 'Respondiendo a', memberPrice: 'Precio para miembros',
+  inq_new: 'Nueva', inq_replied: 'Respondida', inq_booked: 'Reservada', inq_declined: 'Rechazada', inq_closed: 'Cerrada', inq_withdrawn: 'Retirada',
 };
 
 export const dictionaries = { en, es };

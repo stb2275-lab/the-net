@@ -65,6 +65,7 @@ function Nav() {
         <Stack.Screen name="business/agents" options={{ title: t.aiAssistants }} />
         <Stack.Screen name="report" options={{ title: t.report, presentation: 'modal' }} />
         <Stack.Screen name="business/notification-settings" options={{ title: t.notifSettings }} />
+        <Stack.Screen name="business/inquiries" options={{ title: t.inquiriesScreen }} />
         <Stack.Screen name="like-this" options={{ title: t.likeThis }} />
         <Stack.Screen name="office/index" options={{ title: t.officeFrom }} />
         <Stack.Screen name="office/[id]" options={{ title: t.officeFrom }} />

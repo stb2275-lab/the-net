@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Linking } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Screen, H1, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
+import { Screen, H1, H2, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Business } from '../../src/lib/types';
+import { ListingCard, type PublicListing } from '../../src/components/listings';
 
 type Ind = { id: number; nameEn: string; nameEs: string };
 
@@ -18,6 +19,7 @@ export default function MemberScreen() {
   const [err, setErr] = useState<string | null>(null);
   const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
   const b = data?.business;
+  const listings = useLoad(() => b ? api<{ listings: PublicListing[] }>(`/v1/listings?businessId=${b.id}&limit=30`).then(r => r.listings) : Promise.resolve([] as PublicListing[]), [b?.id, me?.user.id]);
   const message = async () => {
     setErr(null);
     try {
@@ -38,6 +40,7 @@ export default function MemberScreen() {
         {b.offersToMembers ? <Card><Eyebrow>{t.offersToMembers}</Eyebrow><P>{b.offersToMembers}</P></Card> : null}
         {b.seeksFromMembers ? <Card><Eyebrow>{t.seeksFromMembers}</Eyebrow><P>{b.seeksFromMembers}</P></Card> : null}
         {b.serviceArea ? <P muted>{t.serviceArea}: {b.serviceArea}</P> : null}
+        {listings.data?.length ? <><H2>{t.productsTitle}</H2>{listings.data.map(l => <ListingCard key={l.id} l={l} own={!!me?.businesses.some(x => x.id === b.id)} />)}</> : null}
         {err ? <Notice tone="error">{err}</Notice> : null}
         {b.website?.startsWith('https://') ? <Button kind="line" title={t.website} onPress={() => Linking.openURL(b.website!)} /> : null}
         {me ? <Button kind="dark" title={t.messageMember} onPress={message} testID="member-message" /> : null}

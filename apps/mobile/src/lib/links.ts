@@ -1,5 +1,5 @@
 // Maps website links, QR codes and thenet:// links to screens in the app. The app's screens use the same paths as
-// TheNetDFW.com (/c, /m, /events, /social/p, /spotlight, /sponsors), so a link from the website opens the matching screen. Pure, so it is unit tested in Node.
+// TheNetDFW.com (/c, /m, /events, /social/p, /spotlight, /sponsors; /portal/offers opens Member Offers), so a link from the website opens the matching screen. Pure, so it is unit tested in Node.
 
 const HOSTS = ['thenetdfw.com', 'www.thenetdfw.com'];
 
@@ -10,6 +10,7 @@ export type Target =
   | { screen: 'post'; id: string }
   | { screen: 'spotlight' }
   | { screen: 'sponsor'; slug: string }
+  | { screen: 'offers'; tab: 'browse' | 'passes' | 'mine'; redeem?: string }
   | { screen: 'home' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,9 +18,9 @@ const TOKEN = /^[A-Za-z0-9_-]{24}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function parseLink(raw: string, extraHosts: string[] = []): Target | null {
-  let path: string;
+  let path: string; let query = '';
   const s = raw.trim();
-  if (s.startsWith('thenet://')) path = '/' + s.slice('thenet://'.length);
+  if (s.startsWith('thenet://')) { path = '/' + s.slice('thenet://'.length); query = path.includes('?') ? path.slice(path.indexOf('?') + 1).split('#')[0]! : ''; }
   else {
     let u: URL;
     try { u = new URL(s); } catch { return null; }
@@ -28,7 +29,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     const extra = extraHosts.map(h => h.toLowerCase());
     if (!HOSTS.includes(host) && !extra.includes(host)) return null;
     if (u.protocol === 'http:' && !extra.includes(host)) return null;
-    path = u.pathname;
+    path = u.pathname; query = u.search.slice(1);
   }
   const parts = path.split(/[?#]/)[0]!.split('/').filter(Boolean).map(decodeURIComponent);
   const [a, b, c] = parts;
@@ -39,6 +40,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'social' && b === 'p' && c && UUID.test(c)) return { screen: 'post', id: c };
   if (a === 'spotlight') return { screen: 'spotlight' };
   if (a === 'sponsors' && b && SLUG.test(b)) return { screen: 'sponsor', slug: b };
+  // Member Offers: notices link /portal/offers?tab=..., and a QR pass carries ?tab=mine&redeem=<code> for the offering business.
+  if (a === 'portal' && b === 'offers' && !c) {
+    const q = new URLSearchParams(query); const tab = q.get('tab'); const code = (q.get('redeem') ?? '').toUpperCase();
+    return { screen: 'offers', tab: tab === 'passes' || tab === 'mine' ? tab : 'browse', ...(/^[A-Z2-9]{10}$/.test(code) ? { redeem: code } : {}) };
+  }
   return null;
 }
 
@@ -50,6 +56,7 @@ export function routeFor(t: Target): string {
     case 'post': return `/social/p/${t.id}`;
     case 'spotlight': return '/spotlight';
     case 'sponsor': return `/sponsors/${t.slug}`;
+    case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
     case 'home': return '/';
   }
 }

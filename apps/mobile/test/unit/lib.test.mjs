@@ -16,6 +16,12 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/spotlight'), { screen: 'spotlight' });
   assert.deepEqual(parseLink('https://thenetdfw.com/sponsors/alpha-roofing'), { screen: 'sponsor', slug: 'alpha-roofing' });
   assert.equal(routeFor({ screen: 'sponsor', slug: 'alpha-roofing' }), '/sponsors/alpha-roofing');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/offers?tab=mine&redeem=abcd234567'), { screen: 'offers', tab: 'mine', redeem: 'ABCD234567' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/offers?tab=passes'), { screen: 'offers', tab: 'passes' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/offers?tab=x&redeem=bad'), { screen: 'offers', tab: 'browse' });
+  assert.deepEqual(parseLink('thenet://portal/offers?tab=mine&redeem=ABCD234567'), { screen: 'offers', tab: 'mine', redeem: 'ABCD234567' });
+  assert.equal(routeFor({ screen: 'offers', tab: 'mine', redeem: 'ABCD234567' }), '/business/offers?tab=mine&redeem=ABCD234567');
+  assert.equal(parseLink('https://thenetdfw.com/portal/crm'), null);
   assert.deepEqual(parseLink(`thenet://c/${TOK}`), { screen: 'card', token: TOK });
   assert.equal(routeFor({ screen: 'card', token: TOK }), `/c/${TOK}`);
   assert.equal(routeFor({ screen: 'member', slug: 'alpha-roofing' }), '/m/alpha-roofing');

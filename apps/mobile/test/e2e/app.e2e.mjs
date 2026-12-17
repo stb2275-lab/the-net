@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-import { buildAll, call, PASSWORD, setVerifiedPhone } from './fixture.mjs';
+import { API, buildAll, call, PASSWORD, setVerifiedPhone } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -501,7 +501,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/offers?tab=passes', '/business/offers?tab=mine',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -518,7 +518,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', '/business/shares',
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', '/business/shares', '/business/offers',
     `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);
@@ -1104,6 +1104,85 @@ test('sponsor profile: the home sponsor strip opens the sponsor page with the sa
   await go('/');
   await tid('home').waitFor();
   assert.equal(await tid('sponsor-link').filter({ hasText: c.name }).count(), 0);
+});
+
+test('member offers: a member claims a pass and confirms the saving, posts an offer, redeems a pass from its QR link and pauses and ends the offer, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a, b = fx.b;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const title = `Alpha inspection offer ${fx.tag}`;
+  const offer = await ok('POST', '/v1/offers', { token: a.user.token, body: { businessId: a.business.id, title, details: 'A free roof inspection for members of THE NET.', terms: 'Dallas County only.', totalLimit: 5 } });
+
+  // Browse and claim from the phone.
+  await go('/business/offers');
+  const card = tid('offer-card').filter({ hasText: title });
+  await card.filter({ hasText: '5 left' }).waitFor();
+  await card.getByText('Terms: Dallas County only.').waitFor();
+  await card.getByTestId('offer-claim').click();
+  await tid('offers-msg').filter({ hasText: 'Pass claimed' }).waitFor();
+  const passes = async () => ok('GET', `/v1/offers/claims?businessId=${b.business.id}&side=claimed`, { token });
+  const mine = (await passes()).claims.find(c => c.offerId === offer.id);
+  assert.equal(mine.status, 'claimed');
+  await tid('offers-tab-passes').click();
+  const passCard = tid('pass-card').filter({ hasText: title });
+  await passCard.getByTestId('pass-code').filter({ hasText: mine.code }).waitFor();
+  await passCard.getByTestId('pass-qr').waitFor();
+  const png = await fetch(`${API}/v1/offers/claims/${mine.id}/qr.png`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } });
+  assert.equal(png.status, 200); assert.equal(png.headers.get('content-type'), 'image/png');
+  // Alpha redeems the pass and records a $5.25 saving; Beta confirms it on the phone, and only then it counts.
+  await ok('POST', '/v1/offers/redeem', { token: a.user.token, body: { businessId: a.business.id, code: mine.code, savingsCents: 525 } });
+  await go('/business/offers?tab=passes');
+  await passCard.getByTestId('pass-redeemed').filter({ hasText: '$5.25' }).waitFor();
+  assert.equal((await passes()).confirmedSavingsCents, 0);
+  await passCard.getByTestId('pass-confirm').click();
+  await tid('offers-msg').filter({ hasText: 'Your answer is saved.' }).waitFor();
+  assert.equal((await passes()).confirmedSavingsCents, 525);
+  await tid('offers-confirmed').filter({ hasText: '$5.25' }).waitFor();
+  await passCard.getByTestId('pass-redeemed').filter({ hasText: 'you confirmed it' }).waitFor();
+
+  // Beta posts its own offer from the phone.
+  const bTitle = `Beta bakery offer ${fx.tag}`;
+  await tid('offers-tab-mine').click();
+  await tid('offer-title').fill(bTitle);
+  await tid('offer-details').fill('A dozen pastries for your next team meeting.');
+  await tid('offer-total').fill('3');
+  await tid('offer-post').click();
+  await tid('offers-msg').filter({ hasText: 'Offer posted.' }).waitFor();
+  const bo = (await ok('GET', `/v1/offers?businessId=${b.business.id}`, { token })).offers.find(o => o.title === bTitle);
+  assert.deepEqual([bo.status, bo.totalLimit, bo.perMemberLimit], ['active', 3, 1]);
+  await tid('my-offer').filter({ hasText: bTitle }).getByTestId('my-offer-line').filter({ hasText: 'Passes claimed 0 / 3 · Open' }).waitFor();
+  // Alpha claims it; the pass QR link opens Beta's redeem form with the code filled in, and Beta records a $12.50 saving.
+  const claim = await ok('POST', `/v1/offers/${bo.id}/claim`, { token: a.user.token, body: { businessId: a.business.id } });
+  await go(`/business/offers?tab=mine&redeem=${claim.code.toLowerCase()}`);
+  assert.equal(await tid('redeem-code').inputValue(), claim.code);
+  await tid('redeem-saving').fill('12.50');
+  await tid('redeem-go').click();
+  await tid('offers-msg').filter({ hasText: `Pass redeemed: ${bTitle}` }).waitFor();
+  const given = await ok('GET', `/v1/offers/claims?businessId=${b.business.id}&side=offered`, { token });
+  const gc = given.claims.find(c => c.id === claim.claimId);
+  assert.deepEqual([gc.status, gc.savingsCents, gc.savingsConfirmedAt], ['redeemed', 1250, null]);
+  await tid('given-claim').filter({ hasText: '$12.50, waiting for the member' }).waitFor();
+  // The same code cannot be redeemed twice.
+  await tid('redeem-code').fill(claim.code);
+  await tid('redeem-go').click();
+  await tid('offers-msg').filter({ hasText: /already redeemed/ }).waitFor();
+  await ok('POST', `/v1/offers/claims/${claim.claimId}/savings`, { token: a.user.token, body: { answer: 'confirm' } });
+  await go('/business/offers?tab=mine');
+  await tid('given-savings').filter({ hasText: '$12.50' }).waitFor();
+  // Pause, open again, then end the offer.
+  const row = tid('my-offer').filter({ hasText: bTitle });
+  const status = async () => (await ok('GET', `/v1/offers?businessId=${b.business.id}`, { token })).offers.find(o => o.id === bo.id).status;
+  await row.getByTestId('my-offer-toggle').click();
+  await row.getByTestId('my-offer-line').filter({ hasText: 'Paused' }).waitFor();
+  assert.equal(await status(), 'paused');
+  await row.getByTestId('my-offer-toggle').click();
+  await row.getByTestId('my-offer-line').filter({ hasText: 'Open' }).waitFor();
+  await row.getByTestId('my-offer-end').click();
+  await row.getByTestId('my-offer-line').filter({ hasText: 'Ended' }).waitFor();
+  assert.equal(await status(), 'ended');
+  assert.equal(await row.getByTestId('my-offer-toggle').count(), 0);
+  // An ended offer leaves the members' list.
+  assert.ok(!(await ok('GET', '/v1/offers', { token: a.user.token })).offers.some(o => o.id === bo.id));
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

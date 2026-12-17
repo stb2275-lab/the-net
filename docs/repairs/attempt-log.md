@@ -59,6 +59,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |
 | RR-M04 | Grant agent in the mobile app (RR-45 mobile side) | 1 | 2db00c0 | VERIFIED |
 | RR-M05 | M-01 canceled events on mobile home and events list | 1 | 2db00c0 | VERIFIED |
-| RR-M06 | Grant funding sources in the mobile app (54d9af4 mobile side) | 1 | ce46cc4 | READY FOR VERIFICATION |
+| RR-M06 | Grant funding sources in the mobile app (54d9af4 mobile side) | 1 | ce46cc4 | VERIFIED |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

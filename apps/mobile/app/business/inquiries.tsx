@@ -10,7 +10,7 @@ import { dateTime } from '../../src/lib/format';
 import { color } from '../../src/theme';
 import type { Strings } from '../../src/lib/strings';
 
-type Inq = { id: string; kind: string; status: string; message: string; sellerReply: string | null; createdAt: string; listing: { name: string }; seller: { name: string }; from: { name: string | null; business: string | null } };
+type Inq = { id: string; kind: string; status: string; message: string; sellerReply: string | null; preferredAt: string | null; quantity: number | null; createdAt: string; listing: { name: string }; seller: { name: string }; from: { name: string | null; business: string | null } };
 
 // Storefront inquiries from GET /v1/ecosystem/inquiries: what the business received (reply, decline, close) and what the member sent (withdraw).
 export default function Inquiries() {
@@ -40,12 +40,15 @@ export default function Inquiries() {
         <Eyebrow>{(t[('inq_' + q.status) as keyof Strings] as string) ?? q.status}</Eyebrow>
         <Text style={{ fontWeight: '700', color: color.emerald950 }}>{q.listing.name}</Text>
         <P muted style={{ fontSize: 12 }}>{box === 'received' ? `${t.from} ${[q.from.name, q.from.business].filter(Boolean).join(' · ')}` : q.seller.name} · {dateTime(q.createdAt, locale)}</P>
+        {q.kind === 'booking' ? <P testID="inquiry-booking" style={{ fontSize: 13 }}>{`${t.bookingRequest}${q.preferredAt ? ` · ${t.bookingWhen} ${dateTime(q.preferredAt, locale)}` : ''}`}</P> : null}
+        {q.quantity ? <P muted style={{ fontSize: 13 }}>{`${t.quantityLabel} ${q.quantity}`}</P> : null}
         <P>{q.message}</P>
         {q.sellerReply ? <P testID="inquiry-reply-text"><Text style={{ fontWeight: '700' }}>{t.yourReply}: </Text>{q.sellerReply}</P> : null}
         {box === 'received' && !closed(q.status) ? <>
           <Field label={t.replyToInquiry} value={reply[q.id] ?? ''} onChangeText={v => setReply(r => ({ ...r, [q.id]: v }))} multiline maxLength={2000} testID="inquiry-reply" />
           <Row>
             <Button small title={t.sendReply} disabled={!(reply[q.id] ?? '').trim()} onPress={act(q.id, 'reply', { reply: (reply[q.id] ?? '').trim() })} testID="inquiry-reply-send" />
+            {q.kind === 'booking' && q.status !== 'booked' ? <Button small kind="line" title={t.confirmBooking} onPress={act(q.id, 'book')} testID="inquiry-book" /> : null}
             <Button small kind="line" title={t.decline} onPress={act(q.id, 'decline')} testID="inquiry-decline" />
             <Button small kind="line" title={t.closeInquiry} onPress={act(q.id, 'close')} testID="inquiry-close" />
           </Row>

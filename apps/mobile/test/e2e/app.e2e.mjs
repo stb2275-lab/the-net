@@ -915,6 +915,52 @@ test('content filter: a blocked word is refused with a readable message, and a p
   await call('DELETE', '/v1/listings/moderation/prohibited-terms', { token: fx.admin.token, body: { term: review } });
 });
 
+test('booking requests: a member requests a time for a service from a member page, and the seller confirms a booking from Storefront inquiries', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a, b = fx.b;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 14 * 864e5));
+  const lst = (await call('POST', '/v1/listings', { token: a.user.token, body: { businessId: a.business.id, kind: 'consultation', name: `Roof estimate visit ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } })).json;
+  await call('POST', `/v1/listings/${lst.id}/publish`, { token: a.user.token, body: { publish: true } });
+  await go(`/m/${a.business.slug}`);
+  const card = tid('listing-card').filter({ hasText: `Roof estimate visit ${fx.tag}` });
+  await card.getByTestId('inquiry-open').click();
+  await card.getByTestId('inquiry-kind-booking').click();
+  await card.getByTestId('booking-date').fill('2020-01-06');
+  await card.getByTestId('booking-time').fill('10:30');
+  await card.getByTestId('inquiry-qty').fill('2');
+  await card.getByTestId('inquiry-message').fill('Estimate for both bakery buildings please.');
+  await card.getByTestId('inquiry-consent').click();
+  await card.getByTestId('inquiry-send').click();
+  await card.getByTestId('inquiry-result').filter({ hasText: 'Choose a booking date and time in the future.' }).waitFor();
+  await card.getByTestId('booking-date').fill(day);
+  await card.getByTestId('inquiry-send').click();
+  await card.getByTestId('inquiry-result').filter({ hasText: 'Inquiry sent' }).waitFor();
+  const recv = (await call('GET', `/v1/ecosystem/inquiries?businessId=${a.business.id}`, { token: a.user.token })).json.received.find(q => q.listing.id === lst.id);
+  assert.equal(recv.kind, 'booking');
+  assert.equal(recv.quantity, 2);
+  const off = new Date(`${day}T12:00:00Z`).toLocaleString('en-US', { timeZone: 'America/Chicago', timeZoneName: 'short' }).endsWith('CDT') ? '-05:00' : '-06:00';
+  assert.equal(new Date(recv.preferredAt).toISOString(), new Date(`${day}T10:30:00${off}`).toISOString(), 'the preferred time is 10:30 Central');
+  // A physical product offers no booking choice.
+  const prod = (await call('POST', '/v1/listings', { token: a.user.token, body: { businessId: a.business.id, kind: 'physical', name: `Gutter guards ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } })).json;
+  await call('POST', `/v1/listings/${prod.id}/publish`, { token: a.user.token, body: { publish: true } });
+  await go(`/m/${a.business.slug}`);
+  const pcard = tid('listing-card').filter({ hasText: `Gutter guards ${fx.tag}` });
+  await pcard.getByTestId('inquiry-open').click();
+  assert.equal(await pcard.getByTestId('inquiry-kind-booking').count(), 0);
+  // Beta's own service receives a booking request and Beta confirms it.
+  const own = (await call('POST', '/v1/listings', { token, body: { businessId: b.business.id, kind: 'service', name: `Catering tasting ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } })).json;
+  await call('POST', `/v1/listings/${own.id}/publish`, { token, body: { publish: true } });
+  const when = new Date(Date.now() + 9 * 864e5).toISOString();
+  const bk = (await call('POST', `/v1/ecosystem/listings/${own.id}/inquiries`, { token: a.user.token, body: { kind: 'booking', message: 'Tasting for our crew of six.', preferredAt: when, quantity: 6, consent: true } })).json;
+  await go('/business/inquiries');
+  const row = tid('inquiry-row').filter({ hasText: 'Tasting for our crew of six.' });
+  assert.match(await row.getByTestId('inquiry-booking').innerText(), /Booking request · Preferred time/);
+  await row.getByTestId('inquiry-book').click();
+  await row.filter({ hasText: 'Booked' }).waitFor();
+  assert.equal((await call('GET', `/v1/ecosystem/inquiries?businessId=${b.business.id}`, { token })).json.received.find(q => q.id === bk.id).status, 'booked');
+  assert.equal(await row.getByTestId('inquiry-book').count(), 0);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3286,6 +3286,77 @@ test('Share Kit on the phone: an approved item about another member is shared wi
   const lib = (await ok('GET', `/v1/spotlight/library?businessId=${biz}`, { token })).items.find(x => x.id === mine.id);
   assert.equal(lib.withdrawn.reason, 'Hours changed');
   assert.ok(lib.withdrawn.at);
+});
+
+test('industry communities on the phone: a member joins a community from the list, its page shows the industries, directory, moderators, members, opportunities and events the API returns, introductions and referrals open with the business filled in, the group messages open the room, a moderator removes a member, and the member leaves, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const ind = Number(execFileSync('psql', [DB, '-qtAX', '-c', `select id from industries where slug = 'construction'`]).toString().trim());
+  const name = `Builders ${fx.tag}`;
+  const cm = await ok('POST', '/v1/communities', { token: fx.admin.token, body: { name, description: 'Contractors and trades in Dallas.', industryIds: [ind] } });
+  await ok('POST', `/v1/communities/${cm.id}/moderators`, { token: fx.admin.token, body: { userId: fx.a.user.id } });
+  const detail = async () => ok('GET', `/v1/communities/${cm.slug}`, { token });
+
+  await go('/business');
+  await tid('menu-communities').click();
+  await tid('communities').waitFor();
+  const card = tid('cm-card').filter({ hasText: name });
+  await card.getByTestId('cm-meta').filter({ hasText: 'Industries: Construction · 1 member' }).waitFor();
+  await card.getByTestId('cm-join').filter({ hasText: 'Join' }).click();
+  await tid('cm-msg').filter({ hasText: 'You joined the community.' }).waitFor();
+  await card.filter({ hasText: 'Joined' }).getByTestId('cm-meta').filter({ hasText: '2 members' }).waitFor();
+  let d = await detail();
+  assert.deepEqual([d.community.joined, d.community.members, d.community.canModerate], [true, 2, false]);
+
+  // The community page.
+  await card.getByTestId('cm-open').click();
+  await page.waitForURL(new RegExp(`/business/community/${cm.slug}$`));
+  await tid('cm-head').filter({ hasText: 'Industries: Construction · 2 members' }).waitFor();
+  assert.equal(await tid('cm-business').count(), d.directory.length);
+  assert.ok(d.directory.some(b => b.businessId === fx.a.business.id));
+  assert.equal(await tid('cm-post').count(), d.feed.length);
+  assert.equal(await tid('cm-opp').count(), d.opportunities.length);
+  assert.equal(await tid('cm-event').count(), d.events.length);
+  assert.equal(await tid('cm-sponsor').count(), d.sponsors.length);
+  assert.deepEqual(await tid('cm-moderator').allTextContents(), [fx.a.user.name]);
+  assert.deepEqual((await tid('cm-person').allTextContents()).sort(), d.people.map(p => `${p.name}${p.moderator ? ' (moderator)' : ''}`).sort());
+  assert.equal(await tid('cm-remove').count(), 0);
+
+  // Introductions and referrals open with the business filled in.
+  const alpha = tid('cm-business').filter({ hasText: fx.a.name });
+  await alpha.getByTestId('cm-intro').click();
+  await page.waitForURL(/\/business\/introductions\?/);
+  await tid('introductions').filter({ hasText: fx.a.name }).waitFor();
+  await page.goBack();
+  await tid('cm-business').filter({ hasText: fx.a.name }).getByTestId('cm-referral').click();
+  await page.waitForURL(/\/business\/referrals\?/);
+  await tid('referral-to').filter({ hasText: fx.a.name }).waitFor();
+  await page.goBack();
+
+  // Group messages open the community's room.
+  await tid('cm-room').click();
+  await page.waitForURL(new RegExp(`/business/room/${d.community.room.split('id=')[1]}$`));
+  await page.goBack();
+
+  // Gamma joins; the administrator names Beta a moderator, and Beta removes Gamma.
+  await ok('POST', `/v1/communities/${cm.id}/join`, { token: fx.c.user.token, body: {} });
+  await ok('POST', `/v1/communities/${cm.id}/moderators`, { token: fx.admin.token, body: { userId: fx.b.user.id } });
+  await go(`/business/community/${cm.slug}`);
+  const gamma = tid('cm-person').filter({ hasText: fx.c.user.name });
+  await gamma.getByTestId('cm-remove').click();
+  await tid('cm-msg').filter({ hasText: 'Removed from the community.' }).waitFor();
+  await gamma.waitFor({ state: 'detached' });
+  d = await detail();
+  assert.ok(!d.people.some(p => p.userId === fx.c.user.id));
+  assert.equal(d.community.canModerate, true);
+
+  // Beta leaves from the community page.
+  await tid('cm-join').filter({ hasText: 'Leave community' }).click();
+  await tid('cm-msg').filter({ hasText: 'You left the community.' }).waitFor();
+  await tid('cm-join').filter({ hasText: 'Join community' }).waitFor();
+  assert.equal((await detail()).community.joined, false);
+  await ok('PATCH', `/v1/communities/${cm.id}`, { token: fx.admin.token, body: { status: 'archived' } });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

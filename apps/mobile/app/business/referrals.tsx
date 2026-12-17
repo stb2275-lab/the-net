@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, Chip, Row, ListItem, LoadState, Card, Button, Field, Notice, H2 } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -20,8 +20,11 @@ export default function Referrals() {
   const { business } = useSession();
   const [box, setBox] = useState<'all' | 'sent' | 'received'>('all');
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [q, setQ] = useState(''); const [found, setFound] = useState<Business[] | null>(null); const [to, setTo] = useState<Business | null>(null);
+  // A community directory (website /portal/referrals?tab=new&to=) opens the new referral with the business filled in.
+  const p = useLocalSearchParams<{ to?: string; toName?: string }>();
+  const [creating, setCreating] = useState(!!p.to);
+  const [q, setQ] = useState(''); const [found, setFound] = useState<Business[] | null>(null);
+  const [to, setTo] = useState<Business | null>(p.to && p.toName ? ({ id: p.to, name: p.toName } as Business) : null);
   const [label, setLabel] = useState(''); const [summary, setSummary] = useState('');
   const [declining, setDeclining] = useState<string | null>(null); const [reason, setReason] = useState('');
   const { data, error, loading, offline, reload } = useLoad(() => api<{ referrals: Ref[]; counts: { sent: number; received: number } }>(`/v1/referrals?businessId=${business!.id}&box=${box}`), [business?.id, box], `referrals-${business?.id}-${box}`);

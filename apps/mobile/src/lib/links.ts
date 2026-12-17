@@ -36,6 +36,8 @@ export type Target =
   | { screen: 'interviews' }
   | { screen: 'workflows'; id?: string }
   | { screen: 'shareKit' }
+  | { screen: 'communities' }
+  | { screen: 'community'; slug: string }
   | { screen: 'governance'; tab: 'board' | 'committees' | 'recognition' | 'credentials' | 'policy' | 'groupbuy' | 'ads' }
   | { screen: 'library' }
   | { screen: 'profile' }
@@ -130,6 +132,9 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // Website RR-87: Invite to collaborate links /portal/rooms?invite=<businessId>; invitation notices link /portal/rooms?tab=invites.
   // Spotlight interview notices (/portal/interviews).
   if (a === 'portal' && b === 'interviews' && !c) return { screen: 'interviews' };
+  // Industry communities (/portal/communities and /portal/communities/<slug>).
+  if (a === 'portal' && b === 'communities' && !c) return { screen: 'communities' };
+  if (a === 'portal' && b === 'communities' && c && SLUG.test(c) && !parts[3]) return { screen: 'community', slug: c };
   // Share Kit (/portal/share).
   if (a === 'portal' && b === 'share' && !c) return { screen: 'shareKit' };
   // CRM automations (/portal/workflows?id=<workflow>).
@@ -195,6 +200,8 @@ export function routeFor(t: Target): string {
     case 'governance': return `/business/governance?tab=${t.tab}`;
     case 'rooms': return t.invite ? `/business/rooms?invite=${t.invite}` : '/business/rooms';
     case 'interviews': return '/business/interviews';
+    case 'communities': return '/business/communities';
+    case 'community': return `/business/community/${t.slug}`;
     case 'shareKit': return '/business/share-kit';
     case 'workflows': return t.id ? `/business/workflows?id=${t.id}` : '/business/workflows';
     case 'whiteboard': return t.id ? `/business/whiteboard?id=${t.id}` : '/business/whiteboard';

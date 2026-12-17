@@ -49,6 +49,8 @@ export async function buildApp(cfg: Config, db: Db, jobs: JobQueue): Promise<Fas
   await app.register(cors, {
     origin: [cfg.PUBLIC_WEB_URL, ...cfg.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean)],
     credentials: true,
+    // The mobile app's web preview calls the API cross-origin; @fastify/cors allows only GET, HEAD and POST unless the methods are listed.
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   });
   await app.register(rateLimit, { max: Number(process.env.RATE_LIMIT_MAX ?? 300), timeWindow: '1 minute', keyGenerator: r => r.auth?.userId ?? r.ip });
   await app.register(swagger, {

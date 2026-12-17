@@ -10,6 +10,7 @@ import { sendEventReminders } from './routes/v1/events.js';
 import { tick as workflowTick } from './lib/workflows/engine.js';
 import { endExpiredComplimentary } from './routes/v1/membership-program.js';
 import { bringThreeFollowups } from './routes/v1/referrals.js';
+import { generateMonthly, previousPeriod } from './lib/monthly-reports.js';
 
 const cfg = loadConfig();
 const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER);
@@ -24,6 +25,10 @@ await boss.work('posts.publish_due', async () => { await publishDuePosts(db); })
 await boss.work('events.reminders', async () => { await sendEventReminders(db); });
 await boss.work('crm.workflows', async () => { await workflowTick(db, cfg); });
 await boss.work('bring_three.followups', async () => { await db.system(t => bringThreeFollowups(t)); });
+await boss.work('reports.monthly', async () => {
+  const assocs = (await db.system(t => t.query(`select id from associations`))).rows;
+  for (const a of assocs) await db.system(t => generateMonthly(t, a.id, previousPeriod()));
+});
 await boss.work('membership.comp_end', async () => { await db.system(t => endExpiredComplimentary(t)); });
 
 // Schedules are idempotent: pg-boss keeps one schedule per queue name.
@@ -33,6 +38,8 @@ await boss.schedule('events.reminders', '*/5 * * * *');
 await boss.schedule('crm.workflows', '* * * * *');
 // Bring Three follow-up tasks (R-06): due tasks made once each, stopped ones cancelled.
 await boss.schedule('bring_three.followups', '*/10 * * * *');
+// Monthly reports (EI-21): last month's reports for every association, 06:00 UTC on the 1st.
+await boss.schedule('reports.monthly', '0 6 1 * *');
 // Complimentary memberships end after their last day.
 await boss.schedule('membership.comp_end', '7 * * * *');
 

@@ -1012,6 +1012,11 @@ test('follow: a member follows and unfollows a member business from its page, an
   const s1 = await state();
   assert.equal(s1.following, true);
   assert.equal(s1.followers, s0.followers + 1);
+  // The followed business's owner gets a notice that links to the follower's business page (website RR-60).
+  const notes = (await call('GET', '/v1/notifications?limit=100', { token: a.user.token })).json.notifications.filter(n => n.event === 'follower.new');
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].link, `/m/${fx.b.business.slug}`);
+  assert.match(notes[0].title, /started following your business$/);
   await tid('member-followers').filter({ hasText: `${s1.followers} ${s1.followers === 1 ? 'follower' : 'followers'}` }).waitFor();
   await tid('member-follow').click();
   await tid('member-follow').filter({ hasText: /^Follow$/ }).waitFor();
@@ -1053,6 +1058,52 @@ test('shares of members: a member records a post that features another member wi
   const theirs = (await call('GET', `/v1/spotlight/scoreboard?businessId=${a.business.id}`, { token: a.user.token })).json.mine;
   assert.ok(theirs.received >= 1 && theirs.reachReceived >= 1500, 'Alpha sees the share received');
   assert.equal(await tid('share-pick').count(), 0);
+});
+
+test('sponsor profile: the home sponsor strip opens the sponsor page with the same tier, offers, sponsored event and contact as the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const c = fx.c; const admin = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  // A real sponsorship through the same steps an administrator and the business take: tier, application, agreement, signature, approval.
+  const tier = await ok('POST', '/v1/spotlight/sponsors/tiers', { token: admin, body: { key: 'mob' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20), name: 'Gold', priceCents: 10000, interval: 'year', benefits: ['Recognition'] } });
+  const ap = await ok('POST', '/v1/spotlight/sponsors/applications', { token: c.user.token, body: { businessId: c.business.id, tierId: tier.id } });
+  const pdf = Buffer.from('%PDF-1.4\n% ' + ap.id + '\n%%EOF').toString('base64');
+  const ag = await ok('POST', `/v1/sponsorship/applications/${ap.id}/agreement`, { token: admin, body: { title: 'Sponsorship agreement', fileName: 'a.pdf', contentBase64: pdf } });
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/sign`, { token: c.user.token, body: { fullName: 'Owner Name', title: 'Owner', agreementSha256: ag.sha256, agree: true } });
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/decision`, { token: admin, body: { decision: 'approved', note: 'Approved' } });
+  await ok('POST', '/v1/offers', { token: c.user.token, body: { businessId: c.business.id, title: `Sponsor offer ${fx.tag}`, details: 'Ten percent off for members of THE NET.' } });
+  await ok('PATCH', `/v1/events/${fx.eventId}`, { token: fx.a.user.token, body: { sponsorBusinessIds: [c.business.id] } });
+  const slug = c.business.slug;
+  const api = (await call('GET', `/v1/spotlight/sponsors/profile/${slug}`, { token })).json;
+  assert.equal(api.sponsor.tier, 'Gold');
+  assert.deepEqual(api.offers.map(o => o.title), [`Sponsor offer ${fx.tag}`]);
+  assert.ok(api.events.some(e => e.id === fx.eventId));
+
+  await go('/');
+  await tid('sponsor-link').filter({ hasText: c.name }).click();
+  await page.waitForURL(`**/sponsors/${slug}`);
+  await tid('sponsor').getByText(`${api.sponsor.name}`, { exact: true }).first().waitFor();
+  await tid('sponsor').getByText(/Gold/).first().waitFor();
+  await tid('sponsor-offer').filter({ hasText: `Sponsor offer ${fx.tag}` }).waitFor();
+  assert.equal(await tid('sponsor-offer').count(), api.offers.length);
+  assert.equal(await tid('sponsor-event').count(), api.events.length);
+  if (api.contact && (api.contact.personName || api.contact.phone || api.contact.email)) await tid('sponsor-contact').waitFor();
+  else assert.equal(await tid('sponsor-contact').count(), 0);
+  // The sponsored event opens from the sponsor page, and the member page button opens the business page.
+  await tid('sponsor-event').filter({ hasText: api.events.find(e => e.id === fx.eventId).title }).click();
+  await page.waitForURL(`**/events/${fx.eventId}`);
+  await go(`/sponsors/${slug}`);
+  if (api.memberPage) { await tid('sponsor-member-page').click(); await page.waitForURL(`**/m/${slug}`); }
+
+  // Guests see the count of member offers, never the offers themselves.
+  const guest = (await call('GET', `/v1/spotlight/sponsors/profile/${slug}`)).json;
+  assert.equal(guest.offers, null); assert.equal(guest.offerCount, 1);
+  // When the sponsorship ends the strip drops the sponsor and the page is gone.
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/decision`, { token: admin, body: { decision: 'ended', note: 'Term over' } });
+  assert.equal((await call('GET', `/v1/spotlight/sponsors/profile/${slug}`)).status, 404);
+  await go('/');
+  await tid('home').waitFor();
+  assert.equal(await tid('sponsor-link').filter({ hasText: c.name }).count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

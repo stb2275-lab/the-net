@@ -1,5 +1,5 @@
 // Maps website links, QR codes and thenet:// links to screens in the app. The app's screens use the same paths as
-// TheNetDFW.com (/c, /m, /events, /social/p, /spotlight), so a link from the website opens the matching screen. Pure, so it is unit tested in Node.
+// TheNetDFW.com (/c, /m, /events, /social/p, /spotlight, /sponsors), so a link from the website opens the matching screen. Pure, so it is unit tested in Node.
 
 const HOSTS = ['thenetdfw.com', 'www.thenetdfw.com'];
 
@@ -9,6 +9,7 @@ export type Target =
   | { screen: 'event'; id: string }
   | { screen: 'post'; id: string }
   | { screen: 'spotlight' }
+  | { screen: 'sponsor'; slug: string }
   | { screen: 'home' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +38,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'events' && b && UUID.test(b)) return { screen: 'event', id: b };
   if (a === 'social' && b === 'p' && c && UUID.test(c)) return { screen: 'post', id: c };
   if (a === 'spotlight') return { screen: 'spotlight' };
+  if (a === 'sponsors' && b && SLUG.test(b)) return { screen: 'sponsor', slug: b };
   return null;
 }
 
@@ -47,6 +49,7 @@ export function routeFor(t: Target): string {
     case 'event': return `/events/${t.id}`;
     case 'post': return `/social/p/${t.id}`;
     case 'spotlight': return '/spotlight';
+    case 'sponsor': return `/sponsors/${t.slug}`;
     case 'home': return '/';
   }
 }

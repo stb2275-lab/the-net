@@ -46,7 +46,7 @@ export default function HomeTab() {
           <TallyCard n={data.network} />
           {data.sponsors.length ? <Card testID="sponsors">
             <Eyebrow>{t.sponsors} · {t.sponsored}</Eyebrow>
-            {data.sponsors.map(sp => <Text key={sp.slug} onPress={() => router.push(`/m/${sp.slug}`)} style={{ fontSize: 16, color: color.emerald950, paddingVertical: 4 }}>{sp.name} <Text style={{ color: color.inkSoft, fontSize: 13 }}>{sp.tier}</Text></Text>)}
+            {data.sponsors.map(sp => <Text key={sp.slug} testID="sponsor-link" accessibilityRole="link" onPress={() => router.push(`/sponsors/${sp.slug}`)} style={{ fontSize: 16, color: color.emerald950, paddingVertical: 4 }}>{sp.name} <Text style={{ color: color.inkSoft, fontSize: 13 }}>{sp.tier}</Text></Text>)}
           </Card> : null}
           <Row style={{ justifyContent: 'space-between' }}><H2>{t.upcomingEvents}</H2><Text accessibilityRole="link" onPress={() => router.push('/events')} style={{ color: color.gold700, fontWeight: '700' }}>{t.seeAll}</Text></Row>
           {data.events.length ? data.events.map(e => <EventCard key={e.id} e={e} />) : <P muted>{t.noEvents}</P>}

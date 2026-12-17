@@ -14,6 +14,8 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink(`https://thenetdfw.com/events/${ID}?ref=abc`), { screen: 'event', id: ID });
   assert.deepEqual(parseLink(`https://thenetdfw.com/social/p/${ID}`), { screen: 'post', id: ID });
   assert.deepEqual(parseLink('https://thenetdfw.com/spotlight'), { screen: 'spotlight' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/sponsors/alpha-roofing'), { screen: 'sponsor', slug: 'alpha-roofing' });
+  assert.equal(routeFor({ screen: 'sponsor', slug: 'alpha-roofing' }), '/sponsors/alpha-roofing');
   assert.deepEqual(parseLink(`thenet://c/${TOK}`), { screen: 'card', token: TOK });
   assert.equal(routeFor({ screen: 'card', token: TOK }), `/c/${TOK}`);
   assert.equal(routeFor({ screen: 'member', slug: 'alpha-roofing' }), '/m/alpha-roofing');

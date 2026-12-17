@@ -143,5 +143,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M42 | Mobile matchmaker filters, match profile and invitations to collaborate | 1 | 0d510fb | READY FOR VERIFICATION |
 | RR-M43 | Mobile governance: board portal, committees and recognition awards | 1 | b785704 | READY FOR VERIFICATION |
 | RR-M44 | Mobile governance: credentials, government affairs, group buying and sponsored placements | 1 | 404bc94 | READY FOR VERIFICATION |
+| RR-M45 | Mobile My Numbers activity figures and member page and product view counting | 1 | 5ec22f8 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

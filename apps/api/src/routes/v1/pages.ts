@@ -22,6 +22,8 @@ export async function loadPage(t: Tx, businessId: string, locale: 'en' | 'es') {
   const media = (await t.query(`select sm.role, sm.section_key, sm.caption, sm.sort, a.id, a.kind from story_media sm join media_assets a on a.id = sm.asset_id
     where sm.business_id = $1 and a.status = 'ready' order by sm.sort`, [businessId])).rows;
   const testimonials = (await t.query(`select id, giver_name, relationship, material_connection, body, received_at from testimonials where business_id = $1 and status = 'approved' order by received_at desc`, [businessId])).rows;
+  // Row level security leaves out projects this viewer may not see (private, members only, or a page that is not live).
+  const projects = (await t.query(`select * from business_projects where business_id = $1 and (visibility <> 'private' or app.in_biz(business_id)) order by sort, completed_on desc nulls last, created_at desc`, [businessId])).rows;
   return {
     business: { id: biz.id, slug: biz.slug, name: biz.display_name, city: biz.city, region: biz.region, website: biz.website, verified: biz.verification_status === 'verified' },
     page: page ? { status: page.status, tagline: page.tagline, buttons: page.buttons, bookingUrl: page.booking_url, publishedAt: page.published_at,
@@ -29,8 +31,15 @@ export async function loadPage(t: Tx, businessId: string, locale: 'en' | 'es') {
     sections: SECTION_KEYS.map(k => { const s = pick(k); return s ? { key: k, locale: s.locale, body: s.body, visibility: s.visibility } : null; }).filter(Boolean),
     media: media.map(m => ({ id: m.id, kind: m.kind, role: m.role, sectionKey: m.section_key, caption: m.caption })),
     testimonials: testimonials.map(x => ({ id: x.id, name: x.giver_name, relationship: x.relationship, materialConnection: x.material_connection, body: x.body, receivedAt: x.received_at })),
+    projects: projects.filter(x => x.visibility !== 'private').map(projectView),
   };
 }
+
+const projectView = (x: any) => ({ id: x.id, title: x.title, summary: x.summary, completedOn: x.completed_on, city: x.city, client: x.client_consent ? x.client_name : null, link: x.link, visibility: x.visibility, sort: x.sort });
+const projectBody = z.object({ title: z.string().trim().min(2).max(120), summary: z.string().trim().min(10).max(2000), completedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  city: z.string().trim().max(80).optional(), clientName: z.string().trim().max(120).optional(), clientConsent: z.boolean().default(false),
+  link: z.string().trim().max(500).regex(/^https:\/\//, 'Links start with https://').optional(), visibility: z.enum(['public', 'members', 'private']).default('public'), sort: z.number().int().min(0).max(999).default(0) })
+  .refine(b => !b.clientName || b.clientConsent, { message: 'Name a client only when the client agreed to be named.', path: ['clientConsent'] });
 
 export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
   // Media in page payloads is referenced by id. Clients fetch it through /v1/media/:id, which signs a URL only after the visibility check.
@@ -152,6 +161,49 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // Testimonials: submitted with documented consent, shown only after review.
+  // B-09 portfolio and completed projects. Owners and managers of the business keep them.
+  app.get('/:businessId/projects', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
+      const r = (await t.query('select * from business_projects where business_id = $1 order by sort, completed_on desc nulls last, created_at desc', [req.params.businessId])).rows;
+      return { projects: r.map(x => ({ ...projectView(x), clientName: x.client_name, clientConsent: x.client_consent })) };
+    });
+  });
+  app.post('/:businessId/projects', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), body: projectBody } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      if ((await t.query('select count(*)::int n from business_projects where business_id = $1', [req.params.businessId])).rows[0].n >= 60) throw bad('too_many_projects', 'A page holds up to 60 projects.');
+      const r = (await t.query(`insert into business_projects(business_id, title, summary, completed_on, city, client_name, client_consent, link, visibility, sort, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+        [req.params.businessId, b.title, b.summary, b.completedOn ?? null, b.city || null, b.clientName || null, b.clientConsent, b.link || null, b.visibility, b.sort, a.userId])).rows[0];
+      await audit(t, { actor: a.userId, action: 'project.add', targetType: 'business_project', targetId: r.id, businessId: req.params.businessId });
+      return r;
+    });
+    return reply.code(201).send(out);
+  });
+  app.put('/:businessId/projects/:id', { schema: { tags: ['pages'], params: z.object({ businessId: uuid, id: uuid }), body: projectBody } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const r = await t.query(`update business_projects set title = $3, summary = $4, completed_on = $5, city = $6, client_name = $7, client_consent = $8, link = $9, visibility = $10, sort = $11 where id = $1 and business_id = $2`,
+        [req.params.id, req.params.businessId, b.title, b.summary, b.completedOn ?? null, b.city || null, b.clientName || null, b.clientConsent, b.link || null, b.visibility, b.sort]);
+      if (!r.rowCount) throw notFound('project');
+      await audit(t, { actor: a.userId, action: 'project.update', targetType: 'business_project', targetId: req.params.id, businessId: req.params.businessId });
+      return { ok: true };
+    });
+  });
+  app.delete('/:businessId/projects/:id', { schema: { tags: ['pages'], params: z.object({ businessId: uuid, id: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const r = await t.query('delete from business_projects where id = $1 and business_id = $2', [req.params.id, req.params.businessId]);
+      if (!r.rowCount) throw notFound('project');
+      await audit(t, { actor: a.userId, action: 'project.remove', targetType: 'business_project', targetId: req.params.id, businessId: req.params.businessId });
+      return { ok: true };
+    });
+  });
+
   app.post('/:businessId/testimonials', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), body: z.object({
     giverName: z.string().min(1).max(120), relationship: z.enum(['customer', 'client', 'partner', 'member', 'employee', 'other']),
     materialConnection: z.string().max(300).optional(), body: z.string().min(10).max(2000), consentEvidence: z.string().min(10).max(1000),

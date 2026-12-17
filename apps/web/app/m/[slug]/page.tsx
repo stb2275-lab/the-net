@@ -34,6 +34,13 @@ export default async function MemberPage({ params }: { params: Promise<{ slug: s
           {page?.sections?.filter((s: any) => s.key !== 'story').map((s: any) => (
             <div key={s.key} className="panel"><h2 style={{ textTransform: 'capitalize' }}>{s.key.replace(/_/g, ' ')}</h2><p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{typeof s.body === 'string' ? s.body : s.body?.text ?? ''}</p></div>
           ))}
+          {page?.projects?.length ? (
+            <div className="panel"><h2>Portfolio and completed projects</h2>
+              {page.projects.map((x: any) => <div key={x.id} className="row" style={{ display: 'block' }}><b>{x.title}</b>
+                <div className="small muted">{[x.completedOn ? String(x.completedOn).slice(0, 7) : null, x.city, x.client].filter(Boolean).join(' · ')}</div>
+                <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{x.summary}</p>{x.link ? <a className="small" href={x.link} rel="noopener nofollow">View project</a> : null}</div>)}
+            </div>
+          ) : null}
           {testimonials.length ? (
             <div className="panel"><h2>What clients say</h2>
               {testimonials.map((x: any) => <div key={x.id} className="row" style={{ display: 'block' }}><p style={{ margin: '0 0 4px' }}>{x.body}</p><span className="small muted">{x.name}{x.relationship ? `, ${x.relationship}` : ''}{x.materialConnection ? ` · ${x.materialConnection}` : ''}</span></div>)}

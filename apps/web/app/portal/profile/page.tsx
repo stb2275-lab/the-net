@@ -23,7 +23,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const lang: 'en' | 'es' = sp.lang === 'es' ? 'es' : 'en';
   const { me, biz } = await portalContext('/portal/profile');
   if (!biz) return (<><Title>My Profile</Title><Empty title="No business on your account yet" action={{ href: '/join', label: 'Apply for membership' }} /></>);
-  const [b, pg] = await Promise.all([api<any>(`/v1/businesses/by-slug/${biz.slug}`), api<any>(`/v1/pages/${biz.id}/edit`)]);
+  const [b, pg, pj] = await Promise.all([api<any>(`/v1/businesses/by-slug/${biz.slug}`), api<any>(`/v1/pages/${biz.id}/edit`), api<{ projects: any[] }>(`/v1/pages/${biz.id}/projects`)]);
   const back = lang === 'es' ? '/portal/profile?lang=es' : '/portal/profile';
   return (
     <>
@@ -43,12 +43,12 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-gold">Save</button>{bizListed(biz) ? <Link className="btn btn-quiet" href={`/m/${biz.slug}`}>View my public page</Link> : null}</div>
         </form>
       )}
-      {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} /> : <ApiNotice error={pg} />}
+      {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} pj={pj} /> : <ApiNotice error={pg} />}
     </>
   );
 }
 
-function Story({ biz, data, back, lang }: { biz: { id: string; slug: string; membershipStatus?: string | null }; data: any; back: string; lang: 'en' | 'es' }) {
+function Story({ biz, data, back, lang, pj }: { biz: { id: string; slug: string; membershipStatus?: string | null }; data: any; back: string; lang: "en" | "es"; pj: Awaited<ReturnType<typeof api<{ projects: any[] }>>> }) {
   const p = data.page ?? {};
   const live = p.status === 'published';
   const sec = (k: string) => data.sections.find((x: any) => x.section_key === k && x.locale === lang);
@@ -80,6 +80,27 @@ function Story({ biz, data, back, lang }: { biz: { id: string; slug: string; mem
           <Field label="What they said" name="body" type="textarea" rows={3} required /><Field label="Any material connection, such as a discount or family tie" name="materialConnection" />
           <div className="grid g2"><Field label="Date received" name="receivedAt" type="date" required /><Field label="How they gave permission to publish it" name="consentEvidence" required /></div>
           <p className="small muted">Testimonials are reviewed before they appear and must be real. Material connections are disclosed under the FTC Endorsement Guides, 16 CFR Part 255.</p><Btn kind="line">Submit for review</Btn></Act>
+      </div>
+      <div className="grid g2" id="portfolio">
+        <div className="panel"><h2>Portfolio and completed projects</h2>{!pj.ok ? <ApiNotice error={pj} /> : pj.data.projects.length ? pj.data.projects.map((x: any) => (
+          <details key={x.id} className="row" style={{ display: 'block' }}><summary><b>{x.title}</b> <Tag gold={x.visibility === 'public'}>{x.visibility === 'public' ? 'Everyone' : x.visibility === 'members' ? 'Members only' : 'Only my business'}</Tag></summary>
+            <p className="small">{x.summary}</p>
+            <Act path={`/v1/pages/${biz.id}/projects/${x.id}`} method="PUT" back={back + '#portfolio'} bools={['clientConsent']}>
+              <Field label="Project name" name="title" defaultValue={x.title} required /><Field label="What you did" name="summary" type="textarea" rows={3} defaultValue={x.summary} required />
+              <div className="grid g2"><Field label="Completed on" name="completedOn" type="date" defaultValue={x.completedOn ? String(x.completedOn).slice(0, 10) : ''} /><Field label="City" name="city" defaultValue={x.city ?? ''} /></div>
+              <div className="grid g2"><Field label="Client name" name="clientName" defaultValue={x.clientName ?? ''} /><Field label="Project link" name="link" type="url" defaultValue={x.link ?? ''} /></div>
+              <label className="check"><input type="checkbox" name="clientConsent:b" value="true" defaultChecked={x.clientConsent} /> The client agreed to be named</label>
+              <Pick label="Who can see it" name="visibility" options={[['public', 'Everyone'], ['members', 'Members only'], ['private', 'Only my business']]} defaultValue={x.visibility} required />
+              <Field label="Order on the page" name="sort:n" type="number" defaultValue={x.sort} min={0} max={999} /><Btn kind="line">Save project</Btn></Act>
+            <Act path={`/v1/pages/${biz.id}/projects/${x.id}`} method="DELETE" back={back + '#portfolio'} inline><Btn kind="quiet">Remove project</Btn></Act></details>))
+          : <p className="muted">No projects yet. Add your first completed project.</p>}</div>
+        <Act path={`/v1/pages/${biz.id}/projects`} back={back + '#portfolio'} bools={['clientConsent']} className="panel"><h2>Add a project</h2>
+          <Field label="Project name" name="title" required /><Field label="What you did" name="summary" type="textarea" rows={3} required />
+          <div className="grid g2"><Field label="Completed on" name="completedOn" type="date" /><Field label="City" name="city" /></div>
+          <div className="grid g2"><Field label="Client name" name="clientName" /><Field label="Project link" name="link" type="url" /></div>
+          <label className="check"><input type="checkbox" name="clientConsent:b" value="true" /> The client agreed to be named</label>
+          <Pick label="Who can see it" name="visibility" options={[['public', 'Everyone'], ['members', 'Members only'], ['private', 'Only my business']]} defaultValue="public" required />
+          <p className="small muted">A client is shown on your page only when you record that the client agreed to be named.</p><Btn kind="line">Add project</Btn></Act>
       </div>
     </>
   );

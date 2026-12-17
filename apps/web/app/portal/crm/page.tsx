@@ -12,6 +12,7 @@ import { TextTab } from './texts';
 import { MarketingTab } from './marketing';
 import { ReferralTab } from './referral';
 import { TexasTab } from './texas';
+import { ContactDetail } from './contact';
 import { LeadershipPanel } from '../leadership/panel';
 
 async function addContact(form: FormData) {
@@ -34,7 +35,7 @@ async function doneTask(form: FormData) {
   revalidatePath('/portal/crm');
 }
 
-export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string; msg?: string; month?: string }> }) {
+export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string; msg?: string; month?: string; contact?: string }> }) {
   const { biz } = await portalContext('/portal/crm');
   const sp0 = await searchParams;
   // Administrators who can message members get the Member messages tab, with or without a business of their own.
@@ -58,6 +59,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const { q = '' } = sp;
   const tab = sp.tab ?? 'contacts';
   const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} />;
+  if (sp.contact && tab === 'contacts') return <><Title sub={`Private to ${biz.name}. One contact, everything logged with them, and their follow-ups.`}>CRM</Title><Flash sp={sp} />{tabs}<ContactDetail bizId={biz.id} id={sp.contact} /></>;
   if (tab === 'marketing') return <><Title sub={`Private to ${biz.name}. What each campaign brought in, what it cost, and your monthly plan.`}>CRM</Title><Flash sp={sp} />{tabs}<MarketingTab bizId={biz.id} /></>;
   if (tab === 'social') return <><Title sub={`Private to ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} /></>;
   if (tab === 'texas') return <><Title sub={`Private to ${biz.name}. Load a Texas business list, choose businesses by county, city, ZIP, industry or region, then add them to Prospecting or download them.`}>CRM</Title><Flash sp={sp} />{tabs}<TexasTab bizId={biz.id} sp={sp as any} /></>;
@@ -91,7 +93,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
           <h2>Contacts</h2>
           <form className="search" action="/portal/crm" style={{ marginBottom: 10 }}><input name="q" defaultValue={q} placeholder="Search name, email or company" aria-label="Search contacts" /><button className="btn btn-line">Search</button></form>
           {!contacts.ok ? <ApiNotice error={contacts} /> : contacts.data.contacts.length ? contacts.data.contacts.map(c => (
-            <div key={c.id} className="row"><div><b>{[c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone}</b>
+            <div key={c.id} className="row"><div><Link href={`/portal/crm?contact=${c.id}`} data-testid="contact-link"><b>{[c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone}</b></Link>
               <div className="small muted">{[c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}</div></div>
               {campaigns.length ? <Act path={`${base}/contacts/${c.id}`} method="PATCH" back={back} inline><label className="small" data-contact-campaign={c.id}>Campaign <select name="sourceDetail" aria-label="Campaign for this contact" defaultValue={String(c.sourceDetail ?? '').startsWith('campaign:') ? c.sourceDetail : ''}>
                 <option value="" disabled>Choose</option>{campaigns.map(x => <option key={x.id} value={`campaign:${x.id}`}>{x.name}</option>)}</select></label> <Btn kind="quiet">Save</Btn></Act> : null}

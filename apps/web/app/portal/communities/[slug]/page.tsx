@@ -20,6 +20,9 @@ export default async function Community({ params, searchParams }: { params: Prom
   const d = r.data; const c = d.community;
   const back = `/portal/communities/${slug}`;
   const sponsors = c.canManage ? await api<{ sponsors: { businessId: string; name: string; tier: string }[] }>('/v1/spotlight/sponsors/current') : null;
+  const topicId = typeof (sp as any).topic === 'string' && /^[0-9a-f-]{36}$/.test((sp as any).topic) ? (sp as any).topic as string : null;
+  const topic = topicId ? await api<{ discussion: any; replies: any[] }>(`/v1/network/discussions/${topicId}`) : null;
+  const tback = topicId ? `${back}?topic=${topicId}` : back;
   const empty = (t: string) => <p className="muted small">{t}</p>;
   return (<>
     <Title sub={c.description ?? undefined}>{c.name}</Title>
@@ -37,6 +40,34 @@ export default async function Community({ params, searchParams }: { params: Prom
           {d.feed.length ? d.feed.map((p: any) => (<div key={p.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--ivory-200)' }}>
             <div className="small muted">{p.business ?? 'Member'} · {p.publishedAt ? dateParts(p.publishedAt).full : ''}</div><div>{p.body}</div><Link className="small" href={p.link}>Open post</Link></div>))
             : empty('No posts in these industries yet. Choose one of these industries when you post on THE NET Feed.')}
+        </section>
+        {topic ? (topic.ok ? (
+          <section className="panel" id="topic" data-testid="community-topic"><Link className="small" href={back}>Back to the forum</Link>
+            <h2>{topic.data.discussion.title} {topic.data.discussion.locked ? <Tag>Locked</Tag> : null}</h2>
+            <div className="small muted">{topic.data.discussion.author} · {dateParts(topic.data.discussion.createdAt).full}</div><p>{topic.data.discussion.body}</p>
+            {topic.data.replies.map((x: any) => (<div key={x.id} data-testid="topic-reply" style={{ padding: '8px 0', borderTop: '1px solid var(--ivory-200)' }}>
+              <div className="small muted">{x.author} · {dateParts(x.createdAt).full}</div><div>{x.body}</div>
+              {c.canModerate ? <Act path={`/v1/communities/${c.id}/replies/${x.id}/remove`} back={tback} inline><Btn kind="quiet">Remove reply</Btn></Act> : null}</div>))}
+            {!topic.data.discussion.locked && c.joined ? <Act path={`/v1/network/discussions/${topicId}/replies`} back={tback}><Field label="Your reply" name="body" type="textarea" rows={3} required /><Btn>Reply</Btn></Act>
+              : <p className="small muted">{topic.data.discussion.locked ? 'This topic is locked.' : 'Join the community to reply.'}</p>}
+            {c.canModerate ? (<div className="row" style={{ gap: 8 }} data-testid="topic-moderation">
+              <Act path={`/v1/communities/${c.id}/discussions/${topicId}/moderate`} back={tback} inline><input type="hidden" name="action" value={topic.data.discussion.locked ? 'unlock' : 'lock'} /><Btn kind="quiet">{topic.data.discussion.locked ? 'Unlock topic' : 'Lock topic'}</Btn></Act>
+              <Act path={`/v1/communities/${c.id}/discussions/${topicId}/moderate`} back={back} inline><input type="hidden" name="action" value="remove" /><Btn kind="quiet">Remove topic</Btn></Act></div>) : null}
+          </section>) : <section className="panel"><p className="muted">That topic is not available.</p><Link href={back}>Back to the forum</Link></section>) : null}
+        <section className="panel" data-testid="community-forum"><h2>Discussion forum</h2>
+          {d.forum.length ? d.forum.map((x: any) => (<div key={x.id} className="row" style={{ padding: '6px 0' }} data-testid="forum-topic"><div><Link href={`${back}?topic=${x.id}#topic`}><b>{x.title}</b></Link> {x.locked ? <Tag>Locked</Tag> : null}
+            <div className="small muted">{x.author} · {x.replies} {x.replies === 1 ? 'reply' : 'replies'} · {dateParts(x.activeAt).full}</div></div></div>)) : empty('No topics yet.')}
+          {c.joined ? (<Act path={`/v1/communities/${c.id}/discussions`} back={back}><Field label="Topic title" name="title" required /><Field label="What would you like to discuss" name="body" type="textarea" rows={3} required /><Btn kind="line">Start topic</Btn></Act>)
+            : <p className="small muted">Join the community to start a topic or reply.</p>}
+        </section>
+        <section className="panel" data-testid="community-resources"><h2>Educational resources</h2>
+          {d.resources.length ? d.resources.map((x: any) => (<div key={x.id} style={{ padding: '6px 0' }} data-testid="community-resource"><a href={x.url} target="_blank" rel="noopener noreferrer"><b>{x.title}</b></a> <Tag>{x.kind === 'official_source' ? 'Official source' : x.kind}</Tag>
+            <div className="small muted">{x.source}{x.reviewOn ? ` · review by ${x.reviewOn}` : ''}</div>{x.description ? <div className="small">{x.description}</div> : null}
+            {c.canModerate ? <Act path={`/v1/communities/${c.id}/resources/${x.id}/remove`} back={back} inline><Btn kind="quiet">Remove</Btn></Act> : null}</div>)) : empty('No resources added yet.')}
+          {c.canModerate ? (<Act path={`/v1/communities/${c.id}/resources`} back={back}><h3 data-testid="resource-add">Add a resource</h3>
+            <Field label="Title" name="title" required /><Pick label="Kind" name="kind" required options={[['official_source', 'Official source'], ['guide', 'Guide'], ['checklist', 'Checklist'], ['template', 'Template'], ['video', 'Video'], ['tool', 'Tool'], ['article', 'Article']]} />
+            <Field label="Web address (https)" name="url" type="url" required /><Field label="Source" name="source" required /><Field label="Description" name="description" type="textarea" rows={2} />
+            <Field label="Review by" name="reviewOn" type="date" required /><Btn kind="line">Add resource</Btn></Act>) : null}
         </section>
         <section className="panel" data-testid="community-opportunities"><h2>Business opportunities</h2>
           {d.opportunities.length ? d.opportunities.map((o: any, i: number) => (<div key={i} className="row" style={{ padding: '6px 0' }}><div><Tag gold>{o.kind}</Tag> <Link href={o.link}><b>{o.title}</b></Link>

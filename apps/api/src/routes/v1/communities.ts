@@ -129,6 +129,67 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-98 (S25-0519, S25-0520, S25-0525): the community forum and educational resources, with moderation.
+  async function needMod(t: Tx, cid: string) { if (!(await t.query('select app.community_mod($1) ok', [cid])).rows[0].ok) throw forbidden(); }
+  app.post('/:id/discussions', { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { params: z.object({ id: uuid }), body: z.object({ title: z.string().trim().min(3).max(160), body: z.string().trim().min(5).max(8000) }) } }, async (req, reply) => {
+    const a = req.requireUser();
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      if (!(await t.query('select app.community_member($1) ok', [req.params.id])).rows[0].ok) throw forbidden('community_members_only', 'Join the community to start a topic.');
+      return (await t.query(`insert into discussions(category, title, body, author_user_id, community_id) values ('general', $1, $2, $3, $4) returning id`, [req.body.title, req.body.body, a.userId, req.params.id])).rows[0];
+    });
+    return reply.code(201).send(out);
+  });
+  app.post('/:id/discussions/:did/moderate', { schema: { params: z.object({ id: uuid, did: uuid }), body: z.object({ action: z.enum(['lock', 'unlock', 'remove']) }) } }, async (req) => {
+    const a = req.requireUser(); const act = req.body.action;
+    return app.db.tx(req.ctx(), async t => {
+      await needMod(t, req.params.id);
+      const r = await t.query(`update discussions set locked = case when $3 = 'lock' then true when $3 = 'unlock' then false else locked end,
+        removed_at = case when $3 = 'remove' then now() else removed_at end, removed_by = case when $3 = 'remove' then $4::uuid else removed_by end
+        where id = $1 and community_id = $2 and removed_at is null returning id`, [req.params.did, req.params.id, act, a.userId]);
+      if (!r.rowCount) throw notFound('topic');
+      await audit(t, { actor: a.userId, action: `community.topic_${act}`, targetType: 'discussion', targetId: req.params.did, detail: { communityId: req.params.id } });
+      return { ok: true };
+    });
+  });
+  app.post('/:id/replies/:rid/remove', { schema: { params: z.object({ id: uuid, rid: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await needMod(t, req.params.id);
+      const r = await t.query(`update discussion_replies r set removed_at = now(), removed_by = $3 from discussions d
+        where r.id = $1 and d.id = r.discussion_id and d.community_id = $2 and r.removed_at is null returning r.id`, [req.params.rid, req.params.id, a.userId]);
+      if (!r.rowCount) throw notFound('reply');
+      await audit(t, { actor: a.userId, action: 'community.reply_remove', targetType: 'discussion_reply', targetId: req.params.rid, detail: { communityId: req.params.id } });
+      return { ok: true };
+    });
+  });
+  const RIGHTS = ['member_use', 'internal_only', 'public_domain', 'licensed', 'permission_on_file'] as const;
+  app.post('/:id/resources', { schema: { params: z.object({ id: uuid }), body: z.object({ title: z.string().trim().min(3).max(160), kind: z.enum(['guide', 'template', 'checklist', 'video', 'tool', 'article', 'official_source']),
+    url: z.string().url().regex(/^https:\/\//).max(500), description: z.string().max(2000).optional(), source: z.string().trim().min(2).max(200), usageRights: z.enum(RIGHTS).default('member_use'),
+    reviewOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await needMod(t, req.params.id);
+      const c = (await t.query('select name from industry_communities where id = $1', [req.params.id])).rows[0];
+      if (!c) throw notFound('community');
+      const r = (await t.query(`insert into resources(user_id, owner_user_id, title, kind, category, url, description, source_name, usage_rights, review_on, community_id)
+        values ($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`, [a.userId, b.title, b.kind, c.name.slice(0, 60), b.url, b.description ?? null, b.source, b.usageRights, b.reviewOn, req.params.id])).rows[0];
+      await audit(t, { actor: a.userId, action: 'community.resource_add', targetType: 'resource', targetId: r.id, detail: { communityId: req.params.id, title: b.title } });
+      return r;
+    });
+    return reply.code(201).send(out);
+  });
+  app.post('/:id/resources/:rid/remove', { schema: { params: z.object({ id: uuid, rid: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await needMod(t, req.params.id);
+      const r = await t.query('delete from resources where id = $1 and community_id = $2 returning id', [req.params.rid, req.params.id]);
+      if (!r.rowCount) throw notFound('resource');
+      await audit(t, { actor: a.userId, action: 'community.resource_remove', targetType: 'resource', targetId: req.params.rid, detail: { communityId: req.params.id } });
+      return { ok: true };
+    });
+  });
+
   app.get('/:slug', { schema: { params: z.object({ slug: z.string().min(3).max(80) }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -154,6 +215,10 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
       const jobs = await q(`select j.id, j.title, j.kind, j.location, j.created_at, b.display_name business, b.slug from jobs j join businesses b on b.id = j.business_id
         where j.status = 'open' and (b.primary_industry_id = any($1) or exists (select 1 from business_industries bi where bi.business_id = b.id and bi.industry_id = any($1)))
         order by j.created_at desc limit 20`);
+      const topics = (await t.query(`select d.id, d.title, d.locked, d.created_at, coalesce(d.last_reply_at, d.created_at) active_at, p.display_name author,
+          (select count(*)::int from discussion_replies r where r.discussion_id = d.id and r.removed_at is null) replies
+        from discussions d join public_people p on p.id = d.author_user_id where d.community_id = $1 and d.removed_at is null order by coalesce(d.last_reply_at, d.created_at) desc limit 100`, [c.id])).rows;
+      const res = (await t.query(`select r.id, r.title, r.kind, r.url, r.description, r.source_name, r.review_on from resources r where r.community_id = $1 order by r.title`, [c.id])).rows;
       const sponsors = (await t.query(`select b.id, b.display_name, b.slug, (select cs.tier from app.current_sponsor_rows() cs where cs.business_id = b.id order by cs.rank limit 1) tier
         from industry_community_sponsors s join businesses b on b.id = s.business_id where s.community_id = $1 and exists (select 1 from app.current_sponsor_rows() cs where cs.business_id = b.id)
         order by b.display_name`, [c.id])).rows;
@@ -171,6 +236,9 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
           ...jobs.map(j => ({ kind: 'Job opening', title: j.title, detail: [j.kind, j.location].filter(Boolean).join(', ') || null, business: j.business, createdAt: j.created_at, link: `/portal/network?tab=jobs` })),
         ].sort((x, y) => +new Date(y.createdAt) - +new Date(x.createdAt)),
         sponsors: sponsors.map(s => ({ businessId: s.id, name: s.display_name, label: `Sponsor, ${s.tier}`, link: `/sponsors/${s.slug}` })),
+        forum: topics.map(d => ({ id: d.id, title: d.title, author: d.author, replies: d.replies, locked: d.locked, createdAt: d.created_at, activeAt: d.active_at })),
+        resources: res.map(r => ({ id: r.id, title: r.title, kind: r.kind, url: r.url, description: r.description, source: r.source_name,
+          reviewOn: r.review_on ? (r.review_on instanceof Date ? r.review_on.toISOString().slice(0, 10) : String(r.review_on)) : null })),
       };
     });
   });

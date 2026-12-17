@@ -55,6 +55,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-45 | Grant agent registers (Grant Agent V4 package) | 1 | 0bcc927 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
-| RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | READY FOR VERIFICATION |
+| RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |
+| RR-M04 | Grant agent in the mobile app (RR-45 mobile side) | 1 | 2db00c0 | READY FOR VERIFICATION |
+| RR-M05 | M-01 canceled events on mobile home and events list | 1 | 2db00c0 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

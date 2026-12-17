@@ -1,4 +1,5 @@
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { portalContext } from '@/lib/portal';
@@ -12,13 +13,16 @@ async function post(form: FormData) {
   if (!body) return;
   const businessId = String(form.get('businessId') ?? '') || undefined;
   const categoryId = String(form.get('categoryId') ?? '') || undefined;
-  await api('/v1/social/posts', { method: 'POST', body: { kind: 'text', body, visibility: 'members', businessId, categoryId, action: 'publish' } });
+  const r = await api<{ id: string; status: string }>('/v1/social/posts', { method: 'POST', body: { kind: 'text', body, visibility: 'members', businessId, categoryId, action: 'publish' } });
   revalidatePath('/portal/feed');
+  // RR-54: a refused post says why; a held post says it is waiting for a moderator.
+  if (!r.ok) redirect(`/portal/feed?err=${encodeURIComponent(r.message ?? r.error)}`);
+  if (r.data.status === 'held_for_review') redirect('/portal/feed?held=1');
 }
 
-export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string; category?: string }> }) {
+export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string; category?: string; err?: string; held?: string }> }) {
   const { biz } = await portalContext('/portal/feed');
-  const { filter = 'all', category } = await searchParams;
+  const { filter = 'all', category, err, held } = await searchParams;
   const [feed, cats] = await Promise.all([
     api<{ posts: any[] }>(`/v1/social/feed?filter=${encodeURIComponent(filter)}${category ? `&category=${encodeURIComponent(category)}` : ''}&limit=30`),
     api<{ categories: { id: string; key: string; name: string; posts: number }[] }>('/v1/social/categories'),
@@ -28,6 +32,8 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
   return (
     <>
       <Title sub="Posts from members of THE NET.">THE NET Feed</Title>
+      {err ? <div className="flash bad" role="alert">{err}</div> : null}
+      {held ? <div className="flash ok" role="status">Your post is waiting for review. It contains words a moderator reviews before it appears.</div> : null}
       <form action={post} className="panel">
         <label className="small muted" htmlFor="body">Share an update</label>
         <textarea id="body" name="body" rows={3} maxLength={3000} required style={{ width: '100%', marginTop: 6 }} />

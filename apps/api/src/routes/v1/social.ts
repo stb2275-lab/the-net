@@ -7,6 +7,7 @@ import { notify } from '../../lib/notify.js';
 import { notifyChange } from '../../lib/realtime.js';
 import type { Tx } from '../../db.js';
 import { award } from './classroom.js';
+import { screenText, holdForReview } from '../../lib/prohibited.js';
 
 const uuid = z.string().uuid();
 export const POST_KINDS = ['announcement', 'text', 'photo', 'video', 'product_demo', 'success_story', 'promotion', 'education', 'opportunity', 'collaboration',
@@ -60,6 +61,11 @@ const BASE = `select p.*, pcat.key as category_key, pcat.name_en as category_en,
   ps.reactions, ps.comments, ps.reposts from posts p join public_people u on u.id = p.author_user_id left join businesses b on b.id = p.business_id left join post_stats ps on ps.post_id = p.id
   left join post_categories pcat on pcat.id = p.category_id`;
 
+const HELD = 'Held for review: prohibited terms';
+/** Notifies the author that a post or comment is waiting for a moderator. */
+async function tellHeld(t: Tx, author: string, kind: 'post' | 'comment', id: string) {
+  await notify(t, { userId: author, event: 'moderation.decision', title: `Your ${kind} is waiting for review`, body: 'It contains words a moderator reviews before it appears. You will be told when it is reviewed.', dedupeKey: `held:${kind}:${id}` });
+}
 export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
   const postBody = z.object({
     kind: z.enum(POST_KINDS), body: z.string().max(5000).default(''), locale: z.enum(['en', 'es']).default('en'), visibility: z.enum(['public', 'members']).default('members'),
@@ -119,12 +125,18 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       const biz = b.businessId ? (await t.query('select primary_industry_id, city from businesses where id = $1 and app.in_biz(id)', [b.businessId])).rows[0] : null;
       if (b.businessId && !biz) throw forbidden();
       const status = b.action === 'publish' ? 'published' : b.action === 'schedule' ? 'scheduled' : 'draft';
+      const held = await screenText(t, [b.body, ...(b.pollOptions ?? [])].join(' '));
       const categoryId = await checkCategory(t, b.categoryId);
       const r = await t.query(`insert into posts(author_user_id, business_id, kind, body, locale, visibility, status, scheduled_at, published_at, quote_of, event_id, listing_id, link_url, industry_id, city, category_id)
         values ($1,$2,$3,$4,$5,$6,$7,$8, case when $7 = 'published' then now() end, $9,$10,$11,$12,$13,$14,$15) returning id`,
         [a.userId, b.businessId, b.kind, b.body, b.locale, b.visibility, status, b.scheduledAt ?? null, b.quoteOf ?? null, b.eventId ?? null, b.listingId ?? null, b.linkUrl ?? null, biz?.primary_industry_id ?? null, biz?.city ?? null, categoryId]);
       const id = r.rows[0].id as string;
       const { bizIds } = await writeChildren(t, id, b, a.userId, true);
+      if (held && status !== 'draft') {
+        await t.query(`update posts set status = 'removed', removed_reason = $2, published_at = coalesce(published_at, now()), scheduled_at = null where id = $1`, [id, HELD]);
+        await holdForReview(t, a.userId, 'post', id, held); await tellHeld(t, a.userId, 'post', id);
+        return { id, status: 'held_for_review' };
+      }
       if (status === 'published') await onPublished(t, id, a.userId, b, bizIds);
       return { id, status };
     });
@@ -140,11 +152,18 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       let status = p.status;
       if (p.status !== 'published') status = b.action === 'publish' ? 'published' : b.action === 'schedule' ? 'scheduled' : 'draft';
       if (status === 'scheduled' && (!b.scheduledAt || new Date(b.scheduledAt) <= new Date())) throw bad('schedule_in_future');
+      const held = await screenText(t, b.body);
       const categoryId = b.categoryId === undefined ? p.category_id : await checkCategory(t, b.categoryId);
       await t.query(`update posts set body = $2, locale = $3, visibility = $4, link_url = $5, listing_id = $6, event_id = $7, status = $8, scheduled_at = $9,
         published_at = case when $8 = 'published' then coalesce(published_at, now()) else null end, edited_at = case when status = 'published' then now() else edited_at end, category_id = $10 where id = $1`,
         [p.id, b.body, b.locale, b.visibility, b.linkUrl ?? null, b.listingId ?? null, b.eventId ?? null, status, status === 'scheduled' ? b.scheduledAt : null, categoryId]);
       const { bizIds } = await writeChildren(t, p.id, { ...b, kind: p.kind, quoteOf: undefined, pollOptions: undefined }, a.userId, false);
+      if (held && status !== 'draft') {
+        await t.query(`update posts set status = 'removed', removed_reason = $2, published_at = coalesce(published_at, now()), scheduled_at = null where id = $1`, [p.id, HELD]);
+        await holdForReview(t, a.userId, 'post', p.id, held); await tellHeld(t, a.userId, 'post', p.id);
+        await notifyChange(t, 'post', p.id, { public: true });
+        return { ok: true, status: 'held_for_review' };
+      }
       if (status === 'published' && p.status !== 'published') await onPublished(t, p.id, a.userId, b, bizIds);
       else await notifyChange(t, 'post', p.id, { public: true });
       return { ok: true, status };
@@ -266,12 +285,18 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
         const par = (await t.query('select author_user_id from comments where id = $1 and post_id = $2', [req.body.parentId, p.id])).rows[0];
         if (!par) throw bad('parent_not_on_post'); parentAuthor = par.author_user_id;
       }
+      const held = await screenText(t, req.body.body);
       const r = await t.query('insert into comments(post_id, parent_id, author_user_id, body) values ($1,$2,$3,$4) returning id', [p.id, req.body.parentId ?? null, a.userId, req.body.body]);
+      if (held) {
+        await t.query(`update comments set status = 'removed' where id = $1`, [r.rows[0].id]);
+        await holdForReview(t, a.userId, 'comment', r.rows[0].id, held); await tellHeld(t, a.userId, 'comment', r.rows[0].id);
+        return { id: r.rows[0].id, status: 'held_for_review' };
+      }
       const name = (await t.query('select display_name from users where id = $1', [a.userId])).rows[0].display_name;
       const targets = new Set([p.author_user_id, parentAuthor].filter((x): x is string => !!x && x !== a.userId));
       for (const u of targets) await notify(t, { userId: u, event: 'post.comment', title: `${name} ${u === parentAuthor ? 'replied to your comment' : 'commented on your post'}`, body: req.body.body.slice(0, 140), link: `/social/p/${p.id}`, dedupeKey: `comment:${r.rows[0].id}:${u}` });
       await notifyChange(t, 'post', p.id, { public: true });
-      return { id: r.rows[0].id };
+      return { id: r.rows[0].id, status: 'published' };
     });
     return reply.code(201).send(out);
   });
@@ -283,6 +308,13 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
         ? await t.query(`update comments set status = 'deleted' where id = $1 and author_user_id = $2 returning post_id`, [req.params.id, a.userId])
         : await t.query(`update comments set body = $3, edited_at = now() where id = $1 and author_user_id = $2 and status = 'published' returning post_id`, [req.params.id, a.userId, req.body.body]);
       if (!r.rowCount) throw notFound('comment');
+      const held = !req.body.delete && req.body.body ? await screenText(t, req.body.body) : null;
+      if (held) {
+        await t.query(`update comments set status = 'removed' where id = $1`, [req.params.id]);
+        await holdForReview(t, a.userId, 'comment', req.params.id, held); await tellHeld(t, a.userId, 'comment', req.params.id);
+        await notifyChange(t, 'post', r.rows[0].post_id, { public: true });
+        return { ok: true, status: 'held_for_review' };
+      }
       await notifyChange(t, 'post', r.rows[0].post_id, { public: true });
       return { ok: true };
     });

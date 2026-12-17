@@ -15,7 +15,7 @@ const REASONS = ['spam', 'harassment', 'hate', 'violence', 'impersonation', 'fra
 /** Applies removal or restoration to the actual content record. Content is hidden, never destroyed, so an appeal can restore it. */
 async function applyToTarget(t: Tx, type: string, id: string, remove: boolean, reason: string) {
   const q: Record<string, [string, string]> = {
-    post: [`update posts set status = 'removed', removed_reason = $2 where id = $1 and status = 'published' returning author_user_id as owner`, `update posts set status = 'published', removed_reason = null where id = $1 and status = 'removed' returning author_user_id as owner`],
+    post: [`update posts set status = 'removed', removed_reason = $2 where id = $1 and status = 'published' returning author_user_id as owner`, `update posts set status = 'published', removed_reason = null, published_at = coalesce(published_at, now()) where id = $1 and status = 'removed' returning author_user_id as owner`],
     comment: [`update comments set status = 'removed' where id = $1 and status = 'published' returning author_user_id as owner`, `update comments set status = 'published' where id = $1 and status = 'removed' returning author_user_id as owner`],
     listing: [`update listings set status = 'suspended', moderation_note = $2 where id = $1 returning (select user_id from business_members where business_id = listings.business_id and role = 'owner' limit 1) as owner`,
       `update listings set status = 'published', moderation_note = null where id = $1 and status = 'suspended' returning (select user_id from business_members where business_id = listings.business_id and role = 'owner' limit 1) as owner`],

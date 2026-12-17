@@ -21,12 +21,12 @@ test('the feed refuses a block term and holds a review term for moderators', asy
     const ctx = await b.newContext(); await ctx.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await ctx.newPage();
     await p.goto(WEB + '/portal/feed');
     await p.locator('textarea[name="body"]').fill(`Refused ${BLOCK} words`);
-    await p.getByRole('button', { name: 'Post to members' }).click();
+    await p.getByRole('button', { name: 'Post', exact: true }).click();
     await p.waitForURL(/err=/);
     assert.match(await p.locator('.flash.bad').innerText(), /not allowed on THE NET/);
     await p.goto(WEB + '/portal/feed?v=' + stamp);
     await p.locator('textarea[name="body"]').fill(`Held ${REVIEW} words`);
-    await p.getByRole('button', { name: 'Post to members' }).click();
+    await p.getByRole('button', { name: 'Post', exact: true }).click();
     await p.waitForURL(/held=1/);
     assert.match(await p.locator('.flash.ok').innerText(), /waiting for review/);
     const html = await p.content();

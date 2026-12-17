@@ -6,7 +6,7 @@ const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const PUBLIC = ['/', '/about', '/members', '/events', '/spotlight', '/media', '/sponsors', '/community', '/academy', '/exchange', '/impact', '/join', '/login', '/contact'];
 const PORTAL = ['/portal', '/portal/profile', '/portal/database', '/portal/rooms', '/portal/scoreboard', '/portal/library', '/portal/interviews', '/portal/events',
   '/portal/sponsors', '/portal/numbers', '/portal/feed', '/portal/crm', '/portal/workflows', '/portal/storefront', '/portal/agents', '/portal/community',
-  '/portal/messages', '/portal/members', '/portal/members?tab=map', '/portal/referrals', '/portal/network', '/portal/classroom', '/portal/impact', '/portal/grants',
+  '/portal/messages', '/portal/members', '/portal/members?tab=map', '/portal/referrals', '/portal/network', '/portal/classroom', '/portal/grants',
   '/portal/governance', '/portal/admin', '/portal/events?tab=invites', '/portal/events?tab=host', '/portal/events?tab=hosting', '/portal/agents?tab=runs',
   ...['board', 'committees', 'recognition', 'credentials', 'policy', 'groupbuy', 'ads'].map(t => `/portal/governance?tab=${t}`),
   ...['applications', 'membership', 'courses', 'eic', 'stats', 'ledger', 'agents', 'calls', 'spotlight', 'contact', 'branding', 'chapters', 'controls'].map(t => `/portal/admin?tab=${t}`),

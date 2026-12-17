@@ -35,7 +35,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
         </div>
         <div className="panel">
           <h2>What you commit to</h2>
-          {['Give before you ask: feature and refer other members', 'Record your 45-second story and keep your page current', 'Report business generated honestly, with the other member confirming'].map(x =>
+          {['Give before you ask: feature and refer other members', 'Record your 45-second story and keep your page current', 'Report the revenue you generate from relationships made in THE NET'].map(x =>
             <div key={x} className="check"><Icon name="check" size={18} /><span>{x}</span></div>)}
         </div>
         <div className="panel"><h2>Your details</h2><JoinForm industries={industries} referrers={referrers} refSlug={refMember?.slug} refName={refMember?.name} /></div>

@@ -14,6 +14,7 @@ import { shareKitRoutes } from './v1/share-kit.js';
 import { eventPartnerRoutes } from './v1/event-partners.js';
 import { revenueReportRoutes } from './v1/revenue-reports.js';
 import { monthlyReportRoutes } from './v1/monthly-reports.js';
+import { growthAdvisorRoutes } from './v1/growth-advisor.js';
 import { referralLeaderRoutes } from './v1/referral-leaders.js';
 import { metaRoutes } from './v1/meta.js';
 import { referralRoutes } from './v1/referrals.js';
@@ -70,6 +71,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(eventPartnerRoutes, { prefix: '/event-partners' });
     await v1.register(revenueReportRoutes, { prefix: '/revenue-reports' });
     await v1.register(monthlyReportRoutes, { prefix: '/monthly-reports' });
+    await v1.register(growthAdvisorRoutes, { prefix: '/growth-advisor' });
     await v1.register(referralLeaderRoutes, { prefix: '/referral-leaders' });
     await v1.register(mediaRoutes, { prefix: '/media' });
     await v1.register(pageRoutes, { prefix: '/pages' });

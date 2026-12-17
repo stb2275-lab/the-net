@@ -3,7 +3,39 @@ import { portalContext, directory } from '@/lib/portal';
 import { money } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
-import { Act, Btn, Field, Pick, Flash } from '@/components/portal/Kit';
+import { Act, Btn, Field, Pick, Flash, Tag } from '@/components/portal/Kit';
+
+function Advisor({ g }: { g: any }) {
+  return (
+    <section id="growth-advisor" data-testid="growth-advisor" style={{ marginBottom: 28 }}>
+      <h2>Growth Advisor</h2>
+      <p>{g.summary}</p>
+      <div className="grid g2">
+        <div className="panel"><h3>What your records show</h3>
+          {g.findings.map((f: any) => (
+            <div key={f.key} className="advice" data-testid="advice" data-key={f.key} style={{ padding: '10px 0', borderBottom: '1px solid var(--ivory-200)' }}>
+              <div className="row small"><b>{f.label}</b>{f.missed ? <Tag gold>Needs attention</Tag> : null}</div>
+              <div className="small">{f.finding}</div>
+              <div className="small muted">Evidence: {f.evidence}</div>
+              {f.action ? <div className="small">{f.link ? <a href={f.link}>{f.action}</a> : f.action}</div> : null}
+            </div>))}
+        </div>
+        <div>
+          <div className="panel" data-testid="growth-plan"><h3>Your plan for this week</h3>
+            {g.plan.map((d: any) => (<div key={d.day} style={{ marginBottom: 8 }}><b className="small">{d.day}</b>
+              {d.items.map((i: any) => <div key={i.action} className="small">{i.link ? <a href={i.link}>{i.action}</a> : i.action} <span className="muted">· {i.why}</span></div>)}</div>))}
+          </div>
+          <div className="panel" style={{ marginTop: 16 }}><h3>Grow with members</h3>
+            <p className="small"><a href="/portal/introductions?tab=ask">Ask for an introduction to a compatible business</a></p>
+            <p className="small"><a href="/portal/library">Publish an educational post or guide in the Content Library</a></p>
+            <p className="small">{g.monthlyReport ? <a href={`/portal/monthly-reports?id=${g.monthlyReport.id}`}>Open your monthly performance report</a> : <>Your monthly performance report arrives on the first of the month in <a href="/portal/monthly-reports">Monthly Reports</a>.</>}</p>
+          </div>
+        </div>
+      </div>
+      <p className="small muted" style={{ marginTop: 10 }}>{g.method}</p>
+    </section>
+  );
+}
 
 function Visibility({ v, bizId, entries }: { v: any; bizId: string; entries: any[] }) {
   const max = Math.max(1, ...v.reachByWeek.map((w: any) => w.reach));
@@ -32,8 +64,8 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const { biz } = await portalContext('/portal/numbers');
   if (!biz) return (<><Title>Member-to-Member Revenue</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Member-to-Member Revenue adds up the revenue members report from relationships they made in THE NET.</Empty></>);
-  const [r, log, dir, econ] = await Promise.all([api<any>(`/v1/revenue-reports?businessId=${biz.id}`), api<{ entries: any[] }>(`/v1/economic/visibility-log?businessId=${biz.id}`), directory(biz.id),
-    api<any>(`/v1/economic/my-numbers?businessId=${biz.id}`)]);
+  const [r, log, dir, econ, adv] = await Promise.all([api<any>(`/v1/revenue-reports?businessId=${biz.id}`), api<{ entries: any[] }>(`/v1/economic/visibility-log?businessId=${biz.id}`), directory(biz.id),
+    api<any>(`/v1/economic/my-numbers?businessId=${biz.id}`), api<any>(`/v1/growth-advisor?businessId=${biz.id}`)]);
   const back = '/portal/numbers';
   return (
     <>
@@ -55,6 +87,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
               <Act path={`/v1/revenue-reports/${x.id}/delete`} back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">No revenue reported yet.</p>}</div>
         </div>
       </>)}
+      {adv.ok ? <Advisor g={adv.data} /> : null}
       {econ.ok && econ.data.visibility ? (<><h2>Visibility from other members</h2><Visibility v={econ.data.visibility} bizId={biz.id} entries={log.ok ? log.data.entries : []} /></>) : null}
     </>
   );

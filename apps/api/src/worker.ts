@@ -33,6 +33,8 @@ await boss.work('reports.monthly', async () => {
 });
 await boss.work('spotlight.sync', async () => { await db.system(t => spotlightSync(t)); });
 await boss.work('sponsors.expire', async () => { await db.system(t => endExpiredSponsorships(t)); });
+// RR-63: account data copies are kept only for their 72 hour window.
+await boss.work('privacy.expire_copies', async () => { await db.system(t => t.query('update privacy_requests set export_enc = null, export_expires_at = null where export_expires_at <= now() and export_enc is not null')); });
 await boss.work('membership.comp_end', async () => { await db.system(t => endExpiredComplimentary(t)); });
 
 // Schedules are idempotent: pg-boss keeps one schedule per queue name.
@@ -48,6 +50,7 @@ await boss.schedule('reports.monthly', '0 6 1 * *');
 await boss.schedule('spotlight.sync', '*/5 * * * *');
 // Sponsorship agreements end after their last day (Central time).
 await boss.schedule('sponsors.expire', '17 * * * *');
+await boss.schedule('privacy.expire_copies', '23 * * * *');
 // Complimentary memberships end after their last day.
 await boss.schedule('membership.comp_end', '7 * * * *');
 

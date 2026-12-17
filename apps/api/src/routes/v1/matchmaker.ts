@@ -86,7 +86,8 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
       const terms = seedTerms(seed.text);
       const params: unknown[] = [seed.businessId, seed.industryIds, seed.city, terms, viewer];
       const named = (sql: string) => sql.replace(/\$city/g, '$3').replace(/\$inds/g, '$2').replace(/\$terms/g, '$4');
-      const where = [`app.biz_listed(b.id)`, `($1::uuid is null or b.id <> $1)`,
+      // RR-63: a business that turned off matchmaking discovery is never suggested.
+      const where = [`app.biz_listed(b.id)`, `b.match_discovery_enabled`, `($1::uuid is null or b.id <> $1)`,
         `($5::uuid is null or not exists (select 1 from business_members bm where bm.business_id = b.id and bm.user_id = $5 and bm.status = 'active'))`,
         named(`(${REFINE_SQL.industry} or (cardinality($terms::text[]) > 0 and b.search @@ to_tsquery('simple', array_to_string($terms::text[], ' | '))) or ($city::text is not null and lower(b.city) = lower($city)))`),
         ...refine.map(r => named(REFINE_SQL[r]))];

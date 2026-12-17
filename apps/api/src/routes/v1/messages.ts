@@ -77,7 +77,7 @@ export const messageRoutes: FastifyPluginAsyncZod = async (app) => {
       await t.query('update conversation_members set last_read_at = now(), left_at = null where conversation_id = $1 and user_id = $2', [req.params.id, a.userId]);
       const name = (await t.query('select display_name from users where id = $1', [a.userId])).rows[0].display_name;
       // The notification names the sender but never carries the message text into email or push.
-      for (const u of members) await notify(t, { userId: u, event: 'message.new', title: `New message from ${name}`, link: `/messages/${req.params.id}`, dedupeKey: `msg:${r.rows[0].id}:${u}` });
+      for (const u of members) await notify(t, { userId: u, event: 'message.new', title: `New message from ${name}`, link: `/portal/messages?id=${req.params.id}`, dedupeKey: `msg:${r.rows[0].id}:${u}` });
       await notifyChange(t, 'message', req.params.id, { userIds: [a.userId, ...members] });
       return { id: r.rows[0].id, createdAt: r.rows[0].created_at };
     });

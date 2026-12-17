@@ -216,7 +216,7 @@ export const economicRoutes: FastifyPluginAsyncZod = async (app) => {
       const ver = { confirm: 'mutual', correct: 'corrected', dispute: 'disputed', decline: 'declined', info: 'info' }[b.action];
       await t.query('update econ_transactions set verification = $2, counterparty_amount_cents = $3 where id = $1', [tx.id, ver, b.action === 'correct' ? b.amountCents : null]);
       await logEvent(t, tx.id, a.userId, 'counterparty_' + b.action, b.note ?? null, { amountCents: b.amountCents ?? null });
-      for (const u of await leadsOf(t, tx.business_id)) await notify(t, { userId: u, event: 'econ.confirmation', title: `${tx.tx_no}: the other business answered ${b.action === 'confirm' ? 'confirmed' : b.action}`, body: b.note, link: `/portal/impact/${tx.id}`, dedupeKey: `ecr:${c.id}:${b.action}:${u}` });
+      for (const u of await leadsOf(t, tx.business_id)) await notify(t, { userId: u, event: 'econ.confirmation', title: `${tx.tx_no}: the other business answered ${b.action === 'confirm' ? 'confirmed' : b.action}`, body: b.note, link: '/portal/numbers', dedupeKey: `ecr:${c.id}:${b.action}:${u}` });
       return { ok: true, verification: ver };
     });
   });

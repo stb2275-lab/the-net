@@ -34,7 +34,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = (await t.query(`insert into one_to_ones(business_id, requester_user_id, partner_business_id, proposed_times, location, agenda) values ($1,$2,$3,$4,$5,$6) returning id`,
         [b.businessId, a.userId, b.partnerBusinessId, b.proposedTimes, b.location ?? null, b.agenda ?? null])).rows[0];
       const me = await bizName(t, b.businessId);
-      for (const u of await leadsOf(t, b.partnerBusinessId)) await notify(t, { userId: u, event: 'one_to_one.request', title: `${me.display_name} asked for a one-to-one`, link: '/portal/one-to-ones', dedupeKey: 'o2o:' + r.id + ':' + u });
+      for (const u of await leadsOf(t, b.partnerBusinessId)) await notify(t, { userId: u, event: 'one_to_one.request', title: `${me.display_name} asked for a one-to-one`, link: '/portal/network?tab=meetings', dedupeKey: 'o2o:' + r.id + ':' + u });
       return { id: r.id };
     });
     return reply.code(201).send(out);
@@ -90,7 +90,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = (await t.query(`insert into quote_requests(business_id, requester_user_id, provider_business_id, industry_id, title, details, budget_cents, needed_by) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
         [b.businessId, a.userId, b.providerBusinessId ?? null, b.industryId ?? null, b.title, b.details, b.budgetCents ?? null, b.neededBy ?? null])).rows[0];
       if (b.providerBusinessId) for (const u of await leadsOf(t, b.providerBusinessId))
-        await notify(t, { userId: u, event: 'quote.received', title: 'A member asked you for a quote', body: b.title, link: `/portal/quotes/${r.id}`, dedupeKey: 'qr:' + r.id + ':' + u });
+        await notify(t, { userId: u, event: 'quote.received', title: 'A member asked you for a quote', body: b.title, link: '/portal/network?tab=quotes', dedupeKey: 'qr:' + r.id + ':' + u });
       return { id: r.id };
     });
     return reply.code(201).send(out);
@@ -134,7 +134,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       if ((await t.query('select 1 from quote_responses where request_id = $1 and business_id = $2', [r.id, b.businessId])).rowCount) throw bad('already_quoted');
       const s = (await t.query(`insert into quote_responses(request_id, business_id, user_id, amount_cents, details, valid_until) values ($1,$2,$3,$4,$5,$6) returning id`,
         [r.id, b.businessId, a.userId, b.amountCents, b.details, b.validUntil ?? null])).rows[0];
-      for (const u of await leadsOf(t, r.business_id)) await notify(t, { userId: u, event: 'quote.received', title: 'You received a quote', body: r.title, link: `/portal/quotes/${r.id}`, dedupeKey: 'qs:' + s.id + ':' + u });
+      for (const u of await leadsOf(t, r.business_id)) await notify(t, { userId: u, event: 'quote.received', title: 'You received a quote', body: r.title, link: '/portal/network?tab=quotes', dedupeKey: 'qs:' + s.id + ':' + u });
       return { id: s.id };
     });
     return reply.code(201).send(out);
@@ -151,7 +151,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
         if (!s) throw notFound('quote');
         await t.query(`update quote_responses set status = 'declined' where request_id = $1 and id <> $2 and status = 'submitted'`, [r.id, req.body.responseId]);
         await t.query(`update quote_requests set status = 'awarded' where id = $1`, [r.id]);
-        for (const u of await leadsOf(t, s.business_id)) await notify(t, { userId: u, event: 'quote.received', title: 'Your quote was accepted', body: r.title, link: `/portal/quotes/${r.id}`, dedupeKey: 'qa:' + r.id + ':' + u });
+        for (const u of await leadsOf(t, s.business_id)) await notify(t, { userId: u, event: 'quote.received', title: 'Your quote was accepted', body: r.title, link: '/portal/network?tab=quotes', dedupeKey: 'qa:' + r.id + ':' + u });
       } else if (req.body.close) await t.query(`update quote_requests set status = 'closed' where id = $1`, [r.id]);
       else throw bad('choose_quote');
       return { ok: true };
@@ -238,7 +238,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = (await t.query('insert into discussion_replies(discussion_id, author_user_id, body) values ($1,$2,$3) returning id', [d.id, a.userId, req.body.body])).rows[0];
       await t.query('update discussions set last_reply_at = now() where id = $1', [d.id]);
       if (d.author_user_id !== a.userId) await award(t, a.userId, 'discussion_reply', r.id);
-      if (d.author_user_id !== a.userId) await notify(t, { userId: d.author_user_id, event: 'discussion.reply', title: 'New reply to your discussion', body: d.title, link: `/portal/discussions/${d.id}`, dedupeKey: 'dr:' + r.id });
+      if (d.author_user_id !== a.userId) await notify(t, { userId: d.author_user_id, event: 'discussion.reply', title: 'New reply to your discussion', body: d.title, link: '/portal/network?tab=discussions', dedupeKey: 'dr:' + r.id });
       return { id: r.id };
     });
     return reply.code(201).send(out);
@@ -338,7 +338,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       if (p.business_id === b.businessId) throw bad('own_post');
       if ((await t.query('select 1 from exchange_responses where post_id = $1 and business_id = $2', [p.id, b.businessId])).rowCount) throw bad('already_responded');
       const r = (await t.query('insert into exchange_responses(post_id, business_id, user_id, message) values ($1,$2,$3,$4) returning id', [p.id, b.businessId, a.userId, b.message])).rows[0];
-      for (const u of await leadsOf(t, p.business_id)) await notify(t, { userId: u, event: 'exchange.response', title: `A member answered your ${p.kind === 'barter' ? 'barter offer' : 'wanted post'}`, body: p.title, link: `/portal/exchange/${p.id}`, dedupeKey: 'exr:' + r.id + ':' + u });
+      for (const u of await leadsOf(t, p.business_id)) await notify(t, { userId: u, event: 'exchange.response', title: `A member answered your ${p.kind === 'barter' ? 'barter offer' : 'wanted post'}`, body: p.title, link: `/portal/network?tab=${p.kind === 'barter' ? 'barter' : 'wanted'}`, dedupeKey: 'exr:' + r.id + ':' + u });
       return { id: r.id };
     });
     return reply.code(201).send(out);
@@ -352,7 +352,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = (await t.query(`update exchange_responses set status = $3 where id = $1 and post_id = $2 and status = 'sent' returning business_id`, [req.params.rid, p.id, req.body.decision])).rows[0];
       if (!r) throw notFound('response');
       if (req.body.decision === 'accepted') await t.query(`update exchange_posts set status = 'matched' where id = $1`, [p.id]);
-      for (const u of await leadsOf(t, r.business_id)) await notify(t, { userId: u, event: 'exchange.response', title: `Your response was ${req.body.decision}`, body: p.title, link: `/portal/exchange/${p.id}`, dedupeKey: `exd:${req.params.rid}:${u}` });
+      for (const u of await leadsOf(t, r.business_id)) await notify(t, { userId: u, event: 'exchange.response', title: `Your response was ${req.body.decision}`, body: p.title, link: `/portal/network?tab=${p.kind === 'barter' ? 'barter' : 'wanted'}`, dedupeKey: `exd:${req.params.rid}:${u}` });
       return { ok: true };
     });
   });

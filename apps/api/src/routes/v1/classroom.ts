@@ -84,7 +84,7 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
         const n = (await t.query('select count(*)::int n from course_lessons l join course_modules m on m.id = l.module_id where m.course_id = $1', [c.id])).rows[0].n;
         if (!n) throw bad('no_lessons', 'Add at least one lesson before publishing.');
         await t.query(`update courses set status = 'published', approved_by = $2, approved_at = now() where id = $1`, [c.id, a.userId]);
-        await notify(t, { userId: c.instructor_user_id, event: 'classroom.update', title: `Your course "${c.title}" is published`, link: `/portal/classroom/${c.id}`, dedupeKey: 'cpub:' + c.id });
+        await notify(t, { userId: c.instructor_user_id, event: 'classroom.update', title: `Your course "${c.title}" is published`, link: `/portal/classroom?id=${c.id}`, dedupeKey: 'cpub:' + c.id });
       } else {
         if (c.instructor_user_id !== a.userId) await requirePerm(req, t, 'courses.manage');
         await t.query('update courses set status = $2 where id = $1', [c.id, req.body.status]);
@@ -241,7 +241,7 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
       if (m.active >= m.capacity) throw bad('mentor_full', 'This mentor has no open places right now.');
       if ((await t.query(`select 1 from mentorships where mentor_user_id = $1 and mentee_user_id = $2 and status in ('requested','active')`, [req.body.mentorUserId, a.userId])).rowCount) throw bad('already_requested');
       const r = (await t.query('insert into mentorships(mentor_user_id, mentee_user_id, goals) values ($1,$2,$3) returning id', [req.body.mentorUserId, a.userId, req.body.goals])).rows[0];
-      await notify(t, { userId: req.body.mentorUserId, event: 'mentorship.request', title: 'A member asked you to mentor them', link: '/portal/mentorship', dedupeKey: 'ms:' + r.id });
+      await notify(t, { userId: req.body.mentorUserId, event: 'mentorship.request', title: 'A member asked you to mentor them', link: '/portal/classroom?tab=mentors', dedupeKey: 'ms:' + r.id });
       return r;
     });
     return reply.code(201).send(out);

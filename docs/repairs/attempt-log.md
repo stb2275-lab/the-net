@@ -76,6 +76,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-65 | V8 0042 guest showcase inquiry: visitors who are not signed in could see public products and services on the Business Exchange but had no way to ask the business about them | 1 | cd2a076 | READY FOR VERIFICATION |
 | RR-66 | V8 web app files (manifest.ts, public/sw.js, offline.html, icons, InstallApp): the website could not be added to a home screen as an app and showed a browser error page when offline | 1 | 6d7a53a | READY FOR VERIFICATION |
 | RR-67 | V8 0048 inquiry follow-up: member storefront inquiries and booking requests created no follow-up in the seller CRM, and a retried or double-tapped request was recorded and notified twice | 1 | 355ccde | READY FOR VERIFICATION |
+| RR-68 | V8 portal events calendar (apps/web/app/portal/events/calendar.tsx): the portal Events calendar was only a list of the next 60 events, with no day, week or month view | 1 | 89345cd | READY FOR VERIFICATION |
+| RR-69 | Build rule 4 (every link leads to a real page), found from the mobile thread report of /portal/one-to-ones: 19 notice and email links pointed at website paths that never existed, including the password reset, email confirmation and staff invitation emails, and there was no way to ask for a password reset on the website | 1 | b264eee | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

@@ -18,7 +18,7 @@ export function LoginForm({ next }: { next: string }) {
       <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>
       <button className="btn btn-gold btn-block" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
       {err ? <p className="err" role="alert">{err}</p> : null}
-      <p className="small muted" style={{ marginTop: 16 }}>Not a member yet? <a href="/join">Apply for membership</a></p>
+      <p className="small muted" style={{ marginTop: 16 }}><a href="/forgot-password">Forgot your password</a> · Not a member yet? <a href="/join">Apply for membership</a></p>
     </form>
   );
 }

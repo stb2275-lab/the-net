@@ -183,7 +183,7 @@ export const grantCompleteRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => ({ leads: (await t.query(`select l.*, b.display_name biz from grant_leads l join businesses b on b.id = l.business_id order by l.created_at desc limit 500`)).rows.map((l: any) => ({
       id: l.id, businessId: l.business_id, business: l.biz, origin: l.origin, externalId: l.external_id, title: l.title, issuer: l.issuer, number: l.number, status: l.status, fundingType: l.funding_type,
-      category: l.category, eligibility: l.eligibility, geography: l.geography, openDate: l.open_date, closeDate: l.close_date, url: l.url, minAward: l.min_award, maxAward: l.max_award, projectId: l.project_id })) }));
+      category: l.category, eligibility: l.eligibility, geography: l.geography, openDate: l.open_date, closeDate: l.close_date, url: l.url, minAward: l.min_award, maxAward: l.max_award, projectId: l.project_id, sourceCheckedAt: l.source_checked_at })) }));
   });
   app.post('/leads', { schema: { tags: ['grants'], body: leadBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;

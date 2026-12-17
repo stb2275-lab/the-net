@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 type Bid = { id: string; title: string; agency: string; level: string; solicitationNo: string | null; sourceUrl: string | null; naics: string | null; setAside: string | null; dueAt: string | null;
-  questionsDueAt: string | null; estValueCents: number | null; status: string; awardValueCents: number | null; notes: string | null; checklist: { label: string; done: boolean }[] };
+  questionsDueAt: string | null; estValueCents: number | null; status: string; awardValueCents: number | null; notes: string | null; checklist: { label: string; done: boolean }[]; sourceCheckedAt: string | null };
 const LEVELS: [string, string][] = [['federal', 'Federal'], ['state', 'State'], ['county', 'County'], ['city', 'City'], ['school_district', 'School district'], ['transit', 'Transit authority'], ['other', 'Other']];
 const SET: [string, string][] = [['none', 'None'], ['small_business', 'Small business'], ['8a', '8(a)'], ['hubzone', 'HUBZone'], ['wosb', 'WOSB'], ['edwosb', 'EDWOSB'], ['sdvosb', 'SDVOSB'], ['vosb', 'VOSB'],
   ['hub_texas', 'Texas HUB'], ['mbe', 'MBE'], ['wbe', 'WBE'], ['dbe', 'DBE'], ['other', 'Other']];
@@ -50,7 +50,9 @@ export default async function Bids({ searchParams }: { searchParams: SP }) {
         <div key={b.id} className="panel"><h3>{b.title} <Tag gold>{human(STATUS.find(s => s[0] === b.status)?.[1] ?? b.status)}</Tag></h3>
           <div className="small muted">{b.agency} · {LEVELS.find(l => l[0] === b.level)?.[1]}{b.solicitationNo ? ` · ${b.solicitationNo}` : ''}{b.naics ? ` · NAICS ${b.naics}` : ''}{b.setAside && b.setAside !== 'none' ? ` · ${SET.find(s => s[0] === b.setAside)?.[1]}` : ''}</div>
           <div className="small">{b.dueAt ? `Response due ${dateParts(b.dueAt).long} ${dateParts(b.dueAt).time}` : 'No due date entered'}{b.questionsDueAt ? ` · questions due ${dateParts(b.questionsDueAt).long}` : ''}{b.estValueCents != null ? ` · estimated ${money(b.estValueCents)}` : ''}{b.awardValueCents != null ? ` · awarded ${money(b.awardValueCents)}` : ''}</div>
-          {b.sourceUrl ? <a className="small" href={b.sourceUrl} target="_blank" rel="noopener noreferrer">Open the solicitation</a> : null}
+          {b.sourceUrl ? <div className="small" data-testid="bid-source"><a href={b.sourceUrl} target="_blank" rel="noopener noreferrer">Open the solicitation</a>
+            {' · '}{b.sourceCheckedAt ? `Official source checked ${dateParts(b.sourceCheckedAt).full} ${dateParts(b.sourceCheckedAt).time}` : 'Official source not yet checked'}
+            {' '}<Act inline path={`/v1/ecosystem/bids/${b.id}`} back={back}><input type="hidden" name="sourceChecked:b" value="true" /><Btn kind="line">I checked the source today</Btn></Act></div> : null}
           {b.notes ? <p className="small">{b.notes}</p> : null}
           <Act path={`/v1/ecosystem/bids/${b.id}`} back={back}>
             <input type="hidden" name="done:a" value="none" /><div className="checks">{b.checklist.map(c => <label key={c.label} className="small chk"><input type="checkbox" name="done:a" value={c.label} defaultChecked={c.done} /> {c.label}</label>)}</div>

@@ -2,7 +2,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { bad, forbidden, notFound } from '../../lib/errors.js';
 import { audit } from '../../lib/audit.js';
-import { requireActiveMember, requirePerm } from '../../lib/guard.js';
+import { requireActiveMember, requireBizRole, requirePerm } from '../../lib/guard.js';
+import { BID_CHECKLIST } from './ecosystem.js';
 import type { Tx } from '../../db.js';
 
 // RR-97 (PROMPT 15): industry communities. Administrators with communities.manage create as many as they need, each covering one or more
@@ -190,6 +191,66 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-99 (S25-0517, S25-0518, S25-0526, S25-0528): government bids and grant opportunities for the community. Each one carries its
+  // official https source and when a moderator last checked it. Members track a bid in their bidding portal or save a grant to their
+  // grant leads (where the grant agent picks it up); the source and the check time go with it.
+  const LEVELS = ['federal', 'state', 'county', 'city', 'school_district', 'transit', 'other'] as const;
+  const day = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : '');
+  app.post('/:id/opportunities', { schema: { params: z.object({ id: uuid }), body: z.object({ kind: z.enum(['bid', 'grant']), title: z.string().trim().min(3).max(200),
+    issuer: z.string().trim().min(2).max(200), level: z.enum(LEVELS).optional(), number: z.string().trim().max(80).optional(), sourceUrl: z.string().url().regex(/^https:\/\//).max(500),
+    dueAt: z.string().datetime({ offset: true }).optional(), estValueCents: z.number().int().min(0).optional(), summary: z.string().trim().max(2000).optional() }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await needMod(t, req.params.id);
+      const r = (await t.query(`insert into community_opportunities(community_id, kind, title, issuer, level, number, source_url, due_at, est_value_cents, summary, source_checked_by, posted_by)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11) returning id, source_checked_at`, [req.params.id, b.kind, b.title, b.issuer, b.kind === 'bid' ? (b.level ?? 'federal') : null, b.number || null,
+        b.sourceUrl, b.dueAt ?? null, b.estValueCents ?? null, b.summary || null, a.userId])).rows[0];
+      await audit(t, { actor: a.userId, action: 'community.opportunity_add', targetType: 'community_opportunity', targetId: r.id, detail: { communityId: req.params.id, kind: b.kind, title: b.title, sourceUrl: b.sourceUrl } });
+      return { id: r.id, sourceCheckedAt: r.source_checked_at };
+    });
+    return reply.code(201).send(out);
+  });
+  app.post('/:id/opportunities/:oid', { schema: { params: z.object({ id: uuid, oid: uuid }), body: z.object({ status: z.enum(['open', 'closed', 'withdrawn']).optional(), sourceChecked: z.literal(true).optional() }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await needMod(t, req.params.id);
+      const r = (await t.query(`update community_opportunities set status = coalesce($3, status), source_checked_at = case when $4 then now() else source_checked_at end,
+          source_checked_by = case when $4 then $5::uuid else source_checked_by end where id = $1 and community_id = $2 returning id, status, source_checked_at`,
+        [req.params.oid, req.params.id, b.status ?? null, !!b.sourceChecked, a.userId])).rows[0];
+      if (!r) throw notFound('opportunity');
+      await audit(t, { actor: a.userId, action: 'community.opportunity_update', targetType: 'community_opportunity', targetId: r.id, detail: { communityId: req.params.id, ...b } });
+      return { ok: true, status: r.status, sourceCheckedAt: r.source_checked_at };
+    });
+  });
+  app.post('/:id/opportunities/:oid/track', { schema: { params: z.object({ id: uuid, oid: uuid }), body: z.object({ businessId: uuid }) } }, async (req, reply) => {
+    const a = req.requireUser(); const bid = req.body.businessId;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      if (!(await t.query('select app.community_member($1) ok', [req.params.id])).rows[0].ok) throw forbidden('community_members_only', 'Join the community to track its opportunities.');
+      await requireBizRole(t, bid, ['owner', 'manager', 'sales_rep', 'assistant']);
+      const o = (await t.query(`select o.*, c.name community from community_opportunities o join industry_communities c on c.id = o.community_id where o.id = $1 and o.community_id = $2`, [req.params.oid, req.params.id])).rows[0];
+      if (!o) throw notFound('opportunity');
+      if (o.status !== 'open') throw bad('opportunity_closed', 'This opportunity is no longer open.');
+      const note = `From the ${o.community} industry community.${o.summary ? ' ' + o.summary : ''}`.slice(0, 4000);
+      if (o.kind === 'bid') {
+        const had = (await t.query('select id from gov_bids where business_id = $1 and community_opportunity_id = $2', [bid, o.id])).rows[0];
+        if (had) return { kind: 'bid', id: had.id, already: true, link: `/portal/bids` };
+        const r = (await t.query(`insert into gov_bids(business_id, user_id, title, agency, level, solicitation_no, source_url, due_at, est_value_cents, notes, checklist, source_checked_at, community_opportunity_id)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`, [bid, a.userId, o.title, o.issuer, o.level ?? 'other', o.number, o.source_url, o.due_at, o.est_value_cents, note,
+          JSON.stringify(BID_CHECKLIST.map(label => ({ label, done: false }))), o.source_checked_at, o.id])).rows[0];
+        await audit(t, { actor: a.userId, action: 'community.opportunity_track', targetType: 'community_opportunity', targetId: o.id, detail: { businessId: bid, bidId: r.id } });
+        return { kind: 'bid', id: r.id, already: false, link: `/portal/bids` };
+      }
+      const r = (await t.query(`insert into grant_leads(business_id, added_by, origin, external_id, title, issuer, number, status, close_date, url, description, source_checked_at)
+        values ($1,$2,'manual',$3,$4,$5,$6,'Open',$7,$8,$9,$10) on conflict (business_id, origin, external_id) do nothing returning id`,
+        [bid, a.userId, `community-${o.id}`, o.title, o.issuer, o.number, day(o.due_at) || null, o.source_url, note, o.source_checked_at])).rows[0];
+      const id = r?.id ?? (await t.query(`select id from grant_leads where business_id = $1 and origin = 'manual' and external_id = $2`, [bid, `community-${o.id}`])).rows[0].id;
+      if (r) await audit(t, { actor: a.userId, action: 'community.opportunity_track', targetType: 'community_opportunity', targetId: o.id, detail: { businessId: bid, grantLeadId: id } });
+      return { kind: 'grant', id, already: !r, link: `/portal/grants` };
+    });
+    return reply.code(out.already ? 200 : 201).send(out);
+  });
+
   app.get('/:slug', { schema: { params: z.object({ slug: z.string().min(3).max(80) }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -222,6 +283,10 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
       const sponsors = (await t.query(`select b.id, b.display_name, b.slug, (select cs.tier from app.current_sponsor_rows() cs where cs.business_id = b.id order by cs.rank limit 1) tier
         from industry_community_sponsors s join businesses b on b.id = s.business_id where s.community_id = $1 and exists (select 1 from app.current_sponsor_rows() cs where cs.business_id = b.id)
         order by b.display_name`, [c.id])).rows;
+      const gov = (await t.query(`select o.*, p.display_name checked_by_name from community_opportunities o left join public_people p on p.id = o.source_checked_by
+        where o.community_id = $1 and (o.status = 'open' or $2) order by (o.status = 'open') desc, o.due_at nulls last, o.created_at desc limit 100`, [c.id, me.moderator])).rows;
+      const govView = (o: any) => ({ id: o.id, title: o.title, issuer: o.issuer, level: o.level, number: o.number, sourceUrl: o.source_url, dueAt: o.due_at,
+        estValueCents: o.est_value_cents == null ? null : Number(o.est_value_cents), summary: o.summary, status: o.status, sourceCheckedAt: o.source_checked_at, sourceCheckedBy: o.checked_by_name });
       return {
         community: { id: c.id, slug: c.slug, name: c.name, description: c.description, status: c.status, industries: ind, members: me.members, joined: me.joined,
           canModerate: me.moderator, canManage: admin, room: c.room_id && (me.joined || admin) ? `/portal/rooms?id=${c.room_id}` : null },
@@ -239,6 +304,8 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
         forum: topics.map(d => ({ id: d.id, title: d.title, author: d.author, replies: d.replies, locked: d.locked, createdAt: d.created_at, activeAt: d.active_at })),
         resources: res.map(r => ({ id: r.id, title: r.title, kind: r.kind, url: r.url, description: r.description, source: r.source_name,
           reviewOn: r.review_on ? (r.review_on instanceof Date ? r.review_on.toISOString().slice(0, 10) : String(r.review_on)) : null })),
+        bids: gov.filter(o => o.kind === 'bid').map(govView),
+        grants: gov.filter(o => o.kind === 'grant').map(govView),
       };
     });
   });

@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3212,6 +3212,80 @@ test('CRM automations on the phone: the catalog matches the API, an owner create
   await tid('wf-row').filter({ hasText: name }).filter({ hasText: `Paused · updated` }).filter({ hasText: `${row.activeEnrollments} running · ${row.completedEnrollments} finished` }).waitFor();
   assert.equal(row.activeEnrollments + row.completedEnrollments, 1);
   await ok('POST', `/v1/crm/${biz}/workflows/${id}/archive`, { token, body: {} });
+});
+
+test('Share Kit on the phone: an approved item about another member is shared with a tracked link made once, copying puts the caption and link on the clipboard, the channel buttons log intent only, a recorded post and a tracked click count separately, and the featured business withdraws its own item, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const biz = fx.b.business.id;
+  const items = async () => (await ok('GET', `/v1/share-kit/items?businessId=${biz}`, { token })).items;
+
+  // Alpha adds a photo about itself, which is approved by that act; Beta adds one about itself.
+  const theirs = await ok('POST', '/v1/spotlight/library', { token: fx.a.user.token, body: { businessId: fx.a.business.id, kind: 'photo', title: `Ribbon cutting ${fx.tag}`, url: 'https://thenetdfw.com/photos/ribbon.jpg', caption: 'Our new shop opened downtown.' } });
+  const mine = await ok('POST', '/v1/spotlight/library', { token, body: { businessId: biz, kind: 'graphic', title: `Holiday hours ${fx.tag}`, url: 'https://thenetdfw.com/graphics/hours.png' } });
+
+  await go('/business');
+  await tid('menu-share-kit').click();
+  await tid('share-kit').waitFor();
+  const card = tid('sk-item').filter({ hasText: `Ribbon cutting ${fx.tag}` });
+  await card.filter({ hasText: `About ${fx.a.name} · Photo` }).filter({ hasText: 'Our new shop opened downtown.' }).waitFor();
+  await card.getByTestId('sk-link').filter({ hasText: 'Made when you first copy or share' }).waitFor();
+  assert.equal(await tid('sk-item').count(), (await items()).length);
+  assert.equal(await card.getByTestId('sk-withdraw-open').count(), 0);
+
+  // Copy caption makes the tracked link once and puts caption and link on the clipboard.
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await card.getByTestId('sk-copy-caption').click();
+  await card.getByTestId('sk-msg').filter({ hasText: 'Caption copied with your link.' }).waitFor();
+  let it = (await items()).find(x => x.id === theirs.id);
+  assert.match(it.trackedLink, /\/s\/[A-Za-z0-9_-]{16}$/);
+  await card.getByTestId('sk-link').filter({ hasText: it.trackedLink }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `Our new shop opened downtown. ${it.trackedLink}`);
+  await card.getByTestId('sk-copy-link').click();
+  await card.getByTestId('sk-msg').filter({ hasText: 'Link copied.' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), it.trackedLink);
+  assert.equal((await items()).find(x => x.id === theirs.id).trackedLink, it.trackedLink);
+
+  // Share: where the device has no share sheet, the channel buttons show. A channel use is intent only.
+  await page.evaluate(() => { try { delete Navigator.prototype.share; } catch {} });
+  await card.getByTestId('sk-share').click();
+  await card.getByTestId('sk-ch-linkedin').waitFor();
+  const pop = ctx.waitForEvent('page', { timeout: 5000 }).catch(() => null);
+  await card.getByTestId('sk-ch-linkedin').click();
+  const p2 = await pop; if (p2) await p2.close();
+  let st = null;
+  for (let n = 0; n < 20; n++) { st = await ok('GET', `/v1/share-kit/items/${theirs.id}/stats?businessId=${biz}`, { token }); if (st.intents.some(x => x.action === 'channel')) break; await page.waitForTimeout(250); }
+  assert.deepEqual(st.intents.map(x => [x.action, x.channel, x.n]), [['channel', 'linkedin', 1], ['copy_caption', null, 1], ['copy_link', null, 1]]);
+  assert.deepEqual([st.scope, st.confirmedPosts, st.trackedClicks], ['your business', 0, 0]);
+
+  // Beta records the post, and someone follows the tracked link once.
+  await card.getByTestId('sk-posted').click();
+  await card.getByTestId('sk-pl-linkedin').click();
+  await card.getByTestId('sk-post-url').fill(`https://www.linkedin.com/posts/beta-${fx.tag}`);
+  await card.getByTestId('sk-record').click();
+  await card.getByTestId('sk-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const shares = (await ok('GET', `/v1/spotlight/shares?businessId=${biz}`, { token })).shares;
+  assert.ok(shares.some(x => x.url === `https://www.linkedin.com/posts/beta-${fx.tag}` && x.featured.businessId === fx.a.business.id));
+  const tok = it.trackedLink.split('/s/')[1];
+  assert.equal((await ok('GET', `/v1/share-kit/go/${tok}`, {})).url, 'https://thenetdfw.com/photos/ribbon.jpg');
+  await page.reload(); await page.waitForLoadState('networkidle');
+  it = (await items()).find(x => x.id === theirs.id);
+  assert.deepEqual(it.counts, { intents: 3, confirmedPosts: 1, trackedClicks: 1 });
+  await tid('sk-item').filter({ hasText: `Ribbon cutting ${fx.tag}` }).getByTestId('sk-counts').filter({ hasText: '3 kit uses · 1 confirmed posts · 1 tracked clicks (your business)' }).waitFor();
+
+  // Beta's own item: about your business, counts across all members, and withdrawn with a reason.
+  const own = tid('sk-item').filter({ hasText: `Holiday hours ${fx.tag}` });
+  await own.filter({ hasText: 'About your business · Graphic' }).waitFor();
+  await own.getByTestId('sk-counts').filter({ hasText: '(all members)' }).waitFor();
+  assert.equal(await own.getByTestId('sk-posted').count(), 0);
+  await own.getByTestId('sk-withdraw-open').click();
+  await own.getByTestId('sk-reason').fill('Hours changed');
+  await own.getByTestId('sk-withdraw').click();
+  await own.waitFor({ state: 'detached' });
+  assert.ok(!(await items()).some(x => x.id === mine.id));
+  const lib = (await ok('GET', `/v1/spotlight/library?businessId=${biz}`, { token })).items.find(x => x.id === mine.id);
+  assert.equal(lib.withdrawn.reason, 'Hours changed');
+  assert.ok(lib.withdrawn.at);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

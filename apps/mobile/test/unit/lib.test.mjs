@@ -95,6 +95,9 @@ test('website links and QR codes map to the matching app screen', () => {
   // Spotlight interview notices.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/interviews'), { screen: 'interviews' });
   assert.equal(routeFor({ screen: 'interviews' }), '/business/interviews');
+  // Share Kit.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/share'), { screen: 'shareKit' });
+  assert.equal(routeFor({ screen: 'shareKit' }), '/business/share-kit');
   // CRM automations.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/workflows'), { screen: 'workflows' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/workflows?id=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'workflows', id: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });

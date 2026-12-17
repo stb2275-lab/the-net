@@ -5,6 +5,7 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { Icon } from '@/components/Icon';
 import { Act, Btn, Field, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { AiPermission } from '@/components/portal/AiPermission';
 
 type Agent = { key: string; name: string; role: string; web: boolean; adminOnly: boolean; enabled: boolean; tasks: { index: number; title: string }[] };
 
@@ -22,6 +23,7 @@ export default async function Agents({ searchParams }: { searchParams: Promise<A
       <Title sub="Each assistant has its own chat and task list. Every answer is a draft that a person reviews, and the Supervisory Validator checks drafts before approval.">AI agents</Title>
       <Flash sp={sp} />
       {!live ? <p className="flash ok">{provider.note}</p> : null}
+      <AiPermission back="/portal/agents" />
       <Tabs base={`/portal/agents?x=1${sp.key ? `&key=${sp.key}` : ''}`} current={tab} tabs={[['agents', 'All agents'], ...(a ? [['chat', a.name] as [string, string]] : []), ['runs', 'My drafts and reviews']]} />
       {tab === 'agents' && (
         <div className="grid g3">{agents.map(x => (

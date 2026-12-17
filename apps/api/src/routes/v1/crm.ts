@@ -364,7 +364,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   const oppView = (o: any) => ({ id: o.id, pipelineId: o.pipeline_id, stage: o.stage_key, name: o.name, contactId: o.contact_id, companyId: o.company_id,
     valueCents: o.value_cents == null ? null : Number(o.value_cents), currency: o.currency, probability: o.probability, expectedClose: o.expected_close, ownerUserId: o.owner_user_id,
-    status: o.status, lossReason: o.loss_reason, source: o.source, referralId: o.referral_id, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
+    status: o.status, lossReason: o.loss_reason, source: o.source, campaignId: String(o.source ?? '').startsWith('campaign:') ? String(o.source).slice(9) : null, referralId: o.referral_id, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
 
   app.get('/:businessId/opportunities', { schema: { tags: ['crm'], params: P, querystring: z.object({ pipelineId: uuid.optional(), status: z.enum(['open', 'won', 'lost']).optional() }) } }, async (req) => {
     req.requireUser();
@@ -407,12 +407,18 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.patch('/:businessId/opportunities/:id', { schema: { tags: ['crm'], params: P.extend({ id: uuid }), body: z.object({ stage: z.string().optional(), name: z.string().min(1).max(200).optional(),
     valueCents: z.number().int().min(0).max(1e13).nullable().optional(), probability: z.number().int().min(0).max(100).optional(), expectedClose: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-    ownerUserId: uuid.optional(), lossReason: z.string().min(3).max(300).optional() }) } }, async (req) => {
+    ownerUserId: uuid.optional(), lossReason: z.string().min(3).max(300).optional(), campaignId: z.union([uuid, z.literal('none')]).optional() }) } }, async (req) => {
     const a = req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       await role(t, req.params.businessId);
       const o = (await t.query('select * from crm_opportunities where id = $1 and business_id = $2', [req.params.id, req.params.businessId])).rows[0];
       if (!o) throw notFound('opportunity');
+      // RR-56 (MT-0007): a deal can be assigned to a campaign on its own; 'none' clears it and the deal follows its contact again.
+      if (b.campaignId !== undefined) {
+        if (b.campaignId !== 'none' && !(await t.query('select 1 from crm_campaigns where id = $1 and business_id = $2', [b.campaignId, req.params.businessId])).rowCount) throw notFound('campaign');
+        const src = b.campaignId === 'none' ? (String(o.source ?? '').startsWith('campaign:') ? null : o.source) : 'campaign:' + b.campaignId;
+        await t.query('update crm_opportunities set source = $2 where id = $1', [o.id, src]); o.source = src;
+      }
       let status = o.status; let prob = b.probability ?? o.probability; let wonAt = o.won_at; let lostAt = o.lost_at;
       if (b.stage && b.stage !== o.stage_key) {
         const st = await stageInfo(t, o.pipeline_id, req.params.businessId, b.stage);
@@ -548,6 +554,8 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- marketing returns (MT-0005 to MT-0010)
+  // A deal counts for a campaign when it is assigned to it, or, when the deal has no campaign of its own, when its contact belongs to the campaign.
+  const DEAL_OF = `(o.source = 'campaign:' || c.id::text or (coalesce(o.source, '') not like 'campaign:%' and x.merged_into is null and x.source_detail = 'campaign:' || c.id::text))`;
   // Private to the business owner and managers. Spend, impressions and ad clicks are typed in by hand. A contact belongs to a campaign when its
   // source detail names the campaign (set by the campaign link or chosen on the contact); its deals count for that campaign. Won value is the deal value.
   const marketingReport = async (t: Tx, biz: string) => {
@@ -555,8 +563,8 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
     const campaigns = (await t.query(`select c.id, c.name, c.channel, m.spend_cents, m.impressions, m.ad_clicks, m.captured_on,
         (select count(*)::int from link_clicks k join tracked_links l on l.id = k.link_id where l.campaign_id = c.id and not k.is_bot) tracked_clicks,
         (select count(*)::int from crm_contacts x where x.business_id = c.business_id and x.merged_into is null and (x.source_detail = 'campaign:' || c.id::text)) leads,
-        (select count(*)::int from crm_opportunities o join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and x.merged_into is null and (x.source_detail = 'campaign:' || c.id::text)) won,
-        (select coalesce(sum(o.value_cents), 0) from crm_opportunities o join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and lower(o.currency) = 'usd' and x.merged_into is null and (x.source_detail = 'campaign:' || c.id::text)) won_value
+        (select count(*)::int from crm_opportunities o left join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and ${DEAL_OF}) won,
+        (select coalesce(sum(o.value_cents), 0) from crm_opportunities o left join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and lower(o.currency) = 'usd' and ${DEAL_OF}) won_value
       from crm_campaigns c left join crm_campaign_metrics m on m.campaign_id = c.id where c.business_id = $1 order by c.created_at desc`, [biz])).rows;
     const plan = (await t.query('select id, month::text, objective, channel, budget_cents, lead_goal, status from crm_marketing_plan where business_id = $1 order by month, created_at', [biz])).rows;
     const sources = (await t.query('select source, count(*)::int contacts from crm_contacts where business_id = $1 and merged_into is null group by source order by contacts desc, source', [biz])).rows;
@@ -567,7 +575,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
           costPerLeadCents: spend !== null && c.leads > 0 ? Math.round(spend / c.leads) : null, wonValueToSpend: spend !== null && spend > 0 ? Number(c.won_value) / spend : null }; }),
       plan: plan.map(p => ({ id: p.id, month: p.month, objective: p.objective, channel: p.channel, budgetCents: Number(p.budget_cents), leadGoal: p.lead_goal, status: p.status })),
       sources,
-      definitions: 'Leads are contacts whose source is the campaign (from its tracked link or chosen on the contact). Won deals and won value are deals marked won for those contacts, in US dollars. Spend, impressions and ad clicks are entered by hand for the campaign lifetime; nothing is pulled from ad networks.',
+      definitions: 'Leads are contacts whose source is the campaign (from its tracked link or chosen on the contact). Won deals and won value are deals marked won that are assigned to the campaign, or whose contact is when the deal has no campaign of its own, in US dollars. Spend, impressions and ad clicks are entered by hand for the campaign lifetime; nothing is pulled from ad networks.',
     };
   };
   app.get('/:businessId/marketing', { schema: { tags: ['crm'], params: P, querystring: z.object({ format: z.enum(['json', 'csv']).default('json'), section: z.enum(['campaigns', 'plan', 'sources']).default('campaigns') }) } }, async (req, reply) => {

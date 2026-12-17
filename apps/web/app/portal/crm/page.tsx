@@ -5,7 +5,7 @@ import { portalContext } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
-import { Tabs, Flash } from '@/components/portal/Kit';
+import { Tabs, Flash, Act, Btn } from '@/components/portal/Kit';
 import { SocialTab, FormsTab } from './tabs';
 import { OfficeTab } from './office';
 import { TextTab } from './texts';
@@ -65,15 +65,20 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const base = `/v1/crm/${biz.id}`;
   const canSpot = await api<{ manage: boolean }>('/v1/spotlight/features/can');
   const spot = canSpot.ok && canSpot.data.manage;
-  const [contacts, opps, tasks] = await Promise.all([
+  const [contacts, opps, tasks, camps] = await Promise.all([
     api<{ contacts: any[] }>(`${base}/contacts?limit=50${q ? `&q=${encodeURIComponent(q)}` : ''}`),
     api<{ opportunities: any[] }>(`${base}/opportunities?status=open`),
     api<{ tasks: any[] }>(`${base}/tasks`),
+    api<{ campaigns: { id: string; name: string }[] }>(`${base}/campaigns`),
   ]);
+  // RR-56 (MT-0007): contacts and deals are assigned to a campaign on their own rows; a deal without its own campaign follows its contact.
+  const campaigns = camps.ok ? camps.data.campaigns : [];
+  const back = `/portal/crm${q ? `?q=${encodeURIComponent(q)}` : ''}`;
   const openValue = opps.ok ? opps.data.opportunities.reduce((s, o) => s + (o.valueCents ?? 0), 0) : 0;
   return (
     <>
       <Title sub={`Private to ${biz.name}. Contacts, deals and follow-ups.`}>CRM</Title>
+      <Flash sp={sp0} />
       {tabs}
       <div className="grid g4" style={{ marginBottom: 20 }}>
         <Stat n={contacts.ok ? contacts.data.contacts.length : '—'} label={q ? 'Matching contacts' : 'Recent contacts'} />
@@ -88,6 +93,8 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
           {!contacts.ok ? <ApiNotice error={contacts} /> : contacts.data.contacts.length ? contacts.data.contacts.map(c => (
             <div key={c.id} className="row"><div><b>{[c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone}</b>
               <div className="small muted">{[c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}</div></div>
+              {campaigns.length ? <Act path={`${base}/contacts/${c.id}`} method="PATCH" back={back} inline><label className="small" data-contact-campaign={c.id}>Campaign <select name="sourceDetail" aria-label="Campaign for this contact" defaultValue={String(c.sourceDetail ?? '').startsWith('campaign:') ? c.sourceDetail : ''}>
+                <option value="" disabled>Choose</option>{campaigns.map(x => <option key={x.id} value={`campaign:${x.id}`}>{x.name}</option>)}</select></label> <Btn kind="quiet">Save</Btn></Act> : null}
               <span className="small muted">{c.doNotContact ? 'Do not contact' : c.emailOk ? 'Email allowed' : 'No permission'}{spot && c.linkedBusinessId ? <> · <Link data-testid="make-spotlight" href={`/portal/admin?tab=spotlight&business=${c.linkedBusinessId}`}>Make Spotlight of the Month</Link></> : null}</span></div>
           )) : <p className="muted">No contacts yet.</p>}
         </div>
@@ -105,7 +112,9 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
         <div className="panel">
           <h2>Open deals</h2>
           {!opps.ok ? <ApiNotice error={opps} /> : opps.data.opportunities.length ? opps.data.opportunities.slice(0, 20).map(o => (
-            <div key={o.id} className="row"><div><b>{o.name}</b><div className="small muted">Stage {o.stage}{o.expectedClose ? ` · expected ${dateParts(o.expectedClose).long}` : ''}</div></div><span>{o.valueCents != null ? money(o.valueCents) : ''}</span></div>
+            <div key={o.id} className="row"><div><b>{o.name}</b><div className="small muted">Stage {o.stage}{o.expectedClose ? ` · expected ${dateParts(o.expectedClose).long}` : ''}</div>
+              {campaigns.length ? <Act path={`${base}/opportunities/${o.id}`} method="PATCH" back={back}><label className="small" data-deal-campaign={o.id}>Campaign <select name="campaignId" aria-label="Campaign for this deal" defaultValue={o.campaignId ?? 'none'}>
+                <option value="none">Follows its contact</option>{campaigns.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label> <Btn kind="quiet">Save</Btn></Act> : null}</div><span>{o.valueCents != null ? money(o.valueCents) : ''}</span></div>
           )) : <p className="muted">No open deals.</p>}
         </div>
         <div className="panel">

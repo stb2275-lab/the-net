@@ -44,7 +44,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
       </div> : null}
       {!feed.ok ? <ApiNotice error={feed} /> : feed.data.posts.length ? feed.data.posts.map(p => (
         <article key={p.id} className="panel">
-          <div className="small muted">{p.author.name}{p.business ? <> · <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link></> : null} · {dateParts(p.publishedAt).long}{p.category ? <> · <Link href={`/portal/feed?category=${p.category.key}`}>{p.category.name}</Link></> : null}</div>
+          <div className="small muted">{p.author.name}{p.business ? <> · {p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name}</> : null} · {dateParts(p.publishedAt).long}{p.category ? <> · <Link href={`/portal/feed?category=${p.category.key}`}>{p.category.name}</Link></> : null}</div>
           <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{p.body}</p>
           {p.hashtags.length ? <div className="small">{p.hashtags.map((h: string) => <span key={h} className="tag" style={{ marginRight: 6 }}>#{h}</span>)}</div> : null}
           <div className="small muted" style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{p.counts.reactions} likes · {p.counts.comments} comments · {p.counts.reposts} reposts</span>

@@ -56,7 +56,7 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
   }));
 }
 
-const BASE = `select p.*, pcat.key as category_key, pcat.name_en as category_en, pcat.name_es as category_es, u.display_name as author_name, u.headline as author_headline, u.avatar_asset_id as author_avatar, b.display_name as business_name, b.slug as business_slug,
+const BASE = `select p.*, pcat.key as category_key, pcat.name_en as category_en, pcat.name_es as category_es, u.display_name as author_name, u.headline as author_headline, u.avatar_asset_id as author_avatar, b.display_name as business_name, case when app.biz_listed(b.id) then b.slug end as business_slug,
   ps.reactions, ps.comments, ps.reposts from posts p join public_people u on u.id = p.author_user_id left join businesses b on b.id = p.business_id left join post_stats ps on ps.post_id = p.id
   left join post_categories pcat on pcat.id = p.category_id`;
 

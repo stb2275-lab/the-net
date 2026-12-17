@@ -48,7 +48,7 @@ function eventView(e: any, viewerRegistered: boolean) {
     sponsorsText: e.sponsors_text, accessibility: e.accessibility, visibility: e.visibility, status: e.status, seriesId: e.series_id, postId: e.post_id,
     confirmed: e.confirmed ?? 0, waitlisted: e.waitlisted ?? 0, spotsLeft: e.capacity ? Math.max(0, e.capacity - (e.confirmed ?? 0)) : null, canceledReason: e.canceled_reason };
 }
-const SELECT = `select e.*, b.display_name as organizer_name, b.slug as organizer_slug, app.event_owner(e.id) as is_owner,
+const SELECT = `select e.*, b.display_name as organizer_name, case when app.biz_listed(b.id) then b.slug end as organizer_slug, app.event_owner(e.id) as is_owner,
   (select coalesce(sum(quantity),0)::int from event_registrations r where r.event_id = e.id and r.status in ('confirmed','pending_payment')) as confirmed,
   (select count(*)::int from event_registrations r where r.event_id = e.id and r.status = 'waitlisted') as waitlisted
   from events e join businesses b on b.id = e.organizer_business_id`;

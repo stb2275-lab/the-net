@@ -789,7 +789,9 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   assert.equal(att.length, 1);
   const rsvpText = await tid('host-rsvps').innerText();
   assert.match(rsvpText, /Registered/);
-  if (att[0].business) assert.match(rsvpText, new RegExp(att[0].business));
+  assert.equal(att[0].name, a.user.name);
+  assert.equal(att[0].business, a.name);
+  assert.match(rsvpText, new RegExp(`${a.user.name}, ${a.name}`));
   await tid('sum-going').filter({ hasText: 'Going 1' }).waitFor();
   await shot('32-host-manage');
   // The invite side: Alpha invites Beta to a members event; Beta answers from the Events screen.
@@ -881,6 +883,36 @@ test('Bring Three: invitations are added, marked invited, paused and resumed, a 
   await tid('b3-add').click();
   await tid('b3-msg').filter({ hasText: 'This contact asked not to receive invitations from THE NET.' }).waitFor();
   assert.equal((await list()).filter(i => i.businessName.startsWith('Dogwood Cafe')).length, 1);
+});
+
+test('content filter: a blocked word is refused with a readable message, and a post and a comment with a review word wait for a moderator', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const block = `zzblock${fx.tag}`, review = `zzreview${fx.tag}`;
+  for (const [term, action] of [[block, 'block'], [review, 'review']])
+    assert.equal((await call('POST', '/v1/listings/moderation/prohibited-terms', { token: fx.admin.token, body: { term, category: 'test', action } })).status < 300, true, `term ${action} added`);
+  await go('/compose');
+  await tid('compose-body').fill(`Weekend special ${block} for members`);
+  await tid('compose-publish').click();
+  await tid('compose-result').filter({ hasText: 'This text contains words that are not allowed on THE NET. Edit it and try again.' }).waitFor();
+  await tid('compose-body').fill(`Weekend special ${review} for members`);
+  await tid('compose-publish').click();
+  await tid('compose-result').filter({ hasText: 'Your post is waiting for review by a moderator.' }).waitFor();
+  const feed = (await call('GET', '/v1/social/feed?limit=40', { token: fx.a.user.token })).json.posts;
+  assert.ok(!feed.some(p => p.body.includes(review)), 'the held post is not in the feed');
+  assert.ok(!feed.some(p => p.body.includes(block)), 'the blocked post was never stored');
+  // Comments on Alpha's post.
+  const post = (await call('POST', '/v1/social/posts', { token: fx.a.user.token, body: { kind: 'text', body: `Filter check post ${fx.tag}`, businessId: fx.a.business.id, action: 'publish' } })).json;
+  await go(`/social/p/${post.id}`);
+  await tid('comment-body').fill(`Count me in ${block}`);
+  await tid('comment-send').click();
+  await tid('comment-error').filter({ hasText: 'not allowed on THE NET' }).waitFor();
+  await tid('comment-body').fill(`Count me in ${review}`);
+  await tid('comment-send').click();
+  await tid('comment-held').waitFor();
+  const comments = (await call('GET', `/v1/social/posts/${post.id}/comments`, { token: fx.a.user.token })).json.comments;
+  assert.ok(!comments.some(c => (c.body ?? '').includes(review)), 'the held comment is not shown to others');
+  await call('DELETE', '/v1/listings/moderation/prohibited-terms', { token: fx.admin.token, body: { term: block } });
+  await call('DELETE', '/v1/listings/moderation/prohibited-terms', { token: fx.admin.token, body: { term: review } });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

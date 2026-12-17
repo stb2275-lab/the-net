@@ -75,9 +75,12 @@ export default function Compose() {
       const mediaAssetIds = await uploadAll();
       if (mediaAssetIds === null) return;
       const body = { kind: d.kind, body: d.body, visibility: d.visibility, businessId: d.businessId, mediaAssetIds, action };
-      if (d.serverPostId) await api(`/v1/social/posts/${d.serverPostId}`, { method: 'PUT', body });
-      else { const r = await api<{ id: string }>('/v1/social/posts', { body }); setD(x => ({ ...x, serverPostId: r.id })); }
-      if (action === 'publish') { await deleteDraft(d.id); setMsg({ tone: 'ok', text: t.published }); setTimeout(() => router.back(), 700); }
+      let status: string | undefined;
+      if (d.serverPostId) status = (await api<{ status?: string }>(`/v1/social/posts/${d.serverPostId}`, { method: 'PUT', body })).status;
+      else { const r = await api<{ id: string; status?: string }>('/v1/social/posts', { body }); status = r.status; setD(x => ({ ...x, serverPostId: r.id })); }
+      // A post with a word on THE NET's review list is kept out of view until a moderator restores it (website RR-54).
+      if (action === 'publish' && status === 'held_for_review') { await deleteDraft(d.id); setMsg({ tone: 'info', text: t.postHeld }); }
+      else if (action === 'publish') { await deleteDraft(d.id); setMsg({ tone: 'ok', text: t.published }); setTimeout(() => router.back(), 700); }
       else { await deleteDraft(d.id); setMsg({ tone: 'ok', text: t.draftSavedServer }); }
     } catch (e) {
       await saveDraft(d);

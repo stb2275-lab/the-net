@@ -20,13 +20,18 @@ export default function PostScreen() {
   const [body, setBody] = useState('');
   const [parent, setParent] = useState<C | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [held, setHeld] = useState(false);
   const { data, error, loading, reload } = useLoad(async () => {
     const [p, c] = await Promise.all([api<{ post: Post }>(`/v1/social/posts/${id}`), api<{ comments: C[] }>(`/v1/social/posts/${id}/comments`)]);
     return { post: p.post, comments: c.comments };
   }, [id, me?.user.id]);
   const send = async () => {
     setErr(null);
-    try { await api(`/v1/social/posts/${id}/comments`, { body: { body: body.trim(), ...(parent ? { parentId: parent.id } : {}) } }); setBody(''); setParent(null); reload(); } catch (e) { setErr(errorText(e, t)); }
+    setHeld(false);
+    try {
+      const r = await api<{ status?: string }>(`/v1/social/posts/${id}/comments`, { body: { body: body.trim(), ...(parent ? { parentId: parent.id } : {}) } });
+      setBody(''); setParent(null); setHeld(r.status === 'held_for_review'); reload();
+    } catch (e) { setErr(errorText(e, t)); }
   };
   return (
     <Screen testID="post" refreshing={loading} onRefresh={reload} edges={['bottom']}>
@@ -44,7 +49,8 @@ export default function PostScreen() {
           </Card>)}
         </React.Fragment>)}
         {parent ? <P muted testID="replying-to" onPress={() => setParent(null)}>{t.replyingTo} {parent.author.name} · {t.cancel}</P> : null}
-        {err ? <Notice tone="error">{err}</Notice> : null}
+        {err ? <Notice tone="error" testID="comment-error">{err}</Notice> : null}
+        {held ? <Notice testID="comment-held">{t.commentHeld}</Notice> : null}
         {me ? <><Field label={t.writeComment} value={body} onChangeText={setBody} multiline testID="comment-body" /><Button title={t.comment} disabled={!body.trim()} onPress={send} testID="comment-send" /></> : null}
       </> : null}
     </Screen>

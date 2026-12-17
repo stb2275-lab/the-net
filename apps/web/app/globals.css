@@ -322,3 +322,8 @@ h1, h2, h3, .panel, .card, .row { overflow-wrap: break-word; }
 .sp-step.now .num { background: var(--gold-500); color: var(--emerald-950, #04140f); }
 .sp-sign { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, rgba(0,0,0,.12)); display: grid; gap: 12px; }
 .pay-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* B-08 digital business card */
+.bcard-fields { display: grid; gap: 8px; margin: 12px 0; }
+.bcard-fields > div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
+.bcard-fields dt { color: var(--muted, #6b6b6b); font-size: .85rem; }
+.bcard-fields dd { margin: 0; overflow-wrap: anywhere; }

@@ -6,6 +6,7 @@ import { portalContext } from '@/lib/portal';
 import { dateParts } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
+import { Act, Btn } from '@/components/portal/Kit';
 
 async function post(form: FormData) {
   'use server';
@@ -20,9 +21,9 @@ async function post(form: FormData) {
   if (r.data.status === 'held_for_review') redirect('/portal/feed?held=1');
 }
 
-export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string; category?: string; err?: string; held?: string }> }) {
-  const { biz } = await portalContext('/portal/feed');
-  const { filter = 'all', category, err, held } = await searchParams;
+export default async function Feed({ searchParams }: { searchParams: Promise<{ filter?: string; category?: string; err?: string; held?: string; ok?: string }> }) {
+  const { me, biz } = await portalContext('/portal/feed');
+  const { filter = 'all', category, err, held, ok } = await searchParams;
   const [feed, cats] = await Promise.all([
     api<{ posts: any[] }>(`/v1/social/feed?filter=${encodeURIComponent(filter)}${category ? `&category=${encodeURIComponent(category)}` : ''}&limit=30`),
     api<{ categories: { id: string; key: string; name: string; posts: number }[] }>('/v1/social/categories'),
@@ -33,6 +34,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
     <>
       <Title sub="Posts from members of THE NET.">THE NET Feed</Title>
       {err ? <div className="flash bad" role="alert">{err}</div> : null}
+      {ok ? <div className="flash ok">Muted. Undo it any time in Settings, Account, Muted.</div> : null}
       {held ? <div className="flash ok" role="status">Your post is waiting for review. It contains words a moderator reviews before it appears.</div> : null}
       <form action={post} className="panel">
         <label className="small muted" htmlFor="body">Share an update</label>
@@ -50,11 +52,15 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
       </div> : null}
       {!feed.ok ? <ApiNotice error={feed} /> : feed.data.posts.length ? feed.data.posts.map(p => (
         <article key={p.id} className="panel">
-          <div className="small muted">{p.author.name}{p.business ? <> · {p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name}</> : null} · {dateParts(p.publishedAt).long}{p.category ? <> · <Link href={`/portal/feed?category=${p.category.key}`}>{p.category.name}</Link></> : null}</div>
+          <div className="small muted">{p.author.name}{p.business ? <> · {p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name}</> : null} · <Link href={`/social/p/${p.id}`}>{dateParts(p.publishedAt).long}</Link>{p.category ? <> · <Link href={`/portal/feed?category=${p.category.key}`}>{p.category.name}</Link></> : null}</div>
           <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{p.body}</p>
           {p.hashtags.length ? <div className="small">{p.hashtags.map((h: string) => <span key={h} className="tag" style={{ marginRight: 6 }}>#{h}</span>)}</div> : null}
           <div className="small muted" style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{p.counts.reactions} likes · {p.counts.comments} comments · {p.counts.reposts} reposts</span>
             <Link href={`/like-this?kind=post&id=${p.id}`}>Find me someone like this</Link></div>
+          {p.author.id !== me.user.id ? <div className="btns small" data-testid="mute-actions" style={{ marginTop: 6 }}>
+            <Act path="/v1/social/mute" back="/portal/feed" inline><input type="hidden" name="targetType" value="user" /><input type="hidden" name="targetKey" value={p.author.id} /><input type="hidden" name="mute:b" value="true" /><Btn kind="quiet">Mute {p.author.name}</Btn></Act>
+            {p.business && !me.businesses.some((b: any) => b.id === p.business.id) ? <Act path="/v1/social/mute" back="/portal/feed" inline><input type="hidden" name="targetType" value="business" /><input type="hidden" name="targetKey" value={p.business.id} /><input type="hidden" name="mute:b" value="true" /><Btn kind="quiet">Mute {p.business.name}</Btn></Act> : null}
+          </div> : null}
         </article>
       )) : <Empty title="No posts yet">Be the first member to share an update.</Empty>}
     </>

@@ -37,7 +37,8 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
   const ids = rows.map(r => r.id);
   const media = (await t.query('select post_id, asset_id from post_media where post_id = any($1) order by sort', [ids])).rows;
   const tags = (await t.query('select post_id, tag from post_hashtags where post_id = any($1)', [ids])).rows;
-  const polls = (await t.query(`select o.post_id, o.id, o.label, (select count(*)::int from poll_votes v where v.option_id = o.id) as votes from poll_options o where o.post_id = any($1) order by o.sort`, [ids])).rows;
+  // RR-62: totals through app.poll_totals, since row security shows a reader only their own ballot.
+  const polls = (await t.query(`select o.post_id, o.id, o.label, coalesce(pt.votes, 0) as votes from poll_options o left join app.poll_totals($1) pt on pt.option_id = o.id where o.post_id = any($1) order by o.sort`, [ids])).rows;
   const mine = viewer ? (await t.query('select post_id, kind from reactions where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
   const saved = viewer ? (await t.query('select post_id from saved_posts where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
   const voted = viewer ? (await t.query('select post_id, option_id from poll_votes where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
@@ -397,6 +398,22 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/blocks', { schema: { tags: ['social'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => ({ blocks: (await t.query('select user_id, display_name, blocked_at from app.my_blocks()')).rows.map(r => ({ userId: r.user_id, name: r.display_name ?? 'Former member', blockedAt: r.blocked_at })) }));
+  });
+
+  // RR-61 (ported from V8 GET /v1/social/preferences, simple form): the member's own follows and mutes with names, so they can be undone. Blocks come from GET /blocks.
+  app.get('/preferences', { schema: { tags: ['social'] } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const follows = (await t.query(`select f.target_type, f.target_id, f.created_at, coalesce(u.display_name, b.display_name, 'Unavailable account') as name,
+          case when b.id is not null and app.biz_listed(b.id) then b.slug end as slug
+        from follows f left join public_people u on f.target_type = 'user' and u.id = f.target_id left join businesses b on f.target_type = 'business' and b.id = f.target_id
+        where f.follower_id = $1 order by name`, [a.userId])).rows;
+      const mutes = (await t.query(`select m.target_type, m.target_key, case when m.target_type = 'hashtag' then '#' || m.target_key else coalesce(u.display_name, b.display_name, 'Unavailable account') end as name
+        from mutes m left join public_people u on m.target_type = 'user' and u.id::text = m.target_key left join businesses b on m.target_type = 'business' and b.id::text = m.target_key
+        where m.user_id = $1 order by name`, [a.userId])).rows;
+      return { follows: follows.map(x => ({ targetType: x.target_type, targetId: x.target_id, name: x.name, slug: x.slug, followedAt: x.created_at })),
+        mutes: mutes.map(x => ({ targetType: x.target_type, targetKey: x.target_key, name: x.name })) };
+    });
   });
 
   app.post('/mute', { schema: { tags: ['social'], body: z.object({ targetType: z.enum(['user', 'business', 'hashtag']), targetKey: z.string().min(1).max(60), mute: z.boolean() }) } }, async (req) => {

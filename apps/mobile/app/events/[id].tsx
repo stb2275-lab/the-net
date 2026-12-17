@@ -20,6 +20,7 @@ export default function EventScreen() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const [accept, setAccept] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const { data, error, loading, offline, reload } = useLoad(() => api<Detail>(`/v1/events/${id}`), [id, me?.user.id], 'event-' + id);
@@ -37,6 +38,12 @@ export default function EventScreen() {
   const answer = (response: 'going' | 'declined') => async () => {
     setMsg(null);
     try { await api(`/v1/events/invites/${data!.myInvite!.id}/respond`, { body: { response } }); setMsg({ tone: 'ok', text: t.answerSaved }); reload(); }
+    catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); }
+  };
+  // A member cancels their own registration (POST /v1/events/registrations/:id/cancel); the API frees the seat for the waitlist and requests any refund.
+  const cancelReg = async () => {
+    setMsg(null); setConfirming(false);
+    try { const r = await api<{ refundRequested: boolean }>(`/v1/events/registrations/${data!.myRegistration!.id}/cancel`, { body: {} }); setMsg({ tone: 'ok', text: r.refundRequested ? t.refundRequested : t.registrationCanceled }); reload(); }
     catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); }
   };
   return (
@@ -66,7 +73,13 @@ export default function EventScreen() {
             <Button small kind="line" title={t.cantMakeIt} onPress={answer('declined')} testID="event-invite-decline" />
           </View>
         </Card> : null}
-        {data!.myRegistration ? <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : t.registered}</Notice>
+        {data!.myRegistration ? <>
+            <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : t.registered}</Notice>
+            {e.status !== 'canceled' && new Date(e.startsAt).getTime() > Date.now() ? confirming ? <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button small kind="danger" title={t.confirmCancelRegistration} onPress={cancelReg} testID="reg-cancel-confirm" />
+              <Button small kind="line" title={t.keepRegistration} onPress={() => setConfirming(false)} testID="reg-cancel-keep" />
+            </View> : <Button small kind="line" title={t.cancelRegistration} onPress={() => setConfirming(true)} testID="reg-cancel" /> : null}
+          </>
           : e.status === 'published' && me ? (paidOnly ? <>
             <Notice>{t.paymentWebsite}</Notice>
             <Button kind="line" title={t.open} onPress={() => Linking.openURL(`${WEB_URL}/events/${e.id}`)} />

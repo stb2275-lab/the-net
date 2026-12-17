@@ -961,6 +961,30 @@ test('booking requests: a member requests a time for a service from a member pag
   assert.equal(await row.getByTestId('inquiry-book').count(), 0);
 });
 
+test('a member cancels their own event registration from the event page after confirming', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a;
+  const start = new Date(Date.now() + 8 * 864e5);
+  const ev = (await call('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'networking', title: `Lunch and learn ${fx.tag}`, startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX', capacity: 1 } })).json;
+  await call('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
+  await go(`/events/${ev.id}`);
+  await tid('policy-accept').click();
+  await tid('rsvp').click();
+  await tid('rsvp-status').waitFor();
+  assert.equal((await call('GET', `/v1/events/${ev.id}`, { token })).json.myRegistration.status, 'confirmed');
+  await tid('reg-cancel').click();
+  await tid('reg-cancel-keep').click();
+  assert.equal((await call('GET', `/v1/events/${ev.id}`, { token })).json.myRegistration.status, 'confirmed', 'Keep it leaves the registration');
+  await tid('reg-cancel').click();
+  await tid('reg-cancel-confirm').click();
+  await tid('rsvp-result').filter({ hasText: 'Your registration is canceled.' }).waitFor();
+  const after = (await call('GET', `/v1/events/${ev.id}`, { token })).json;
+  assert.equal(after.myRegistration, null);
+  assert.equal(after.event.spotsLeft, 1, 'the seat is free again');
+  await tid('rsvp').waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -17,7 +17,7 @@ export const PORTAL: { group: string; links: { href: string; label: string; icon
   { group: 'Members', links: [
     { href: '/portal/members', label: 'Members and Map', icon: 'members' }, { href: '/portal/database', label: 'Member Database', icon: 'database' },
     { href: '/portal/introductions', label: 'Introductions', icon: 'join' }, { href: '/portal/referrals', label: 'Referrals', icon: 'exchange' },
-    { href: '/portal/network', label: 'Business Exchange', icon: 'share' }, { href: '/portal/offers', label: 'Member Offers', icon: 'store' }, { href: '/portal/rooms', label: 'Collaboration Rooms', icon: 'rooms' },
+    { href: '/portal/network', label: 'Business Exchange', icon: 'share' }, { href: '/portal/offers', label: 'Member Offers', icon: 'store' }, { href: '/portal/share', label: 'Share Kit', icon: 'share' }, { href: '/portal/rooms', label: 'Collaboration Rooms', icon: 'rooms' },
     { href: '/portal/scoreboard', label: 'Share Scoreboard', icon: 'chart' } ] },
   { group: 'Events and learning', links: [
     { href: '/portal/events', label: 'Events', icon: 'calendar' }, { href: '/portal/community', label: 'Community', icon: 'community' },

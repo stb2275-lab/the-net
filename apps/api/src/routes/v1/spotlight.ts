@@ -100,11 +100,11 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------- content library
   const liView = (i: any) => ({ id: i.id, kind: i.kind, title: i.title, url: i.url, caption: i.caption, approved: !!i.approved_at, public: !!i.public_at,
-    takenDown: i.taken_down_at ? { at: i.taken_down_at, reason: i.taken_down_reason } : null, business: { id: i.business_id, name: i.display_name, slug: i.slug }, createdAt: i.created_at });
+    takenDown: i.taken_down_at ? { at: i.taken_down_at, reason: i.taken_down_reason } : null, withdrawn: i.withdrawn_at ? { at: i.withdrawn_at, reason: i.withdrawn_reason } : null, business: { id: i.business_id, name: i.display_name, slug: i.slug }, createdAt: i.created_at });
   app.get('/library', { schema: { tags: ['spotlight'], querystring: z.object({ businessId: uuid.optional() }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
-      const rows = (await t.query(`select i.*, b.display_name, b.slug from library_items i join businesses b on b.id = i.business_id where ($1::uuid is null or i.business_id = $1) order by i.created_at desc limit 300`, [req.query.businessId ?? null])).rows;
+      const rows = (await t.query(`select i.*, b.display_name, b.slug from library_items i join businesses b on b.id = i.business_id where ($1::uuid is null or i.business_id = $1) and (i.withdrawn_at is null or app.in_biz(i.business_id)) order by i.created_at desc limit 300`, [req.query.businessId ?? null])).rows;
       return { items: rows.map(liView) };
     });
   });
@@ -221,6 +221,8 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t); await requireBizRole(t, b.businessId, ANY_ROLE);
       if ((await t.query('select 1 from shares where business_id = $1 and url = $2', [b.businessId, b.url])).rowCount) throw bad('already_recorded');
+      // S-14: a confirmed post of a library item counts only while the item can be shared (approved, not withdrawn or taken down).
+      if (b.itemId && !(await t.query('select app.item_shareable($1) s', [b.itemId])).rows[0].s) throw bad('item_not_shareable', 'This item can no longer be shared.');
       const s = (await t.query(`insert into shares(business_id, user_id, featured_business_id, platform, url, item_id, reach, reach_updated_at) values ($1,$2,$3,$4,$5,$6,$7, case when $7::int is null then null else now() end) returning id`,
         [b.businessId, a.userId, b.featuredBusinessId, b.platform, b.url, b.itemId ?? null, b.reach ?? null])).rows[0];
       await award(t, a.userId, 'share_recorded', s.id);

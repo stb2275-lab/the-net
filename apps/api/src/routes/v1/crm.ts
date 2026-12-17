@@ -484,7 +484,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   const oppView = (o: any) => ({ id: o.id, pipelineId: o.pipeline_id, stage: o.stage_key, name: o.name, contactId: o.contact_id, companyId: o.company_id,
     valueCents: o.value_cents == null ? null : Number(o.value_cents), currency: o.currency, probability: o.probability, expectedClose: o.expected_close, ownerUserId: o.owner_user_id,
-    status: o.status, lossReason: o.loss_reason, source: o.source, campaignId: o.campaign_id ?? null, referralId: o.referral_id, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
+    status: o.status, lossReason: o.loss_reason, source: o.source, campaignId: o.campaign_id ?? null, referralId: o.referral_id, govBidId: o.gov_bid_id ?? null, grantProjectId: o.grant_project_id ?? null, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
 
   app.get('/:businessId/opportunities', { schema: { tags: ['crm'], params: P, querystring: z.object({ pipelineId: uuid.optional(), status: z.enum(['open', 'won', 'lost']).optional() }) } }, async (req) => {
     req.requireUser();

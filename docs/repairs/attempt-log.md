@@ -50,7 +50,9 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-40 | P-01 | 1 | e390bee | READY FOR VERIFICATION |
 | RR-41 | EI-14 | 1 | 3ee6a54 | READY FOR VERIFICATION |
 | RR-42 | F-13 (S25-0554) | 1 | b0df5d2 | READY FOR VERIFICATION |
+| RR-43 | EI-19 | 1 | dfbcb52 | READY FOR VERIFICATION |
+| RR-44 | EI-17 | 1 | 85089c4 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
-| RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | READY FOR VERIFICATION |
+| RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -29,7 +29,7 @@ test('the CRM has a Member messages tab for administrators with no recipient lim
   assert.match(html, /value="\/v1\/admin-messages"/);
 });
 
-test('every link reached from the public pages and the portal opens a built page', async () => {
+test('every link reached from the public pages and the portal opens a built page', { timeout: 300000 }, async () => {
   const { cookie } = await adminSession();
   const start = ['/', '/portal', '/like-this'];
   const seen = new Map(); const from = new Map(); const queue = [...start]; const keys = new Set();

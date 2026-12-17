@@ -4,6 +4,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash } from '@/components/portal/Kit';
 import { dateParts } from '@/lib/format';
+import { ShareExplained } from '@/components/ShareExplained';
 
 const PLATFORMS: [string, string][] = [['linkedin', 'LinkedIn'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['email', 'Email'], ['other', 'Other']];
 
@@ -16,6 +17,8 @@ export default async function Scoreboard({ searchParams }: { searchParams: SP })
     <>
       <Title sub="Counts only shares that were recorded with a link, plus reposts in THE NET feed. Sharing your own business does not count.">Share Scoreboard</Title>
       <Flash sp={sp} />
+      <ShareExplained />
+      <p className="small" style={{ marginBottom: 16 }}>The ranking is also shown to everyone on the website at <a href="/scoreboard">Share Scoreboard</a>. Your own figures, links and reach stay here in the portal.</p>
       {!sb.ok ? <ApiNotice error={sb} /> : (<>
         {sb.data.mine ? <div className="grid g3" style={{ marginBottom: 20 }}><Stat n={sb.data.mine.given} label={`Shares you gave in ${sb.data.month}`} gold /><Stat n={sb.data.mine.membersFeatured} label="Members you featured" /><Stat n={sb.data.mine.received} label="Shares you received" gold /></div> : null}
         {sb.data.mine ? <div className="grid g2" style={{ marginBottom: 20 }}><Stat n={sb.data.mine.reachGiven.toLocaleString('en-US')} label="People reached by your shares" /><Stat n={sb.data.mine.reachReceived.toLocaleString('en-US')} label="People reached by shares of your business" gold /></div> : null}

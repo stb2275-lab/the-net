@@ -347,6 +347,22 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
         platform: x.platform, url: x.url, reach: x.reach, reachUpdatedAt: x.reach_updated_at, createdAt: x.created_at, mine: q.direction === 'given' })) };
     });
   });
+  // RR-93: the Share Scoreboard on the public website. Listed member businesses only: name, page, shares given, members featured, shares received. No links or reach.
+  app.get('/scoreboard/public', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['spotlight'], querystring: z.object({ month: month.optional() }) } }, async (req) => {
+    const m = req.query.month ?? new Date().toISOString().slice(0, 8) + '01';
+    const assoc = req.association?.id; if (!assoc) throw notFound('association');
+    const rows = await app.db.system(async t => (await t.query(`with s as (
+          select business_id, featured_business_id from shares where created_at >= $1::date and created_at < ($1::date + interval '1 month')
+          union all
+          select p.business_id, o.business_id from posts p join posts o on o.id = coalesce(p.repost_of, p.quote_of)
+          where p.business_id is not null and o.business_id is not null and p.business_id <> o.business_id and p.status = 'published'
+            and p.published_at >= $1::date and p.published_at < ($1::date + interval '1 month'))
+        select b.id, b.display_name, b.slug, count(*)::int given, count(distinct s.featured_business_id)::int members_featured,
+          (select count(*)::int from s s2 where s2.featured_business_id = b.id) received
+        from s join businesses b on b.id = s.business_id where b.association_id = $2 and app.biz_listed(b.id)
+        group by b.id order by given desc, members_featured desc, b.display_name limit 50`, [m, assoc])).rows);
+    return { month: m, leaders: rows.map(r => ({ name: r.display_name, slug: r.slug, given: r.given, membersFeatured: r.members_featured, received: r.received })) };
+  });
   app.get('/scoreboard', { schema: { tags: ['spotlight'], querystring: z.object({ month: month.optional(), businessId: uuid.optional() }) } }, async (req) => {
     req.requireUser(); const q = req.query;
     const m = q.month ?? new Date().toISOString().slice(0, 8) + '01';

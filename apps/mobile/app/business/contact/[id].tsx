@@ -9,6 +9,7 @@ import { useSession } from '../../../src/lib/session';
 import { errorText } from '../../../src/lib/errors';
 import { money, day, dateTime } from '../../../src/lib/format';
 import { contactName, type Contact, type Task } from '../../../src/lib/crm';
+import { ContactDocuments } from '../../../src/components/crmdocs';
 
 type Detail = { contact: Contact; timeline: { id: string; kind: string; body: string | null; at: string }[]; tasks: Task[];
   opportunities: { id: string; name: string; stage: string; status: string; valueCents: number | null; currency: string }[] };
@@ -66,6 +67,8 @@ export default function ContactDetail() {
         <Divider />
         <H2>{t.opportunities}</H2>
         {data!.opportunities.length ? data!.opportunities.map(o => <ListItem key={o.id} testID="contact-opp" title={o.name} subtitle={[o.stage, o.status, money(o.valueCents, locale, o.currency)].filter(Boolean).join(' · ')} />) : <P muted>{t.noOpportunities}</P>}
+        <Divider />
+        <ContactDocuments biz={biz} contactId={id} onChange={reload} />
         <Divider />
         <H2>{t.timeline}</H2>
         {data!.timeline.length ? data!.timeline.map(a => <ListItem key={a.id} testID="contact-activity" title={a.body || kindLabel[a.kind] || a.kind} subtitle={`${kindLabel[a.kind] ?? a.kind} · ${dateTime(a.at, locale)}`} />) : <P muted>{t.noTimeline}</P>}

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import { API, buildAll, call, PASSWORD, setVerifiedPhone } from './fixture.mjs';
 import { serve } from './serve.mjs';
@@ -2030,8 +2031,8 @@ test('collaboration rooms: a project room opened on the phone, a post kept encry
   await page.waitForURL(/\/business\/rooms$/);
   list = (await ok('GET', '/v1/spotlight/rooms', { token })).rooms;
   row = list.find(r => r.id === roomId);
-  assert.equal(row.joined, false);
-  // Alpha is still in the room, so the room counts one member for Alpha. (Members outside a room see a count of 0 under the API's row rules; reported to the website thread.)
+  // Alpha is still in the room: the count is 1 for Beta outside the room (website RR-82, 0077) and for Alpha inside it.
+  assert.deepEqual([row.joined, row.members], [false, 1]);
   assert.deepEqual((await ok('GET', '/v1/spotlight/rooms', { token: a.user.token })).rooms.filter(r => r.id === roomId).map(r => [r.joined, r.members]), [[true, 1]]);
   assert.equal((await call('GET', `/v1/spotlight/rooms/${roomId}`, { token })).status, 403);
   await tid('room-row').filter({ hasText: name }).getByTestId('room-join').waitFor();
@@ -2146,6 +2147,67 @@ test('CRM segments and deals: a tag and source search saved as a segment and reo
   // The deal's contact opens the contact page, the same screen /portal/crm?contact= opens.
   await tid('deal').filter({ hasText: `Phone deal ${fx.tag}` }).getByTestId('deal-contact').click();
   await page.waitForURL(new RegExp(`/business/contact/${ev.id}`));
+});
+
+test('CRM documents and matchmaking leads: a match from Find me someone like this goes into the CRM once, and a document is added to that contact from the phone, opened with the same bytes, refused when the type is not allowed, kept private and removed, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const biz = fx.b.business.id; const base = `/v1/crm/${biz}`;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+
+  // Find me someone like this: add one match to Beta's CRM, then again (the same contact is reused).
+  const res = await ok('GET', `/v1/matchmaker/like-this?kind=business&id=${fx.a.business.id}`, { token });
+  const m = res.matches.find(x => x.businessId !== biz && x.actions?.addToCrm);
+  assert.ok(m, 'a match that can go into the CRM');
+  await go(`/like-this?kind=business&id=${fx.a.business.id}`);
+  const card = tid('like-match').filter({ hasText: m.name }).first();
+  await card.getByTestId('like-add-crm').click();
+  await tid('like-note').filter({ hasText: `Added to your CRM as a lead. ${m.name}` }).waitFor();
+  const leads = async () => (await ok('GET', `${base}/contacts?source=matchmaker&limit=200`, { token })).contacts.filter(c => c.firstName === m.name.slice(0, 80));
+  let l = await leads();
+  assert.equal(l.length, 1);
+  const contactId = l[0].id;
+  assert.deepEqual([l[0].source, l[0].email, l[0].phone], ['matchmaker', null, null]);
+  await card.getByTestId('like-add-crm').click();
+  await tid('like-note').filter({ hasText: `Already in your CRM. ${m.name}` }).waitFor();
+  assert.equal((await leads()).length, 1);
+  await tid('like-open-contact').click();
+  await page.waitForURL(new RegExp(`/business/contact/${contactId}`));
+  await tid('doc-none').waitFor();
+
+  // A PDF added from the phone is stored with its hash and logged on the timeline.
+  const pdf = Buffer.from(`%PDF-1.4\n% THE NET quote ${fx.tag}\n%%EOF\n`);
+  const sha = createHash('sha256').update(pdf).digest('hex');
+  await tid('doc-title').fill(`Signed quote ${fx.tag}`);
+  let chooser = page.waitForEvent('filechooser');
+  await tid('doc-add').click();
+  await (await chooser).setFiles({ name: 'quote.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await tid('doc-msg').filter({ hasText: 'Document added.' }).waitFor();
+  await tid('contact-document').filter({ hasText: `Signed quote ${fx.tag}` }).waitFor();
+  let docs = (await ok('GET', `${base}/documents?contactId=${contactId}`, { token })).documents;
+  assert.equal(docs.length, 1);
+  assert.deepEqual([docs[0].title, docs[0].filename, docs[0].contentType, docs[0].sizeBytes, docs[0].sha256], [`Signed quote ${fx.tag}`, 'quote.pdf', 'application/pdf', pdf.length, sha]);
+  await tid('contact-activity').filter({ hasText: `Document added: Signed quote ${fx.tag}` }).waitFor();
+
+  // Open downloads the same bytes.
+  const dl = page.waitForEvent('download');
+  await tid('contact-document').filter({ hasText: `Signed quote ${fx.tag}` }).getByTestId('doc-open').click();
+  const file = await (await dl).path();
+  assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), sha);
+
+  // A program file is refused with the API's words and nothing is stored.
+  chooser = page.waitForEvent('filechooser');
+  await tid('doc-add').click();
+  await (await chooser).setFiles({ name: 'setup.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ fake program') });
+  await tid('doc-msg').filter({ hasText: 'Use an allowed document, image, spreadsheet or archive file type.' }).waitFor();
+  assert.equal((await ok('GET', `${base}/documents?contactId=${contactId}`, { token })).documents.length, 1);
+
+  // Another business cannot list or open it; removing it from the phone deletes it.
+  assert.equal((await call('GET', `${base}/documents?contactId=${contactId}`, { token: fx.c.user.token })).status, 403);
+  assert.equal((await call('GET', `${base}/documents/${docs[0].id}/file`, { token: fx.c.user.token })).status, 403);
+  await tid('contact-document').filter({ hasText: `Signed quote ${fx.tag}` }).getByTestId('doc-remove').click();
+  await tid('doc-msg').filter({ hasText: 'Document removed.' }).waitFor();
+  await tid('doc-none').waitFor();
+  assert.equal((await ok('GET', `${base}/documents?contactId=${contactId}`, { token })).documents.length, 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

@@ -9,6 +9,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Business } from '../../src/lib/types';
 import { ListingCard, type PublicListing } from '../../src/components/listings';
+import { SaveButton } from '../../src/components/save';
 
 type Ind = { id: number; nameEn: string; nameEs: string };
 
@@ -43,6 +44,7 @@ export default function MemberScreen() {
         <H1>{b.name}</H1>
         <P muted>{[b.city, b.region].filter(Boolean).join(', ')}{data!.industries.length ? ' · ' + data!.industries.map(i => locale === 'es' ? i.nameEs : i.nameEn).join(', ') : ''}</P>
         {fol.data ? <P muted testID="member-followers" style={{ fontSize: 13 }}>{`${fol.data.followers} ${fol.data.followers === 1 ? t.followerOne : t.followersCount}`}</P> : null}
+        {me && !own ? <SaveButton kind="business" refId={b.id} testID="member-save" onError={setErr} /> : null}
         {me && !own && fol.data ? <Button small kind={fol.data.following ? 'line' : 'gold'} title={fol.data.following ? t.followingBtn : t.follow} onPress={toggleFollow} testID="member-follow" /> : null}
         {b.summary ? <P>{b.summary}</P> : null}
         {b.services ? <Card><Eyebrow>{t.services}</Eyebrow><P>{b.services}</P></Card> : null}

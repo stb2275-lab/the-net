@@ -501,7 +501,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/offers?tab=passes', '/business/offers?tab=mine',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1231,6 +1231,64 @@ test('mute and follow settings: a member mutes a business and an author from the
   assert.deepEqual((await prefs()).mutes, []);
   await go('/feed');
   await tid('post-card').filter({ hasText: latest }).waitFor();
+});
+
+test('saved: a member saves a business, an event and a post, finds them in Saved with the same records as the API, opens each and removes them', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const saved = async () => (await call('GET', '/v1/ecosystem/saved', { token })).json;
+  // Earlier tests may have saved a business from Find me someone like this; this test counts from what is already there.
+  const s0 = await saved();
+  assert.ok(!s0.items.some(i => i.refId === fx.a.business.id || i.refId === fx.eventId));
+  await go(`/m/${fx.a.business.slug}`);
+  const posted = page.waitForResponse(r => r.url().endsWith('/v1/ecosystem/saved') && r.request().method() === 'POST');
+  await tid('member-save').filter({ hasText: /^Save$/ }).click();
+  assert.equal((await posted).status(), 200, await tid('member').innerText().catch(() => ''));
+  await tid('member-save').filter({ hasText: 'Saved' }).waitFor();
+  await go(`/events/${fx.eventId}`);
+  await tid('event-save').filter({ hasText: /^Save$/ }).click();
+  await tid('event-save').filter({ hasText: 'Saved' }).waitFor();
+  // The state is read back from the API on a fresh load.
+  await go(`/events/${fx.eventId}`);
+  await tid('event-save').filter({ hasText: 'Saved' }).waitFor();
+  const latest = `Paging post 29 ${fx.tag}`;
+  await go('/feed');
+  const card = tid('post-card').filter({ hasText: latest });
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await card.getByRole('button', { name: 'Saved', exact: true }).waitFor();
+  const s1 = await saved();
+  const added = s1.items.filter(i => !s0.items.some(o => o.kind === i.kind && o.refId === i.refId));
+  assert.deepEqual(added.map(i => [i.kind, i.refId]).sort(), [['business', fx.a.business.id], ['event', fx.eventId]].sort());
+  assert.equal(s1.posts.length, s0.posts.length + 1);
+  const post = s1.posts.find(p => p.body === latest);
+
+  await go('/business/saved');
+  await tid('saved-item').first().waitFor();
+  assert.equal(await tid('saved-item').count(), s1.items.length);
+  assert.equal(await tid('saved-post').count(), s1.posts.length);
+  assert.equal(await tid('saved-listing').count(), s1.listings.length);
+  await tid('saved-item').filter({ hasText: fx.a.name }).getByText('Business', { exact: true }).waitFor();
+  await tid('saved-item').filter({ hasText: s1.items.find(i => i.kind === 'event').title }).getByText('Event', { exact: true }).waitFor();
+  await tid('saved-item').filter({ hasText: fx.a.name }).click();
+  await page.waitForURL(`**/m/${fx.a.business.slug}`);
+  await go('/business/saved');
+  await tid('saved-post').filter({ hasText: latest }).click();
+  await page.waitForURL(`**/social/p/${post.id}`);
+  await go('/business/saved');
+  await tid('saved-item').filter({ hasText: s1.items.find(i => i.kind === 'event').title }).click();
+  await page.waitForURL(`**/events/${fx.eventId}`);
+  // Remove all three from the Saved screen.
+  await go('/business/saved');
+  await tid('saved-item').filter({ hasText: fx.a.name }).getByTestId('saved-item-remove').click();
+  await tid('saved-item').filter({ hasText: fx.a.name }).waitFor({ state: 'detached' });
+  const evTitle = s1.items.find(i => i.kind === 'event').title;
+  await tid('saved-item').filter({ hasText: evTitle }).getByTestId('saved-item-remove').click();
+  await tid('saved-item').filter({ hasText: evTitle }).waitFor({ state: 'detached' });
+  await tid('saved-post').filter({ hasText: latest }).getByTestId('saved-post-remove').click();
+  await tid('saved-post').filter({ hasText: latest }).waitFor({ state: 'detached' });
+  const s2 = await saved();
+  assert.deepEqual([s2.items.length, s2.posts.length], [s0.items.length, s0.posts.length]);
+  await go(`/m/${fx.a.business.slug}`);
+  await tid('member-save').filter({ hasText: /^Save$/ }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

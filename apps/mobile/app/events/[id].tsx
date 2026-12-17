@@ -5,6 +5,7 @@ import { Screen, H1, P, Eyebrow, Card, Button, LoadState, Notice } from '../../s
 import { api, url } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
+import { SaveButton } from '../../src/components/save';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { dateTime, money } from '../../src/lib/format';
@@ -53,6 +54,7 @@ export default function EventScreen() {
       {e ? <>
         <Eyebrow>{kindLabel(t, e.kind)}</Eyebrow>
         <H1>{e.title}</H1>
+        {me ? <SaveButton kind="event" refId={e.id} testID="event-save" /> : null}
         <P testID="event-like-this" accessibilityRole="link" onPress={() => router.push({ pathname: '/like-this', params: { kind: 'event', id: e.id } })}>{t.likeThis}</P>
         {e.status === 'canceled' ? <Notice tone="error" testID="event-canceled-notice">{t.eventCanceled}{e.canceledReason ? ` ${e.canceledReason}` : ''}</Notice> : null}
         <Card>

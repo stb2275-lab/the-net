@@ -450,7 +450,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/rooms', { schema: { tags: ['rooms'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
-      const r = (await t.query(`select r.*, i.name_en industry, (select count(*)::int from collab_room_members m where m.room_id = r.id) members, app.room_member(r.id) joined
+      const r = (await t.query(`select r.*, i.name_en industry, app.room_member_count(r.id) members, app.room_member(r.id) joined
         from collab_rooms r left join industries i on i.id = r.industry_id where r.status = 'active' order by joined desc, r.created_at desc limit 200`)).rows;
       return { rooms: r.map(x => ({ id: x.id, name: x.name, kind: x.kind, industry: x.industry, description: x.description, members: x.members, joined: x.joined, openToJoin: x.open_to_join })), me: a.userId };
     });

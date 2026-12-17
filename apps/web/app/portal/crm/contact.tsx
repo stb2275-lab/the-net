@@ -13,6 +13,9 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
   const r = await api<any>(`${base}/contacts/${id}`);
   if (!r.ok) return <><ApiNotice error={r} /><Link href="/portal/crm">All contacts</Link></>;
   const { contact: c, timeline, tasks, opportunities, referrals } = r.data;
+  // RR-79 (S25-0425): documents kept with this contact or with one of its deals.
+  const docs = await api<{ documents: any[] }>(`${base}/documents?contactId=${id}`);
+  const kb = (n: number) => n < 1024 ? `${n} bytes` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone || 'Contact';
   return (
     <div data-testid="crm-contact">
@@ -55,6 +58,20 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
             {tasks.length ? tasks.map((t: any) => <div key={t.id} className="row"><div><b>{t.title}</b><div className="small muted">{human(t.status)}{t.dueAt ? ` · due ${dateParts(t.dueAt).long}` : ''}</div></div>
               {t.status === 'open' ? <Act path={`${base}/tasks/${t.id}`} method="PATCH" back={back} inline><input type="hidden" name="status" value="done" /><Btn kind="quiet">Done</Btn></Act> : null}</div>)
               : <p className="muted">No tasks for this contact.</p>}
+          </div>
+          <div className="panel" data-testid="contact-documents"><h3>Documents</h3>
+            {!docs.ok ? <ApiNotice error={docs} /> : docs.data.documents.length ? docs.data.documents.map((d: any) => <div key={d.id} className="row" data-testid="contact-document"><div>
+              <a href={`/api/crm-document/${bizId}/${d.id}`}><b>{d.title}</b></a><div className="small muted">{d.filename} · {kb(d.sizeBytes)} · {dateParts(d.createdAt).long}{d.uploadedByName ? ` · ${d.uploadedByName}` : ''}</div></div>
+              <Act path={`${base}/documents/${d.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)
+              : <p className="muted">No documents for this contact.</p>}
+            <form action="/api/crm-document/upload" method="post" encType="multipart/form-data" style={{ marginTop: 10 }}>
+              <input type="hidden" name="businessId" value={bizId} /><input type="hidden" name="contactId" value={id} />
+              <input name="title" placeholder="Title (optional)" aria-label="Document title" maxLength={200} />
+              {opportunities.length ? <select name="opportunityId" aria-label="Deal for this document" defaultValue=""><option value="">Not tied to a deal</option>{opportunities.map((o: any) => <option key={o.id} value={o.id}>{o.name}</option>)}</select> : null}
+              <input type="file" name="file" aria-label="Document file" required />
+              <button className="btn btn-line">Upload</button>
+              <p className="small muted">PDF, Word, Excel, PowerPoint, text, CSV, images or ZIP, up to 5 MB.</p>
+            </form>
           </div>
           <div className="panel"><h3>Deals</h3>
             {opportunities.length ? opportunities.map((o: any) => <div key={o.id} className="row"><div><b>{o.name}</b><div className="small muted">{human(o.status)} · stage {o.stage}</div></div><span>{o.valueCents != null ? money(o.valueCents) : ''}</span></div>)

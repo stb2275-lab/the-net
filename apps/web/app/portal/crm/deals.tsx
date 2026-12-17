@@ -20,7 +20,8 @@ export async function DealsTab({ bizId, pipelineId }: { bizId: string; pipelineI
   const deals = opps.data.opportunities.filter(o => o.pipelineId === pipe.id);
   const open = deals.filter(o => o.status === 'open');
   const value = open.reduce((s, o) => s + (o.valueCents ?? 0), 0);
-  const weighted = open.reduce((s, o) => s + Math.round((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
+  // Each deal is cut to whole cents the same way as the API forecast (value x chance, fraction of a cent dropped).
+  const weighted = open.reduce((s, o) => s + Math.trunc((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
   const people = new Map<string, string>((contacts.ok ? contacts.data.contacts : []).map(c => [c.id, [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone || 'Contact']));
   const stages: any[] = pipe.stages;
   return (
@@ -29,7 +30,7 @@ export async function DealsTab({ bizId, pipelineId }: { bizId: string; pipelineI
       <div className="grid g3" style={{ marginBottom: 16 }}>
         <Stat n={open.length} label="Open deals" gold />
         <Stat n={money(value)} label="Open deal value (estimate)" />
-        <Stat n={money(weighted)} label="Weighted by each stage's chance (estimate)" />
+        <span data-testid="deals-weighted" data-cents={weighted} style={{ display: 'contents' }}><Stat n={money(weighted)} label="Weighted by each stage's chance (estimate)" /></span>
       </div>
       <Act path={`${base}/opportunities`} back={back} className="panel">
         <h2>New deal</h2><input type="hidden" name="pipelineId" value={pipe.id} />
@@ -53,12 +54,14 @@ export async function DealsTab({ bizId, pipelineId }: { bizId: string; pipelineI
                   <b>{o.name}</b> {o.status !== 'open' ? <Tag gold={o.status === 'won'}>{human(o.status)}</Tag> : null}
                   <div className="small muted">{o.valueCents != null ? money(o.valueCents) : 'No value'}{o.contactId && people.has(o.contactId) ? <> · <Link href={`/portal/crm?contact=${o.contactId}`}>{people.get(o.contactId)}</Link></> : null}{o.expectedClose ? ` · close ${closeDay(o.expectedClose)}` : ''}</div>
                   {o.status === 'lost' && o.lossReason ? <div className="small">Lost: {o.lossReason}</div> : null}
+                  {/* RR-85: deals that follow a bid or grant project are updated from there, so the stage form is not offered. */}
+                  {o.govBidId || o.grantProjectId ? <div className="small" data-testid="deal-linked">Follows its {o.govBidId ? 'bid' : 'grant project'}; update it on <Link href={o.govBidId ? '/portal/bids' : `/portal/grants?id=${o.grantProjectId}`}>{o.govBidId ? 'Bids' : 'Grants'}</Link>.</div> :
                   <Act path={`${base}/opportunities/${o.id}`} method="PATCH" back={back}>
                     <Pick label="Move to stage" name="stage" required defaultValue={o.stage} options={stages.map(s => [s.key, s.name] as [string, string])} />
                     <Field label="Reason, if lost" name="lossReason" />
                     <Field label="Expected close" name="expectedClose" type="date" defaultValue={o.expectedClose ? String(o.expectedClose).slice(0, 10) : ''} />
                     <Btn kind="line">Save</Btn>
-                  </Act>
+                  </Act>}
                 </div>
               )) : <p className="muted small">No deals in this stage.</p>}
             </div>

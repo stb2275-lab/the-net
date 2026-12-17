@@ -111,6 +111,18 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-83 (S25-0449): the business team and each person's role, for the team panel on My Profile.
+  app.get('/:id/team', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const me = (await t.query(`select role from business_members where business_id = $1 and user_id = $2 and status = 'active'`, [req.params.id, a.userId])).rows[0];
+      if (!me) throw notFound('business');
+      const r = await t.query(`select bm.user_id, bm.role, p.display_name from business_members bm left join public_people p on p.id = bm.user_id
+        where bm.business_id = $1 and bm.status = 'active' order by case bm.role when 'owner' then 0 when 'manager' then 1 when 'sales_rep' then 2 when 'assistant' then 3 else 4 end, p.display_name`, [req.params.id]);
+      return { myRole: me.role, team: r.rows.map(x => ({ userId: x.user_id, name: x.display_name ?? 'Member', role: x.role, me: x.user_id === a.userId })) };
+    });
+  });
+
   app.post('/:id/team', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }),
     body: z.object({ email: z.string().email(), role: z.enum(['manager', 'sales_rep', 'assistant']) }) } }, async (req) => {
     const a = req.requireUser();

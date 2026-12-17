@@ -88,6 +88,12 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-76 | S25-0443 "Provide default stages: Follow-Up Required" (Not built: the stage was not in the default pipeline) | 1 | 8205eaa | READY FOR VERIFICATION |
 | RR-77 | S25-0430 "Provide: Contact segmentation" (Partly built: tag filters built; saved segments not built) | 1 | bd57fa7 | READY FOR VERIFICATION |
 | RR-78 | Invite-only collaboration rooms could not be opened by members (403 on POST /v1/spotlight/rooms with openToJoin false), reported by the mobile app thread | 1 | 43edb21 | READY FOR VERIFICATION |
+| RR-79 | S25-0425 "Provide: Document management" (Not built: CRM documents not built) | 1 | f976ec1 | READY FOR VERIFICATION |
+| RR-80 | Verifier note on RR-74: the Deals tab rounds each weighted deal to the cent while the API forecast drops the fraction, so the two estimates can differ by under a cent per open deal | 1 | 0fc821c | READY FOR VERIFICATION |
+| RR-81 | S25-0408 "Integrate leads from: Business matchmaking" (Not built: matchmaking does not create CRM leads) | 1 | 686200c | READY FOR VERIFICATION |
+| RR-82 | Collaboration rooms list shows 0 members to anyone who has not joined (reported by the mobile app thread) | 1 | 7e554a9 | READY FOR VERIFICATION |
+| RR-83 | S25-0449 "Include role-based permissions for business owners, managers, sales representatives and assistants." (Partly built: sales representative and assistant roles not built) | 1 | 7ecf2d6 | READY FOR VERIFICATION |
+| RR-84 | S25-0450 "Build dashboards for lead conversion, referral performance, revenue, follow-up activity and customer retention." (Partly built: CRM reports built; retention dashboard not built) | 1 | 5459450 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

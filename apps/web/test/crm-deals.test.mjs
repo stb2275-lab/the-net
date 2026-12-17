@@ -59,3 +59,24 @@ test('deals are added, moved between stages and closed as lost with a reason', a
     assert.match(await card().innerText(), /Lost: Chose another bid/);
   } finally { await b.close(); }
 });
+
+test('the weighted estimate drops each deal\'s fraction of a cent, the same as the API forecast', async () => {
+  const { h, cookie } = await adminSession();
+  const biz = (await (await fetch(API + '/v1/auth/me', { headers: h })).json()).businesses[0].id;
+  const stamp = Date.now(); const crm = API + `/v1/crm/${biz}`;
+  const pipe = (await (await fetch(crm + '/pipelines', { headers: h })).json()).pipelines[0];
+  const st = pipe.stages.find(s => !s.terminal && (333 * s.probability) % 100);
+  const made = await (await fetch(crm + '/opportunities', { method: 'POST', headers: h, body: JSON.stringify({ name: `Cent deal ${stamp}`, pipelineId: pipe.id, stage: st.key, valueCents: 333 }) })).json();
+  const b = await chromium.launch();
+  try {
+    const ctx = await b.newContext(); await ctx.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await ctx.newPage();
+    await p.goto(WEB + `/portal/crm?tab=deals&pipelineId=${pipe.id}&v=${stamp}`);
+    const shown = Number(await p.getByTestId('deals-weighted').getAttribute('data-cents'));
+    const open = (await (await fetch(crm + `/opportunities?pipelineId=${pipe.id}&status=open`, { headers: h })).json()).opportunities.filter(o => o.pipelineId === pipe.id && o.status === 'open');
+    assert.ok(open.some(o => o.name === `Cent deal ${stamp}`));
+    assert.equal(shown, open.reduce((s, o) => s + Math.trunc((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0));
+  } finally {
+    await b.close();
+    await fetch(crm + `/opportunities/${made.opportunity.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ stage: pipe.stages.find(s => s.terminal === 'lost').key, lossReason: 'Test deal' }) });
+  }
+});

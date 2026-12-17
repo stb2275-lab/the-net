@@ -2,7 +2,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { parseCsv, toCsv } from '../../lib/csv.js';
-import { bad, forbidden, notFound } from '../../lib/errors.js';
+import { ApiError, bad, forbidden, notFound } from '../../lib/errors.js';
+import { validateAttachment, scanAttachment, DocError } from '../../lib/grant-scanner.js';
 import { notify } from '../../lib/notify.js';
 import { newToken } from '../../security/tokens.js';
 import type { Tx } from '../../db.js';
@@ -178,6 +179,63 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await t.query('delete from crm_segments where id = $1 and business_id = $2 returning id', [req.params.segmentId, req.params.businessId]);
       if (!r.rowCount) throw notFound('segment');
       await audit(t, { actor: a.userId, action: 'crm.segment.delete', targetType: 'crm_segment', targetId: req.params.segmentId, businessId: req.params.businessId });
+      return { ok: true };
+    });
+  });
+
+  // ---------------------------------------------------------------- documents (S25-0425)
+  const docErr = (e: unknown): never => { if (e instanceof DocError) throw new ApiError(e.status, e.code, e.message); throw e; };
+  const docView = (d: any) => ({ id: d.id, title: d.title, filename: d.filename, contentType: d.content_type, sizeBytes: d.size_bytes, sha256: d.sha256, scanned: d.scanned,
+    contactId: d.contact_id, opportunityId: d.opportunity_id, uploadedBy: d.uploaded_by, uploadedByName: d.uploader ?? null, createdAt: d.created_at });
+  app.get('/:businessId/documents', { schema: { tags: ['crm'], params: P, querystring: z.object({ contactId: uuid.optional(), opportunityId: uuid.optional() }) } }, async (req) => {
+    req.requireUser(); const q = req.query;
+    return app.db.tx(req.ctx(), async t => {
+      await role(t, req.params.businessId);
+      const w = ['d.business_id = $1']; const v: unknown[] = [req.params.businessId];
+      if (q.contactId) { v.push(q.contactId); w.push(`d.contact_id = $${v.length}`); }
+      if (q.opportunityId) { v.push(q.opportunityId); w.push(`d.opportunity_id = $${v.length}`); }
+      const r = await t.query(`select d.id, d.title, d.filename, d.content_type, d.size_bytes, d.sha256, d.scanned, d.contact_id, d.opportunity_id, d.uploaded_by, d.created_at,
+          p.display_name as uploader from crm_documents d left join public_people p on p.id = d.uploaded_by where ${w.join(' and ')} order by d.created_at desc limit 200`, v);
+      return { documents: r.rows.map(docView) };
+    });
+  });
+
+  app.post('/:businessId/documents', { bodyLimit: 8 * 1024 * 1024, schema: { tags: ['crm'], params: P, body: z.object({ title: z.string().trim().max(200).optional(),
+    contactId: uuid.optional(), opportunityId: uuid.optional(), filename: z.string().min(3).max(200), base64: z.string().min(4).max(7 * 1024 * 1024) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if (!b.contactId && !b.opportunityId) throw bad('document_target', 'Choose the contact or deal this document belongs with.');
+    let f; try { f = validateAttachment(b.filename, b.base64); } catch (e) { return docErr(e); }
+    let scanned = false; try { scanned = await scanAttachment(f.bytes); } catch (e) { return docErr(e); }
+    return app.db.tx(req.ctx(), async t => {
+      const r0 = await role(t, req.params.businessId);
+      if (!r0 || !['owner', 'manager', 'sales_rep'].includes(r0)) throw forbidden();
+      if (b.contactId && !(await t.query('select 1 from crm_contacts where id = $1 and business_id = $2', [b.contactId, req.params.businessId])).rowCount) throw notFound('contact');
+      if (b.opportunityId && !(await t.query('select 1 from crm_opportunities where id = $1 and business_id = $2', [b.opportunityId, req.params.businessId])).rowCount) throw notFound('deal');
+      const d = (await t.query(`insert into crm_documents(business_id, contact_id, opportunity_id, title, filename, content_type, bytes, size_bytes, sha256, scanned, uploaded_by)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id, title, filename, content_type, size_bytes, sha256, scanned, contact_id, opportunity_id, uploaded_by, created_at`,
+        [req.params.businessId, b.contactId ?? null, b.opportunityId ?? null, b.title || f.name, f.name, f.contentType, f.bytes, f.bytes.length, f.sha256, scanned, a.userId])).rows[0];
+      if (b.contactId) await t.query(`insert into crm_activities(business_id, contact_id, opportunity_id, kind, body, actor_user_id) values ($1,$2,$3,'file',$4,$5)`,
+        [req.params.businessId, b.contactId, b.opportunityId ?? null, `Document added: ${d.title}`, a.userId]);
+      await audit(t, { actor: a.userId, action: 'crm.document.add', targetType: 'crm_document', targetId: d.id, businessId: req.params.businessId, detail: { sha256: f.sha256 } });
+      reply.code(201); return { document: docView(d) };
+    });
+  });
+
+  app.get('/:businessId/documents/:documentId/file', { schema: { tags: ['crm'], params: P.extend({ documentId: uuid }) } }, async (req, reply) => {
+    req.requireUser();
+    const d = await app.db.tx(req.ctx(), async t => { await role(t, req.params.businessId);
+      return (await t.query('select filename, content_type, bytes, sha256 from crm_documents where id = $1 and business_id = $2', [req.params.documentId, req.params.businessId])).rows[0]; });
+    if (!d) throw notFound('document');
+    return reply.header('content-type', d.content_type).header('x-sha256', d.sha256).header('content-disposition', `attachment; filename="${String(d.filename).replace(/"/g, '')}"`).send(d.bytes);
+  });
+
+  app.delete('/:businessId/documents/:documentId', { schema: { tags: ['crm'], params: P.extend({ documentId: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await role(t, req.params.businessId);
+      const r = await t.query('delete from crm_documents where id = $1 and business_id = $2 returning id', [req.params.documentId, req.params.businessId]);
+      if (!r.rowCount) throw notFound('document');
+      await audit(t, { actor: a.userId, action: 'crm.document.delete', targetType: 'crm_document', targetId: req.params.documentId, businessId: req.params.businessId });
       return { ok: true };
     });
   });
@@ -426,7 +484,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   const oppView = (o: any) => ({ id: o.id, pipelineId: o.pipeline_id, stage: o.stage_key, name: o.name, contactId: o.contact_id, companyId: o.company_id,
     valueCents: o.value_cents == null ? null : Number(o.value_cents), currency: o.currency, probability: o.probability, expectedClose: o.expected_close, ownerUserId: o.owner_user_id,
-    status: o.status, lossReason: o.loss_reason, source: o.source, campaignId: o.campaign_id ?? null, referralId: o.referral_id, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
+    status: o.status, lossReason: o.loss_reason, source: o.source, campaignId: o.campaign_id ?? null, referralId: o.referral_id, govBidId: o.gov_bid_id ?? null, grantProjectId: o.grant_project_id ?? null, wonAt: o.won_at, lostAt: o.lost_at, createdAt: o.created_at });
 
   app.get('/:businessId/opportunities', { schema: { tags: ['crm'], params: P, querystring: z.object({ pipelineId: uuid.optional(), status: z.enum(['open', 'won', 'lost']).optional() }) } }, async (req) => {
     req.requireUser();
@@ -690,7 +748,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await role(t, req.params.businessId);
       if (!['owner', 'manager', 'finance'].includes(r ?? '')) throw forbidden();
       const b = req.params.businessId;
-      const [aging, sources, pipe, wins, resp] = await Promise.all([
+      const [aging, sources, pipe, wins, resp, ret, lapsed, renew] = await Promise.all([
         t.query(`select case when now() - created_at < interval '7 days' then '0-6 days' when now() - created_at < interval '30 days' then '7-29 days' else '30+ days' end as bucket, count(*)::int as n
           from crm_tasks where business_id = $1 and status = 'open' group by 1`, [b]),
         t.query(`select source, count(*)::int as n from crm_contacts where business_id = $1 and merged_into is null group by 1 order by 2 desc`, [b]),
@@ -700,7 +758,21 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
         t.query(`select percentile_cont(0.5) within group (order by extract(epoch from (first_touch - c.created_at)) / 3600) as median_hours from crm_contacts c
           cross join lateral (select min(occurred_at) as first_touch from crm_activities a where a.contact_id = c.id and a.kind in ('call','email','sms','meeting')) f
           where c.business_id = $1 and f.first_touch is not null`, [b]),
+        // RR-84 (S25-0450): customer retention from won deals on contacts.
+        t.query(`with c as (select contact_id, count(*)::int wins, min(won_at) first_win, max(won_at) last_win from crm_opportunities
+            where business_id = $1 and status = 'won' and contact_id is not null and won_at is not null group by contact_id)
+          select count(*)::int customers, count(*) filter (where wins >= 2)::int repeat_customers,
+            count(*) filter (where first_win < now() - interval '365 days')::int earlier_customers,
+            count(*) filter (where first_win < now() - interval '365 days' and last_win >= now() - interval '365 days')::int retained,
+            count(*) filter (where last_win < now() - interval '365 days')::int lapsed from c`, [b]),
+        t.query(`select o.contact_id, max(o.won_at) last_win, count(*)::int wins, coalesce(nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), ''), c.email::text, c.phone, 'Contact') as name
+          from crm_opportunities o join crm_contacts c on c.id = o.contact_id where o.business_id = $1 and o.status = 'won' and o.won_at is not null
+          group by o.contact_id, c.first_name, c.last_name, c.email, c.phone having max(o.won_at) < now() - interval '365 days' order by max(o.won_at) desc limit 20`, [b]),
+        t.query(`select count(*) filter (where o.status = 'won')::int renewed, count(*) filter (where o.status = 'lost')::int not_renewed, count(*) filter (where o.status = 'open')::int open
+          from crm_opportunities o join crm_pipelines p on p.id = o.pipeline_id where o.business_id = $1 and p.kind = 'renewals'`, [b]),
       ]);
+      const rt = ret.rows[0]; const rn = renew.rows[0];
+      const pct = (a: number, d: number) => d > 0 ? Math.round((a / d) * 1000) / 10 : null;
       const w = wins.rows[0];
       return {
         taskAging: aging.rows, leadSources: sources.rows,
@@ -708,7 +780,16 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
         forecast: pipe.rows.map(x => ({ currency: x.currency, openDeals: x.open_deals, openValueCents: Number(x.open_value_cents), weightedCents: Number(x.weighted_cents), kind: 'estimate' })),
         winRate: w.won + w.lost > 0 ? Math.round((w.won / (w.won + w.lost)) * 1000) / 10 : null, won: w.won, lost: w.lost,
         medianFirstResponseHours: resp.rows[0].median_hours == null ? null : Math.round(Number(resp.rows[0].median_hours) * 10) / 10,
+        retention: { customers: rt.customers, repeatCustomers: rt.repeat_customers, repeatRate: pct(rt.repeat_customers, rt.customers),
+          earlierCustomers: rt.earlier_customers, retained: rt.retained, retentionRate: pct(rt.retained, rt.earlier_customers), lapsed: rt.lapsed,
+          lapsedCustomers: lapsed.rows.map(x => ({ contactId: x.contact_id, name: x.name, wins: x.wins, lastWonAt: x.last_win })),
+          renewals: { renewed: rn.renewed, notRenewed: rn.not_renewed, open: rn.open, renewalRate: pct(rn.renewed, rn.renewed + rn.not_renewed) } },
         definitions: {
+          customers: 'Contacts with at least one won deal.',
+          repeatRate: 'Customers with two or more won deals, divided by all customers. Blank with no customers.',
+          retentionRate: 'Customers whose first won deal is more than 365 days old and who also won a deal in the last 365 days, divided by all customers whose first won deal is more than 365 days old. Blank when there are none.',
+          lapsed: 'Customers whose most recent won deal is more than 365 days old.',
+          renewalRate: 'Renewed deals divided by renewed plus not renewed deals in the Renewals pipeline. Blank when none has closed.',
           winRate: 'Won deals divided by won plus lost deals, all time. Blank when no deal has closed.',
           weightedCents: 'Sum of open deal values times the probability of each deal\'s stage. An estimate, not revenue.',
           medianFirstResponseHours: 'Median hours from a contact being added to the first logged call, email, text or meeting.',

@@ -233,6 +233,29 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
+  // RR-65 (V8 0042): a visitor who is not signed in asks about a public product or service. The business gets an unverified CRM contact,
+  // a note and a reply task; nothing about the guest's identity or membership is assumed, and the guest gives no marketing consent.
+  app.post('/listings/:id/guest-inquiries', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } }, schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({
+    name: z.string().trim().min(1).max(120), email: z.string().trim().email().max(254), message: z.string().trim().min(5).max(2000), consent: z.literal(true) }) } }, async (req, reply) => {
+    const b = req.body;
+    await app.db.tx(req.ctx(), async t => {
+      const r = (await t.query('select app.capture_guest_showcase_inquiry($1,$2,$3,$4,$5) r', [req.params.id, b.name, b.email, b.message, b.consent])).rows[0].r;
+      if (!r) throw notFound('public listing');
+      if (r.created) for (const u of await leadsOf(t, r.businessId))
+        await notify(t, { userId: u, event: 'listing.guest_inquiry', title: `New public inquiry for ${r.listingName}`, body: 'From a visitor who is not signed in. Reply from your CRM.', link: '/portal/inquiries', dedupeKey: `ginq:${req.params.id}:${b.email.toLowerCase()}:${u}:${new Date().toISOString().slice(0, 10)}` });
+    });
+    return reply.code(202).send({ ok: true, message: 'Your request was sent to the business. They may contact you about this request only.' });
+  });
+  app.get('/guest-inquiries', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.query.businessId, ['owner', 'manager', 'sales_rep']);
+      const rows = (await t.query(`select g.id, g.guest_name, g.guest_email, g.message, g.created_at, g.crm_contact_id, l.id listing_id, l.name listing_name
+        from showcase_guest_inquiries g join listings l on l.id = g.listing_id where g.business_id = $1 order by g.created_at desc limit 200`, [req.query.businessId])).rows;
+      return { inquiries: rows.map(r => ({ id: r.id, name: r.guest_name, email: r.guest_email, message: r.message, createdAt: r.created_at, crmContactId: r.crm_contact_id,
+        listing: { id: r.listing_id, name: r.listing_name }, verified: false })) };
+    });
+  });
   const INQ = `select q.*, l.name listing_name, l.kind listing_kind, sb.display_name seller, fb.display_name from_biz, pp.display_name from_name
     from listing_inquiries q join listings l on l.id = q.listing_id join businesses sb on sb.id = q.business_id left join businesses fb on fb.id = q.from_business_id left join public_people pp on pp.id = q.from_user_id`;
   const inqView = (q: any) => ({ id: q.id, kind: q.kind, status: q.status, message: q.message, preferredAt: q.preferred_at, quantity: q.quantity, sellerReply: q.seller_reply, createdAt: q.created_at,

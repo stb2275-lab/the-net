@@ -34,6 +34,7 @@ export type Target =
   | { screen: 'payments'; paid?: string }
   | { screen: 'whiteboard'; id?: string }
   | { screen: 'interviews' }
+  | { screen: 'workflows'; id?: string }
   | { screen: 'governance'; tab: 'board' | 'committees' | 'recognition' | 'credentials' | 'policy' | 'groupbuy' | 'ads' }
   | { screen: 'library' }
   | { screen: 'profile' }
@@ -128,6 +129,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // Website RR-87: Invite to collaborate links /portal/rooms?invite=<businessId>; invitation notices link /portal/rooms?tab=invites.
   // Spotlight interview notices (/portal/interviews).
   if (a === 'portal' && b === 'interviews' && !c) return { screen: 'interviews' };
+  // CRM automations (/portal/workflows?id=<workflow>).
+  if (a === 'portal' && b === 'workflows' && !c) {
+    const id = new URLSearchParams(query).get('id');
+    return id && UUID.test(id) ? { screen: 'workflows', id } : { screen: 'workflows' };
+  }
   // Whiteboards (/portal/whiteboard?id=<board>).
   if (a === 'portal' && b === 'whiteboard' && !c) {
     const id = new URLSearchParams(query).get('id');
@@ -186,6 +192,7 @@ export function routeFor(t: Target): string {
     case 'governance': return `/business/governance?tab=${t.tab}`;
     case 'rooms': return t.invite ? `/business/rooms?invite=${t.invite}` : '/business/rooms';
     case 'interviews': return '/business/interviews';
+    case 'workflows': return t.id ? `/business/workflows?id=${t.id}` : '/business/workflows';
     case 'whiteboard': return t.id ? `/business/whiteboard?id=${t.id}` : '/business/whiteboard';
     case 'payments': return t.paid ? `/business/payments?paid=${t.paid}` : '/business/payments';
     case 'leadership': return t.thread ? `/business/leadership?thread=${t.thread}` : '/business/leadership';

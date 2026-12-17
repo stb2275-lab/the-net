@@ -66,6 +66,7 @@ function Nav() {
         <Stack.Screen name="business/leadership" options={{ title: t.ldTitle }} />
         <Stack.Screen name="business/payments" options={{ title: t.payTitle }} />
         <Stack.Screen name="business/whiteboard" options={{ title: t.wbTitle }} />
+        <Stack.Screen name="business/workflows" options={{ title: t.wfTitle }} />
         <Stack.Screen name="business/interviews" options={{ title: t.ivTitle }} />
         <Stack.Screen name="business/library" options={{ title: t.lbTitle }} />
         <Stack.Screen name="business/profile" options={{ title: t.pfTitle }} />

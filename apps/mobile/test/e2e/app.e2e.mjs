@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3119,6 +3119,99 @@ test('Spotlight interviews on the phone: the owner asks for an interview, the Sp
   const fs = (await ok('GET', '/v1/spotlight/features?limit=12', { token })).features;
   assert.equal(await tid('iv-feature').count(), fs.length);
   if (fs.length) await tid('iv-feature').first().filter({ hasText: fs[0].headline }).waitFor();
+});
+
+test('CRM automations on the phone: the catalog matches the API, an owner creates an automation, adds a trigger and two steps, sees what blocks publishing, edits and reorders a step, publishes and pauses it, and every change is the definition the API holds; a bad settings entry is refused', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const msg = (text) => tid('wf-msg').filter({ hasText: text }).waitFor();
+  const biz = fx.b.business.id;
+  const cat = await ok('GET', '/v1/crm/workflow-catalog', { token });
+
+  await go('/business/workflows');
+  await tid('wf-cat-triggers-row').first().waitFor();
+  assert.equal(await tid('wf-cat-triggers-row').count(), cat.triggers.length);
+  assert.equal(await tid('wf-cat-actions-row').count(), cat.actions.length);
+  const ext = cat.triggers.find(x => x.status === 'external');
+  await tid('wf-cat-triggers-row').filter({ hasText: ext.ghl }).filter({ hasText: 'Needs an outside account' }).first().waitFor();
+
+  const name = `Welcome ${fx.tag}`;
+  await tid('wf-new-name').fill(name);
+  await tid('wf-create-send').click();
+  await page.waitForURL(/\/business\/workflows\?id=/);
+  const id = new URL(page.url()).searchParams.get('id');
+  await tid('wf-problem').filter({ hasText: 'Add at least one trigger.' }).waitFor();
+  await tid('wf-no-trigger').waitFor();
+  const get = async () => (await ok('GET', `/v1/crm/${biz}/workflows/${id}`, { token }));
+
+  // Trigger: Contact Tag. Only runnable triggers are offered.
+  assert.equal(await tid('wf-trig-call.status').count(), 0);
+  await tid('wf-trig-contact.tag').click();
+  await tid('wf-trigger-add').click();
+  await msg('Saved.');
+  await tid('wf-trigger').filter({ hasText: 'Contact Tag' }).waitFor();
+
+  // Step 1 adds a tag; step 2 adds a note and is chained after step 1 automatically.
+  await tid('wf-act-add_tag').click();
+  await tid('wf-add-name').fill('Tag them');
+  await tid('wf-add-config').fill('{"tag": "welcomed"}');
+  await tid('wf-step-add').click();
+  await msg('Saved.');
+  await tid('wf-step-s1').waitFor();
+  await tid('wf-act-add_note').click();
+  await tid('wf-add-config').fill('not json');
+  await tid('wf-step-add').click();
+  await msg('Settings must be a JSON object');
+  await tid('wf-add-config').fill('{"body": "Welcome to THE NET network"}');
+  await tid('wf-step-add').click();
+  await msg('Saved.');
+  await tid('wf-step-s2').waitFor();
+  let d = (await get()).workflow.definition;
+  assert.deepEqual(d, { triggers: [{ type: 'contact.tag', config: {} }], start: 's1', steps: [
+    { id: 's1', type: 'add_tag', name: 'Tag them', config: { tag: 'welcomed' }, next: 's2' },
+    { id: 's2', type: 'add_note', config: { body: 'Welcome to THE NET network' }, next: null }] });
+  await tid('wf-step-s1').filter({ hasText: 'First step' }).filter({ hasText: 'then s2' }).waitFor();
+  await tid('wf-check').filter({ hasText: 'Ready to publish' }).waitFor();
+
+  // Edit step 2 and make it the first step, pointing at step 1; step 1 then ends.
+  await tid('wf-step-open-s2').click();
+  await tid('wf-step-name-s2').fill('Note first');
+  await tid('wf-step-next-s2-s1').click();
+  await tid('wf-step-save-s2').click();
+  await msg('Saved.');
+  await tid('wf-step-open-s1').click();
+  await tid('wf-step-next-s1-none').click();
+  await tid('wf-step-save-s1').click();
+  await msg('Saved.');
+  await tid('wf-step-open-s2').click();
+  await tid('wf-step-first-s2').click();
+  await msg('Saved.');
+  await tid('wf-step-s2').filter({ hasText: 'Note first' }).filter({ hasText: 'First step · then s1' }).waitFor();
+  d = (await get()).workflow.definition;
+  assert.equal(d.start, 's2');
+  assert.deepEqual(d.steps.map(s => [s.id, s.name ?? null, s.next]), [['s1', 'Tag them', null], ['s2', 'Note first', 's1']]);
+
+  // Publish, then pause; the status matches the API.
+  await tid('wf-publish').click();
+  await msg('Saved.');
+  await tid('wf-status').filter({ hasText: 'Published · live version 1' }).waitFor();
+  let w = (await get()).workflow;
+  assert.deepEqual([w.status, w.publishedVersion], ['published', 1]);
+  await ok('POST', `/v1/crm/${biz}/workflows/${id}/enroll`, { token, body: { contactIds: [fx.contactIds[0]] } });
+  await tid('wf-pause').click();
+  await msg('Saved.');
+  await tid('wf-status').filter({ hasText: 'Paused' }).waitFor();
+  assert.equal((await get()).workflow.status, 'paused');
+
+  // A removed trigger shows the publishing problem again, and the list matches the API.
+  await tid('wf-trigger-remove-0').click();
+  await msg('Saved.');
+  await tid('wf-problem').filter({ hasText: 'Add at least one trigger.' }).waitFor();
+  await tid('wf-all').click();
+  const row = (await ok('GET', `/v1/crm/${biz}/workflows`, { token })).workflows.find(x => x.id === id);
+  await tid('wf-row').filter({ hasText: name }).filter({ hasText: `Paused · updated` }).filter({ hasText: `${row.activeEnrollments} running · ${row.completedEnrollments} finished` }).waitFor();
+  assert.equal(row.activeEnrollments + row.completedEnrollments, 1);
+  await ok('POST', `/v1/crm/${biz}/workflows/${id}/archive`, { token, body: {} });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

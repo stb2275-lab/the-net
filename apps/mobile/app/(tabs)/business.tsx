@@ -40,6 +40,7 @@ export default function BusinessTab() {
         <ListItem testID="menu-leadership" title={t.ldTitle} onPress={() => router.push('/business/leadership')} />
         <ListItem testID="menu-payments" title={t.payTitle} onPress={() => router.push('/business/payments')} />
         <ListItem testID="menu-whiteboard" title={t.wbTitle} onPress={() => router.push('/business/whiteboard')} />
+        <ListItem testID="menu-workflows" title={t.wfTitle} onPress={() => router.push('/business/workflows')} />
         <ListItem testID="menu-interviews" title={t.ivTitle} onPress={() => router.push('/business/interviews')} />
         <ListItem testID="menu-library" title={t.lbTitle} onPress={() => router.push('/business/library')} />
         <ListItem testID="menu-profile" title={t.pfTitle} onPress={() => router.push('/business/profile')} />

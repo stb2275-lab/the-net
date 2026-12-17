@@ -502,7 +502,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1804,6 +1804,72 @@ test('classroom: a course created on the phone, built, approved and completed wi
   await row.getByTestId('milestone').filter({ hasText: 'Open · Price a crew lunch' }).waitFor();
   const am = (await ok('GET', '/v1/classroom/mentorships', { token: a.user.token })).mentorships.find(m => m.goals === 'Feeding crews on job sites');
   assert.deepEqual([am.status, am.role, am.milestones], ['active', 'mentee', [{ title: 'Price a crew lunch', done: false }]]);
+});
+
+test('government bids: an opportunity added on the phone with Central times, checklist and status updated, an award needs its amount, totals and sources shown, and other businesses cannot read it, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const { a, b } = fx;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const ct = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const dueD = ct(new Date(Date.now() + 5 * 864e5)), qD = ct(new Date(Date.now() + 3 * 864e5));
+  const list = async () => (await ok('GET', `/v1/ecosystem/bids?businessId=${b.business.id}`, { token })).bids;
+  const before = await list();
+  await go('/business/bids?tab=add');
+  await tid('bid-title').fill(`Concessions at the convention center ${fx.tag}`);
+  await tid('bid-agency').fill('City of Dallas');
+  await tid('bid-level-city').click();
+  await tid('bid-sol').fill('BV26-00123');
+  await tid('bid-naics').fill('7');
+  assert.equal(await tid('bid-save').isDisabled(), true, 'NAICS needs 2 to 6 digits');
+  await tid('bid-naics').fill('722320');
+  await tid('bid-set-hub_texas').click();
+  await tid('bid-due-date').fill(dueD); await tid('bid-due-time').fill('14:00');
+  await tid('bid-q-date').fill(qD);
+  await tid('bid-url').fill('https://dallascityhall.com/departments/procurement');
+  await tid('bid-est').fill('250000.50');
+  await tid('bid-notes').fill('Pre-bid meeting on site.');
+  await tid('bid-save').click();
+  await tid('bids-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const bid = (await list()).find(x => x.title === `Concessions at the convention center ${fx.tag}`);
+  assert.deepEqual([bid.agency, bid.level, bid.solicitationNo, bid.naics, bid.setAside, bid.sourceUrl, bid.estValueCents, bid.notes, bid.status],
+    ['City of Dallas', 'city', 'BV26-00123', '722320', 'hub_texas', 'https://dallascityhall.com/departments/procurement', 25000050, 'Pre-bid meeting on site.', 'watching']);
+  // 14:00 Central in December is 20:00 UTC; a questions date with no time is taken as 17:00 Central.
+  assert.equal(new Date(bid.dueAt).toISOString(), `${dueD}T20:00:00.000Z`);
+  assert.equal(new Date(bid.questionsDueAt).toISOString(), `${qD}T23:00:00.000Z`);
+  const openN = before.filter(x => ['watching', 'preparing'].includes(x.status)).length + 1;
+  await tid('bids-stat-open').filter({ hasText: `Open pursuits: ${openN}` }).waitFor();
+  const row = tid('bid-row').filter({ hasText: `Concessions at the convention center ${fx.tag}` });
+  await row.getByTestId('bid-meta').filter({ hasText: 'City of Dallas · City · BV26-00123 · NAICS 722320 · Texas HUB' }).waitFor();
+  await row.getByTestId('bid-dates').filter({ hasText: 'estimated $250,000.50' }).waitFor();
+  // Two checklist items and Preparing.
+  const items = bid.checklist.map(x => x.label);
+  await row.getByTestId('bid-check').filter({ hasText: items[1] }).click();
+  await row.getByTestId('bid-check').filter({ hasText: items[2] }).click();
+  await row.getByTestId('bid-status-preparing').click();
+  await row.getByTestId('bid-update').click();
+  await tid('bids-msg').filter({ hasText: 'Saved.' }).waitFor();
+  let now = (await list()).find(x => x.id === bid.id);
+  assert.deepEqual([now.status, now.checklist.filter(x => x.done).map(x => x.label)], ['preparing', [items[1], items[2]]]);
+  // Awarded without an amount is refused with the API's words; with the amount it closes the pursuit.
+  await row.getByTestId('bid-status-awarded').click();
+  await row.getByTestId('bid-update').click();
+  await tid('bids-msg').filter({ hasText: 'Enter the award amount to mark a bid awarded.' }).waitFor();
+  await row.getByTestId('bid-award').fill('240000');
+  await row.getByTestId('bid-update').click();
+  await tid('bids-msg').filter({ hasText: 'Saved.' }).waitFor();
+  now = (await list()).find(x => x.id === bid.id);
+  assert.deepEqual([now.status, now.awardValueCents, now.checklist.filter(x => x.done).length], ['awarded', 24000000, 2]);
+  const won = (await list()).filter(x => x.status === 'awarded');
+  await tid('bids-stat-won').filter({ hasText: `Awarded: ${won.length}` }).waitFor();
+  const total = won.reduce((s, x) => s + (x.awardValueCents ?? 0), 0);
+  await tid('bids-stat-value').filter({ hasText: `$${(total / 100).toLocaleString('en-US')}` }).waitFor();
+  await tid('bids-tab-closed').click();
+  await tid('bid-row').filter({ hasText: `Concessions at the convention center ${fx.tag}` }).getByText('awarded $240,000').waitFor();
+  await tid('bids-tab-sources').click();
+  assert.equal(await tid('bid-source-open').count(), 6);
+  // Bids are private to the business.
+  const other = await call('GET', `/v1/ecosystem/bids?businessId=${b.business.id}`, { token: a.user.token });
+  assert.ok(other.status >= 400, `another business reads bids: ${other.status}`);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

@@ -21,6 +21,15 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
   const bookable = ['service', 'consultation'].includes(l.kind);
   const [kind, setKind] = useState<'inquiry' | 'booking'>('inquiry');
   const [date, setDate] = useState(''); const [time, setTime] = useState(''); const [qty, setQty] = useState('');
+  // A visitor who is not signed in asks about a public item (website RR-65, POST /v1/ecosystem/listings/:id/guest-inquiries, no sign-in).
+  const [gName, setGName] = useState(''); const [gEmail, setGEmail] = useState('');
+  const sendGuest = async () => {
+    setNote(null);
+    try { await api(`/v1/ecosystem/listings/${l.id}/guest-inquiries`, { auth: false, body: { name: gName.trim(), email: gEmail.trim(), message: msg.trim(), consent: true } });
+      setNote({ tone: 'ok', text: t.gqSent }); setOpen(false); setMsg(''); setConsent(false); setGName(''); setGEmail(''); }
+    catch (e) { setNote({ tone: 'error', text: errorText(e, t) }); }
+  };
+  const guestOk = gName.trim().length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gEmail.trim()) && msg.trim().length >= 5 && consent;
   const price = l.pricingMode === 'fixed' ? money(l.priceCents, locale) : l.pricingMode === 'range' ? `${money(l.priceMinCents, locale)} – ${money(l.priceMaxCents, locale)}` : t.priceRequest;
   const send = async () => {
     setNote(null);
@@ -54,6 +63,15 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
         <Button small title={t.send} disabled={msg.trim().length < 5 || !consent} onPress={send} testID="inquiry-send" />
         <Button small kind="line" title={t.cancel} onPress={() => setOpen(false)} />
       </> : <Button small kind="line" title={t.inquire} onPress={() => setOpen(true)} testID="inquiry-open" /> : null}
+      {!me ? open ? <>
+        <Field label={t.gqName} value={gName} onChangeText={setGName} maxLength={120} autoComplete="name" testID="guest-name" />
+        <Field label={t.gqEmail} value={gEmail} onChangeText={setGEmail} maxLength={254} autoCapitalize="none" keyboardType="email-address" autoComplete="email" testID="guest-email" />
+        <Field label={t.gqQuestion} value={msg} onChangeText={setMsg} multiline maxLength={2000} testID="guest-message" />
+        <P testID="guest-consent" accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent(c => !c)}>{consent ? '☑' : '☐'} {t.gqConsent}</P>
+        <Button small title={t.gqSend} disabled={!guestOk} onPress={sendGuest} testID="guest-send" />
+        <Button small kind="line" title={t.cancel} onPress={() => setOpen(false)} />
+        <P muted style={{ fontSize: 13 }}>{t.gqMembers}</P>
+      </> : <Button small kind="line" title={t.gqAsk} onPress={() => setOpen(true)} testID="guest-open" /> : null}
     </Card>
   );
 }

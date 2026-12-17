@@ -24,6 +24,8 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(parseLink('https://thenetdfw.com/portal/crm'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/settings?tab=account#privacy'), { screen: 'privacy' });
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });
+  assert.equal(routeFor({ screen: 'inquiries' }), '/business/inquiries');
   assert.equal(parseLink('https://thenetdfw.com/portal/settings?tab=account'), null);
   assert.deepEqual(parseLink(`thenet://c/${TOK}`), { screen: 'card', token: TOK });
   assert.equal(routeFor({ screen: 'card', token: TOK }), `/c/${TOK}`);

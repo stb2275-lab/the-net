@@ -1358,6 +1358,52 @@ test('privacy requests: a member files a copy request, confirms it with the pass
   assert.equal(await disc(), true);
 });
 
+test('visitor questions: a visitor who is not signed in asks about a public service from the member page, and the business sees it under From visitors with its CRM contact', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const name = `Office catering ${fx.tag}`;
+  const lst = await ok('POST', '/v1/listings', { token, body: { businessId: b.business.id, kind: 'service', name, pricingMode: 'request', primaryAction: 'request_information', visibility: 'public' } });
+  await ok('POST', `/v1/listings/${lst.id}/publish`, { token, body: { publish: true } });
+  const email = `visitor-${fx.tag.toLowerCase()}@example.org`;
+  // A separate browser with no session: the visitor.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  try {
+    await g.goto(`${APP}/m/${b.business.slug}`); await g.waitForLoadState('networkidle');
+    const card = g.getByTestId('listing-card').filter({ hasText: name });
+    assert.equal(await card.getByTestId('inquiry-open').count(), 0);
+    await card.getByTestId('guest-open').click();
+    await card.getByTestId('guest-name').fill('Pat Visitor');
+    await card.getByTestId('guest-email').fill('not an email');
+    await card.getByTestId('guest-message').fill('Do you cater lunch for twenty people on Fridays');
+    await card.getByTestId('guest-consent').click();
+    assert.equal(await card.getByTestId('guest-send').isDisabled(), true);
+    await card.getByTestId('guest-email').fill(email);
+    await card.getByTestId('guest-send').click();
+    await card.getByTestId('inquiry-result').filter({ hasText: 'Your request was sent.' }).waitFor();
+  } finally { await gctx.close(); }
+  const list = (await ok('GET', `/v1/ecosystem/guest-inquiries?businessId=${b.business.id}`, { token })).inquiries;
+  const q = list.find(x => x.email === email);
+  assert.deepEqual([q.name, q.listing.name, q.message], ['Pat Visitor', name, 'Do you cater lunch for twenty people on Fridays']);
+  assert.ok(q.crmContactId);
+  // The business sees it under From visitors, marked not verified, and opens the CRM contact.
+  await go('/business/inquiries');
+  await tid('inq-guests').click();
+  const row = tid('guest-inquiry').filter({ hasText: email });
+  await row.getByText('Not verified').waitFor();
+  await row.getByText(name).waitFor();
+  assert.equal(await tid('guest-inquiry').count(), list.length);
+  await row.getByTestId('guest-open-crm').click();
+  await page.waitForURL(`**/business/contact/${q.crmContactId}`);
+  // A members-only listing is not open to visitors.
+  const priv = await ok('POST', '/v1/listings', { token, body: { businessId: b.business.id, kind: 'service', name: `Members tasting ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information', visibility: 'members' } });
+  await ok('POST', `/v1/listings/${priv.id}/publish`, { token, body: { publish: true } });
+  assert.equal((await call('POST', `/v1/ecosystem/listings/${priv.id}/guest-inquiries`, { body: { name: 'Pat', email, message: 'Hello there', consent: true } })).status, 404);
+  await ok('POST', `/v1/listings/${lst.id}/publish`, { token, body: { publish: false } });
+  await ok('POST', `/v1/listings/${priv.id}/publish`, { token, body: { publish: false } });
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

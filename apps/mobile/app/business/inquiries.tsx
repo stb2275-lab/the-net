@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Text } from 'react-native';
+import { Linking, Text } from 'react-native';
+import { router } from 'expo-router';
 import { Screen, P, Chip, Row, Card, Button, Field, Notice, LoadState, Eyebrow } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -10,32 +11,48 @@ import { dateTime } from '../../src/lib/format';
 import { color } from '../../src/theme';
 import type { Strings } from '../../src/lib/strings';
 
+type Guest = { id: string; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; listing: { id: string; name: string } };
 type Inq = { id: string; kind: string; status: string; message: string; sellerReply: string | null; preferredAt: string | null; quantity: number | null; createdAt: string; listing: { name: string }; seller: { name: string }; from: { name: string | null; business: string | null } };
 
 // Storefront inquiries from GET /v1/ecosystem/inquiries: what the business received (reply, decline, close) and what the member sent (withdraw).
 export default function Inquiries() {
   const { t, locale } = useI18n();
   const { business } = useSession();
-  const [box, setBox] = useState<'received' | 'sent'>('received');
+  const [box, setBox] = useState<'received' | 'sent' | 'guests'>('received');
   const [reply, setReply] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const { data, error, loading, reload } = useLoad(() => api<{ sent: Inq[]; received: Inq[] | null }>(`/v1/ecosystem/inquiries${business ? '?businessId=' + business.id : ''}`), [business?.id]);
+  // Questions from visitors who are not signed in (website RR-65, GET /v1/ecosystem/guest-inquiries); for owners, managers and sales reps.
+  const guests = useLoad(() => box === 'guests' && business ? api<{ inquiries: Guest[] }>(`/v1/ecosystem/guest-inquiries?businessId=${business.id}`).then(r => r.inquiries) : Promise.resolve(null), [box, business?.id]);
   const act = (id: string, action: string, body: Record<string, string> = {}) => async () => {
     setMsg(null);
     try { await api(`/v1/ecosystem/inquiries/${id}`, { body: { action, ...body } }); setMsg({ tone: 'ok', text: t.inquiryUpdated }); setReply(r => ({ ...r, [id]: '' })); reload(); }
     catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
-  const list = box === 'received' ? data?.received ?? [] : data?.sent ?? [];
+  const list = box === 'received' ? data?.received ?? [] : box === 'sent' ? data?.sent ?? [] : [];
   const closed = (s: string) => ['closed', 'declined', 'withdrawn'].includes(s);
   return (
     <Screen testID="inquiries" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <Row style={{ marginBottom: 12 }}>
         <Chip testID="inq-received" label={`${t.inquiriesReceived}${data?.received ? ' ' + data.received.length : ''}`} active={box === 'received'} onPress={() => setBox('received')} />
+        {business ? <Chip testID="inq-guests" label={t.gqTab} active={box === 'guests'} onPress={() => setBox('guests')} /> : null}
         <Chip testID="inq-sent" label={`${t.inquiriesSent}${data ? ' ' + data.sent.length : ''}`} active={box === 'sent'} onPress={() => setBox('sent')} />
       </Row>
       {msg ? <Notice tone={msg.tone} testID="inq-result">{msg.text}</Notice> : null}
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
-      {data && !list.length ? <P muted>{t.noInquiries}</P> : null}
+      {box === 'guests' ? <>
+        <P muted style={{ fontSize: 13 }}>{t.gqNote}</P>
+        <LoadState loading={guests.loading} error={guests.error} onRetry={guests.reload} hasData={!!guests.data} />
+        {guests.data && !guests.data.length ? <P muted testID="guest-none">{t.gqNone}</P> : null}
+        {guests.data?.map(q => <Card key={q.id} testID="guest-inquiry">
+          <Eyebrow>{t.gqNotVerified}</Eyebrow>
+          <Text style={{ fontWeight: '700', color: color.emerald950 }}>{q.listing.name}</Text>
+          <P muted style={{ fontSize: 12 }}>{`${t.from} ${q.name} · `}<Text accessibilityRole="link" onPress={() => Linking.openURL(`mailto:${q.email}`)}>{q.email}</Text>{` · ${dateTime(q.createdAt, locale)}`}</P>
+          <P>{q.message}</P>
+          {q.crmContactId ? <Button small kind="line" title={t.gqOpenCrm} onPress={() => router.push(`/business/contact/${q.crmContactId}`)} testID="guest-open-crm" /> : null}
+        </Card>)}
+      </> : null}
+      {data && box !== 'guests' && !list.length ? <P muted>{t.noInquiries}</P> : null}
       {list.map(q => <Card key={q.id} testID="inquiry-row">
         <Eyebrow>{(t[('inq_' + q.status) as keyof Strings] as string) ?? q.status}</Eyebrow>
         <Text style={{ fontWeight: '700', color: color.emerald950 }}>{q.listing.name}</Text>

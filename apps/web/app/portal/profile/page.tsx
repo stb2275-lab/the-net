@@ -6,6 +6,7 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
 import type { SP } from '@/lib/portal';
+import { TeamPanel } from './team';
 
 async function save(form: FormData) {
   'use server';
@@ -43,6 +44,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-gold">Save</button>{bizListed(biz) ? <Link className="btn btn-quiet" href={`/m/${biz.slug}`}>View my public page</Link> : null}</div>
         </form>
       )}
+      <TeamPanel bizId={biz.id} back={back} />
       {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} pj={pj} /> : <ApiNotice error={pg} />}
     </>
   );

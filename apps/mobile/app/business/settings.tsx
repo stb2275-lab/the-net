@@ -98,6 +98,7 @@ export default function Settings() {
           right={<P muted onPress={() => unblock(b.userId)} testID="unblock">{t.unblock}</P>} />)}
         <Divider />
         <H2>{t.privacy}</H2>
+        <ListItem testID="settings-privacy-requests" title={t.prTitle} onPress={() => router.push('/business/privacy')} />
         <P muted style={{ fontSize: 13 }}>{t.deleteAccountInfo}</P>
         {msg ? <Notice tone={msg.tone} testID="settings-result">{msg.text}</Notice> : null}
         {open ? <>

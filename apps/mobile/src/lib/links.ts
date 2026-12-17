@@ -11,6 +11,7 @@ export type Target =
   | { screen: 'spotlight' }
   | { screen: 'sponsor'; slug: string }
   | { screen: 'offers'; tab: 'browse' | 'passes' | 'mine'; redeem?: string }
+  | { screen: 'privacy' }
   | { screen: 'home' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +46,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     const q = new URLSearchParams(query); const tab = q.get('tab'); const code = (q.get('redeem') ?? '').toUpperCase();
     return { screen: 'offers', tab: tab === 'passes' || tab === 'mine' ? tab : 'browse', ...(/^[A-Z2-9]{10}$/.test(code) ? { redeem: code } : {}) };
   }
+  // Privacy request notices link to /portal/settings?tab=account#privacy.
+  if (a === 'portal' && b === 'settings' && !c && new URLSearchParams(query).get('tab') === 'account' && /#privacy$/.test(s)) return { screen: 'privacy' };
   return null;
 }
 
@@ -56,6 +59,7 @@ export function routeFor(t: Target): string {
     case 'post': return `/social/p/${t.id}`;
     case 'spotlight': return '/spotlight';
     case 'sponsor': return `/sponsors/${t.slug}`;
+    case 'privacy': return '/business/privacy';
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
     case 'home': return '/';
   }

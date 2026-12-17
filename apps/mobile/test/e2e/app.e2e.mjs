@@ -501,7 +501,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1289,6 +1289,73 @@ test('saved: a member saves a business, an event and a post, finds them in Saved
   assert.deepEqual([s2.items.length, s2.posts.length], [s0.items.length, s0.posts.length]);
   await go(`/m/${fx.a.business.slug}`);
   await tid('member-save').filter({ hasText: /^Save$/ }).waitFor();
+});
+
+test('privacy requests: a member files a copy request, confirms it with the password, downloads the copy once member support completes it, files a correction and turns matchmaking suggestions off and on', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b; const admin = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const reqs = async () => (await ok('GET', '/v1/privacy/requests', { token })).requests;
+  assert.deepEqual(await reqs(), []);
+  await go('/business/settings');
+  await tid('settings-privacy-requests').click();
+  await page.waitForURL('**/business/privacy');
+  await tid('privacy-none').waitFor();
+  // A copy of my account data.
+  await tid('privacy-kind-export').click();
+  await tid('privacy-file').click();
+  await tid('privacy-msg').filter({ hasText: 'Request filed' }).waitFor();
+  const [ex] = await reqs();
+  assert.deepEqual([ex.kind, ex.verifiedAt], ['export', null]);
+  const row = tid('privacy-row').filter({ hasText: 'Copy of my account data' });
+  await row.getByTestId('privacy-password').fill('not the password');
+  await row.getByTestId('privacy-confirm').click();
+  // A wrong password is refused with a readable message, and the member stays signed in.
+  await tid('privacy-msg').filter({ hasText: 'That password is not right. Try again.' }).waitFor();
+  assert.equal((await reqs())[0].verifiedAt, null);
+  assert.equal((await call('GET', '/v1/auth/me', { token })).status, 200);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('thenet.session')), token);
+  await row.getByTestId('privacy-password').fill(PASSWORD);
+  await row.getByTestId('privacy-confirm').click();
+  await tid('privacy-msg').filter({ hasText: 'Request confirmed.' }).waitFor();
+  assert.ok((await reqs())[0].verifiedAt);
+  await row.getByTestId('privacy-status').filter({ hasText: 'confirmed' }).waitFor();
+  // Member support prepares the copy; the member downloads it from the phone.
+  await ok('PATCH', `/v1/privacy/review/${ex.id}`, { token: admin, body: { status: 'in_progress', resolution: 'Preparing the copy of account data.' } });
+  await ok('PATCH', `/v1/privacy/review/${ex.id}`, { token: admin, body: { status: 'completed', resolution: 'Your copy of account data is ready to download.' } });
+  await go('/business/privacy');
+  await row.getByTestId('privacy-resolution').filter({ hasText: 'ready to download' }).waitFor();
+  const dl = page.waitForEvent('download');
+  await row.getByTestId('privacy-download').click();
+  const file = await dl;
+  assert.equal(file.suggestedFilename(), `thenet-account-data-${ex.id.slice(0, 8)}.json`);
+  const copy = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  const fromApi = (await call('GET', `/v1/privacy/requests/${ex.id}/export`, { token })).json;
+  assert.deepEqual(copy, fromApi);
+  assert.ok(JSON.stringify(copy).includes(b.user.email));
+  // A correction needs the name or headline; a second open request of the same kind is refused.
+  await tid('privacy-kind-correct').click();
+  await tid('privacy-corr-headline').fill(`Owner, Beta Bakery ${fx.tag}`);
+  await tid('privacy-file').click();
+  await tid('privacy-msg').filter({ hasText: 'Request filed' }).waitFor();
+  const corr = (await reqs()).find(q => q.kind === 'correct');
+  assert.equal(corr.status, 'received');
+  await tid('privacy-kind-correct').click();
+  await tid('privacy-corr-headline').fill('Another headline');
+  await tid('privacy-file').click();
+  await tid('privacy-msg').filter({ hasText: 'You already have an open request of this kind.' }).waitFor();
+  assert.equal((await reqs()).filter(q => q.kind === 'correct').length, 1);
+  // Matchmaking suggestions for the member's business.
+  const disc = async () => (await ok('GET', `/v1/privacy/match-discovery?businessId=${b.business.id}`, { token })).enabled;
+  assert.equal(await disc(), true);
+  const md = tid('match-discovery-row').filter({ hasText: b.business.name ?? b.name });
+  await md.getByTestId('match-discovery-state').filter({ hasText: 'Suggested to other members' }).waitFor();
+  await md.getByTestId('match-discovery-toggle').click();
+  await md.getByTestId('match-discovery-state').filter({ hasText: 'Not suggested to other members' }).waitFor();
+  assert.equal(await disc(), false);
+  await md.getByTestId('match-discovery-toggle').click();
+  await md.getByTestId('match-discovery-state').filter({ hasText: /^Suggested to other members$/ }).waitFor();
+  assert.equal(await disc(), true);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

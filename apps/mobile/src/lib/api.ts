@@ -27,7 +27,8 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
   let json: any = {};
   try { json = text ? JSON.parse(text) : {}; } catch { json = {}; }
   if (!r.ok) {
-    if (r.status === 401 && o.auth !== false && headers.authorization) onUnauthorized?.();
+    // A wrong password typed to confirm a step (privacy requests) is a 401 too, but the session is still good: only other 401s end it.
+    if (r.status === 401 && o.auth !== false && headers.authorization && json.error !== 'password_invalid') onUnauthorized?.();
     throw new ApiError(r.status, json.error ?? 'request_failed', json.message);
   }
   return json as T;

@@ -21,3 +21,18 @@ describe('Invite-only collaboration rooms', () => {
     expect(host.role).toBe('host');
   });
 });
+
+describe('Room member counts', () => {
+  it('a member who has not joined an open room sees how many members it has', async () => {
+    const id = (await inj(a.user, 'POST', '/rooms', { name: 'Open count room', kind: 'project', businessId: a.business.id })).json().id;
+    const seen = (await inj(b.user, 'GET', '/rooms')).json().rooms.find((r: any) => r.id === id);
+    expect(seen).toMatchObject({ members: 1, joined: false });
+    await inj(b.user, 'POST', `/rooms/${id}/join`, { businessId: b.business.id });
+    expect((await inj(a.user, 'GET', '/rooms')).json().rooms.find((r: any) => r.id === id).members).toBe(2);
+    // An invite-only room the caller cannot see gives no count, even asked for directly.
+    const hidden = (await inj(a.user, 'POST', '/rooms', { name: 'Hidden count room', kind: 'project', openToJoin: false })).json().id;
+    const assoc = (await t.db.system(s => s.query(`select id from associations where slug = 'the-net'`))).rows[0].id;
+    const n = (await t.db.tx({ userId: b.user.id, mfa: false, associationId: assoc }, s => s.query('select app.room_member_count($1) n', [hidden]))).rows[0].n;
+    expect(n).toBeNull();
+  });
+});

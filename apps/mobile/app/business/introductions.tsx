@@ -1,20 +1,19 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice, ListItem, Eyebrow } from '../../src/components/ui';
+import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice, Eyebrow } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
-import type { Business } from '../../src/lib/types';
+import { BizPicker, type Pick } from '../../src/components/bizpicker';
 
 type Party = { businessId: string; name: string; slug?: string | null };
 type Intro = { id: string; status: string; reason: string; connectorNote: string | null; targetNote: string | null; createdAt: string; requester: Party; target: Party; connector: Party | null };
 type Lists = { sent: Intro[]; toIntroduce: Intro[]; received: Intro[]; staffQueue: Intro[] | null };
 type Match = { businessId: string; name: string; slug: string; city: string | null; industry: string | null; why: string };
 type Tab = 'matches' | 'ask' | 'mine' | 'make';
-type Pick = { id: string; name: string } | null;
 
 // Introductions, the same records as the website's /portal/introductions (GET /v1/ecosystem/matches, GET and POST /v1/ecosystem/intros, POST /intros/:id).
 export default function Introductions() {
@@ -110,17 +109,4 @@ export default function Introductions() {
       </Row></> : null)) : <P muted testID="intro-none-make">{t.inNoneMake}</P>) : null}
     </Screen>
   );
-}
-
-// Finds a member business by name in the directory (GET /v1/businesses?q=).
-function BizPicker({ label, value, onChange, exclude, testID }: { label: string; value: Pick; onChange: (p: Pick) => void; exclude: (string | undefined)[]; testID: string }) {
-  const { t } = useI18n();
-  const [q, setQ] = useState(''); const [found, setFound] = useState<Business[] | null>(null);
-  const search = async () => setFound((await api<{ businesses: Business[] }>(`/v1/businesses?limit=8&q=${encodeURIComponent(q.trim())}`)).businesses.filter(b => !exclude.includes(b.id)));
-  if (value) return <ListItem testID={`${testID}-picked`} title={`${label}: ${value.name}`} right={<P muted onPress={() => onChange(null)}>{t.inChange}</P>} />;
-  return <>
-    <Field label={label} value={q} onChangeText={setQ} onSubmitEditing={search} testID={`${testID}-search`} />
-    <Button small kind="line" title={t.search} disabled={!q.trim()} onPress={search} testID={`${testID}-search-go`} />
-    {found?.map(b => <ListItem key={b.id} testID={`${testID}-pick`} title={b.name} subtitle={b.city} onPress={() => { onChange({ id: b.id, name: b.name }); setFound(null); setQ(''); }} />)}
-  </>;
 }

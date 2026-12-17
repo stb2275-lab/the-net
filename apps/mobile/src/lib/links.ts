@@ -14,6 +14,7 @@ export type Target =
   | { screen: 'privacy' }
   | { screen: 'inquiries' }
   | { screen: 'introductions' }
+  | { screen: 'network'; tab: 'meetings' | 'quotes' | 'jobs' }
   | { screen: 'home' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +52,9 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // Storefront inquiry notices, including questions from visitors, link to /portal/inquiries.
   if (a === 'portal' && b === 'inquiries' && !c) return { screen: 'inquiries' };
   if (a === 'portal' && b === 'introductions' && !c) return { screen: 'introductions' };
+  // Member network notices: one-to-ones (the API's /portal/one-to-ones link and /portal/network?tab=meetings), quotes and jobs.
+  if (a === 'portal' && b === 'one-to-ones' && !c) return { screen: 'network', tab: 'meetings' };
+  if (a === 'portal' && b === 'network' && !c) { const tb = new URLSearchParams(query).get('tab'); if (!tb || tb === 'meetings' || tb === 'quotes' || tb === 'jobs') return { screen: 'network', tab: (tb ?? 'meetings') as 'meetings' | 'quotes' | 'jobs' }; }
   // Privacy request notices link to /portal/settings?tab=account#privacy.
   if (a === 'portal' && b === 'settings' && !c && new URLSearchParams(query).get('tab') === 'account' && /#privacy$/.test(s)) return { screen: 'privacy' };
   return null;
@@ -67,6 +71,7 @@ export function routeFor(t: Target): string {
     case 'privacy': return '/business/privacy';
     case 'inquiries': return '/business/inquiries';
     case 'introductions': return '/business/introductions';
+    case 'network': return `/business/network?tab=${t.tab}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
     case 'home': return '/';
   }

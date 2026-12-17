@@ -28,6 +28,11 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'inquiries' }), '/business/inquiries');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/introductions'), { screen: 'introductions' });
   assert.equal(routeFor({ screen: 'introductions' }), '/business/introductions');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/one-to-ones'), { screen: 'network', tab: 'meetings' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/network?tab=quotes'), { screen: 'network', tab: 'quotes' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/network'), { screen: 'network', tab: 'meetings' });
+  assert.equal(parseLink('https://thenetdfw.com/portal/network?tab=barter'), null);
+  assert.equal(routeFor({ screen: 'network', tab: 'jobs' }), '/business/network?tab=jobs');
   assert.equal(parseLink('https://thenetdfw.com/portal/settings?tab=account'), null);
   assert.deepEqual(parseLink(`thenet://c/${TOK}`), { screen: 'card', token: TOK });
   assert.equal(routeFor({ screen: 'card', token: TOK }), `/c/${TOK}`);

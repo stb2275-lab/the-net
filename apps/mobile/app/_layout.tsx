@@ -55,6 +55,8 @@ function Nav() {
         <Stack.Screen name="business/settings" options={{ title: t.settings }} />
         <Stack.Screen name="business/drafts" options={{ title: t.drafts }} />
         <Stack.Screen name="business/events" options={{ title: t.myEvents }} />
+        <Stack.Screen name="business/network" options={{ title: t.nwTitle }} />
+        <Stack.Screen name="business/quote/[id]" options={{ title: t.nwTabQuotes }} />
         <Stack.Screen name="business/introductions" options={{ title: t.introductions }} />
         <Stack.Screen name="business/privacy" options={{ title: t.prTitle }} />
         <Stack.Screen name="business/saved" options={{ title: t.svTitle }} />

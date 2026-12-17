@@ -8,6 +8,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Tabs, Flash } from '@/components/portal/Kit';
 import { SocialTab, FormsTab } from './tabs';
 import { OfficeTab } from './office';
+import { TextTab } from './texts';
 import { ReferralTab } from './referral';
 import { TexasTab } from './texas';
 import { LeadershipPanel } from '../leadership/panel';
@@ -38,7 +39,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   // Administrators who can message members get the Member messages tab, with or without a business of their own.
   const office = await api<any>('/v1/admin-messages/audience-options');
   const site = (process.env.SITE_URL ?? 'https://thenetdfw.com').replace(/\/$/, '');
-  const officeTab: [string, string][] = office.ok ? [['office', 'Member messages']] : [];
+  const officeTab: [string, string][] = office.ok ? [['office', 'Member messages'], ['texts', 'Member texts']] : [];
   const leader = await api<{ leader: boolean }>('/v1/leadership/me');
   const leaderTab: [string, string][] = leader.ok && leader.data.leader ? [['leadership', 'Leadership']] : [];
   if (sp0.tab === 'referral') return (<><Title sub="New members each member brought in, and how the referral leader highlighted at events is chosen.">CRM</Title><Flash sp={sp0} />
@@ -47,6 +48,8 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   if (sp0.tab === 'leadership') return (<><Title sub="Private mail between THE NET leaders, with email buttons for your own email program.">CRM</Title><Flash sp={sp0} />
     {biz ? <Tabs base="/portal/crm" current="leadership" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}
     <LeadershipPanel base="/portal/crm?tab=leadership" sp={sp0 as any} /></>);
+  if (office.ok && sp0.tab === 'texts') return (<><Title sub="Text messages to members about updates and events, in test mode. Nothing is sent.">CRM</Title><Flash sp={sp0} />
+    {biz ? <Tabs base="/portal/crm" current="texts" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : <Tabs base="/portal/crm" current="texts" tabs={officeTab} />}<TextTab options={office.data} /></>);
   if (office.ok && (sp0.tab === 'office' || !biz)) return (<><Title sub="Messages from the office to members, delivered in THE NET with replies back to you. No limit on how many members you reach.">CRM</Title><Flash sp={sp0} />
     {biz ? <Tabs base="/portal/crm" current="office" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}<OfficeTab options={office.data} msg={sp0.msg} /></>);
   if (!biz) return (<><Title>CRM</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>The CRM belongs to a business on your account.</Empty></>);

@@ -1,7 +1,9 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
+import { memberTextWindowOpen, memberTextZone } from '../../lib/member-text-schedule.js';
 import { audit } from '../../lib/audit.js';
-import { bad, notFound } from '../../lib/errors.js';
+import { bad, notFound, conflict } from '../../lib/errors.js';
 import { requirePerm } from '../../lib/guard.js';
 import { notifyChange } from '../../lib/realtime.js';
 import type { Tx } from '../../db.js';
@@ -11,13 +13,15 @@ const uuid = z.string().uuid();
 // Steven, 16 December 2026: "we need admin messages inside the CRM unlimited members".
 // Administrators who hold members.message send a message to any number of members. There is no recipient limit.
 // Delivery is in the app only: the member's Messages page and an in-app notification. Members can reply to the office.
-export const AUDIENCE_KINDS = ['all', 'industry', 'chapter', 'type', 'complimentary', 'chosen'] as const;
+export const AUDIENCE_KINDS = ['all', 'industry', 'chapter', 'type', 'complimentary', 'chosen', 'event'] as const;
 const audience = z.object({
   kind: z.enum(AUDIENCE_KINDS),
   industryId: z.number().int().optional(),
   chapterId: uuid.optional(),
   planId: uuid.optional(),
   businessIds: z.array(uuid).optional(),
+  eventId: uuid.optional(),
+  goingOnly: z.boolean().optional(),
 });
 type Audience = z.infer<typeof audience>;
 
@@ -31,6 +35,8 @@ function audienceSql(a: Audience): { where: string; args: unknown[] } {
     case 'chapter': if (!a.chapterId) throw bad('choose_chapter'); return { where: 'exists (select 1 from chapter_members cm where cm.chapter_id = $1 and cm.business_id = b.id)', args: [a.chapterId] };
     case 'type': if (!a.planId) throw bad('choose_type'); return { where: '(m.plan_id = $1 and not m.complimentary) or (m.complimentary and not m.comp_full_access and m.plan_id = $1)', args: [a.planId] };
     case 'complimentary': return { where: 'm.complimentary', args: [] };
+    // People registered for an event; goingOnly keeps confirmed registrations and leaves out the waitlist.
+    case 'event': if (!a.eventId) throw bad('choose_event'); return { where: 'bm.user_id in (select app.event_audience($1, $2))', args: [a.eventId, !!a.goingOnly] };
     case 'chosen': if (!a.businessIds?.length) throw bad('choose_members'); return { where: 'b.id = any($1::uuid[])', args: [[...new Set(a.businessIds)]] };
   }
 }
@@ -44,7 +50,7 @@ async function recipients(t: Tx, a: Audience) {
 }
 
 function describe(a: Audience) {
-  return { kind: a.kind, industryId: a.industryId ?? null, chapterId: a.chapterId ?? null, planId: a.planId ?? null, businessCount: a.businessIds?.length ?? null };
+  return { kind: a.kind, industryId: a.industryId ?? null, chapterId: a.chapterId ?? null, planId: a.planId ?? null, businessCount: a.businessIds?.length ?? null, eventId: a.eventId ?? null, goingOnly: a.goingOnly ?? null };
 }
 
 async function pingUsers(t: Tx, topic: string, id: string, userIds: string[]) {
@@ -56,6 +62,91 @@ export const adminMessageRoutes: FastifyPluginAsyncZod = async (app) => {
   const enc = (id: string, s: string) => app.crypto.encrypt(s, 'amsg:' + id);
   const dec = (id: string, s: string) => { try { return app.crypto.decrypt(s, 'amsg:' + id); } catch { return null; } };
 
+  // Member texts are explicitly test-only. No provider API, outbound queue, or billable action is invoked.
+  const textVersion = 'member-text-v1';
+  const textNotice = 'I agree to receive THE NET texts for the topics I select at my verified mobile number. Message and data rates may apply. I can withdraw here or reply STOP once real texting is enabled. Consent is optional.';
+  const topic = z.enum(['updates','events']);
+  const previewText = z.object({ topic, body: z.string().trim().min(1).max(480), audience, scheduledAt:z.string().datetime({offset:true}).optional() });
+  async function eligible(t: Tx, a: Audience, k: 'updates'|'events') {
+    const list = await recipients(t,a);
+    const matched = list.length;
+    const rows = (await t.query('select user_id,phone_digest from app.member_text_eligible($1::uuid[],$2)', [list.map(x=>x.user_id),k])).rows;
+    // Only a digest of the complete recipient set is stored; no recipient phone numbers in the batch.
+    const digest = createHash('sha256').update(JSON.stringify(rows.map(x=>x.user_id+':'+x.phone_digest).sort())).digest('hex');
+    return {matched, count:rows.length, digest};
+  }
+  app.get('/text/preferences', {schema:{tags:['admin-messages']}}, async req=>{
+    const u=req.requireUser();
+    return app.db.tx(req.ctx(),async t=>{
+      const user=(await t.query('select phone_e164,phone_verified_at from users where id=$1',[u.userId])).rows[0];
+      const p=(await t.query('select updates,events,phone_e164 from member_text_preferences where user_id=$1',[u.userId])).rows[0];
+      const verified=!!(user?.phone_verified_at && user?.phone_e164);
+      const same=verified && p?.phone_e164===user.phone_e164;
+      return {verified, maskedPhone:verified?'•••'+user.phone_e164.slice(-4):null, updates:!!(same&&p.updates), events:!!(same&&p.events), textNotice, mode:'test_only'};
+    });
+  });
+  app.put('/text/preferences',{schema:{tags:['admin-messages'],body:z.object({updates:z.boolean(),events:z.boolean()})}},async req=>{
+    const u=req.requireUser();
+    return app.db.tx(req.ctx(),async t=>{
+      const user=(await t.query('select phone_e164,phone_verified_at from users where id=$1',[u.userId])).rows[0];
+      if ((req.body.updates||req.body.events)&&(!user?.phone_e164||!user?.phone_verified_at)) throw bad('verified_phone_required','A verified mobile number is required before opting in.');
+      const phone=user?.phone_verified_at?user.phone_e164:null;
+      const args=[u.userId,phone,req.body.updates,req.body.events];
+      await t.query(`insert into member_text_preferences(user_id,phone_e164,updates,events) values($1,$2,$3,$4)
+        on conflict(association_id,user_id) do update set phone_e164=excluded.phone_e164,updates=excluded.updates,events=excluded.events,changed_at=now()`,args);
+      await t.query('insert into member_text_consent_history(user_id,phone_e164,updates,events,text_version,text_shown) values($1,$2,$3,$4,$5,$6)',[...args,textVersion,textNotice]);
+      return {ok:true, mode:'test_only'};
+    });
+  });
+  app.post('/text/preview',{schema:{tags:['admin-messages'],body:previewText}},async (req,reply)=>{
+    const u=req.requireUser();
+    const out=await app.db.tx(req.ctx(),async t=>{
+      await requirePerm(req,t,'members.message');
+      const scheduled=req.body.scheduledAt?new Date(req.body.scheduledAt):null;
+      if(scheduled && (scheduled.getTime()<=Date.now() || scheduled.getTime()>Date.now()+366*864e5)) throw bad('invalid_schedule','Choose a future date within one year.');
+      if(scheduled && !memberTextWindowOpen(scheduled)) throw bad('quiet_hours','Choose a time between 8 AM and before 8 PM Central.');
+      const e=await eligible(t,req.body.audience,req.body.topic);
+      const id=(await t.query('select gen_random_uuid() id')).rows[0].id;
+      await t.query('insert into member_text_tests(id,created_by,topic,body_enc,audience,recipient_digest,matching_count,eligible_count,scheduled_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',[id,u.userId,req.body.topic,enc(id,req.body.body),JSON.stringify(req.body.audience),e.digest,e.matched,e.count,scheduled]);
+      await audit(t,{actor:u.userId,action:'member_text.preview_created',targetType:'member_text_test',targetId:id,detail:{eligible:e.count,scheduledAt:scheduled?.toISOString()??null,sent:0}});
+      return {id,scheduledAt:scheduled?.toISOString()??null,timeZone:memberTextZone,matching:e.matched,eligible:e.count,excluded:e.matched-e.count,mode:'test_only',sent:0};
+    });
+    return reply.code(201).send(out);
+  });
+  app.get('/text/tests',{schema:{tags:['admin-messages']}},async req=>app.db.tx(req.ctx(),async t=>{
+    await requirePerm(req,t,'members.message');
+    const rows=(await t.query('select id,topic,body_enc,matching_count,eligible_count,created_at,recorded_at,scheduled_at,cancelled_at,created_by from member_text_tests order by created_at desc limit 50')).rows;
+    return {mode:'test_only',tests:rows.map(x=>({id:x.id,topic:x.topic,body:dec(x.id,x.body_enc),matching:x.matching_count,eligible:x.eligible_count,createdAt:x.created_at,recordedAt:x.recorded_at,scheduledAt:x.scheduled_at,cancelledAt:x.cancelled_at,canManage:x.created_by===req.requireUser().userId,timeZone:memberTextZone,sent:0}))};
+  }));
+  app.post('/text/tests/:id/record',{schema:{tags:['admin-messages'],params:z.object({id:uuid})}}, async req=>app.db.tx(req.ctx(),async t=>{
+    const u=req.requireUser();
+    await requirePerm(req,t,'members.message');
+    const batch=(await t.query('select * from member_text_tests where id=$1 and created_by=$2 for update',[req.params.id,u.userId])).rows[0];
+    if(!batch) throw notFound('text test');
+    if(batch.cancelled_at) throw conflict('cancelled','This test was cancelled.');
+    if(batch.scheduled_at && new Date(batch.scheduled_at).getTime()>Date.now()) throw conflict('not_due','The scheduled rehearsal is not due yet.');
+    if(batch.recorded_at) return {id:batch.id,mode:'test_only',eligible:batch.eligible_count,sent:0};
+    const e=await eligible(t,audience.parse(batch.audience),topic.parse(batch.topic));
+    if(e.digest!==batch.recipient_digest||e.matched!==batch.matching_count) throw conflict('audience_changed','The audience changed. Create a new preview.');
+    if(!e.count) throw bad('no_eligible_recipients','No verified, opted-in recipients match this audience.');
+    await t.query('update member_text_tests set recorded_at=now() where id=$1',[batch.id]);
+    await audit(t,{actor:u.userId,action:'member_text.test_recorded',targetType:'member_text_test',targetId:batch.id,detail:{eligible:e.count,sent:0,mode:'test_only'}});
+    return {id:batch.id,mode:'test_only',eligible:e.count,deliveryWindowOpen:memberTextWindowOpen(new Date()),sent:0};
+  }));
+
+  app.post('/text/tests/:id/cancel',{schema:{tags:['admin-messages'],params:z.object({id:uuid})}},async req=>app.db.tx(req.ctx(),async t=>{
+    const u=req.requireUser();
+    await requirePerm(req,t,'members.message');
+    const batch=(await t.query('select * from member_text_tests where id=$1 and created_by=$2 for update',[req.params.id,u.userId])).rows[0];
+    if(!batch) throw notFound('text test');
+    if(batch.recorded_at) throw conflict('already_recorded','A recorded test cannot be cancelled.');
+    if(!batch.cancelled_at){
+      await t.query('update member_text_tests set cancelled_at=now() where id=$1',[batch.id]);
+      await audit(t,{actor:u.userId,action:'member_text.test_cancelled',targetType:'member_text_test',targetId:batch.id,detail:{sent:0}});
+    }
+    return {id:batch.id,cancelled:true,sent:0,mode:'test_only'};
+  }));
+
   // ---------------------------------------------------------------- administrators
   app.get('/audience-options', { schema: { tags: ['admin-messages'] } }, async (req) => app.db.tx(req.ctx(), async t => {
     await requirePerm(req, t, 'members.message');
@@ -66,8 +157,9 @@ export const adminMessageRoutes: FastifyPluginAsyncZod = async (app) => {
       recipients(t, { kind: 'all' }),
       recipients(t, { kind: 'complimentary' }),
     ]);
+    const events = (await t.query('select id, title, starts_at from app.event_audience_options()')).rows;
     return { industries: ind.rows.map(x => ({ id: x.id, name: x.name_en })), chapters: ch.rows, types: plans.rows.map(x => ({ id: x.id, name: x.name_en })),
-      allMembers: all.length, complimentaryMembers: comp.length };
+      allMembers: all.length, complimentaryMembers: comp.length, events: events.map(e => ({ id: e.id, title: e.title, startsAt: e.starts_at })) };
   }));
 
   app.get('/members', { schema: { tags: ['admin-messages'] } }, async (req) => app.db.tx(req.ctx(), async t => {

@@ -26,7 +26,11 @@ export async function formAction(form: FormData) {
     if (raw.startsWith('_') || typeof v !== 'string') continue;
     const [k, kind] = raw.split(':') as [string, string | undefined];
     const s = v.trim();
-    if (kind === 'b') { body[k] = v === 'on' || v === 'true'; continue; }
+    if (kind === 'b') {
+      const on = v === 'on' || v === 'true';
+      if (k.includes('.')) { const [o, sub] = k.split('.') as [string, string]; body[o] = { ...((body[o] ?? {}) as Record<string, unknown>), [sub]: on }; } else body[k] = on;
+      continue;
+    }
     if (s === '') continue;
     if (k.includes('.')) { const [o, sub] = k.split('.') as [string, string]; const obj = (body[o] ?? {}) as Record<string, unknown>;
       obj[sub] = kind === 'n' ? Number(s) : kind === 'a' ? [...(Array.isArray(obj[sub]) ? obj[sub] as string[] : []), ...s.split(',').map(x => x.trim()).filter(Boolean)] : s; body[o] = obj; continue; }

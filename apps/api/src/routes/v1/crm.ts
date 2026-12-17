@@ -748,7 +748,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await role(t, req.params.businessId);
       if (!['owner', 'manager', 'finance'].includes(r ?? '')) throw forbidden();
       const b = req.params.businessId;
-      const [aging, sources, pipe, wins, resp] = await Promise.all([
+      const [aging, sources, pipe, wins, resp, ret, lapsed, renew] = await Promise.all([
         t.query(`select case when now() - created_at < interval '7 days' then '0-6 days' when now() - created_at < interval '30 days' then '7-29 days' else '30+ days' end as bucket, count(*)::int as n
           from crm_tasks where business_id = $1 and status = 'open' group by 1`, [b]),
         t.query(`select source, count(*)::int as n from crm_contacts where business_id = $1 and merged_into is null group by 1 order by 2 desc`, [b]),
@@ -758,7 +758,21 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
         t.query(`select percentile_cont(0.5) within group (order by extract(epoch from (first_touch - c.created_at)) / 3600) as median_hours from crm_contacts c
           cross join lateral (select min(occurred_at) as first_touch from crm_activities a where a.contact_id = c.id and a.kind in ('call','email','sms','meeting')) f
           where c.business_id = $1 and f.first_touch is not null`, [b]),
+        // RR-84 (S25-0450): customer retention from won deals on contacts.
+        t.query(`with c as (select contact_id, count(*)::int wins, min(won_at) first_win, max(won_at) last_win from crm_opportunities
+            where business_id = $1 and status = 'won' and contact_id is not null and won_at is not null group by contact_id)
+          select count(*)::int customers, count(*) filter (where wins >= 2)::int repeat_customers,
+            count(*) filter (where first_win < now() - interval '365 days')::int earlier_customers,
+            count(*) filter (where first_win < now() - interval '365 days' and last_win >= now() - interval '365 days')::int retained,
+            count(*) filter (where last_win < now() - interval '365 days')::int lapsed from c`, [b]),
+        t.query(`select o.contact_id, max(o.won_at) last_win, count(*)::int wins, coalesce(nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), ''), c.email::text, c.phone, 'Contact') as name
+          from crm_opportunities o join crm_contacts c on c.id = o.contact_id where o.business_id = $1 and o.status = 'won' and o.won_at is not null
+          group by o.contact_id, c.first_name, c.last_name, c.email, c.phone having max(o.won_at) < now() - interval '365 days' order by max(o.won_at) desc limit 20`, [b]),
+        t.query(`select count(*) filter (where o.status = 'won')::int renewed, count(*) filter (where o.status = 'lost')::int not_renewed, count(*) filter (where o.status = 'open')::int open
+          from crm_opportunities o join crm_pipelines p on p.id = o.pipeline_id where o.business_id = $1 and p.kind = 'renewals'`, [b]),
       ]);
+      const rt = ret.rows[0]; const rn = renew.rows[0];
+      const pct = (a: number, d: number) => d > 0 ? Math.round((a / d) * 1000) / 10 : null;
       const w = wins.rows[0];
       return {
         taskAging: aging.rows, leadSources: sources.rows,
@@ -766,7 +780,16 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
         forecast: pipe.rows.map(x => ({ currency: x.currency, openDeals: x.open_deals, openValueCents: Number(x.open_value_cents), weightedCents: Number(x.weighted_cents), kind: 'estimate' })),
         winRate: w.won + w.lost > 0 ? Math.round((w.won / (w.won + w.lost)) * 1000) / 10 : null, won: w.won, lost: w.lost,
         medianFirstResponseHours: resp.rows[0].median_hours == null ? null : Math.round(Number(resp.rows[0].median_hours) * 10) / 10,
+        retention: { customers: rt.customers, repeatCustomers: rt.repeat_customers, repeatRate: pct(rt.repeat_customers, rt.customers),
+          earlierCustomers: rt.earlier_customers, retained: rt.retained, retentionRate: pct(rt.retained, rt.earlier_customers), lapsed: rt.lapsed,
+          lapsedCustomers: lapsed.rows.map(x => ({ contactId: x.contact_id, name: x.name, wins: x.wins, lastWonAt: x.last_win })),
+          renewals: { renewed: rn.renewed, notRenewed: rn.not_renewed, open: rn.open, renewalRate: pct(rn.renewed, rn.renewed + rn.not_renewed) } },
         definitions: {
+          customers: 'Contacts with at least one won deal.',
+          repeatRate: 'Customers with two or more won deals, divided by all customers. Blank with no customers.',
+          retentionRate: 'Customers whose first won deal is more than 365 days old and who also won a deal in the last 365 days, divided by all customers whose first won deal is more than 365 days old. Blank when there are none.',
+          lapsed: 'Customers whose most recent won deal is more than 365 days old.',
+          renewalRate: 'Renewed deals divided by renewed plus not renewed deals in the Renewals pipeline. Blank when none has closed.',
           winRate: 'Won deals divided by won plus lost deals, all time. Blank when no deal has closed.',
           weightedCents: 'Sum of open deal values times the probability of each deal\'s stage. An estimate, not revenue.',
           medianFirstResponseHours: 'Median hours from a contact being added to the first logged call, email, text or meeting.',

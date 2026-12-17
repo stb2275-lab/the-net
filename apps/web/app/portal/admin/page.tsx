@@ -5,7 +5,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
-const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
+const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
   ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -27,6 +27,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'courses' && <Courses back={back} />}
       {tab === 'eic' && <Eic back={back} />}
       {tab === 'industries' && <Industries sp={sp as any} />}
+      {tab === 'network' && <NetworkRevenue sp={sp as any} />}
       {tab === 'stats' && <Stats back={back} />}
       {tab === 'ledger' && <Ledger back={back} month={sp.month ?? thisMonth()} />}
       {tab === 'agents' && <Agents back={back} />}
@@ -307,6 +308,64 @@ async function Industries({ sp }: { sp: { period?: string; from?: string; to?: s
           {d.cities.slice(0, 12).map((c: any) => <div key={c.city + c.region} className="row small"><span>{c.city}{c.region ? `, ${c.region}` : ''}</span><b>{c.active}</b></div>)}
           <p className="small" style={{ marginTop: 10 }}>Monthly industry reports go to the industry leaders you name in <a href="/portal/monthly-reports">Monthly Reports</a>.</p></div>
       </div>
+      <p className="small muted">{d.method}</p>
+    </section>);
+}
+
+async function NetworkRevenue({ sp }: { sp: Record<string, string | undefined> }) {
+  const KEYS = ['period', 'from', 'to', 'city', 'state', 'country', 'chapter', 'category', 'industry', 'verification', 'tenure'];
+  const q = new URLSearchParams(); for (const k of KEYS) { const v = sp[k]; if (v) q.set(k, v); }
+  if (!q.get('period')) q.set('period', 'year');
+  if (q.get('period') !== 'custom') { q.delete('from'); q.delete('to'); }
+  const r = await api<any>(`/v1/network-revenue?${q}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const d = r.data; const S = d.summary; const o = d.options; const f = d.filters;
+  const pct = (v: number | null) => v == null ? 'Not available' : `${v}%`;
+  const sel = (name: string, label: string, opts: [string, string][]) => (
+    <label className="small">{label} <select name={name} defaultValue={f[name] ?? ''}><option value="">All</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>);
+  return (
+    <section data-testid="network-revenue">
+      <form method="get" action="/portal/admin" className="panel" style={{ marginBottom: 16 }} data-testid="network-filters">
+        <input type="hidden" name="tab" value="network" />
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          {sel('period', 'Period', [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['quarter', 'This quarter'], ['year', 'This year'], ['lifetime', 'Lifetime'], ['custom', 'Custom date range']])}
+          <label className="small">Start date <input type="date" name="from" defaultValue={d.period.period === 'custom' ? d.period.from : ''} /></label>
+          <label className="small">End date <input type="date" name="to" defaultValue={d.period.period === 'custom' ? d.period.to : ''} /></label>
+          <label className="small">City <input name="city" defaultValue={f.city ?? ''} /></label>
+          <label className="small">State <input name="state" defaultValue={f.state ?? ''} /></label>
+          <label className="small">Country <input name="country" maxLength={2} size={3} defaultValue={f.country ?? ''} /></label>
+          {sel('chapter', 'Chapter', o.chapters.map((c: any) => [c.id, c.name]))}
+          {sel('category', 'Business category', o.categories.map((c: any) => [String(c.id), c.name]))}
+          {sel('industry', 'Industry', o.industries.map((c: any) => [String(c.id), c.name]))}
+          {sel('verification', 'Verification', o.verification.map((v: string) => [v, human(v)]))}
+          {sel('tenure', 'Member tenure', o.tenure.map((x: any) => [x.key, x.label]))}
+          <button className="btn quiet" type="submit">Apply filters</button>
+        </div>
+      </form>
+      <p className="small"><b data-testid="network-period">{d.period.label}</b> · {d.period.from} to {d.period.to} · <a href={`/api/network-revenue?${q}`} data-testid="network-csv">Download the businesses as CSV</a></p>
+      <div className="grid g4" style={{ marginBottom: 16 }} data-testid="network-summary">
+        <Stat n={money(S.revenueCents)} label={`Revenue members reported, ${S.reports} member-to-member transactions from ${S.reportingBusinesses} businesses`} gold />
+        <Stat n={S.averageTransactionCents == null ? 'Not available' : money(S.averageTransactionCents)} label="Average transaction value" />
+        <Stat n={S.averagePerActiveMemberCents == null ? 'Not available' : money(S.averagePerActiveMemberCents)} label={`Average business per active member, ${S.active} active`} gold />
+        <Stat n={`${S.recurringPairs}`} label={`Recurring business relationships, ${money(S.recurringCents)}`} />
+        <Stat n={pct(S.retentionRate)} label={`Member retention, ${S.atStart} in membership at the start`} />
+        <Stat n={pct(S.cancellationRate)} label={`Cancellation rate, ${S.ended} ended (${S.canceledInPeriod} cancellations in the period)`} />
+      </div>
+      <div className="grid g2" style={{ marginBottom: 16 }}>
+        <div className="panel" data-testid="network-geo"><h2>Geographic participation</h2>
+          {d.byState.map((x: any) => <div key={x.state} className="row small"><span>{x.state}</span><span>{x.active} active · {money(x.revenueCents)}</span></div>)}
+          <h3 style={{ marginTop: 12 }}>Cities</h3>
+          {d.byCity.slice(0, 15).map((x: any) => <div key={x.city + x.state} className="row small"><span>{x.city}{x.state ? `, ${x.state}` : ''}</span><span>{x.active} active</span></div>)}</div>
+        <div className="panel"><h2>Industry participation by category</h2>
+          {d.byCategory.map((x: any) => <div key={x.category} className="row small"><span>{x.category}</span><span>{x.active} active · {money(x.revenueCents)}</span></div>)}</div>
+      </div>
+      <div className="panel" style={{ marginBottom: 16, overflowX: 'auto' }}><h2>Businesses behind these figures</h2>
+        {d.businesses.length ? <table className="table small" data-testid="network-businesses"><thead><tr><th>Business</th><th>City</th><th>Industry</th><th>Reports</th><th>Revenue reported</th></tr></thead>
+          <tbody>{d.businesses.map((b: any) => <tr key={b.id} data-testid="network-business"><td>{b.name}</td><td>{[b.city, b.state].filter(Boolean).join(', ')}</td><td>{b.industry ?? ''}</td><td>{b.reports}</td><td>{money(b.revenueCents)}</td></tr>)}</tbody></table>
+          : <p className="muted">No revenue reported by businesses matching these filters in this period.</p>}
+        <p className="small muted">Totals per business only, for administrators who can read finance. Report notes stay with the business.</p></div>
+      <p className="small muted">{d.notAvailable.join('. ')}.</p>
       <p className="small muted">{d.method}</p>
     </section>);
 }

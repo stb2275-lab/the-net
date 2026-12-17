@@ -487,7 +487,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`,
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -563,6 +563,62 @@ test('daily dashboard on home and the weekly report match the API for the member
     assert.match(await tid('w-' + f).innerText(), new RegExp(`\\b${w[g][f]}\\s*$`), f);
   }
   assert.match(await tid('w-revenueReported').innerText(), /\$/);
+});
+
+test('find me someone like this: matches with reasons from a member page, refine, save a business', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  await go(`/m/${fx.a.business.slug}`);
+  await tid('member-like-this').click();
+  await tid('like-this').waitFor();
+  const api = (await call('GET', `/v1/matchmaker/like-this?kind=business&id=${fx.a.business.id}`, { token })).json;
+  assert.ok(api.matches.length > 0, 'the fixture businesses share an industry and city');
+  await tid('like-match').first().waitFor();
+  assert.equal(await tid('like-match').count(), api.matches.length);
+  assert.ok(await tid('like-match').filter({ hasText: api.matches[0].name }).count());
+  assert.ok((await tid('like-reason').count()) >= api.matches.length, 'every match shows why');
+  const local = (await call('GET', `/v1/matchmaker/like-this?kind=business&id=${fx.a.business.id}&refine=local`, { token })).json;
+  await tid('refine-local').click();
+  await page.waitForResponse(r => r.url().includes('refine=local'));
+  await page.waitForTimeout(300);
+  assert.equal(await tid('like-match').count(), local.matches.length);
+  const first = tid('like-match').first();
+  const name = local.matches[0].name;
+  await first.getByTestId('like-save').click();
+  await tid('like-note').waitFor();
+  const saved = (await call('GET', '/v1/ecosystem/saved', { token })).json.items;
+  assert.ok(saved.some(i => i.kind === 'business' && i.refId === local.matches[0].businessId), `${name} saved`);
+  await shot('34-like-this');
+  // Also offered on posts and events.
+  await go(`/events/${fx.eventId}`);
+  await tid('event-like-this').waitFor();
+  await go('/feed');
+  await tid('post-like-this').first().waitFor();
+});
+
+test('polls and reposts: a member votes on a poll and reposts a post, and the repost links to the original', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a;
+  const poll = (await call('POST', '/v1/social/posts', { token: a.user.token, body: { kind: 'poll', body: `Best day for the mixer ${fx.tag}`, businessId: a.business.id, visibility: 'public', pollOptions: ['Tuesday', 'Thursday'] } })).json;
+  await go(`/social/p/${poll.id}`);
+  const card = tid('post-card').first();
+  await card.getByTestId('post-poll').waitFor();
+  await card.getByTestId('poll-option').filter({ hasText: 'Thursday' }).click();
+  await card.getByTestId('poll-option').filter({ hasText: 'Thursday · 1' }).waitFor();
+  const p1 = (await call('GET', `/v1/social/posts/${poll.id}`, { token })).json.post;
+  assert.equal(p1.poll.options.find(o => o.label === 'Thursday').votes, 1);
+  assert.equal(p1.poll.myVote, p1.poll.options.find(o => o.label === 'Thursday').id);
+  assert.equal(await card.getByTestId('poll-option').first().isDisabled(), true, 'one vote per member');
+
+  await card.getByTestId('post-repost').click();
+  await card.getByTestId('post-repost').filter({ hasText: /Reposted 1/ }).waitFor();
+  assert.equal((await call('GET', `/v1/social/posts/${poll.id}`, { token })).json.post.counts.reposts, 1);
+  const mine = (await call('GET', '/v1/social/feed?limit=50', { token })).json.posts.find(x => x.kind === 'repost' && x.repostOf === poll.id);
+  assert.ok(mine, 'the repost is in the feed');
+  await go(`/social/p/${mine.id}`);
+  await tid('post-repost-label').waitFor();
+  await tid('post-original').click();
+  await page.waitForURL(u => u.pathname === `/social/p/${poll.id}`);
+  await shot('35-poll-repost');
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

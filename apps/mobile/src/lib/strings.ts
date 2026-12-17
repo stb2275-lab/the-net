@@ -101,6 +101,11 @@ export const en = {
   wIntroReq: 'Introductions you asked for', wIntroTarget: 'Introductions asked of you', wIntroConnector: 'Asked to connect others', wOneHeld: 'One to ones held', wOneSched: 'One to ones scheduled',
   wRefSent: 'Referrals sent', wRefRecv: 'Referrals received', wInquiries: 'Storefront inquiries', wExchange: 'Exchange responses', wGrants: 'Grant opportunities saved', wContracts: 'Contract opportunities added', wRevenue: 'Revenue reported',
   blockedMembers: 'Blocked members', noBlocked: 'You have not blocked anyone.', blockedOn: 'Blocked',
+  likeThis: 'Find me someone like this', likeThisTitle: 'Members like', likeThisIntro: 'Every result is a member of THE NET and shows why it was chosen. Sponsorship never moves a business up the list, and sponsors are labeled.',
+  likeNone: 'No member businesses match yet.', whyMatch: 'Why this match', viewBusiness: 'View business', saveBusiness: 'Save business', savedBusiness: 'Saved',
+  rfLocal: 'Local', rfNational: 'National', rfIndustry: 'Same industry', rfProduct: 'Products', rfService: 'Services', rfPartnership: 'Business partnership', rfSupplier: 'Supplier',
+  rfVendor: 'Vendor', rfSubcontractor: 'Subcontractor', rfProfessional: 'Professional services', rfCustomer: 'Customer opportunities',
+  repost: 'Repost', reposted: 'Reposted', repostedPost: 'Reposted a post', openOriginal: 'Open the original post', votes: 'votes', vote: 'Vote',
 };
 
 export type Strings = typeof en;
@@ -206,6 +211,11 @@ export const es: Strings = {
   wIntroReq: 'Presentaciones que pidió', wIntroTarget: 'Presentaciones que le pidieron', wIntroConnector: 'Le pidieron conectar a otros', wOneHeld: 'Reuniones uno a uno realizadas', wOneSched: 'Reuniones uno a uno programadas',
   wRefSent: 'Referencias enviadas', wRefRecv: 'Referencias recibidas', wInquiries: 'Consultas de la tienda', wExchange: 'Respuestas del intercambio', wGrants: 'Oportunidades de subvención guardadas', wContracts: 'Oportunidades de contratos agregadas', wRevenue: 'Ingresos reportados',
   blockedMembers: 'Miembros bloqueados', noBlocked: 'No ha bloqueado a nadie.', blockedOn: 'Bloqueado el',
+  likeThis: 'Encuéntreme alguien como este', likeThisTitle: 'Miembros como', likeThisIntro: 'Cada resultado es miembro de THE NET y muestra por qué fue elegido. El patrocinio nunca sube a un negocio en la lista y los patrocinadores están identificados.',
+  likeNone: 'Todavía no hay negocios miembros que coincidan.', whyMatch: 'Por qué coincide', viewBusiness: 'Ver negocio', saveBusiness: 'Guardar negocio', savedBusiness: 'Guardado',
+  rfLocal: 'Local', rfNational: 'Nacional', rfIndustry: 'Misma industria', rfProduct: 'Productos', rfService: 'Servicios', rfPartnership: 'Alianza de negocios', rfSupplier: 'Proveedor',
+  rfVendor: 'Vendedor', rfSubcontractor: 'Subcontratista', rfProfessional: 'Servicios profesionales', rfCustomer: 'Oportunidades de clientes',
+  repost: 'Compartir de nuevo', reposted: 'Compartida', repostedPost: 'Compartió una publicación', openOriginal: 'Abrir la publicación original', votes: 'votos', vote: 'Votar',
 };
 
 export const dictionaries = { en, es };

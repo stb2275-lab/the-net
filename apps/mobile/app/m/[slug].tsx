@@ -41,6 +41,7 @@ export default function MemberScreen() {
         {err ? <Notice tone="error">{err}</Notice> : null}
         {b.website?.startsWith('https://') ? <Button kind="line" title={t.website} onPress={() => Linking.openURL(b.website!)} /> : null}
         {me ? <Button kind="dark" title={t.messageMember} onPress={message} testID="member-message" /> : null}
+        <Button kind="line" title={t.likeThis} testID="member-like-this" onPress={() => router.push({ pathname: '/like-this', params: { kind: 'business', id: b.id } })} />
         {me ? <Button kind="line" small title={t.report} testID="member-report" onPress={() => router.push({ pathname: '/report', params: { type: 'business', id: b.id, name: b.name } })} /> : null}
       </> : null}
     </Screen>

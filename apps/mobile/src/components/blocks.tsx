@@ -5,6 +5,8 @@ import { Card, Eyebrow, H2, P, Row, Button } from './ui';
 import { color, space } from '../theme';
 import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
+import { api } from '../lib/api';
+import { errorText } from '../lib/errors';
 import { money, monthLabel, dateTime, tallyVisible, type NetworkTally } from '../lib/format';
 import type { EventRow, Spotlight, Post } from '../lib/types';
 import { WEB_URL } from '../lib/config';
@@ -59,23 +61,50 @@ export function EventCard({ e }: { e: EventRow }) {
 
 export function PostCard({ p, onReact, onSave }: { p: Post; onReact?: () => void; onSave?: () => void }) {
   const { t, locale } = useI18n();
-  const { me } = useSession();
+  const { me, business } = useSession();
+  const [poll, setPoll] = React.useState(p.poll ?? null);
+  const [reposts, setReposts] = React.useState(p.counts.reposts);
+  const [reposted, setReposted] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => { setPoll(p.poll ?? null); setReposts(p.counts.reposts); }, [p.id, p.poll, p.counts.reposts]);
+  const vote = async (optionId: string) => {
+    setErr(null);
+    try { await api(`/v1/social/posts/${p.id}/vote`, { body: { optionId } });
+      setPoll(x => x ? { myVote: optionId, options: x.options.map(o => o.id === optionId ? { ...o, votes: o.votes + 1 } : o) } : x); }
+    catch (e) { setErr(errorText(e, t)); }
+  };
+  const repost = async () => {
+    setErr(null);
+    try { await api(`/v1/social/posts/${p.id}/repost`, { body: { businessId: business?.id ?? null } }); if (!reposted) setReposts(n => n + 1); setReposted(true); }
+    catch (e) { setErr(errorText(e, t)); }
+  };
+  const isRepost = p.kind === 'repost' && !!p.repostOf;
   return (
     <Card testID="post-card">
       {p.sponsored ? <Eyebrow>{p.sponsored.label || t.sponsored}</Eyebrow> : null}
       <Pressable onPress={() => router.push(`/social/p/${p.id}`)} accessibilityRole="link">
         <Text style={{ fontWeight: '700', color: color.emerald950, fontSize: 15 }}>{p.author.name}{p.business ? ` · ${p.business.name}` : ''}</Text>
         <Text style={{ color: color.inkSoft, fontSize: 12, marginBottom: space(2) }}>{p.publishedAt ? dateTime(p.publishedAt, locale) : ''} · {p.visibility === 'public' ? t.public : t.membersOnly}</Text>
-        <P>{p.body}</P>
+        {isRepost ? <P muted testID="post-repost-label">{t.repostedPost}</P> : null}
+        {p.body ? <P>{p.body}</P> : null}
       </Pressable>
+      {isRepost ? <P testID="post-original" accessibilityRole="link" onPress={() => router.push(`/social/p/${p.repostOf}`)}>{t.openOriginal}</P> : null}
+      {poll ? <View testID="post-poll" style={{ marginBottom: space(2) }}>
+        {poll.options.map(o => <Button key={o.id} small kind={poll.myVote === o.id ? 'dark' : 'line'} testID="poll-option" disabled={!me || !!poll.myVote}
+          title={`${o.label} · ${o.votes} ${t.votes}`} onPress={() => vote(o.id)} />)}
+      </View> : null}
+      {err ? <P style={{ color: color.danger, fontSize: 13 }}>{err}</P> : null}
       <Row>
         {onReact ? <Button small kind={p.myReaction ? 'dark' : 'line'} title={`${p.myReaction ? t.liked : t.like} ${p.counts.reactions || ''}`.trim()} onPress={onReact} /> : null}
         <Button small kind="line" title={`${t.comments} ${p.counts.comments || ''}`.trim()} onPress={() => router.push(`/social/p/${p.id}`)} />
+        {me && !isRepost && me.user.id !== p.author.id ? <Button small kind={reposted ? 'dark' : 'line'} testID="post-repost" title={`${reposted ? t.reposted : t.repost} ${reposts || ''}`.trim()} onPress={repost} /> : null}
         {onSave ? <Button small kind={p.saved ? 'dark' : 'line'} title={p.saved ? t.saved : t.savePost} onPress={onSave} /> : null}
         <Button small kind="line" title={t.share} onPress={() => Share.share({ message: `${p.body.slice(0, 140)}\n${WEB_URL}${p.permalink}` })} />
         {me && me.user.id !== p.author.id ? <Button small kind="line" testID="post-report" title={t.report}
           onPress={() => router.push({ pathname: '/report', params: { type: 'post', id: p.id, userId: p.author.id, name: p.author.name } })} /> : null}
       </Row>
+      <P testID="post-like-this" accessibilityRole="link" style={{ fontSize: 13, marginTop: space(2) }}
+        onPress={() => router.push({ pathname: '/like-this', params: { kind: 'post', id: p.id } })}>{t.likeThis}</P>
     </Card>
   );
 }

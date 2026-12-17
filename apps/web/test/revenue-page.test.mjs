@@ -77,3 +77,71 @@ test('members report revenue, it adds up as reported, and the home page shows th
     for (const o of others) await fetch(API + `/v1/admin/membership/complimentary/${o.businessId}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Test finished' }) });
   }
 });
+
+// EI-14 metrics on the same page. Kept in this file so it runs after the network tally test above and never changes the tally while that test reads it.
+test('members read their numbers by period and open the records behind each metric', async () => {
+  const { h, cookie } = await adminSession();
+  const biz = (await (await fetch(API + '/v1/auth/me', { headers: h })).json()).businesses[0].id;
+  const sess = cookie.replace(/^thenet_session=/, '').split(';')[0];
+  // Clear any report this test left in an earlier run that stopped part way.
+  for (const r of (await (await fetch(API + `/v1/revenue-reports?businessId=${biz}`, { headers: h })).json()).reports.filter(r => String(r.earnedOn).startsWith('2001-03-05')))
+    assert.equal((await fetch(API + `/v1/revenue-reports/${r.id}/delete`, { method: 'POST', headers: h, body: '{}' })).status, 200);
+  const b = await chromium.launch();
+  let id;
+  try {
+    const c = await b.newContext(); await c.addCookies([{ name: 'thenet_session', value: sess, url: WEB }]); const p = await c.newPage();
+    await p.goto(WEB + '/portal/numbers');
+    const sec = p.getByTestId('revenue-metrics');
+    await sec.waitFor();
+    assert.equal(await p.getByTestId('period-label').innerText(), 'This month');
+    for (const label of ['Today', 'This week', 'This month', 'This quarter', 'This year', 'Lifetime'])
+      assert.equal(await p.getByTestId('periods').getByRole('link', { name: label }).count(), 1, label);
+    assert.equal(await sec.getByTestId('metric').count(), 19);
+    assert.equal(await sec.locator('[data-key="outstanding"] [data-testid="metric-value"]').innerText(), 'Not available');
+    await p.getByTestId('periods').getByRole('link', { name: 'This quarter' }).click();
+    await p.waitForURL(/period=quarter/);
+    assert.equal(await p.getByTestId('period-label').innerText(), 'This quarter');
+
+    // Add a report dated in a past month through the page's own form, then read it in a custom date range.
+    const form = p.locator('form', { has: p.getByRole('heading', { name: 'Report revenue' }) });
+    await form.locator('select[name="fromBusinessId"]').selectOption({ index: 1 });
+    await form.locator('input[name="amountCents:c"]').fill('432.10');
+    await form.locator('input[name="earnedOn"]').fill('2001-03-05');
+    await form.getByRole('button', { name: 'Add revenue' }).click();
+    await p.waitForURL(/ok=/);
+    const mine = await (await fetch(API + `/v1/revenue-reports?businessId=${biz}`, { headers: h })).json();
+    id = mine.reports.find(r => String(r.earnedOn).startsWith('2001-03-05') && r.amountCents === 43210)?.id;
+    assert.ok(id, 'report saved');
+
+    const range = p.getByTestId('custom-range');
+    await range.locator('input[name="from"]').fill('2001-03-01');
+    await range.locator('input[name="to"]').fill('2001-03-31');
+    await range.getByRole('button', { name: 'Show custom date range' }).click();
+    await p.waitForURL(/period=custom/);
+    assert.equal(await p.getByTestId('period-label').innerText(), '2001-03-01 to 2001-03-31');
+    assert.equal(await sec.locator('[data-key="received"] [data-testid="metric-value"]').innerText(), '$432.10');
+    assert.equal(await sec.locator('[data-key="completed"] [data-testid="metric-value"]').innerText(), '1');
+    assert.equal(await sec.locator('[data-key="average"] [data-testid="metric-value"]').innerText(), '$432.10');
+    assert.match(await p.getByTestId('metrics-chart').innerText(), /2001-03\s+\$432\.10 received/);
+
+    await sec.locator('[data-key="received"]').getByRole('link', { name: 'See the records' }).click();
+    await p.waitForURL(/metric=received/);
+    const rec = p.getByTestId('metric-records');
+    await rec.waitFor();
+    assert.equal(await rec.getByTestId('record-row').count(), 1);
+    assert.match(await rec.innerText(), /2001-03-05.*\$432\.10/s);
+
+    const csvUrl = await p.getByTestId('metrics-csv').getAttribute('href');
+    const csv = await p.request.get(WEB + csvUrl);
+    assert.equal(csv.status(), 200);
+    assert.match(csv.headers()['content-type'], /text\/csv/);
+    assert.match(await csv.text(), /Total business received,432\.10/);
+    const rcsv = await p.request.get(WEB + await p.getByTestId('records-csv').getAttribute('href'));
+    assert.match((await rcsv.text()).split('\r\n')[1], /^2001-03-05,.*,43210,$/);
+    const anon = await fetch(WEB + csvUrl, { redirect: 'manual' });
+    assert.equal(anon.status, 401);
+  } finally {
+    await b.close();
+    if (id) await fetch(API + `/v1/revenue-reports/${id}/delete`, { method: 'POST', headers: h, body: '{}' });
+  }
+});

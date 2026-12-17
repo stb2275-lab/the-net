@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { bad, notFound } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
+import { PERIODS, METRIC_KEYS, resolvePeriod, revenueMetrics, metricRecords, toCsv } from '../../lib/revenue-metrics.js';
 
 // Member-to-Member Revenue (Steven 2026-12-17): members report revenue they generated from a relationship with a member they met in THE NET.
 // The reports are added up as entered. No contracts, retainers, matching, confirmation or auditing: it is information only.
@@ -49,6 +50,38 @@ export const revenueReportRoutes: FastifyPluginAsyncZod = async (app) => {
       return { id: r.id };
     });
     return reply.code(201).send(out);
+  });
+
+  // EI-14: metrics by reporting period, the records behind each metric, and CSV downloads.
+  const mq = z.object({ businessId: uuid, period: z.enum(PERIODS).default('month'), from: day.optional(), to: day.optional() });
+  async function range(t: any, q: z.infer<typeof mq>) {
+    const r = await resolvePeriod(t, q.period, q.from, q.to);
+    if ('error' in r) throw bad('bad_period', r.error as string);
+    return r;
+  }
+  app.get('/metrics', { schema: { tags: ['revenue'], querystring: mq } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => { await requireBizRole(t, req.query.businessId, ANY_ROLE); return revenueMetrics(t, req.query.businessId, await range(t, req.query)); });
+  });
+  app.get('/metrics/records', { schema: { tags: ['revenue'], querystring: mq.extend({ metric: z.enum(METRIC_KEYS as [string, ...string[]]) }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.query.businessId, ANY_ROLE);
+      const r = await range(t, req.query);
+      return { metric: req.query.metric, period: r, ...(await metricRecords(t, req.query.businessId, req.query.metric, r.from, r.to)) };
+    });
+  });
+  app.get('/metrics.csv', { schema: { tags: ['revenue'], querystring: mq.extend({ metric: z.enum(METRIC_KEYS as [string, ...string[]]).optional() }) } }, async (req, reply) => {
+    req.requireUser();
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.query.businessId, ANY_ROLE);
+      const r = await range(t, req.query);
+      if (req.query.metric) { const x = await metricRecords(t, req.query.businessId, req.query.metric, r.from, r.to); return { name: `${req.query.metric}-${r.from}-${r.to}`, csv: toCsv(x.columns.length ? x.columns : ['Note'], x.columns.length ? x.rows : [[x.note ?? '']]) }; }
+      const m = await revenueMetrics(t, req.query.businessId, r);
+      const show = (x: any) => x.value == null ? 'Not available' : x.format === 'money' ? (x.value / 100).toFixed(2) : x.format === 'percent' ? `${x.value}%` : String(x.value);
+      return { name: `member-to-member-revenue-${r.from}-${r.to}`, csv: toCsv(['Period', 'From', 'To', 'Group', 'Metric', 'Value', 'Detail', 'Definition'], m.metrics.map((x: any) => [r.label, r.from, r.to, x.group === 'financial' ? 'Financial' : 'Networking', x.label, show(x), x.detail ?? '', x.definition])) };
+    });
+    return reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${out.name}.csv"`).header('cache-control', 'private, no-store').send(out.csv);
   });
 
   app.post('/:id/delete', { schema: { tags: ['revenue'], params: z.object({ id: uuid }) } }, async (req) => {

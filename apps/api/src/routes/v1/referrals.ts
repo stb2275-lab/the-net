@@ -74,7 +74,7 @@ export const referralRoutes: FastifyPluginAsyncZod = async (app) => {
       if (b.prospectContact) await t.query('update referrals set prospect_contact_enc = $2 where id = $1', [r.id, app.crypto.encrypt(b.prospectContact, 'ref:' + r.id)]);
       await t.query(`insert into referral_events(referral_id, actor_user_id, to_stage) values ($1,$2,'submitted')`, [r.id, a.userId]);
       const leads = (await t.query('select * from app.biz_leads($1) as u', [b.toBusinessId])).rows;
-      for (const l of leads) await notify(t, { userId: l.u, event: 'referral.received', title: 'New referral', body: `${b.prospectLabel}: ${b.summary.slice(0, 120)}`, link: `/portal/referrals/${r.id}`, dedupeKey: 'ref:' + r.id + ':' + l.u });
+      for (const l of leads) await notify(t, { userId: l.u, event: 'referral.received', title: 'New referral', body: `${b.prospectLabel}: ${b.summary.slice(0, 120)}`, link: '/portal/referrals', dedupeKey: 'ref:' + r.id + ':' + l.u });
       return { id: r.id, number: r.referral_no };
     });
     return reply.code(201).send(out);
@@ -139,7 +139,7 @@ export const referralRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const other = party === 'referrer' ? r.receiving_business_id : r.referring_business_id;
       for (const l of (await t.query('select * from app.biz_leads($1) as u', [other])).rows)
-        await notify(t, { userId: l.u, event: 'referral.stage', title: `Referral ${r.referral_no} is now ${stage.replace(/_/g, ' ')}`, body: note, link: `/portal/referrals/${r.id}`, dedupeKey: `ref:${r.id}:${stage}:${l.u}` });
+        await notify(t, { userId: l.u, event: 'referral.stage', title: `Referral ${r.referral_no} is now ${stage.replace(/_/g, ' ')}`, body: note, link: '/portal/referrals', dedupeKey: `ref:${r.id}:${stage}:${l.u}` });
       return { ok: true, stage };
     });
   });

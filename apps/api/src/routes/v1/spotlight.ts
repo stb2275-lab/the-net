@@ -521,7 +521,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
         await t.query('insert into pairings(month, business_a, business_b, room_id) values ($1,$2,$3,$4)', [req.body.month, x.id, y.id, room.id]);
         for (const b of [x.id, y.id]) for (const u of await leadsOf(t, b)) {
           await t.query('insert into collab_room_members(room_id, user_id, business_id) values ($1,$2,$3) on conflict do nothing', [room.id, u, b]);
-          await notify(t, { userId: u, event: 'pairing.new', title: 'Your monthly pairing is ready', body: `${x.display_name} and ${y.display_name}`, link: `/portal/rooms/${room.id}`, dedupeKey: `pair:${req.body.month}:${u}` });
+          await notify(t, { userId: u, event: 'pairing.new', title: 'Your monthly pairing is ready', body: `${x.display_name} and ${y.display_name}`, link: `/portal/rooms?id=${room.id}`, dedupeKey: `pair:${req.body.month}:${u}` });
         }
       }
       return { pairs: pairs.length, unpaired: biz.length - pairs.length * 2 };

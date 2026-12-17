@@ -485,7 +485,7 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await t.query(`insert into crm_tasks(business_id, title, due_at, assigned_to, contact_id, opportunity_id, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
         [req.params.businessId, b.title, b.dueAt ?? null, assignee, b.contactId ?? null, b.opportunityId ?? null, a.userId]);
       await emit(t, req.params.businessId, 'task.added', { contactId: b.contactId ?? null, opportunityId: b.opportunityId ?? null, payload: { taskId: r.rows[0].id } });
-      if (assignee !== a.userId) await notify(t, { userId: assignee, event: 'crm.task_assigned', title: `New task: ${b.title}`, link: `/crm/tasks`, dedupeKey: `crm-task:${r.rows[0].id}` });
+      if (assignee !== a.userId) await notify(t, { userId: assignee, event: 'crm.task_assigned', title: `New task: ${b.title}`, link: '/portal/crm', dedupeKey: `crm-task:${r.rows[0].id}` });
       return { id: r.rows[0].id };
     });
     return reply.code(201).send(out);

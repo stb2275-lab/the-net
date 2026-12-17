@@ -117,7 +117,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'board.manage');
       const m = (await t.query(`update motions set status = 'open' where id = $1 and status = 'draft' returning *`, [req.params.id])).rows[0];
       if (!m) throw bad('not_draft');
-      for (const v of m.voters) await notify(t, { userId: v, event: 'board.motion', title: 'A board motion is open for your vote', body: m.text.slice(0, 160), link: '/portal/board', dedupeKey: 'mo:' + m.id + ':' + v });
+      for (const v of m.voters) await notify(t, { userId: v, event: 'board.motion', title: 'A board motion is open for your vote', body: m.text.slice(0, 160), link: '/portal/governance?tab=board', dedupeKey: 'mo:' + m.id + ':' + v });
       return { ok: true };
     });
   });
@@ -290,7 +290,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       if (req.body.honoreeUserId === a.userId) throw forbidden('self_decision');
       if (!(await t.query('select 1 from award_nominations where award_id = $1 and nominee_user_id = $2', [r.id, req.body.honoreeUserId])).rowCount) throw bad('not_nominated', 'Choose from the nominated members.');
       await t.query(`update recognition_awards set status = 'decided', honoree_user_id = $2, decision_reason = $3, decided_by = $4, decided_at = now() where id = $1`, [r.id, req.body.honoreeUserId, req.body.reason, a.userId]);
-      await notify(t, { userId: req.body.honoreeUserId, event: 'award.update', title: `You were selected for ${r.title}`, body: 'Choose whether your recognition appears to members.', link: '/portal/recognition', dedupeKey: 'aw:' + r.id });
+      await notify(t, { userId: req.body.honoreeUserId, event: 'award.update', title: `You were selected for ${r.title}`, body: 'Choose whether your recognition appears to members.', link: '/portal/governance?tab=recognition', dedupeKey: 'aw:' + r.id });
       await audit(t, { actor: a.userId, action: 'award.decided', targetType: 'award', targetId: r.id, detail: { honoree: req.body.honoreeUserId } });
       return { ok: true };
     });
@@ -348,7 +348,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       if (c.status !== 'submitted') throw bad('not_pending');
       if (req.body.decision === 'verified' && c.expires_on && new Date(c.expires_on) < new Date()) throw bad('expired', 'The credential has expired.');
       await t.query('update credentials set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1', [c.id, req.body.decision, req.body.note, a.userId]);
-      await notify(t, { userId: c.created_by, event: 'credential.update', title: `Your ${c.kind.toLowerCase()} was ${req.body.decision}`, body: req.body.note, link: '/portal/credentials', dedupeKey: 'cr:' + c.id });
+      await notify(t, { userId: c.created_by, event: 'credential.update', title: `Your ${c.kind.toLowerCase()} was ${req.body.decision}`, body: req.body.note, link: '/portal/governance?tab=credentials', dedupeKey: 'cr:' + c.id });
       return { ok: true };
     });
   });
@@ -385,7 +385,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`, [b.jurisdiction, b.ident, b.title, b.stage, b.officialUrl, b.summary, b.topics, b.meetingOn ?? null, b.commentClosesOn ?? null,
         b.position ?? null, b.position ? 'draft' : 'none', a.userId])).rows[0];
       const followers = (await t.query('select app.policy_followers($1::text[]) user_id', [b.topics])).rows;
-      for (const f of followers) await notify(t, { userId: f.user_id, event: 'policy.update', title: `${b.ident}: ${b.title}`, body: `${b.jurisdiction} · ${b.stage}`, link: '/portal/policy', dedupeKey: 'pol:' + r.id + ':' + f.user_id });
+      for (const f of followers) await notify(t, { userId: f.user_id, event: 'policy.update', title: `${b.ident}: ${b.title}`, body: `${b.jurisdiction} · ${b.stage}`, link: '/portal/governance?tab=policy', dedupeKey: 'pol:' + r.id + ':' + f.user_id });
       return r;
     });
     return reply.code(201).send(out);
@@ -497,7 +497,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       await t.query(`update group_buys set status = 'offer_chosen', final_offer_id = $2, published_total = $3, published_total_at = now() where id = $1`, [req.params.id, o.id, total]);
       const buyers = (await t.query('select updated_by from group_buy_interest where group_buy_id = $1', [req.params.id])).rows;
-      for (const b of buyers) await notify(t, { userId: b.updated_by, event: 'groupbuy.update', title: 'A final group buy offer is ready for your decision', body: `${o.supplier}. Accept or decline it on your own; payment is settled directly with the supplier.`, link: '/portal/group-buying', dedupeKey: 'gbf:' + req.params.id + ':' + b.updated_by });
+      for (const b of buyers) await notify(t, { userId: b.updated_by, event: 'groupbuy.update', title: 'A final group buy offer is ready for your decision', body: `${o.supplier}. Accept or decline it on your own; payment is settled directly with the supplier.`, link: '/portal/governance?tab=groupbuy', dedupeKey: 'gbf:' + req.params.id + ':' + b.updated_by });
       return { status: 'offer_chosen', total };
     });
   });
@@ -558,7 +558,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
         if (clash) throw bad('slot_taken', 'Another approved placement already runs in this slot for those dates.');
       }
       await t.query('update ad_placements set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1', [ad.id, b.decision, b.note ?? null, a.userId]);
-      await notify(t, { userId: ad.created_by, event: 'ad.update', title: `Your placement "${ad.headline}" is ${b.decision}`, body: b.note, link: '/portal/ads', dedupeKey: 'ad:' + ad.id + ':' + b.decision });
+      await notify(t, { userId: ad.created_by, event: 'ad.update', title: `Your placement "${ad.headline}" is ${b.decision}`, body: b.note, link: '/portal/governance?tab=ads', dedupeKey: 'ad:' + ad.id + ':' + b.decision });
       return { ok: true };
     });
   });

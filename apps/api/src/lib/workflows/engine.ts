@@ -309,7 +309,7 @@ const H: Record<string, Handler> = {
     const r = await env.t.query(`insert into crm_tasks(business_id, contact_id, opportunity_id, title, due_at, assigned_to, origin, dedupe_key) values ($1,$2,$3,$4,$5,$6,'workflow',$7) on conflict (dedupe_key) do nothing returning id`,
       [env.business.id, env.contact?.id ?? null, env.opportunity?.id ?? null, title, due, assignee, `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}`]);
     const id = r.rows[0]?.id;
-    if (id && assignee) await notify(env.t, { userId: assignee, event: 'crm.task_assigned', title: 'New task', body: title, link: `/crm/tasks/${id}`, dedupeKey: `task:${id}` });
+    if (id && assignee) await notify(env.t, { userId: assignee, event: 'crm.task_assigned', title: 'New task', body: title, link: '/portal/crm', dedupeKey: `task:${id}` });
     if (id) await emitFrom(env, 'task.added', { taskId: id });
     return { detail: { taskId: id ?? null } };
   },

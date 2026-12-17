@@ -81,7 +81,7 @@ export const moderationRoutes: FastifyPluginAsyncZod = async (app) => {
       const status = b.action === 'dismiss' ? 'dismissed' : 'actioned';
       await t.query(`update moderation_reports set status = $3, resolution = $4, resolved_at = now() where target_type = $1 and target_id = $2 and status in ('open','investigating')`, [b.targetType, b.targetId, status, b.action + ': ' + b.reason]);
       if (affected && b.action !== 'dismiss' && b.action !== 'restore') await notify(t, { userId: affected, event: 'moderation.decision', title: 'A moderator took action on your content',
-        body: `${b.reason}\n\nYou can appeal this decision from your account.`, link: `/account/moderation/${act.rows[0].id}`, dedupeKey: `modaction:${act.rows[0].id}` });
+        body: `${b.reason}\n\nYou can appeal this decision from your account.`, link: `/portal/appeal/${act.rows[0].id}`, dedupeKey: `modaction:${act.rows[0].id}` });
       await audit(t, { actor: a.userId, action: 'moderation.' + b.action, targetType: b.targetType, targetId: b.targetId, detail: { reason: b.reason, reports: b.reportIds.length } });
       return { ok: true, actionId: act.rows[0].id };
     });

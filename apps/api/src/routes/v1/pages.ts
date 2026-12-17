@@ -160,7 +160,6 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.header('content-type', 'image/png').header('content-disposition', `attachment; filename="${slug}-qr.png"`).send(png);
   });
 
-  // Testimonials: submitted with documented consent, shown only after review.
   // B-09 portfolio and completed projects. Owners and managers of the business keep them.
   app.get('/:businessId/projects', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }) } }, async (req) => {
     req.requireUser();
@@ -204,6 +203,7 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // Testimonials: submitted with documented consent, shown only after review.
   app.post('/:businessId/testimonials', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }), body: z.object({
     giverName: z.string().min(1).max(120), relationship: z.enum(['customer', 'client', 'partner', 'member', 'employee', 'other']),
     materialConnection: z.string().max(300).optional(), body: z.string().min(10).max(2000), consentEvidence: z.string().min(10).max(1000),

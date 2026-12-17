@@ -65,6 +65,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M06 | Grant funding sources in the mobile app (54d9af4 mobile side) | 1 | ce46cc4 | VERIFIED |
 | RR-M07 | Mobile accessibility check, S25-0549 | 1 | 5d146e7 | VERIFIED |
 | RR-M08 | Mobile report and block controls (store user content rules) | 1 | 6e1730a | VERIFIED |
-| RR-M09 | Mobile office inbox, daily dashboard and weekly report | 1 | 6257681 | READY FOR VERIFICATION |
+| RR-M09 | Mobile office inbox, daily dashboard and weekly report | 1 | 6257681 | VERIFIED |
+| RR-M10 | Mobile blocked members list, find me someone like this, polls and reposts | 1 | a801c49, 2dc9ac7 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

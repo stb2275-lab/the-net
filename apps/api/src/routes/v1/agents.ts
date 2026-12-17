@@ -129,10 +129,22 @@ export async function loadAgent(t: Tx, key: string) {
   }
   return a;
 }
+export const AI_PROVIDER = 'Anthropic';
+export const AI_CONSENT_VERSION = 'ai-assistant-v1';
+export const AI_CONSENT_TEXT = `When you use THE NET's AI assistants, your question and the information listed on that assistant's data screen are sent to ${AI_PROVIDER}, the AI provider, to write the answer. Nothing is sent until you give permission here. You can withdraw it at any time in Settings, and the assistants stop for you at once.`;
+const AI_CONSENT_ASK = `Give permission in Settings before using the AI assistants. Your question and the information on the assistant's data screen go to ${AI_PROVIDER}.`;
+/** The member's current AI permission: the latest ai_assistant row in the append-only consent history. */
+export async function aiConsent(t: Tx, uid: string) {
+  const r = (await t.query(`select granted, recorded_at from consent_records where user_id = $1 and channel = 'ai_assistant' order by recorded_at desc, id desc limit 1`, [uid])).rows[0];
+  return { given: !!r?.granted, at: r?.recorded_at ?? null };
+}
 export async function provider(t: Tx) {
   const p = (await t.query('select * from agent_provider where association_id = app.cur_assoc()')).rows[0];
   const call = activeCaller();
   if (!p?.enabled || !call) throw new ApiError(503, 'agent_unavailable', 'The AI provider is off. An administrator must approve and connect it before agents can run. Nothing was sent.');
+  // RR-57: nothing about a signed-in member goes to the provider until that member has given permission (phone callers have no account and hear the disclosure on the call).
+  const uid = (await t.query('select app.uid() u')).rows[0].u as string | null;
+  if (uid && !(await aiConsent(t, uid)).given) throw new ApiError(403, 'ai_consent_required', AI_CONSENT_ASK);
   const used = Number((await t.query('select app.agent_runs_this_month() n')).rows[0].n);
   if (used >= p.monthly_run_limit) throw new ApiError(429, 'agent_limit', 'The monthly agent run limit set by the administrator has been reached.');
   return { call, model: p.model as string, effort: p.effort as string };
@@ -244,6 +256,27 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- administration
+  app.get('/consent', { schema: { tags: ['agents'] } }, async (req) => {
+    const u = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const c = await aiConsent(t, u.userId);
+      const p = (await t.query('select enabled, model from agent_provider where association_id = app.cur_assoc()')).rows[0];
+      return { given: c.given, changedAt: c.at, provider: AI_PROVIDER, model: p?.model ?? null, providerOn: !!p?.enabled, version: AI_CONSENT_VERSION, text: AI_CONSENT_TEXT };
+    });
+  });
+  app.put('/consent', { schema: { tags: ['agents'], body: z.object({ given: z.boolean(), source: z.enum(['web', 'ios', 'android']).default('web') }) } }, async (req) => {
+    const u = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      const now = await aiConsent(t, u.userId);
+      if (now.given !== b.given || (!b.given && !now.at)) {
+        await t.query(`insert into consent_records(user_id, channel, purpose, granted, source, text_shown, ip) values ($1,'ai_assistant',$2,$3,$4,$5,$6)`,
+          [u.userId, `AI assistant answers (${AI_CONSENT_VERSION})`, b.given, b.source, AI_CONSENT_TEXT, req.ip ?? null]);
+        await audit(t, { actor: u.userId, action: b.given ? 'agents.consent_given' : 'agents.consent_withdrawn', targetType: 'user', targetId: u.userId, detail: { version: AI_CONSENT_VERSION, provider: AI_PROVIDER, source: b.source } });
+      }
+      const c = await aiConsent(t, u.userId);
+      return { given: c.given, changedAt: c.at };
+    });
+  });
   app.put('/provider', { schema: { tags: ['agents'], body: z.object({ enabled: z.boolean(), model: z.string().min(3).max(80).default('claude-opus-5-5'), effort: z.enum(['low', 'medium', 'high']).default('medium'),
     monthlyRunLimit: z.number().int().min(0).max(100000).default(500) }) } }, async (req) => {
     const u = req.requireUser(); const b = req.body;

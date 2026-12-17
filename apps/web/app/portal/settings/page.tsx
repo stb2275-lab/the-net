@@ -6,6 +6,7 @@ import { dateParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { AiPermission } from '@/components/portal/AiPermission';
 import { PayButton } from '../payments/PayButton';
 
 type Prefs = { events: { event: string; channels: Record<'in_app' | 'push' | 'email' | 'sms', string> }[]; settings: { quiet_start: string | null; quiet_end: string | null; digest_hour: number } | null };
@@ -46,6 +47,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
           <div className="row"><div><b>Email address</b></div><Tag>{me.user.emailVerified ? 'Confirmed' : 'Not confirmed yet'}</Tag></div>
           <p className="small muted">To change your name, headline or photo, open My Profile.</p>
         </div>)}
+      {tab === 'account' && <AiPermission back={back} />}
       {tab === 'account' && <Blocked back={back} />}
       {tab === 'account' && <DeleteAccount back={back} />}
     </>

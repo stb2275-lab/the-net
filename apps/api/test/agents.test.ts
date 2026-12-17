@@ -44,6 +44,8 @@ describe('AI agents', () => {
       return { text: last.startsWith('Check this draft') ? 'No unsupported claims found.\nRESULT: PASS' : 'Draft plan for the month.', refused: false, model: c.model, inputTokens: 10, outputTokens: 5 };
     });
     expect((await inj(admin, 'PUT', '/provider', { enabled: true, effort: 'low' })).statusCode).toBe(200);
+    // RR-57: each person gives AI permission before anything about them is sent.
+    for (const u of [a.user, admin]) expect((await inj(u, 'PUT', '/consent', { given: true })).statusCode).toBe(200);
     const task = (await inj(a.user, 'POST', '/marketing/tasks', { businessId: a.business.id, taskIndex: 0 })).json();
     expect(task).toMatchObject({ status: 'draft', output: 'Draft plan for the month.' });
     expect(calls[0]!.system).toContain('AUTHORIZED DATA START');

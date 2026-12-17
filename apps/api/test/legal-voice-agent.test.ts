@@ -75,6 +75,8 @@ describe('legal information voice agent', () => {
   it('answers general questions through the AI service and never speaks a drafted answer that gives advice', async () => {
     setAgentCaller(async (c) => { calls.push(c); return { text: aiText, refused: false, model: c.model, inputTokens: 5, outputTokens: 5 }; });
     expect((await t.app.inject({ method: 'PUT', url: '/v1/agents/provider', headers: admin.auth, payload: { enabled: true, effort: 'low' } })).statusCode).toBe(200);
+    // RR-57: the administrator testing the agent in the app gives AI permission first.
+    expect((await t.app.inject({ method: 'PUT', url: '/v1/agents/consent', headers: admin.auth, payload: { given: true } })).statusCode).toBe(200);
     const id = (await v(admin, 'POST', '/test-calls', {})).json().call.id;
     const gen = (await v(admin, 'POST', `/calls/${id}/turns`, { text: 'What is an LLC?' })).json();
     expect(gen).toMatchObject({ flag: null, reply: aiText });

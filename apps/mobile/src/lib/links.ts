@@ -31,6 +31,7 @@ export type Target =
   | { screen: 'exchange'; id: string }
   | { screen: 'rooms'; invite?: string }
   | { screen: 'leadership'; thread?: string }
+  | { screen: 'payments'; paid?: string }
   | { screen: 'governance'; tab: 'board' | 'committees' | 'recognition' | 'credentials' | 'policy' | 'groupbuy' | 'ads' }
   | { screen: 'library' }
   | { screen: 'profile' }
@@ -123,6 +124,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     return tb === 'board' || tb === 'committees' || tb === 'recognition' || tb === 'credentials' || tb === 'policy' || tb === 'groupbuy' || tb === 'ads' ? { screen: 'governance', tab: tb } : null;
   }
   // Website RR-87: Invite to collaborate links /portal/rooms?invite=<businessId>; invitation notices link /portal/rooms?tab=invites.
+  // Payments, and Stripe's return page after a test checkout (/portal/payments?paid=<id>).
+  if (a === 'portal' && b === 'payments' && !c) {
+    const pd = new URLSearchParams(query).get('paid');
+    return pd && UUID.test(pd) ? { screen: 'payments', paid: pd } : { screen: 'payments' };
+  }
   // Leadership mail notices (/portal/leadership?thread=<id>) open the thread in the phone's leadership portal.
   if (a === 'portal' && b === 'leadership' && !c) {
     const th = new URLSearchParams(query).get('thread');
@@ -170,6 +176,7 @@ export function routeFor(t: Target): string {
     case 'course': return `/business/course/${t.id}`;
     case 'governance': return `/business/governance?tab=${t.tab}`;
     case 'rooms': return t.invite ? `/business/rooms?invite=${t.invite}` : '/business/rooms';
+    case 'payments': return t.paid ? `/business/payments?paid=${t.paid}` : '/business/payments';
     case 'leadership': return t.thread ? `/business/leadership?thread=${t.thread}` : '/business/leadership';
     case 'library': return '/business/library';
     case 'profile': return '/business/profile';

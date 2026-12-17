@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2952,6 +2952,53 @@ test('leadership portal on the phone: a member who is not a leader sees the port
   await tid('lead-email-all').waitFor();
   assert.equal(await tid('lead-add').count(), 0);
   assert.equal(await tid('lead-remove').count(), 0);
+});
+
+test('payments on the phone: with card payments off the phone says so, paid tickets and checkout are refused by the API, the payment history lists the member’s and the business’s card payments as the API does, and the return page after checkout shows the payment', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sql = (q) => execFileSync('psql', [DB, '-qtAX', '-v', 'ON_ERROR_STOP=1', '-c', q], { encoding: 'utf8' }).trim();
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const b = fx.b.business;
+
+  // A paid ticket that Beta registers for is held until it is paid.
+  const start = new Date(Date.now() + 9 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
+  const ev = await ok('POST', '/v1/events', { token: fx.a.user.token, body: { organizerBusinessId: fx.a.business.id, kind: 'networking', title: `Paid mixer ${fx.tag}`, description: 'A members mixer with dinner.',
+    startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'members',
+    cancellationPolicy: 'Cancel any time before the event.', refundPolicy: 'Refunds until two days before.', tickets: [{ name: 'Dinner', priceCents: 4500 }] } });
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token: fx.a.user.token });
+  await call('POST', `/v1/events/${ev.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
+  // With card payments off, a paid ticket cannot be taken, nothing is owed and no checkout opens.
+  const reg = await call('POST', `/v1/events/${ev.id}/register`, { token, body: { quantity: 2, policyAccepted: true } });
+  assert.deepEqual([reg.status, reg.json.error], [400, 'payments_not_enabled']);
+  const mine = await ok('GET', '/v1/payments', { token });
+  assert.equal(mine.mode, 'off');
+  assert.equal(mine.eventsOwed.some(x => x.title === `Paid mixer ${fx.tag}`), false);
+  const co = await call('POST', '/v1/payments/checkout', { token, body: { purpose: 'dues', businessId: b.id } });
+  assert.deepEqual([co.status, co.json.error], [503, 'payments_not_enabled']);
+
+  // Card payments recorded earlier for Beta's business and for Beta (written straight to the development database, as Stripe's webhook would).
+  const dues = sql(`insert into payments(association_id, business_id, user_id, purpose, reference_id, description, amount_cents, status, period_start, period_end, created_at, paid_at)
+    select association_id, id, '${fx.b.user.id}', 'dues', id, 'Membership dues ${fx.tag}', 5000, 'paid', '2026-12-01', '2027-01-01', now() - interval '2 days', now() - interval '2 days' from businesses where id = '${b.id}' returning id`).split('\n')[0];
+  const tk = sql(`insert into payments(association_id, business_id, user_id, purpose, reference_id, description, amount_cents, status, created_at)
+    select association_id, null, '${fx.b.user.id}', 'event', '${ev.id}', 'Paid mixer ${fx.tag}: Dinner ticket x 2', 9000, 'expired', now() - interval '1 day' from businesses where id = '${b.id}' returning id`).split('\n')[0];
+
+  await go('/business/payments');
+  await tid('pay-mode').filter({ hasText: 'Card payments are not turned on yet.' }).waitFor();
+  assert.equal(await tid('pay-owed').count(), 0);
+  assert.equal(await tid('pay-ticket').count(), 0);
+  const api = [...(await ok('GET', '/v1/payments', { token })).payments, ...(await ok('GET', `/v1/payments?businessId=${b.id}`, { token })).payments];
+  const ids = [...new Set(api.map(x => x.id))];
+  assert.ok(ids.includes(dues) && ids.includes(tk));
+  assert.equal(await tid('payment').count(), ids.length);
+  await tid('payment').nth(0).filter({ hasText: `Event ticket: Paid mixer ${fx.tag}: Dinner ticket x 2` }).filter({ hasText: 'Not completed · test' }).filter({ hasText: '$90' }).waitFor();
+  await tid('payment').nth(1).filter({ hasText: `Membership dues: Membership dues ${fx.tag}` }).filter({ hasText: 'Paid · test' }).filter({ hasText: '$50 · Dec 1, 2026 to Jan 1, 2027' }).waitFor();
+
+  // Stripe's return page.
+  await go(`/business/payments?paid=${dues}`);
+  await tid('pay-just').filter({ hasText: 'Payment received' }).filter({ hasText: `Membership dues ${fx.tag}, $50, is paid.` }).waitFor();
+  await go(`/business/payments?paid=${tk}`);
+  await tid('pay-just').filter({ hasText: 'Thank you' }).filter({ hasText: `Stripe is confirming Paid mixer ${fx.tag}: Dinner ticket x 2.` }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

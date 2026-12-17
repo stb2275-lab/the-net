@@ -70,5 +70,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-59 | S25-0325 to S25-0334, 25 prompts, Prompt 09: "Each sponsor receives a dedicated profile containing" company logo, business description, company story, promotional video, products and services, website link, contact information, special offers, sponsored events, call-to-action buttons (Partly built and Not built: "dedicated sponsor profile not built") | 1 | 9e75876 | READY FOR VERIFICATION |
 | RR-60 | Mobile app thread, 17 December 2026 14:41 UTC: following a business creates no follower.new notice for its owner (row security hides another business's team, so the recipient list was empty), and the notice link /m/<user id> is not a page | 1 | 5140126 | READY FOR VERIFICATION |
 | RR-61 | Mobile app thread, 17 December 2026 14:58 UTC, V8 GET /v1/social/preferences: a member can mute (POST /v1/social/mute) but has no way to see or undo what they muted or follow | 1 | 359be1d | READY FOR VERIFICATION |
+| RR-62 | V8 0047 poll aggregate totals (poll totals were wrong for every reader except the author), and the post permalink /social/p/<id> that every post's permalink and every mention and comment notice links to had no website page | 1 | d700a86 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

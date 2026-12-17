@@ -5,7 +5,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
-const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
+const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
   ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -26,6 +26,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'membership' && <MembershipAdmin back={back} />}
       {tab === 'courses' && <Courses back={back} />}
       {tab === 'eic' && <Eic back={back} />}
+      {tab === 'industries' && <Industries sp={sp as any} />}
       {tab === 'stats' && <Stats back={back} />}
       {tab === 'ledger' && <Ledger back={back} month={sp.month ?? thisMonth()} />}
       {tab === 'agents' && <Agents back={back} />}
@@ -258,6 +259,56 @@ async function Spotlight({ back, business }: { back: string; business?: string }
       </div>
     </>
   );
+}
+
+async function Industries({ sp }: { sp: { period?: string; from?: string; to?: string } }) {
+  const PER: [string, string][] = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['quarter', 'This quarter'], ['year', 'This year'], ['lifetime', 'Lifetime']];
+  const period = [...PER.map(p => p[0]), 'custom'].includes(sp.period ?? '') ? sp.period! : 'month';
+  const qs = new URLSearchParams({ period, ...(period === 'custom' ? { from: sp.from ?? '', to: sp.to ?? '' } : {}) }).toString();
+  const r = await api<any>(`/v1/industry-intelligence?${qs}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const d = r.data; const T = d.totals;
+  const pct = (v: number | null) => v == null ? 'Not available' : `${v}%`;
+  const shown = d.industries.filter((i: any) => i.active || i.revenueReports || i.referralsIn || i.referralsOut || i.eventRegistrations || i.govAwards || i.grantAwards || i.pipelineOpen || i.ended);
+  return (
+    <section data-testid="industry-intelligence">
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>{PER.map(([k, l]) => <a key={k} className={k === period ? 'btn' : 'btn quiet'} style={k === period ? { background: 'var(--gold-500)', color: '#fff' } : undefined} href={`/portal/admin?tab=industries&period=${k}`}>{l}</a>)}</div>
+      <form method="get" action="/portal/admin" className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
+        <input type="hidden" name="tab" value="industries" /><input type="hidden" name="period" value="custom" />
+        <label className="small">Start date <input type="date" name="from" required defaultValue={period === 'custom' ? d.period.from : ''} /></label>
+        <label className="small">End date <input type="date" name="to" required defaultValue={period === 'custom' ? d.period.to : ''} /></label>
+        <button className="btn quiet" type="submit">Show custom date range</button>
+      </form>
+      <p className="small"><b data-testid="industry-period">{d.period.label}</b> · {d.period.from} to {d.period.to} · <a href={`/api/industry-intelligence?${qs}`} data-testid="industry-csv">Download the industry table as CSV</a></p>
+      <div className="grid g4" style={{ marginBottom: 16 }}>
+        <Stat n={T.active} label={`Active member businesses${T.unassignedActive ? `, ${T.unassignedActive} with no industry given` : ''}`} gold />
+        <Stat n={money(T.revenueCents)} label={`Revenue members reported, ${T.revenueReports} reports`} />
+        <Stat n={T.referrals} label="Referrals between member businesses" gold />
+        <Stat n={`${T.govAwards} · ${T.grantAwards}`} label={`Government contract and grant awards, ${money(T.govAwardCents + T.grantAwardCents)}`} />
+      </div>
+      <div className="panel" style={{ marginBottom: 16, overflowX: 'auto' }}><h2>By industry</h2>
+        {shown.length ? <table className="table small" data-testid="industry-table"><thead><tr><th>Industry</th><th>Active</th><th>Joined</th><th>Growth</th><th>Retention</th><th>Revenue reported</th><th>Average transaction</th><th>Referrals sent</th><th>Referrals received</th><th>Open opportunities</th><th>Event registrations</th><th>Government awards</th><th>Grant awards</th></tr></thead>
+          <tbody>{shown.map((i: any) => <tr key={i.id} data-testid="industry-row"><td><b>{i.name}</b></td><td>{i.active}</td><td>{i.joined}</td><td>{pct(i.growthRate)}</td><td>{pct(i.retentionRate)}</td><td>{money(i.revenueCents)}</td>
+            <td>{i.averageTransactionCents == null ? 'Not available' : money(i.averageTransactionCents)}</td><td>{i.referralsOut}</td><td>{i.referralsIn}</td><td>{i.pipelineOpen} · {money(i.pipelineCents)}</td><td>{i.eventRegistrations}</td>
+            <td>{i.govAwards}{i.govAwards ? ` · ${money(i.govAwardCents)}` : ''}</td><td>{i.grantAwards}{i.grantAwards ? ` · ${money(i.grantAwardCents)}` : ''}</td></tr>)}</tbody></table> : <p className="muted">No member activity recorded for this period.</p>}
+        <p className="small muted">Not tracked: {d.notTracked.join(', ')}. Industries with no members or activity are listed under underrepresented industries.</p>
+      </div>
+      <div className="grid g2" style={{ marginBottom: 16 }}>
+        <div className="panel" data-testid="industry-collaboration"><h2>Strong collaboration between industries</h2>
+          {d.collaboration.length ? d.collaboration.map((p: any) => <div key={p.a + p.b} className="row small"><span><b>{p.a}</b> and <b>{p.b}</b></span><span>{p.referrals} referrals · {p.revenueReports} revenue reports · {money(p.revenueCents)}</span></div>) : <p className="muted">No referrals or revenue reports between different industries in this period.</p>}
+          <h3 style={{ marginTop: 14 }}>Referrals between industries</h3>
+          {d.referralPairs.length ? d.referralPairs.slice(0, 20).map((p: any) => <div key={p.from + p.to} className="row small"><span>{p.from} to {p.to}</span><b>{p.referrals}</b></div>) : <p className="muted">No referrals in this period.</p>}</div>
+        <div className="panel" data-testid="industry-recommendations"><h2>Growth recommendations</h2>
+          {d.recommendations.length ? d.recommendations.map((x: any) => <div key={x.text} className="small" style={{ marginBottom: 8 }}><b>{x.text}</b> <Tag>{x.kind === 'geographic' ? 'Geographic' : 'Industry'}</Tag><div className="muted">{x.evidence}</div></div>) : <p className="muted">No recommendations from this period's records.</p>}
+          <h3 style={{ marginTop: 14 }}>Underrepresented industries</h3>
+          <p className="small">{d.underrepresented.slice(0, 40).map((u: any) => `${u.name} (${u.active})`).join(', ') || 'None'}</p>
+          <h3 style={{ marginTop: 14 }}>Active members by city</h3>
+          {d.cities.slice(0, 12).map((c: any) => <div key={c.city + c.region} className="row small"><span>{c.city}{c.region ? `, ${c.region}` : ''}</span><b>{c.active}</b></div>)}
+          <p className="small" style={{ marginTop: 10 }}>Monthly industry reports go to the industry leaders you name in <a href="/portal/monthly-reports">Monthly Reports</a>.</p></div>
+      </div>
+      <p className="small muted">{d.method}</p>
+    </section>);
 }
 
 async function Deletions({ back, status }: { back: string; status: string }) {

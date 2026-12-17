@@ -16,6 +16,7 @@ import { revenueReportRoutes } from './v1/revenue-reports.js';
 import { monthlyReportRoutes } from './v1/monthly-reports.js';
 import { growthAdvisorRoutes } from './v1/growth-advisor.js';
 import { accountDeletionRoutes } from './v1/account-deletion.js';
+import { industryIntelligenceRoutes } from './v1/industry-intelligence.js';
 import { referralLeaderRoutes } from './v1/referral-leaders.js';
 import { metaRoutes } from './v1/meta.js';
 import { referralRoutes } from './v1/referrals.js';
@@ -60,6 +61,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(streamRoutes);
     await v1.register(authRoutes, { prefix: '/auth' });
     await v1.register(accountDeletionRoutes);
+    await v1.register(industryIntelligenceRoutes, { prefix: '/industry-intelligence' });
     await v1.register(businessRoutes, { prefix: '/businesses' });
     await v1.register(membershipRoutes, { prefix: '/membership' });
     await v1.register(adminRoutes, { prefix: '/admin' });

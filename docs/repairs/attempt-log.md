@@ -130,5 +130,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M34 | Mobile Collaboration Rooms and monthly pairings | 1 | 856344b | READY FOR VERIFICATION |
 | RR-M35 | Mobile CRM deals pipeline, saved segments and CRM links | 1 | 94a09f5 | READY FOR VERIFICATION |
 | RR-M36 | Mobile CRM documents and Add to my CRM from matchmaking | 1 | 421937c | READY FOR VERIFICATION |
+| RR-M37 | Mobile Content Library | 1 | 36b450b | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

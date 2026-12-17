@@ -5,6 +5,12 @@ import type { Db, Tx } from '../../db.js';
 import { FieldCrypto } from '../../security/fieldcrypto.js';
 import { renderTemplate } from '../templates.js';
 import { notify } from '../notify.js';
+
+/** The CRM page searched for this contact (email first, then name), or the CRM itself. */
+export function crmLink(c: { email?: string | null; first_name?: string | null; last_name?: string | null } | null) {
+  const key = c ? (c.email || [c.first_name, c.last_name].filter(Boolean).join(' ')) : '';
+  return key ? `/portal/crm?q=${encodeURIComponent(key)}` : '/portal/crm';
+}
 import { RUNNABLE_ACTIONS, RUNNABLE_TRIGGERS, catalogEntry } from './catalog.js';
 
 // CRM workflow engine. Deterministic: the same events and clock give the same path. Runs in the worker under the owner role, so every
@@ -389,7 +395,7 @@ const H: Record<string, Handler> = {
     else users = await teamUsers(env, ([] as string[]).concat(s.config.userIds ?? []));
     if (!users.length) return { outcome: 'skipped', detail: { reason: 'no_recipient' } };
     for (const u of users) await notify(env.t, { userId: u, event: 'crm.workflow_notice', title: merge(env, s.config.title || env.wf.name, 120), body: merge(env, s.config.body, 1000),
-      link: env.contact ? `/crm/contacts/${env.contact.id}` : undefined, dedupeKey: `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}:${u}` });
+      link: crmLink(env.contact), dedupeKey: `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}:${u}` });
     return { detail: { users } };
   },
   async manual_action(s, env) {

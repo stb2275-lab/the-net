@@ -56,5 +56,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-46 | Grant agent, rest of the V4 package (Grant Agent V4 package) | 1 | 54d9af4 | READY FOR VERIFICATION |
 | RR-47 | Grant agent AI-use values and conflicting evidence hold (Grant Agent V4 package) | 1 | 0dc51bf | READY FOR VERIFICATION |
 | RR-48 | Grant agent register details GA-0079, GA-0108, GA-0124, GA-0132, GA-0134, GA-0142 (Grant Agent V4 package) | 1 | d012042 | READY FOR VERIFICATION |
+| RR-49 | Community Platform Specification A-05 personalized daily dashboard, register lines C21-0328 to C21-0339 and C21-0343 | 1 | 7a597ce | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

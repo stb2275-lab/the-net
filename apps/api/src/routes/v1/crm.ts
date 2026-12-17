@@ -63,6 +63,17 @@ const contactView = (c: any) => ({ id: c.id, firstName: c.first_name, lastName: 
 
 const normPhone = (p?: string | null) => p ? p.replace(/[^0-9+]/g, '').replace(/^\+?1(?=\d{10}$)/, '') : null;
 
+const segmentFilter = z.object({ q: z.string().max(120).optional(), tag: z.string().max(40).optional(), ownerUserId: uuid.optional(), source: z.enum(SOURCES).optional() });
+
+function contactWhere(businessId: string, f: z.infer<typeof segmentFilter>) {
+  const w = ['c.business_id = $1', 'c.merged_into is null', 'c.archived_at is null']; const v: unknown[] = [businessId];
+  if (f.q) { v.push('%' + f.q.replace(/[%_]/g, '') + '%'); w.push(`(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'') ilike $${v.length} or c.email::text ilike $${v.length} or co.name ilike $${v.length})`); }
+  if (f.tag) { v.push(f.tag); w.push(`$${v.length} = any(c.tags)`); }
+  if (f.ownerUserId) { v.push(f.ownerUserId); w.push(`c.owner_user_id = $${v.length}`); }
+  if (f.source) { v.push(f.source); w.push(`c.source = $${v.length}`); }
+  return { where: w.join(' and '), values: v };
+}
+
 async function role(t: Tx, businessId: string) {
   const r = (await t.query('select app.biz_role($1) as r, app.admin_granted($1) as g', [businessId])).rows[0];
   if (!r.r && !r.g) throw forbidden();
@@ -104,10 +115,17 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- contacts
   app.get('/:businessId/contacts', { schema: { tags: ['crm'], params: P, querystring: z.object({ q: z.string().max(120).optional(), tag: z.string().max(40).optional(),
     ownerUserId: uuid.optional(), source: z.enum(SOURCES).optional(), archived: z.coerce.boolean().default(false), limit: z.coerce.number().int().min(1).max(200).default(50),
-    offset: z.coerce.number().int().min(0).max(100000).default(0) }) } }, async (req) => {
-    req.requireUser(); const q = req.query;
+    offset: z.coerce.number().int().min(0).max(100000).default(0), segmentId: uuid.optional() }) } }, async (req) => {
+    req.requireUser(); const q0 = req.query;
     return app.db.tx(req.ctx(), async t => {
       await role(t, req.params.businessId);
+      let q = q0;
+      if (q0.segmentId) {
+        const sg = (await t.query('select filter from crm_segments where id = $1 and business_id = $2', [q0.segmentId, req.params.businessId])).rows[0];
+        if (!sg) throw notFound('segment');
+        const f = segmentFilter.parse(sg.filter);
+        q = { ...q0, q: q0.q ?? f.q, tag: q0.tag ?? f.tag, ownerUserId: q0.ownerUserId ?? f.ownerUserId, source: q0.source ?? f.source };
+      }
       const w = ['c.business_id = $1', 'c.merged_into is null', q.archived ? 'c.archived_at is not null' : 'c.archived_at is null']; const v: unknown[] = [req.params.businessId];
       if (q.q) { v.push('%' + q.q.replace(/[%_]/g, '') + '%'); w.push(`(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'') ilike $${v.length} or c.email::text ilike $${v.length} or co.name ilike $${v.length})`); }
       if (q.tag) { v.push(q.tag); w.push(`$${v.length} = any(c.tags)`); }
@@ -117,6 +135,50 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await t.query(`select c.*, co.name as company_name from crm_contacts c left join crm_companies co on co.id = c.company_id where ${w.join(' and ')}
         order by c.updated_at desc limit $${v.length - 1} offset $${v.length}`, v);
       return { contacts: r.rows.map(contactView) };
+    });
+  });
+
+  // ---------------------------------------------------------------- saved segments (S25-0430)
+  app.get('/:businessId/segments', { schema: { tags: ['crm'], params: P } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await role(t, req.params.businessId);
+      const r = await t.query('select id, name, filter, created_by, created_at from crm_segments where business_id = $1 order by name', [req.params.businessId]);
+      const out = [];
+      for (const x of r.rows) {
+        const f = segmentFilter.parse(x.filter);
+        const { where, values } = contactWhere(req.params.businessId, f);
+        const n = (await t.query(`select count(*)::int as n from crm_contacts c left join crm_companies co on co.id = c.company_id where ${where}`, values)).rows[0].n;
+        out.push({ id: x.id, name: x.name, filter: f, contactCount: n, createdBy: x.created_by, createdAt: x.created_at });
+      }
+      return { segments: out };
+    });
+  });
+
+  app.post('/:businessId/segments', { schema: { tags: ['crm'], params: P, body: z.object({ name: z.string().trim().min(1).max(80), filter: segmentFilter.default({}) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if (!b.filter.q && !b.filter.tag && !b.filter.ownerUserId && !b.filter.source) throw bad('segment_empty', 'Choose at least one filter before saving a segment.');
+    return app.db.tx(req.ctx(), async t => {
+      const r0 = await role(t, req.params.businessId);
+      if (!r0 || !['owner', 'manager', 'sales_rep'].includes(r0)) throw forbidden();
+      const dup = (await t.query('select 1 from crm_segments where business_id = $1 and lower(name) = lower($2)', [req.params.businessId, b.name])).rows[0];
+      if (dup) throw bad('segment_name_taken', 'A segment with that name already exists.');
+      const filter = Object.fromEntries(Object.entries(b.filter).filter(([, v]) => v !== undefined && v !== ''));
+      const s = (await t.query('insert into crm_segments(business_id, name, filter, created_by) values ($1,$2,$3,$4) returning *',
+        [req.params.businessId, b.name, JSON.stringify(filter), a.userId])).rows[0];
+      await audit(t, { actor: a.userId, action: 'crm.segment.create', targetType: 'crm_segment', targetId: s.id, businessId: req.params.businessId });
+      reply.code(201); return { segment: { id: s.id, name: s.name, filter: s.filter } };
+    });
+  });
+
+  app.delete('/:businessId/segments/:segmentId', { schema: { tags: ['crm'], params: P.extend({ segmentId: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await role(t, req.params.businessId);
+      const r = await t.query('delete from crm_segments where id = $1 and business_id = $2 returning id', [req.params.segmentId, req.params.businessId]);
+      if (!r.rowCount) throw notFound('segment');
+      await audit(t, { actor: a.userId, action: 'crm.segment.delete', targetType: 'crm_segment', targetId: req.params.segmentId, businessId: req.params.businessId });
+      return { ok: true };
     });
   });
 

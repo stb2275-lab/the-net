@@ -89,5 +89,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M18 | Mobile AI permission step | 1 | 3a728ab | READY FOR VERIFICATION |
 | RR-M19 | Mobile follow a member business | 1 | 8c7b3f0 | READY FOR VERIFICATION |
 | RR-M20 | Mobile shares of members | 1 | e007754 | READY FOR VERIFICATION |
+| RR-M21 | Mobile sponsor profile, follower notice check | 1 | 2af1708 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

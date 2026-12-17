@@ -134,12 +134,12 @@ export const cardRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.query.businessId, ANY_ROLE);
-      const r = (await t.query(`select x.*, cb.display_name card_name, cb.slug card_slug, rb.display_name req_name, rb.slug req_slug from card_exchanges x
+      const r = (await t.query(`select x.*, cb.display_name card_name, cb.slug card_slug, rb.display_name req_name, rb.slug req_slug, app.biz_listed(x.card_business_id) card_listed, app.biz_listed(x.requester_business_id) req_listed from card_exchanges x
         join businesses cb on cb.id = x.card_business_id join businesses rb on rb.id = x.requester_business_id
         where x.card_business_id = $1 or x.requester_business_id = $1 order by x.created_at desc limit 200`, [req.query.businessId])).rows;
       return { exchanges: r.map(x => ({ id: x.id, direction: x.card_business_id === req.query.businessId ? 'incoming' : 'outgoing', status: x.status, metAt: x.met_at, metOn: x.met_on, note: x.note,
         createdAt: x.created_at, decidedAt: x.decided_at, savedToCrm: !!x.saved_at,
-        other: x.card_business_id === req.query.businessId ? { businessId: x.requester_business_id, name: x.req_name, slug: x.req_slug } : { businessId: x.card_business_id, name: x.card_name, slug: x.card_slug } })) };
+        other: x.card_business_id === req.query.businessId ? { businessId: x.requester_business_id, name: x.req_name, slug: x.req_listed ? x.req_slug : null } : { businessId: x.card_business_id, name: x.card_name, slug: x.card_listed ? x.card_slug : null } })) };
     });
   });
 

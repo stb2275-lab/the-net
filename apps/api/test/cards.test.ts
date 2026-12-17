@@ -52,7 +52,7 @@ describe('digital business card', () => {
     expect((await call(member.user, 'POST', `/scan/${tok}/exchange`, { businessId: member.business.id })).statusCode).toBe(409);
     expect((await call(member.user, 'POST', `/exchanges/${id}`, { action: 'approve' })).statusCode).toBe(403);
     expect((await call(other.user, 'GET', `/exchanges?businessId=${owner.business.id}`)).statusCode).toBe(403);
-    expect((await call(owner.user, 'GET', `/exchanges?businessId=${owner.business.id}`)).json().exchanges[0]).toMatchObject({ direction: 'incoming', status: 'requested', metAt: 'December mixer' });
+    expect((await call(owner.user, 'GET', `/exchanges?businessId=${owner.business.id}`)).json().exchanges[0]).toMatchObject({ direction: 'incoming', status: 'requested', metAt: 'December mixer', other: { name: 'Card Scanner Supply' } });
     expect((await call(owner.user, 'POST', `/exchanges/${id}`, { action: 'approve' })).statusCode).toBe(200);
     expect((await call(owner.user, 'POST', `/exchanges/${id}`, { action: 'decline' })).statusCode).toBe(409);
     const saved = (await t.db.system(s => s.query(`select c.business_id, c.first_name, c.email, c.phone, c.source, c.source_detail, k.title, k.due_at from crm_contacts c join crm_tasks k on k.contact_id = c.id

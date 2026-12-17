@@ -93,6 +93,13 @@ test('a member business card shows each audience only its fields, exchanges cont
     const crm = await (await fetch(API + `/v1/crm/${scanner.businessId}/contacts?q=${encodeURIComponent('Preview Owner')}`, { headers: { ...base, authorization: `Bearer ${scanner.token}` } })).json();
     assert.ok(JSON.stringify(crm).includes(email), 'the card owner is saved in the member CRM');
 
+    // Once the member's business is no longer in good standing, the exchange list names it without linking to a member page that would not open.
+    const ended = await fetch(API + `/v1/admin/membership/complimentary/${scanner.businessId}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Business card website test, standing check' }) });
+    assert.ok(ended.status < 300, await ended.text());
+    await o.goto(WEB + '/portal/card?check=standing');
+    const named = o.locator(`tr:has-text("${scanner.name}")`);
+    assert.equal(await named.locator('a[href^="/m/"]').count(), 0, 'no link to a member page that is not live');
+
     // Turning off the link makes the card unreachable for guests and members.
     await o.goto(WEB + '/portal/card');
     await o.getByRole('button', { name: 'Turn off this link' }).click();
@@ -102,6 +109,6 @@ test('a member business card shows each audience only its fields, exchanges cont
   } finally {
     await b.close();
     await fetch(API + '/v1/cards/mine/link', { method: 'POST', headers: h, body: JSON.stringify({ businessId: ownerBiz.id, action: 'new' }) });
-    await fetch(API + `/v1/admin/membership/complimentary/${scanner.businessId}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Business card website test finished' }) });
+    await fetch(API + `/v1/admin/membership/complimentary/${scanner.businessId}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Business card website test finished' }) }).catch(() => {});
   }
 });

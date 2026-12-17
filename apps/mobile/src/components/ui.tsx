@@ -27,7 +27,7 @@ export const P = ({ children, muted, light, style, ...rest }: Omit<TextProps, 's
 
 export function Card({ children, dark, style, testID, onPress, label }: { children: React.ReactNode; dark?: boolean; style?: StyleProp<ViewStyle>; testID?: string; onPress?: () => void; label?: string }) {
   const body = <View testID={onPress ? undefined : testID} style={[s.card, dark && s.cardDark, style]}>{children}</View>;
-  return onPress ? <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.85 }}>{body}</Pressable> : body;
+  return onPress ? <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.85 }}>{body}</Pressable> : body;
 }
 
 export function Button({ title, onPress, kind = 'gold', disabled, busy, testID, small }: { title: string; onPress: () => void; kind?: 'gold' | 'dark' | 'line' | 'danger'; disabled?: boolean; busy?: boolean; testID?: string; small?: boolean }) {

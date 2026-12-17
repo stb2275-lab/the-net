@@ -2,7 +2,7 @@
 // Run: API on :4000 with CORS_ORIGINS including http://localhost:8081, then `node --test test/e2e/app.e2e.mjs` from apps/mobile.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -481,6 +481,24 @@ test('account deletion: sole-owner warning, request with confirmation, stored wi
   await tid('delete-cancel').click();
   await tid('delete-account').waitFor();
   assert.equal((await call('GET', '/v1/auth/me/deletion-request', { token })).json.request.status, 'cancelled');
+});
+
+test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and AA with no serious or critical issues', async () => {
+  const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+  const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
+    '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in'];
+  const found = [];
+  for (const r of routes) {
+    await go(r);
+    await page.waitForTimeout(400);
+    await page.addScriptTag({ content: axe });
+    const res = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })).violations
+      .filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 3).map(n => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\n')[1]) })));
+    for (const v of res) found.push({ route: r, ...v });
+  }
+  if (found.length) console.log(JSON.stringify(found, null, 1));
+  assert.deepEqual(found.map(f => `${f.route} ${f.id}`), []);
 });
 
 test('every route a menu links to renders a built screen, never not found', async () => {

@@ -10,6 +10,7 @@ import { SocialTab, FormsTab } from './tabs';
 import { OfficeTab } from './office';
 import { ReferralTab } from './referral';
 import { TexasTab } from './texas';
+import { LeadershipPanel } from '../leadership/panel';
 
 async function addContact(form: FormData) {
   'use server';
@@ -38,16 +39,21 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const office = await api<any>('/v1/admin-messages/audience-options');
   const site = (process.env.SITE_URL ?? 'https://thenetdfw.com').replace(/\/$/, '');
   const officeTab: [string, string][] = office.ok ? [['office', 'Member messages']] : [];
+  const leader = await api<{ leader: boolean }>('/v1/leadership/me');
+  const leaderTab: [string, string][] = leader.ok && leader.data.leader ? [['leadership', 'Leadership']] : [];
   if (sp0.tab === 'referral') return (<><Title sub="New members each member brought in, and how the referral leader highlighted at events is chosen.">CRM</Title><Flash sp={sp0} />
-    {biz ? <Tabs base="/portal/crm" current="referral" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab]} /> : null}
+    {biz ? <Tabs base="/portal/crm" current="referral" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}
     <ReferralTab bizId={biz?.id ?? null} bizSlug={biz?.slug ?? null} month={(sp0 as any).month} site={site} /></>);
+  if (sp0.tab === 'leadership') return (<><Title sub="Private mail between THE NET leaders, with email buttons for your own email program.">CRM</Title><Flash sp={sp0} />
+    {biz ? <Tabs base="/portal/crm" current="leadership" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}
+    <LeadershipPanel base="/portal/crm?tab=leadership" sp={sp0 as any} /></>);
   if (office.ok && (sp0.tab === 'office' || !biz)) return (<><Title sub="Messages from the office to members, delivered in THE NET with replies back to you. No limit on how many members you reach.">CRM</Title><Flash sp={sp0} />
-    {biz ? <Tabs base="/portal/crm" current="office" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab]} /> : null}<OfficeTab options={office.data} msg={sp0.msg} /></>);
+    {biz ? <Tabs base="/portal/crm" current="office" tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}<OfficeTab options={office.data} msg={sp0.msg} /></>);
   if (!biz) return (<><Title>CRM</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>The CRM belongs to a business on your account.</Empty></>);
   const sp = await searchParams;
   const { q = '' } = sp;
   const tab = sp.tab ?? 'contacts';
-  const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab]} />;
+  const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['social', 'Social'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} />;
   if (tab === 'social') return <><Title sub={`Private to ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} /></>;
   if (tab === 'texas') return <><Title sub={`Private to ${biz.name}. Load a Texas business list, choose businesses by county, city, ZIP, industry or region, then add them to Prospecting or download them.`}>CRM</Title><Flash sp={sp} />{tabs}<TexasTab bizId={biz.id} sp={sp as any} /></>;
   if (tab === 'forms') return <><Title sub={`Private to ${biz.name}. Build a form, share its link, and every submission becomes a contact.`}>CRM</Title><Flash sp={sp} />{tabs}<FormsTab bizId={biz.id} /></>;

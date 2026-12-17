@@ -5,6 +5,7 @@ import { businessRoutes } from './v1/businesses.js';
 import { membershipRoutes } from './v1/membership.js';
 import { adminRoutes } from './v1/admin.js';
 import { adminMessageRoutes } from './v1/admin-messages.js';
+import { leadershipRoutes } from './v1/leadership.js';
 import { referralLeaderRoutes } from './v1/referral-leaders.js';
 import { metaRoutes } from './v1/meta.js';
 import { referralRoutes } from './v1/referrals.js';
@@ -52,6 +53,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(membershipRoutes, { prefix: '/membership' });
     await v1.register(adminRoutes, { prefix: '/admin' });
     await v1.register(adminMessageRoutes, { prefix: '/admin-messages' });
+    await v1.register(leadershipRoutes, { prefix: '/leadership' });
     await v1.register(referralLeaderRoutes, { prefix: '/referral-leaders' });
     await v1.register(mediaRoutes, { prefix: '/media' });
     await v1.register(pageRoutes, { prefix: '/pages' });

@@ -10,6 +10,7 @@ beforeAll(async () => {
   admin = await makeAdmin(t);
   a = await makeActiveMember(t, admin, 'Alpha Grants');
   b = await makeActiveMember(t, admin, 'Beta Outsider');
+  for (const u of [a.user, b.user]) await inj(u, 'POST', '/advisory/ack', { version: '1.0' });
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 
@@ -57,6 +58,9 @@ describe('grant agent', () => {
       await inj(a.user, 'POST', `/projects/${pid}/stages/${n}/approve`);
     }
     await inj(a.user, 'POST', `/projects/${pid}/stages/4/clear`, { item: 'Signed partner letter', note: 'Letter received and filed.' });
+    expect((await inj(a.user, 'POST', `/projects/${pid}/rules`, { category: 'applicant_type', rule: 'Applicant must be a Texas employer', citation: 'Notice section 2.1', evidence: 'Texas registration', result: 'pass' })).statusCode).toBe(201);
+    await inj(a.user, 'PATCH', `/projects/${pid}`, { aiPolicy: 'allowed', aiPolicyCite: 'Notice section 9' });
+    expect((await inj(a.user, 'POST', `/projects/${pid}/notice-check`, { note: 'No amendments posted on the listing.' })).statusCode).toBe(200);
     const p = (await inj(a.user, 'GET', `/projects/${pid}`)).json();
     expect(p.releaseIssues).toEqual([]);
     expect(p.budget.requested).toBe(600000);

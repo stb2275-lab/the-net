@@ -4,6 +4,7 @@ import { dateParts, money } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { Advisory, Discover, Eligibility, Matrix, Evidence, Tasks, Award } from '@/components/portal/GrantRegisters';
 
 const PIPE: [string, string][] = [['researching', 'Researching'], ['preparing', 'Preparing'], ['submitted', 'Submitted'], ['awarded', 'Awarded'], ['declined', 'Declined'], ['withdrawn', 'Withdrawn']];
 const BUDGET_CATS = ['personnel', 'fringe', 'travel', 'equipment', 'supplies', 'contractual', 'construction', 'other', 'indirect'];
@@ -13,13 +14,16 @@ export default async function Grants({ searchParams }: { searchParams: SP }) {
   const { biz } = await portalContext('/portal/grants');
   if (!biz) return (<><Title>Grant agent</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Grant projects belong to a member business.</Empty></>);
   const ref = await api<any>('/v1/grants/reference', { auth: false });
-  if (sp.id) return <Project id={sp.id} tab={sp.tab ?? 'overview'} sp={sp} ref_={ref.ok ? ref.data : null} />;
+  const adv = await api<any>('/v1/grants/advisory');
+  if (sp.id) return <Project id={sp.id} tab={sp.tab ?? 'overview'} sp={sp} ref_={ref.ok ? ref.data : null} adv={adv.ok ? adv.data : null} />;
   const list = await api<{ projects: any[] }>('/v1/grants/projects');
+  const found = sp.q ? await api<any>(`/v1/grants/discover?keyword=${encodeURIComponent(sp.q)}`) : null;
   return (
     <>
       <Title sub="Your private grant workspace. Each opportunity gets its own folder with the notice, evidence, budget and every section of the application.">Grant agent</Title>
       <Flash sp={sp} />
       {ref.ok && !ref.data.agent.available ? <p className="flash ok">{ref.data.agent.note}</p> : null}
+      <Advisory adv={adv.ok ? adv.data : null} back="/portal/grants" />
       <div className="grid g2">
         <div className="panel"><h2>Your projects</h2>{!list.ok ? <ApiNotice error={list} /> : list.data.projects.length ? list.data.projects.map(p => (
           <div key={p.id} className="row"><div><a href={`/portal/grants?id=${p.id}`}><b>{p.name}</b></a> <Tag gold>{human(p.pipeline)}</Tag>
@@ -29,15 +33,19 @@ export default async function Grants({ searchParams }: { searchParams: SP }) {
           <Field label="Project name" name="name" required /><div className="grid g2"><Field label="Funder or issuing agency" name="funder" /><Field label="Opportunity number" name="opportunityNo" /></div>
           <div className="grid g2"><Field label="Official listing link" name="listingUrl" type="url" placeholder="https://" /><Field label="Application deadline" name="closeAt:dt" type="datetime-local" /></div>
           <div className="grid g2"><Field label="Funding ceiling in dollars" name="ceilingCents:c" type="number" step="0.01" min={0} /><Field label="Applicant legal name" name="applicantLegalName" defaultValue={biz.name} /></div>
+          <div className="grid g2"><Pick label="Industry" name="sectorCode" options={(ref.ok ? ref.data.sectors : []).map((x: any) => [x.code, x.name] as [string, string])} />
+            <Pick label="Applicant type" name="applicantType" options={ref.ok ? ref.data.applicantTypes : []} /></div>
           <Field label="Project summary" name="summary" type="textarea" rows={3} /><Btn>Create project</Btn></Act>
       </div>
+      <Discover q={sp.q} res={found?.ok ? found.data : found ? { available: false, message: found.message ?? 'The search could not run.' } : null} bizId={biz.id} back={`/portal/grants${sp.q ? `?q=${encodeURIComponent(sp.q)}` : ''}`}
+        sectors={ref.ok ? ref.data.sectors : []} types={ref.ok ? ref.data.applicantTypes : []} />
       {ref.ok ? <div className="panel"><h2>Official funding sources</h2>{ref.data.officialSources.map((s: any) => (
         <div key={s.url} className="row"><div><a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.name}</b></a><div className="small muted">{s.scope} · {s.access}</div></div><Tag>{s.kind}</Tag></div>))}</div> : null}
     </>
   );
 }
 
-async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { err?: string; ok?: string }; ref_: any }) {
+async function Project({ id, tab, sp, ref_, adv }: { id: string; tab: string; sp: { err?: string; ok?: string }; ref_: any; adv: any }) {
   const r = await api<any>(`/v1/grants/projects/${id}`);
   if (!r.ok) return (<><Title>Grant agent</Title><ApiNotice error={r} /></>);
   const { project: g, sources, stages, budget, releaseIssues, changes = [], packages = [] } = r.data;
@@ -47,9 +55,27 @@ async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { e
     <>
       <Title sub={`${g.funder ?? 'Funder not recorded'}${g.closeAt ? ` · closes ${dateParts(g.closeAt).long} ${g.closeTz}` : ''}`}>{g.name}</Title>
       <Flash sp={sp} />
+      <Advisory adv={adv} back={back} />
       <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={`${done} of 23`} label="Stages written" gold /><Stat n={sources.length} label="Sources on file" /><Stat n={money(budget.requested)} label="Supported request" gold />
         <Stat n={releaseIssues.length ? `${releaseIssues.length} open` : 'Clear'} label="Release check" /></div>
-      <Tabs base={`/portal/grants?id=${id}&x=1`} current={tab} tabs={[['overview', 'Overview'], ['sources', 'Sources'], ['stages', 'Stages'], ['budget', 'Budget'], ['release', 'Review and export']]} />
+      <Tabs base={`/portal/grants?id=${id}&x=1`} current={tab} tabs={[['overview', 'Overview'], ['sources', 'Sources'], ['eligibility', 'Eligibility'], ['matrix', 'Compliance matrix'], ['evidence', 'Evidence'], ['stages', 'Stages'], ['budget', 'Budget'],
+        ['tasks', 'Tasks'], ['release', 'Review and export'], ['award', 'Award']]} />
+      {tab === 'eligibility' && <Eligibility id={id} back={back} p={r.data} ref_={ref_} />}
+      {tab === 'matrix' && <Matrix id={id} back={back} p={r.data} ref_={ref_} />}
+      {tab === 'evidence' && <Evidence id={id} back={back} p={r.data} />}
+      {tab === 'tasks' && <Tasks id={id} back={back} p={r.data} />}
+      {tab === 'award' && <Award id={id} back={back} p={r.data} ref_={ref_} />}
+      {tab === 'overview' && (<div className="grid g2">
+        <Act path={`/v1/grants/projects/${id}`} method="PATCH" back={back} className="panel"><h2>Industry and AI use</h2>
+          <Pick label="Industry" name="sectorCode" options={(ref_?.sectors ?? []).map((x: any) => [x.code, x.name] as [string, string])} defaultValue={g.sectorCode ?? ''} />
+          {r.data.sector ? <p className="small muted">{r.data.sector.examples}. Evidence to gather: {r.data.sector.evidence.join(', ')}.</p> : null}
+          <Field label="Project vocabulary and evidence list (for any specialty without a preset)" name="vocabulary" type="textarea" rows={2} defaultValue={g.vocabulary ?? ''} />
+          <Pick label="AI use under the notice" name="aiPolicy" options={Object.entries(ref_?.aiPolicies ?? {}) as [string, string][]} required defaultValue={g.aiPolicy} />
+          <Field label="Where the notice says so" name="aiPolicyCite" defaultValue={g.aiPolicyCite ?? ''} /><p className="small muted">{r.data.aiUse.note}</p><Btn>Save</Btn></Act>
+        <Act path={`/v1/grants/projects/${id}/notice-check`} back={back} className="panel" bools={['amendmentFound']}><h2>Recheck the notice</h2>
+          <p className="small muted">{g.noticeCheckedAt ? `Last rechecked ${dateParts(g.noticeCheckedAt).long}: ${g.noticeCheckNote}` : 'Not rechecked yet.'} Recheck current amendments before finalizing.</p>
+          <Field label="What you checked" name="note" required /><label className="small chk"><input type="checkbox" name="amendmentFound:b" /> A new amendment was found</label><Btn kind="line">Record the recheck</Btn></Act>
+      </div>)}
       {tab === 'overview' && (
         <Act path={`/v1/grants/projects/${id}`} method="PATCH" back={back} className="panel"><h2>Project details</h2>
           <div className="grid g3"><Pick label="Pipeline" name="pipeline" options={PIPE} required defaultValue={g.pipeline} /><Field label="Entity type" name="entityType" defaultValue={g.entityType ?? ''} /><Field label="Project location" name="location" defaultValue={g.location ?? ''} /></div>
@@ -63,12 +89,14 @@ async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { e
       {tab === 'sources' && (
         <div className="grid g2">
           <div className="panel"><h2>Sources</h2>{sources.length ? sources.map((s: any) => (
-            <div key={s.id} className="row"><div><b>{s.title}</b> <Tag>{s.kindName}</Tag><div className="small muted">{s.version ? `version ${s.version} · ` : ''}{s.retrievedOn ? `retrieved ${s.retrievedOn}` : ''}</div>{s.url ? <a className="small" href={s.url} target="_blank" rel="noopener noreferrer">Open</a> : null}</div>
+            <div key={s.id} className="row"><div><b>{s.title}</b> <Tag>{s.kindName}</Tag><div className="small muted">{s.version ? `version ${s.version} · ` : ''}{s.retrievedOn ? `retrieved ${s.retrievedOn}` : ''}{s.kind === 'partner' ? (s.signed ? ' · signed' : ' · not signed') : ''}{s.supersededBy ? ` · superseded by ${s.supersededBy}` : ''}</div>{s.url ? <a className="small" href={s.url} target="_blank" rel="noopener noreferrer">Open</a> : null}</div>
               <Act path={`/v1/grants/projects/${id}/sources/${s.id}`} method="DELETE" back={back}><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">Start with the controlling funding notice.</p>}</div>
           <Act path={`/v1/grants/projects/${id}/sources`} back={back} className="panel"><h2>Add a source</h2>
             <div className="grid g2"><Pick label="Type" name="kind" options={Object.entries(ref_?.sourceKinds ?? {}) as [string, string][]} required /><Field label="Title" name="title" required /></div>
             <Field label="Link" name="url" type="url" placeholder="https://" /><div className="grid g2"><Field label="Version" name="version" /><Field label="Retrieved on" name="retrievedOn" type="date" /></div>
-            <Field label="Text of the source, if no link" name="excerpt" type="textarea" rows={3} /><Btn>Add source</Btn></Act>
+            <Field label="Text of the source, if no link" name="excerpt" type="textarea" rows={3} />
+            <Pick label="Replaces an earlier source" name="supersedesId" options={sources.map((s: any) => [s.id, s.title] as [string, string])} />
+            <label className="small chk"><input type="checkbox" name="signed:b" /> Partner commitment is signed</label><Btn>Add source</Btn></Act>
         </div>)}
       {tab === 'stages' && (<details className="panel"><summary><b>Grant writing agent instructions and industry adaptation guide</b></summary>
         <p className="small" style={{ marginTop: 10 }}>{ref_?.instructions}</p><p className="small">{ref_?.industryGuide}</p></details>)}
@@ -78,7 +106,11 @@ async function Project({ id, tab, sp, ref_ }: { id: string; tab: string; sp: { e
           <p className="small muted" style={{ marginTop: 10 }}>{s.instructions}</p>
           <Act path={`/v1/grants/projects/${id}/stages/${s.n}`} method="PUT" back={`${back}#s${s.n}`}>
             <Field label="Stage text" name="content" type="textarea" rows={8} required defaultValue={s.content ?? ''} />
-            <div className="grid g2">{s.n === 3 ? <Pick label="Eligibility result" name="eligibility" options={[['pass', 'Eligible'], ['fail', 'Not eligible'], ['unresolved', 'Unresolved']]} required defaultValue={s.eligibility ?? ''} /> : null}
+            <Field label="Next step" name="nextStep" defaultValue={s.nextStep ?? ''} />
+            {sources.length ? <fieldset className="fld"><span>Source references</span><input type="hidden" name="sourceIds:j" value="[]" />
+              {sources.map((x: any) => <label key={x.id} className="small chk"><input type="checkbox" name="sourceIds:a" value={x.id} defaultChecked={(s.sourceIds ?? []).includes(x.id)} /> {x.title}</label>)}</fieldset> : null}
+            <div className="grid g2">{s.n === 3 ? (r.data.eligibility.computed ? <p className="small">Eligibility follows the rule table: <b>{human(r.data.eligibility.computed)}</b></p>
+              : <Pick label="Eligibility result" name="eligibility" options={[['pass', 'Eligible'], ['fail', 'Not eligible'], ['unresolved', 'Unresolved']]} required defaultValue={s.eligibility ?? ''} />) : null}
               <Pick label="Decision" name="decision" options={[['ready_for_review', 'Ready for review'], ['needs_evidence', 'Needs evidence'], ['blocked', 'Blocked']]} required defaultValue={s.decision ?? 'ready_for_review'} /></div>
             <Btn kind="line">Save stage</Btn></Act>
           {(s.openItems ?? []).map((o: any) => <div key={o.item} className="row small"><span>{o.mandatory ? 'Mandatory' : 'Optional'}: {o.item}</span>{o.cleared ? <Tag gold>Cleared</Tag> : <Act path={`/v1/grants/projects/${id}/stages/${s.n}/clear`} back={back}><input type="hidden" name="item" value={o.item} /><input name="note" placeholder="How it was resolved" required aria-label="Resolution" /><Btn kind="quiet">Clear</Btn></Act>}</div>)}

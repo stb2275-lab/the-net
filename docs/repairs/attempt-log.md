@@ -140,5 +140,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M41 | Mobile CRM reports with retention, bid and grant deals follow their record | 1 | d6f2c3e | READY FOR VERIFICATION |
 | RR-M42 | Mobile matchmaker filters, match profile and invitations to collaborate | 1 | 0d510fb | READY FOR VERIFICATION |
 | RR-M43 | Mobile governance: board portal, committees and recognition awards | 1 | b785704 | READY FOR VERIFICATION |
+| RR-M44 | Mobile governance: credentials, government affairs, group buying and sponsored placements | 1 | 404bc94 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

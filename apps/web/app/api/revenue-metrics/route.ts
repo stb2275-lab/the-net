@@ -6,7 +6,7 @@ const ASSOC = process.env.THENET_ASSOCIATION ?? 'the-net';
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const q = new URLSearchParams();
-  for (const k of ['businessId', 'period', 'from', 'to', 'metric']) { const v = u.searchParams.get(k); if (v) q.set(k, v); }
+  for (const k of ['businessId', 'period', 'from', 'to', 'metric', 'report']) { const v = u.searchParams.get(k); if (v) q.set(k, v); }
   const token = (await cookies()).get('thenet_session')?.value;
   if (!token) return new NextResponse(null, { status: 401 });
   const r = await fetch(`${BASE}/v1/revenue-reports/metrics.csv?${q}`, { headers: { 'x-thenet-association': ASSOC, authorization: `Bearer ${token}` } });

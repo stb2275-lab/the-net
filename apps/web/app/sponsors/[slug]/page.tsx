@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
 import { dateParts, initials, money } from '@/lib/format';
+import { AskBusiness, AskSent } from '@/components/AskBusiness';
 
 export const dynamic = 'force-dynamic';
-type P = { params: Promise<{ slug: string }> };
+type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ ad?: string; asked?: string; err?: string }> };
 
 export async function generateMetadata({ params }: P) {
   const { slug } = await params;
@@ -15,8 +16,9 @@ export async function generateMetadata({ params }: P) {
 const price = (l: any) => l.pricingMode === 'fixed' && l.priceCents != null ? money(l.priceCents)
   : l.pricingMode === 'range' && l.priceMinCents != null ? `${money(l.priceMinCents)} to ${money(l.priceMaxCents)}` : 'Price on request';
 
-export default async function SponsorProfile({ params }: P) {
-  const { slug } = await params;
+export default async function SponsorProfile({ params, searchParams }: P) {
+  const { slug } = await params; const sp = (await searchParams) ?? {};
+  const ad = sp.ad && /^[0-9a-f-]{36}$/.test(sp.ad) ? sp.ad : undefined;
   if (!/^[a-z0-9-]{3,80}$/.test(slug)) notFound();
   const me = await currentUser();
   const r = await api<any>(`/v1/spotlight/sponsors/profile/${slug}`, { auth: !!me });
@@ -72,6 +74,8 @@ export default async function SponsorProfile({ params }: P) {
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/database">Message</Link>
             </div>
           </div>
+          {me?.businesses.some(x => x.id === b.id) ? null : sp.asked ? <AskSent name={b.name} />
+            : <AskBusiness name={b.name} sponsor slug={slug} adId={ad} back={`/sponsors/${slug}${ad ? `?ad=${ad}` : ''}`} done={`/sponsors/${slug}?asked=1`} err={sp.err} />}
           <p className="small"><Link href="/sponsors">All sponsors</Link></p>
         </aside>
       </div>

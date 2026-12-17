@@ -7,7 +7,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
 import type { SP } from '@/lib/portal';
 import { TeamPanel } from './team';
-import { SIZE_LABELS, AVAIL_LABELS } from '@/lib/match-profile';
+import { SIZE_LABELS, AVAIL_LABELS, SCOPE_LABELS } from '@/lib/match-profile';
 
 async function save(form: FormData) {
   'use server';
@@ -50,6 +50,9 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         <div className="grid g2"><Pick label="Business size" name="businessSize" options={SIZE_LABELS} defaultValue={b.data.business.businessSize ?? ''} />
           <Pick label="Availability" name="availabilityStatus" options={AVAIL_LABELS} defaultValue={b.data.business.availabilityStatus ?? ''} /></div>
         <Field label="Referrals I want" name="referralPreferences" type="textarea" rows={2} defaultValue={b.data.business.referralPreferences ?? ''} />
+        <div className="grid g2"><Field label="Service territory" name="serviceArea" defaultValue={b.data.business.serviceArea ?? ''} />
+          <Pick label="Who I serve" name="serviceScope" options={SCOPE_LABELS} defaultValue={b.data.business.serviceScope ?? 'local'} /></div>
+        <Field label="Professional qualifications" name="qualifications" type="textarea" rows={2} defaultValue={b.data.business.qualifications ?? ''} />
         <Btn kind="line">Save</Btn></Act> : null}
       <TeamPanel bizId={biz.id} back={back} />
       {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} pj={pj} /> : <ApiNotice error={pg} />}

@@ -306,8 +306,8 @@ details.step summary { cursor: pointer; }
 @media (max-width: 900px) { .cols-1-2, .cols-2-1 { grid-template-columns: 1fr; } }
 /* long words wrap instead of running past their box */
 h1, h2, h3, .panel, .card, .row { overflow-wrap: break-word; }
-@media (min-width: 961px) and (max-width: 1240px) { .nav a { padding: 8px 8px; font-size: 12px; letter-spacing: .04em; } .nav .btn { padding: 10px 14px; font-size: 11px; } .bar .wrap { gap: 16px; } }
-@media (min-width: 961px) and (max-width: 1040px) { .nav a { padding: 8px 6px; } .nav { gap: 2px; } }
+@media (min-width: 961px) and (max-width: 1360px) { .nav a { padding: 8px 6px; font-size: 12px; letter-spacing: .02em; } .nav .btn { padding: 10px 12px; font-size: 11px; } .bar .wrap { gap: 14px; } }
+@media (min-width: 961px) and (max-width: 1120px) { .nav a { padding: 8px 3px; font-size: 11.5px; letter-spacing: 0; } .nav .btn { padding: 9px 10px; } .nav { gap: 2px; } }
 
 /* Sponsorship join steps (M-21) */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

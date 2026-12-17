@@ -67,7 +67,7 @@ async function GuestInquiries({ bizId }: { bizId: string }) {
 }
 
 // RR-86: questions asked on my storytelling page, my Spotlight page, or after a scan of my page QR code. Each one is a CRM lead with a reply task.
-const PAGE_LABEL = (q: { page: string; via: string; spotlight: string | null }) => q.page === 'spotlight' ? `Spotlight page${q.spotlight ? `: ${q.spotlight}` : ''}` : q.via === 'qr' ? 'Member page QR code' : 'Storytelling page';
+const PAGE_LABEL = (q: { page: string; via: string; spotlight: string | null; campaign?: string | null }) => q.page === 'sponsor' ? (q.campaign ? `Sponsor campaign: ${q.campaign}` : 'Sponsor page') : q.page === 'spotlight' ? `Spotlight page${q.spotlight ? `: ${q.spotlight}` : ''}` : q.via === 'qr' ? 'Member page QR code' : 'Storytelling page';
 async function PageInquiries({ bizId }: { bizId: string }) {
   const r = await api<{ inquiries: { id: string; page: string; via: string; spotlight: string | null; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; signedIn: boolean }[] }>(`/v1/pages/${bizId}/inquiries`);
   if (!r.ok) return <ApiNotice error={r} />;

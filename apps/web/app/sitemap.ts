@@ -2,5 +2,5 @@ import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const site = process.env.SITE_URL ?? 'https://thenetdfw.com';
-  return ['', '/about', '/members', '/events', '/spotlight', '/media', '/sponsors', '/community', '/academy', '/exchange', '/impact', '/join', '/contact'].map(p => ({ url: `${site}${p}` }));
+  return ['', '/about', '/members', '/events', '/spotlight', '/media', '/sponsors', '/scoreboard', '/community', '/academy', '/exchange', '/impact', '/join', '/contact'].map(p => ({ url: `${site}${p}` }));
 }

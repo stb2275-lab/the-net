@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { bad, notFound } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
-import { PERIODS, METRIC_KEYS, resolvePeriod, revenueMetrics, metricRecords, toCsv } from '../../lib/revenue-metrics.js';
+import { PERIODS, METRIC_KEYS, resolvePeriod, revenueMetrics, metricRecords, leadSources, toCsv } from '../../lib/revenue-metrics.js';
 
 // Member-to-Member Revenue (Steven 2026-12-17): members report revenue they generated from a relationship with a member they met in THE NET.
 // The reports are added up as entered. No contracts, retainers, matching, confirmation or auditing: it is information only.
@@ -71,11 +71,21 @@ export const revenueReportRoutes: FastifyPluginAsyncZod = async (app) => {
       return { metric: req.query.metric, period: r, ...(await metricRecords(t, req.query.businessId, req.query.metric, r.from, r.to)) };
     });
   });
-  app.get('/metrics.csv', { schema: { tags: ['revenue'], querystring: mq.extend({ metric: z.enum(METRIC_KEYS as [string, ...string[]]).optional() }) } }, async (req, reply) => {
+  // RR-95 (S25-0501): leads by original source with their conversions.
+  app.get('/lead-sources', { schema: { tags: ['revenue'], querystring: mq } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => { await requireBizRole(t, req.query.businessId, ANY_ROLE); const r = await range(t, req.query); return { period: r, ...(await leadSources(t, req.query.businessId, r.from, r.to)) }; });
+  });
+  app.get('/metrics.csv', { schema: { tags: ['revenue'], querystring: mq.extend({ metric: z.enum(METRIC_KEYS as [string, ...string[]]).optional(), report: z.enum(['lead_sources']).optional() }) } }, async (req, reply) => {
     req.requireUser();
     const out = await app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.query.businessId, ANY_ROLE);
       const r = await range(t, req.query);
+      if (req.query.report === 'lead_sources') {
+        const x = await leadSources(t, req.query.businessId, r.from, r.to);
+        return { name: `lead-sources-${r.from}-${r.to}`, csv: toCsv(['Period', 'From', 'To', 'Source', 'Leads', 'With an opportunity', 'Converted', 'Conversion', 'Won value'],
+          x.sources.map(s => [r.label, r.from, r.to, s.label, s.leads, s.withOpportunity, s.converted, s.conversionPercent == null ? 'Not available' : `${s.conversionPercent}%`, (s.wonValueCents / 100).toFixed(2)])) };
+      }
       if (req.query.metric) { const x = await metricRecords(t, req.query.businessId, req.query.metric, r.from, r.to); return { name: `${req.query.metric}-${r.from}-${r.to}`, csv: toCsv(x.columns.length ? x.columns : ['Note'], x.columns.length ? x.rows : [[x.note ?? '']]) }; }
       const m = await revenueMetrics(t, req.query.businessId, r);
       const show = (x: any) => x.value == null ? 'Not available' : x.format === 'money' ? (x.value / 100).toFixed(2) : x.format === 'percent' ? `${x.value}%` : String(x.value);

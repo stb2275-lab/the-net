@@ -179,6 +179,22 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(202).send({ ok: true, message: `Your question was sent to ${r.businessName}. They may contact you about this question only.` });
   });
+  // RR-91 (S25-0415): a question from a sponsor's profile page, or from that page after one of the sponsor's own sponsored placements, is a sponsor lead.
+  app.post('/sponsor-inquiries', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } }, schema: { tags: ['pages'], body: z.object({
+    slug: z.string().regex(/^[a-z0-9-]{3,80}$/), adId: uuid.optional(),
+    name: z.string().trim().min(1).max(120), email: z.string().trim().email().max(254), message: z.string().trim().min(5).max(2000), consent: z.literal(true) }) } }, async (req, reply) => {
+    const b = req.body;
+    const r = await app.db.tx(req.ctx(), async t => {
+      const biz = (await t.query('select id from businesses where slug = $1', [b.slug])).rows[0]?.id ?? null;
+      const r = biz ? (await t.query('select app.capture_sponsor_inquiry($1,$2,$3,$4,$5,$6) r', [biz, b.adId ?? null, b.name, b.email, b.message, b.consent])).rows[0].r : null;
+      if (!r) throw notFound('sponsor');
+      if (r.created) for (const u of (await t.query('select * from app.biz_leads($1) as u', [r.businessId])).rows.map(x => x.u as string))
+        await notify(t, { userId: u, event: 'page.inquiry', title: 'New question from your sponsor page', body: `From ${b.name}. ${r.detail}. Reply from your CRM.`, link: '/portal/inquiries?tab=pages',
+          dedupeKey: `spinq:${r.businessId}:${b.email.toLowerCase()}:${u}:${new Date().toISOString().slice(0, 10)}` });
+      return r;
+    });
+    return reply.code(202).send({ ok: true, message: `Your question was sent to ${r.businessName}. They may contact you about this question only.` });
+  });
   // RR-89 (S25-0480, 0481, 0486): a view of a public member page or a showcase item. One row per visitor per Central day; bots and the business's own people are not counted.
   app.post('/views', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['pages'], body: z.object({
     kind: z.enum(['profile', 'listing']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional() })
@@ -206,8 +222,8 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.params.businessId, ['owner', 'manager', 'sales_rep']);
-      const rows = (await t.query(`select q.*, f.headline from page_inquiries q left join spotlight_features f on f.id = q.feature_id where q.business_id = $1 order by q.created_at desc limit 200`, [req.params.businessId])).rows;
-      return { inquiries: rows.map(q => ({ id: q.id, page: q.page, via: q.via, featureId: q.feature_id, spotlight: q.headline ?? null, name: q.guest_name, email: q.guest_email, message: q.message,
+      const rows = (await t.query(`select q.*, f.headline, ad.headline ad_headline from page_inquiries q left join spotlight_features f on f.id = q.feature_id left join ad_placements ad on ad.id = q.ad_id where q.business_id = $1 order by q.created_at desc limit 200`, [req.params.businessId])).rows;
+      return { inquiries: rows.map(q => ({ id: q.id, page: q.page, via: q.via, featureId: q.feature_id, spotlight: q.headline ?? null, campaign: q.ad_headline ?? null, adId: q.ad_id ?? null, name: q.guest_name, email: q.guest_email, message: q.message,
         createdAt: q.created_at, crmContactId: q.crm_contact_id, signedIn: !!q.from_user_id })) };
     });
   });

@@ -82,7 +82,9 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/like-this', { config: { rateLimit: { max: 60, timeWindow: '1 hour' } }, schema: { tags: ['matchmaker'], querystring: z.object({
     kind: z.enum(SOURCE_KINDS), id: uuid, refine: z.string().max(300).optional(), limit: z.coerce.number().int().min(1).max(40).default(20),
     // RR-87 (S25-0233, S25-0236, S25-0237): business size, referral preferences and availability. A business that has not set one only shows when that filter is any.
-    size: z.enum(['any', ...SIZES]).default('any'), wants: z.string().trim().max(100).optional(), availability: z.enum(['any', 'open', 'open_or_limited']).default('any') }) } }, async (req) => {
+    size: z.enum(['any', ...SIZES]).default('any'), wants: z.string().trim().max(100).optional(), availability: z.enum(['any', 'open', 'open_or_limited']).default('any'),
+    // RR-94 (S25-0230, S25-0231, S25-0232): service territory, business capabilities and professional qualifications as their own filters.
+    territory: z.string().trim().max(100).optional(), capability: z.string().trim().max(100).optional(), qualification: z.string().trim().max(100).optional() }) } }, async (req) => {
     const q = req.query; const viewer = req.auth?.userId ?? null;
     const refine = [...new Set((q.refine ?? '').split(',').map(s => s.trim()).filter((s): s is Refine => (REFINE as readonly string[]).includes(s)))];
     return app.db.tx(req.ctx(), async t => {
@@ -100,7 +102,17 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
       const wantTerms = seedTerms(q.wants ?? '', 6);
       if (q.wants && !wantTerms.length) wantTerms.push(...(q.wants.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).slice(0, 6));
       if (wantTerms.length) { params.push(wantTerms); where.push(`(select bool_and(lower(coalesce(b.referral_preferences, '')) like '%' || w || '%') from unnest($${params.length}::text[]) w)`); }
+      // Every word typed must appear. Territory reads city, region and service area; a business serving customers nationally or internationally
+      // covers any territory. Capability reads services, summary, offers to members and the business's own listings. Qualification reads qualifications.
+      const words = (v?: string) => [...new Set((v ?? '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])].filter(w => !STOP.has(w)).slice(0, 6);
+      const allIn = (hay: string, ws: string[]) => { params.push(ws); return `(select bool_and(${hay} like '%' || w || '%') from unnest($${params.length}::text[]) w)`; };
+      const terrW = words(q.territory), capW = words(q.capability), qualW = words(q.qualification);
+      const CAP_HAY = `lower(concat_ws(' ', b.services_text, b.summary, b.offers_to_members, (select string_agg(concat_ws(' ', l.name, l.category, l.description), ' ') from listings l where l.business_id = b.id and l.status = 'published')))`;
+      if (terrW.length) where.push(`(b.service_scope in ('national', 'international') or ${allIn(`lower(concat_ws(' ', b.city, b.region, b.service_area))`, terrW)})`);
+      if (capW.length) where.push(allIn(CAP_HAY, capW));
+      if (qualW.length) where.push(allIn(`lower(coalesce(b.qualifications, ''))`, qualW));
       const rows = (await t.query(`select b.id, b.display_name, b.slug, b.city, b.region, b.service_scope, b.verification_status, b.partnership_preferences, b.business_size, b.availability_status, b.referral_preferences,
+          b.service_area, b.qualifications,
           i.name_en industry, i.name_es industry_es,
           ${named(REFINE_SQL.industry)} as same_industry,
           ($3::text is not null and lower(b.city) = lower($3)) as same_city,
@@ -122,10 +134,14 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
         if (['national', 'international'].includes(r.service_scope)) reasons.push(r.service_scope === 'national' ? 'Serves customers nationally' : 'Serves customers internationally');
         if (r.partnership_preferences) reasons.push('Open to partnerships');
         if (r.verification_status === 'verified') { score += 0.5; reasons.push('Verified business information'); }
+        if (terrW.length) { score += 1; reasons.push(['national', 'international'].includes(r.service_scope) ? `Covers ${q.territory} (serves customers ${r.service_scope}ly)` : `Serves ${q.territory}`); }
+        if (capW.length) { score += 1; reasons.push(`Lists the capability: ${q.capability}`); }
+        if (qualW.length) { score += 1; reasons.push(`Lists the qualification: ${q.qualification}`); }
         return { businessId: r.id as string, name: r.display_name as string, slug: r.slug as string, city: r.city, region: r.region, industry: r.industry, industryEs: r.industry_es,
           verified: r.verification_status === 'verified', sponsored: r.sponsor_tier ? { label: `Sponsor, ${r.sponsor_tier}`, affectsRank: false } : null,
           score: Math.round(score * 100) / 100, reasons,
-          businessSize: r.business_size ?? null, availability: r.availability_status ?? null, referralsWanted: r.referral_preferences ?? null };
+          businessSize: r.business_size ?? null, availability: r.availability_status ?? null, referralsWanted: r.referral_preferences ?? null,
+          serviceArea: r.service_area ?? null, serviceScope: r.service_scope, qualifications: r.qualifications ?? null };
       }).filter(m => m.score > 0).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, q.limit);
 
       if (viewer) await t.query(`insert into match_searches(user_id, source_kind, source_id, refine, result_business_ids) values ($1,$2,$3,$4,$5)`,
@@ -133,7 +149,7 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
 
       return {
         source: { kind: q.kind, id: q.id, label: seed.label, businessId: seed.businessId },
-        refine, terms, filters: { size: q.size, wants: q.wants ?? null, availability: q.availability },
+        refine, terms, filters: { size: q.size, wants: q.wants ?? null, availability: q.availability, territory: q.territory || null, capability: q.capability || null, qualification: q.qualification || null },
         matches: scored.map(m => ({ ...m, actions: {
           view: `/m/${m.slug}`,
           requestIntroduction: viewer ? `/portal/introductions?to=${m.businessId}` : null,

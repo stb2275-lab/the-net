@@ -1,15 +1,17 @@
 import { Act, Field } from '@/components/portal/Kit';
 
 // RR-86: a question to a member business from its storytelling page, a Spotlight page or a QR scan. It becomes a lead in the business's CRM.
-export function AskBusiness({ name, back, done, slug, featureId, via, err }: { name: string; back: string; done: string; slug?: string; featureId?: string; via?: 'qr'; err?: string }) {
+// RR-91: on a sponsor's page (sponsor), with the sponsored placement the visitor came from (adId), it becomes a sponsor lead.
+export function AskBusiness({ name, back, done, slug, featureId, via, err, sponsor, adId }: { name: string; back: string; done: string; slug?: string; featureId?: string; via?: 'qr'; err?: string; sponsor?: boolean; adId?: string }) {
   return (
     <div className="panel" data-testid="ask-business">
       <h2>Ask {name} a question</h2>
       {err ? <div className="flash bad" role="alert">{err}</div> : null}
-      <Act path="/v1/pages/inquiries" back={back} next={done} bools={['consent']}>
+      <Act path={sponsor ? '/v1/pages/sponsor-inquiries' : '/v1/pages/inquiries'} back={back} next={done} bools={['consent']}>
         {slug ? <input type="hidden" name="slug" value={slug} /> : null}
         {featureId ? <input type="hidden" name="featureId" value={featureId} /> : null}
         {via ? <input type="hidden" name="via" value={via} /> : null}
+        {adId ? <input type="hidden" name="adId" value={adId} /> : null}
         <Field label="Your name" name="name" required />
         <Field label="Your email address" name="email" type="email" required />
         <Field label="Your question" name="message" type="textarea" rows={4} required />

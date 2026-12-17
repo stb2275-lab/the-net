@@ -42,7 +42,7 @@ function qs(bizId: string, p: any, extra: Record<string, string> = {}) {
   const q = new URLSearchParams({ businessId: bizId, period: p.period, ...(p.period === 'custom' ? { from: p.from, to: p.to } : {}), ...extra });
   return q.toString();
 }
-function Metrics({ m, rec, bizId, metric }: { m: any; rec: any; bizId: string; metric?: string }) {
+function Metrics({ m, rec, ls, bizId, metric }: { m: any; rec: any; ls: any; bizId: string; metric?: string }) {
   const p = m.period;
   const link = (extra: Record<string, string>) => { const q = new URLSearchParams(qs(bizId, p, extra)); q.delete('businessId'); return `/portal/numbers?${q}`; };
   const max = Math.max(1, ...m.chart.map((c: any) => Math.max(c.receivedCents, c.givenCents)));
@@ -72,6 +72,16 @@ function Metrics({ m, rec, bizId, metric }: { m: any; rec: any; bizId: string; m
       <p className="small"><b data-testid="period-label">{p.label}</b> · {p.from} to {p.to} · <a href={`/api/revenue-metrics?${qs(bizId, p)}`} data-testid="metrics-csv">Download these numbers as CSV</a></p>
       <div className="grid g2" style={{ marginBottom: 16 }}>{group('financial', 'Financial')}{group('networking', 'Networking')}</div>
       <div data-testid="activity-metrics" style={{ marginBottom: 16 }}>{group('activity', 'Activity')}</div>
+      {ls ? (
+        <div className="panel" data-testid="lead-sources" style={{ marginBottom: 16 }}><h3>Where your leads came from</h3>
+          {ls.sources.length ? (
+            <div style={{ overflowX: 'auto' }}><table className="table small"><thead><tr><th>Source</th><th>Leads</th><th>With an opportunity</th><th>Converted</th><th>Conversion</th><th>Won value</th></tr></thead>
+              <tbody>{ls.sources.map((x: any) => <tr key={x.source} data-testid="lead-source" data-source={x.source}><td>{x.label}</td><td>{x.leads}</td><td>{x.withOpportunity}</td><td>{x.converted}</td>
+                <td>{x.conversionPercent == null ? 'Not available' : `${x.conversionPercent}%`}</td><td>{money(x.wonValueCents)}</td></tr>)}</tbody></table></div>
+          ) : <p className="muted">No leads were added in this period.</p>}
+          <p className="small muted">{ls.definition}</p>
+          <p className="small"><a href={link({ metric: 'crm_leads' }) + '#metric-records'}>See each lead and its result</a> · <a href={`/api/revenue-metrics?${qs(bizId, p, { report: 'lead_sources' })}`} data-testid="lead-sources-csv">Download as CSV</a></p>
+        </div>) : null}
       <div className="panel" data-testid="metrics-chart" style={{ marginBottom: 16 }}><h3>Revenue by month, last twelve months to {String(p.to).slice(0, 7)}</h3>
         {m.chart.map((c: any) => (
           <div key={c.month} className="row" style={{ gap: 10 }}><span className="small" style={{ width: 64 }}>{c.month}</span>
@@ -128,7 +138,8 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
   const PER = ['today', 'week', 'month', 'quarter', 'year', 'lifetime', 'custom'];
   const per = { period: PER.includes(sp.period ?? '') ? sp.period! : 'month', from: sp.from ?? '', to: sp.to ?? '' };
   const mq = qs(biz.id, per);
-  const [met, rec] = await Promise.all([api<any>(`/v1/revenue-reports/metrics?${mq}`), sp.metric && /^[a-z_]+$/.test(sp.metric) ? api<any>(`/v1/revenue-reports/metrics/records?${mq}&metric=${sp.metric}`) : Promise.resolve(null)]);
+  const [met, rec, lsrc] = await Promise.all([api<any>(`/v1/revenue-reports/metrics?${mq}`), sp.metric && /^[a-z_]+$/.test(sp.metric) ? api<any>(`/v1/revenue-reports/metrics/records?${mq}&metric=${sp.metric}`) : Promise.resolve(null),
+    api<any>(`/v1/revenue-reports/lead-sources?${mq}`)]);
   return (
     <>
       <Title sub="Revenue members report generating from relationships with members they met in THE NET, added up as reported.">Member-to-Member Revenue</Title>
@@ -149,7 +160,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
               <Act path={`/v1/revenue-reports/${x.id}/delete`} back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">No revenue reported yet.</p>}</div>
         </div>
       </>)}
-      {met.ok ? <Metrics m={met.data} rec={rec && rec.ok ? rec.data : null} bizId={biz.id} metric={sp.metric} /> : sp.period ? <ApiNotice error={met} /> : null}
+      {met.ok ? <Metrics m={met.data} rec={rec && rec.ok ? rec.data : null} ls={lsrc.ok ? lsrc.data : null} bizId={biz.id} metric={sp.metric} /> : sp.period ? <ApiNotice error={met} /> : null}
       {adv.ok ? <Advisor g={adv.data} /> : null}
       {econ.ok && econ.data.visibility ? (<><h2>Visibility from other members</h2><Visibility v={econ.data.visibility} bizId={biz.id} entries={log.ok ? log.data.entries : []} /></>) : null}
     </>

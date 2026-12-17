@@ -501,7 +501,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`,
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -518,7 +518,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three',
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', '/business/shares',
     `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);
@@ -1021,6 +1021,38 @@ test('follow: a member follows and unfollows a member business from its page, an
   await go(`/m/${fx.b.business.slug}`);
   await tid('member-followers').waitFor();
   assert.equal(await tid('member-follow').count(), 0);
+});
+
+test('shares of members: a member records a post that features another member with its reach, sees the month figures from the API and updates the reach', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a, b = fx.b;
+  await go('/business');
+  await tid('menu-shares').click();
+  await tid('shares').waitFor();
+  await tid('share-search').fill(a.name);
+  await tid('share-search-go').click();
+  await tid('share-pick').filter({ hasText: a.name }).first().click();
+  await tid('share-pl-facebook').click();
+  await tid('share-url').fill(`https://www.facebook.com/beta.bakery/posts/${fx.tag}`);
+  await tid('share-reach').fill('1200');
+  await tid('share-record').click();
+  await tid('shares-msg').filter({ hasText: 'Share recorded.' }).waitFor();
+  const sh = (await call('GET', `/v1/spotlight/shares?businessId=${b.business.id}`, { token })).json.shares.find(x => x.url.endsWith(fx.tag));
+  assert.deepEqual([sh.featured.businessId, sh.platform, sh.reach], [a.business.id, 'facebook', 1200]);
+  const mine = (await call('GET', `/v1/spotlight/scoreboard?businessId=${b.business.id}`, { token })).json.mine;
+  assert.equal(mine.reachGiven, 1200);
+  await tid('shares-given').filter({ hasText: `Shares you gave this month: ${mine.given}` }).waitFor();
+  await tid('shares-featured').filter({ hasText: `Members you featured: ${mine.membersFeatured}` }).waitFor();
+  await tid('shares-reach-given').filter({ hasText: '1,200' }).waitFor();
+  const row = tid('share-row').filter({ hasText: `You shared ${a.name}` });
+  assert.match(await row.innerText(), /Facebook · .* · Reach 1,200/);
+  await row.getByTestId('share-reach-edit').fill('1500');
+  await row.getByTestId('share-reach-save').click();
+  await row.filter({ hasText: 'Reach 1,500' }).waitFor();
+  assert.equal((await call('GET', `/v1/spotlight/shares?businessId=${b.business.id}`, { token })).json.shares.find(x => x.id === sh.id).reach, 1500);
+  const theirs = (await call('GET', `/v1/spotlight/scoreboard?businessId=${a.business.id}`, { token: a.user.token })).json.mine;
+  assert.ok(theirs.received >= 1 && theirs.reachReceived >= 1500, 'Alpha sees the share received');
+  assert.equal(await tid('share-pick').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

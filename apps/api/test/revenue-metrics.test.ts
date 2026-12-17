@@ -32,7 +32,7 @@ describe('Member-to-Member Revenue metrics', () => {
     expect(v('received').value).toBe(0); expect(v('completed').value).toBe(0);
     expect(v('average').value).toBeNull(); expect(v('outstanding').value).toBeNull(); expect(v('refunded').value).toBeNull();
     expect(v('referral_conversion').value).toBeNull(); expect(v('opportunity_conversion').value).toBeNull();
-    expect(r.metrics).toHaveLength(19);
+    expect(r.metrics).toHaveLength(29); // RR-89 added ten activity figures.
     for (const m of r.metrics) expect(m.definition.length).toBeGreaterThan(20);
     expect(r.chart).toHaveLength(12);
     expect(r.method).toMatch(/information only/);
@@ -76,7 +76,8 @@ describe('Member-to-Member Revenue metrics', () => {
     const v = (k: string) => r.metrics.find((m: any) => m.key === k);
     expect(v('received').value).toBe(60000); expect(v('completed').value).toBe(3); expect(v('average').value).toBe(20000);
     expect(v('given').value).toBe(7000); expect(v('recurring').value).toBe(1);
-    expect(v('pending')).toMatchObject({ value: 1, detail: '$250.00 open value' });
+    // RR-88: the two open referrals received (P one, P two) are open deals in the receiver's CRM too, with no value entered.
+    expect(v('pending')).toMatchObject({ value: 3, detail: '$250.00 open value' });
     expect(v('referrals_received').value).toBe(3); expect(v('referrals_provided').value).toBe(1); expect(v('qualified').value).toBe(2);
     expect(v('referral_conversion')).toMatchObject({ value: 33.3, detail: '1 of 3 referrals' });
     expect(v('opportunity_conversion')).toMatchObject({ value: 50, detail: '1 won of 2 closed' });
@@ -104,7 +105,7 @@ describe('Member-to-Member Revenue metrics', () => {
     expect(s.statusCode).toBe(200); expect(s.headers['content-type']).toMatch(/text\/csv/);
     expect(s.headers['content-disposition']).toContain('member-to-member-revenue-2026-01-01-2026-03-31.csv');
     const lines = s.body.trim().split('\r\n');
-    expect(lines[0]).toBe('Period,From,To,Group,Metric,Value,Detail,Definition'); expect(lines).toHaveLength(20);
+    expect(lines[0]).toBe('Period,From,To,Group,Metric,Value,Detail,Definition'); expect(lines).toHaveLength(30); // RR-89: ten activity rows.
     expect(s.body).toContain('Total business received,600.00'); expect(s.body).toContain('Outstanding invoices,Not available');
     const m = await t.app.inject({ method: 'GET', url: `/v1/revenue-reports/metrics.csv${q}&metric=received`, headers: a.user.auth });
     expect(m.body.split('\r\n')[1]).toBe('2026-02-20,Metric Gamma Law,20000,');

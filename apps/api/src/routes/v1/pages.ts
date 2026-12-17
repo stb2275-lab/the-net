@@ -179,6 +179,29 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(202).send({ ok: true, message: `Your question was sent to ${r.businessName}. They may contact you about this question only.` });
   });
+  // RR-89 (S25-0480, 0481, 0486): a view of a public member page or a showcase item. One row per visitor per Central day; bots and the business's own people are not counted.
+  app.post('/views', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['pages'], body: z.object({
+    kind: z.enum(['profile', 'listing']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional() })
+    .refine(b => (b.kind === 'profile' ? !!b.slug && !b.listingId : !!b.listingId && !b.slug), { message: 'Give a page slug for a profile or a listing id for a listing.' }) } }, async (req, reply) => {
+    const b = req.body;
+    const ua = String(req.headers['user-agent'] ?? '');
+    if (!ua || /bot|crawl|spider|preview|facebookexternalhit|slackbot|twitterbot|linkedinbot|whatsapp|discordbot|embedly|curl|wget|python-requests/i.test(ua)) return reply.code(204).send();
+    const hit = await app.db.tx(req.ctx(), async t => {
+      const row = b.kind === 'profile'
+        ? (await t.query(`select b.id biz, b.id ref, b.association_id a, app.in_biz(b.id) own from businesses b where b.slug = $1 and b.status = 'active' and app.biz_listed(b.id)`, [b.slug])).rows[0]
+        : (await t.query(`select l.business_id biz, l.id ref, l.association_id a, app.in_biz(l.business_id) own from listings l where l.id = $1 and l.status = 'published'`, [b.listingId])).rows[0];
+      return row ?? null;
+    });
+    if (!hit) throw notFound(b.kind === 'profile' ? 'member page' : 'listing');
+    if (hit.own) return reply.code(204).send();
+    const { createHash } = await import('node:crypto');
+    await app.db.system(async t => {
+      const today = (await t.query(`select (now() at time zone 'America/Chicago')::date::text d`)).rows[0].d as string;
+      const vh = createHash('sha256').update(`${app.cfg.FIELD_ENCRYPTION_KEY}|${today}|${req.ip}|${ua}`).digest('hex').slice(0, 32);
+      await t.query(`insert into page_views (association_id, business_id, kind, ref_id, visitor_day_hash, day) values ($1,$2,$3,$4,$5,$6) on conflict do nothing`, [hit.a, hit.biz, b.kind, hit.ref, vh, today]);
+    });
+    return reply.code(204).send();
+  });
   app.get('/:businessId/inquiries', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {

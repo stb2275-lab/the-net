@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { api } from '@/lib/api';
 import { PageHead } from '@/components/Bits';
 import { Act, Field } from '@/components/portal/Kit';
+import { ViewBeacon } from '@/components/ViewBeacon';
 
 export const metadata = { title: 'Ask about this', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,7 @@ export default async function Ask({ params, searchParams }: { params: Promise<{ 
   const back = `/exchange/ask/${id}`;
   return (
     <>
+      <ViewBeacon kind="listing" listingId={l.id} />
       <PageHead eyebrow="Business Exchange" title={`Ask about ${l.name}`} lede={`Send a question to ${l.businessName}. They reply to you directly.`} />
       <section className="section tight">
         <div className="wrap" style={{ maxWidth: 720 }} data-testid="guest-ask">

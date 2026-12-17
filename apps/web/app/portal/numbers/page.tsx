@@ -71,6 +71,7 @@ function Metrics({ m, rec, bizId, metric }: { m: any; rec: any; bizId: string; m
       </form>
       <p className="small"><b data-testid="period-label">{p.label}</b> · {p.from} to {p.to} · <a href={`/api/revenue-metrics?${qs(bizId, p)}`} data-testid="metrics-csv">Download these numbers as CSV</a></p>
       <div className="grid g2" style={{ marginBottom: 16 }}>{group('financial', 'Financial')}{group('networking', 'Networking')}</div>
+      <div data-testid="activity-metrics" style={{ marginBottom: 16 }}>{group('activity', 'Activity')}</div>
       <div className="panel" data-testid="metrics-chart" style={{ marginBottom: 16 }}><h3>Revenue by month, last twelve months to {String(p.to).slice(0, 7)}</h3>
         {m.chart.map((c: any) => (
           <div key={c.month} className="row" style={{ gap: 10 }}><span className="small" style={{ width: 64 }}>{c.month}</span>

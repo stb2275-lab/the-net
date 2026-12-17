@@ -55,7 +55,8 @@ export async function DealsTab({ bizId, pipelineId }: { bizId: string; pipelineI
                   <div className="small muted">{o.valueCents != null ? money(o.valueCents) : 'No value'}{o.contactId && people.has(o.contactId) ? <> · <Link href={`/portal/crm?contact=${o.contactId}`}>{people.get(o.contactId)}</Link></> : null}{o.expectedClose ? ` · close ${closeDay(o.expectedClose)}` : ''}</div>
                   {o.status === 'lost' && o.lossReason ? <div className="small">Lost: {o.lossReason}</div> : null}
                   {/* RR-85: deals that follow a bid or grant project are updated from there, so the stage form is not offered. */}
-                  {o.govBidId || o.grantProjectId ? <div className="small" data-testid="deal-linked">Follows its {o.govBidId ? 'bid' : 'grant project'}; update it on <Link href={o.govBidId ? '/portal/bids' : `/portal/grants?id=${o.grantProjectId}`}>{o.govBidId ? 'Bids' : 'Grants'}</Link>.</div> :
+                  {o.trackedReferralId ? <div className="small" data-testid="deal-linked">Follows its referral; update it on <Link href="/portal/referrals">Referrals</Link>.</div> :
+                  o.govBidId || o.grantProjectId ? <div className="small" data-testid="deal-linked">Follows its {o.govBidId ? 'bid' : 'grant project'}; update it on <Link href={o.govBidId ? '/portal/bids' : `/portal/grants?id=${o.grantProjectId}`}>{o.govBidId ? 'Bids' : 'Grants'}</Link>.</div> :
                   <Act path={`${base}/opportunities/${o.id}`} method="PATCH" back={back}>
                     <Pick label="Move to stage" name="stage" required defaultValue={o.stage} options={stages.map(s => [s.key, s.name] as [string, string])} />
                     <Field label="Reason, if lost" name="lossReason" />

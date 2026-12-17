@@ -8,7 +8,7 @@ const PERIOD_LABEL: Record<Period, string> = { today: 'Today', week: 'This week'
 
 type Fmt = 'money' | 'count' | 'percent';
 export type Records = { columns: string[]; rows: (string | number)[][]; note?: string };
-type Metric = { key: string; group: 'financial' | 'networking'; label: string; value: number | null; format: Fmt; definition: string; detail?: string };
+type Metric = { key: string; group: 'financial' | 'networking' | 'activity'; label: string; value: number | null; format: Fmt; definition: string; detail?: string };
 
 const QUALIFIED = ['opportunity_qualified', 'meeting_scheduled', 'proposal_submitted', 'contract_executed', 'payment_received', 'completed'];
 const CONVERTED = ['contract_executed', 'payment_received', 'completed'];
@@ -36,6 +36,16 @@ export const DEFINITIONS: Record<string, string> = {
   social: 'CRM opportunities opened inside the period whose source, or whose contact\'s source, is social media.',
   spotlight: 'CRM opportunities opened inside the period whose source, or whose contact\'s source, is Spotlight of the Month.',
   matchmaker: 'CRM opportunities opened inside the period whose source, or whose contact\'s source, is the Business Matchmaker.',
+  profile_views: 'Views of your public member page inside the period. Each visitor counts once a day. Search engines, link previews and people in your own business are not counted.',
+  unique_visitors: 'Different visitors to your public member page and showcase items inside the period, counted once a day each. A visitor is a browser on a connection; THE NET keeps only a one-way code, never the address.',
+  product_views: 'Views of your showcase products and services inside the period. Each visitor counts once a day per item. People in your own business are not counted.',
+  inquiries: 'Questions about your products, services and pages received inside the period: member inquiries, guest inquiries and questions from your member page, Spotlight page or QR code.',
+  website_clicks: 'Clicks on your tracked links inside the period, not counting search engines and link previews.',
+  event_registrations: 'Confirmed registrations, inside the period, for events your business organized.',
+  event_attendance: 'People checked in, inside the period, at events your business organized.',
+  crm_leads: 'Contacts added to your CRM inside the period, from any source.',
+  qualified_opportunities: 'CRM opportunities opened inside the period that are won or sit at a stage of 40 percent or higher (Qualified or later in the Sales pipeline).',
+  post_engagement: 'Reactions and comments, inside the period, on posts by your business.',
 };
 export const METRIC_KEYS = Object.keys(DEFINITIONS);
 
@@ -105,6 +115,41 @@ export async function metricRecords(t: Tx, biz: string, key: string, from: strin
       return { columns: ['Opened', 'Opportunity', 'Stage', 'Status', 'Value'], rows: (await q(`select ${day('o.created_at')}::text d, o.name, o.stage_key, o.status, o.value_cents v from crm_opportunities o
         left join crm_contacts c on c.id = o.contact_id where o.business_id = $1 and ${opSource} = $4 and ${day('o.created_at')} between $2 and $3 order by o.created_at desc`, [biz, from, to, key]))
         .map(r => [r.d, r.name, r.stage_key, r.status, r.v == null ? '' : Number(r.v)]) };
+    case 'profile_views': case 'product_views': case 'unique_visitors': {
+      const kinds = key === 'profile_views' ? ['profile'] : key === 'product_views' ? ['listing'] : ['profile', 'listing'];
+      if (key === 'unique_visitors') return { columns: ['Date', 'Visitors'], rows: (await q(`select day::text d, count(distinct visitor_day_hash)::int n from page_views
+        where business_id = $1 and kind = any($4) and day between $2 and $3 group by day order by day desc`, [biz, from, to, kinds])).map(r => [r.d, r.n]) };
+      return { columns: ['Date', key === 'profile_views' ? 'Page' : 'Product or service', 'Views'], rows: (await q(`select v.day::text d, coalesce(l.name, 'Member page') n, count(*)::int c from page_views v
+        left join listings l on v.kind = 'listing' and l.id = v.ref_id where v.business_id = $1 and v.kind = any($4) and v.day between $2 and $3 group by 1, 2 order by 1 desc, 2`, [biz, from, to, kinds])).map(r => [r.d, r.n, r.c]) };
+    }
+    case 'inquiries':
+      return { columns: ['Received', 'From', 'About', 'Kind'], rows: (await q(`select * from (
+        select i.created_at at, ${name('fb.display_name')} f, coalesce(l.name, '') a, 'Member inquiry' k from listing_inquiries i left join businesses fb on fb.id = i.from_business_id left join listings l on l.id = i.listing_id
+          where i.business_id = $1 and ${day('i.created_at')} between $2 and $3
+        union all select g.created_at, g.guest_name, coalesce(l.name, ''), 'Guest inquiry' from showcase_guest_inquiries g left join listings l on l.id = g.listing_id where g.business_id = $1 and ${day('g.created_at')} between $2 and $3
+        union all select p.created_at, p.guest_name, case when p.page = 'spotlight' then 'Spotlight page' else 'Member page' end, case when p.via = 'qr' then 'QR code question' else 'Page question' end
+          from page_inquiries p where p.business_id = $1 and ${day('p.created_at')} between $2 and $3) x order by at desc`, [biz, from, to]))
+        .map(r => [new Date(r.at).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }), r.f, r.a, r.k]) };
+    case 'website_clicks':
+      return { columns: ['Date', 'Link', 'Destination', 'Clicks'], rows: (await q(`select ${day('c.at')}::text d, l.code, l.destination_url u, count(*)::int n from link_clicks c join tracked_links l on l.id = c.link_id
+        where l.business_id = $1 and not c.is_bot and ${day('c.at')} between $2 and $3 group by 1, 2, 3 order by 1 desc, 2`, [biz, from, to])).map(r => [r.d, r.code, r.u, r.n]) };
+    case 'event_registrations': case 'event_attendance': {
+      const col = key === 'event_attendance' ? 'r.checked_in_at' : 'r.created_at';
+      const extra = key === 'event_attendance' ? 'r.checked_in_at is not null' : `r.status = 'confirmed'`;
+      return { columns: ['Date', 'Event', 'People'], rows: (await q(`select ${day(col)}::text d, e.title, sum(r.quantity)::int n from event_registrations r join events e on e.id = r.event_id
+        where e.organizer_business_id = $1 and ${extra} and ${day(col)} between $2 and $3 group by 1, 2 order by 1 desc, 2`, [biz, from, to])).map(r => [r.d, r.title, r.n]) };
+    }
+    case 'crm_leads':
+      return { columns: ['Added', 'Contact', 'Source'], rows: (await q(`select ${day('created_at')}::text d, trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')) n, coalesce(source, '') s from crm_contacts
+        where business_id = $1 and merged_into is null and ${day('created_at')} between $2 and $3 order by created_at desc limit 2000`, [biz, from, to])).map(r => [r.d, r.n, r.s]) };
+    case 'qualified_opportunities':
+      return { columns: ['Opened', 'Opportunity', 'Stage', 'Status', 'Value'], rows: (await q(`select ${day('o.created_at')}::text d, o.name, o.stage_key, o.status, o.value_cents v from crm_opportunities o
+        where o.business_id = $1 and ${day('o.created_at')} between $2 and $3 and (o.status = 'won' or (o.status = 'open' and coalesce(o.probability, 0) >= 40)) order by o.created_at desc`, [biz, from, to]))
+        .map(r => [r.d, r.name, r.stage_key, r.status, r.v == null ? '' : Number(r.v)]) };
+    case 'post_engagement':
+      return { columns: ['Date', 'Post', 'Reactions', 'Comments'], rows: (await q(`select d::text d, left(p.body, 80) b, sum(r)::int r, sum(c)::int c from (
+        select ${day('x.created_at')} d, x.post_id, 1 r, 0 c from reactions x union all select ${day('y.created_at')}, y.post_id, 0, 1 from comments y where y.status = 'published') e
+        join posts p on p.id = e.post_id where p.business_id = $1 and p.deleted_at is null and e.d between $2 and $3 group by 1, 2, p.id order by 1 desc, 2`, [biz, from, to])).map(r => [r.d, r.b, r.r, r.c]) };
   }
   return { columns: [], rows: [] };
 }
@@ -127,6 +172,19 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
     and ${day('coalesce(won_at, lost_at)')} between $2 and $3`, [biz, from, to]);
   const src = (await t.query(`select ${opSource} s, count(*)::int n from crm_opportunities o left join crm_contacts c on c.id = o.contact_id
     where o.business_id = $1 and ${day('o.created_at')} between $2 and $3 and ${opSource} = any($4) group by 1`, [biz, from, to, SOURCED.map(s => s[0])])).rows;
+  const pv = await one(`select count(*) filter (where kind = 'profile')::int p, count(*) filter (where kind = 'listing')::int l from page_views where business_id = $1 and day between $2 and $3`, [biz, from, to]);
+  const uv = await one(`select coalesce(sum(n), 0)::int n from (select count(distinct visitor_day_hash) n from page_views where business_id = $1 and day between $2 and $3 group by day) x`, [biz, from, to]);
+  const inq = await one(`select (select count(*) from listing_inquiries where business_id = $1 and ${day('created_at')} between $2 and $3)::int m,
+    (select count(*) from showcase_guest_inquiries where business_id = $1 and ${day('created_at')} between $2 and $3)::int g,
+    (select count(*) from page_inquiries where business_id = $1 and ${day('created_at')} between $2 and $3)::int p`, [biz, from, to]);
+  const clk = await one(`select count(*)::int n from link_clicks c join tracked_links l on l.id = c.link_id where l.business_id = $1 and not c.is_bot and ${day('c.at')} between $2 and $3`, [biz, from, to]);
+  const ev = await one(`select coalesce(sum(r.quantity) filter (where r.status = 'confirmed' and ${day('r.created_at')} between $2 and $3), 0)::int reg,
+    coalesce(sum(r.quantity) filter (where r.checked_in_at is not null and ${day('r.checked_in_at')} between $2 and $3), 0)::int att
+    from event_registrations r join events e on e.id = r.event_id where e.organizer_business_id = $1`, [biz, from, to]);
+  const leads = await one(`select count(*)::int n from crm_contacts where business_id = $1 and merged_into is null and ${day('created_at')} between $2 and $3`, [biz, from, to]);
+  const qopp = await one(`select count(*)::int n from crm_opportunities where business_id = $1 and ${day('created_at')} between $2 and $3 and (status = 'won' or (status = 'open' and coalesce(probability, 0) >= 40))`, [biz, from, to]);
+  const eng = await one(`select (select count(*) from reactions x join posts p on p.id = x.post_id where p.business_id = $1 and p.deleted_at is null and ${day('x.created_at')} between $2 and $3)::int r,
+    (select count(*) from comments y join posts p on p.id = y.post_id where p.business_id = $1 and p.deleted_at is null and y.status = 'published' and ${day('y.created_at')} between $2 and $3)::int c`, [biz, from, to]);
   const received = Number(rec.a), completed = rec.c;
   const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : null);
   const m = (key: string, group: Metric['group'], label: string, value: number | null, format: Fmt, detail?: string): Metric => ({ key, group, label, value, format, definition: DEFINITIONS[key]!, ...(detail ? { detail } : {}) });
@@ -147,6 +205,16 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
     m('referral_conversion', 'networking', 'Referral conversion rate', pct(refIn.conv, refIn.n), 'percent', `${refIn.conv} of ${refIn.n} referrals`),
     m('opportunity_conversion', 'networking', 'Opportunity conversion rate', pct(opp.w, opp.c), 'percent', `${opp.w} won of ${opp.c} closed`),
     ...SOURCED.map(([k, label]) => m(k, 'networking', label, src.find((r: any) => r.s === k)?.n ?? 0, 'count')),
+    m('profile_views', 'activity', 'Profile views', pv.p, 'count'),
+    m('unique_visitors', 'activity', 'Unique visitors', uv.n, 'count'),
+    m('product_views', 'activity', 'Product and service views', pv.l, 'count'),
+    m('inquiries', 'activity', 'Service inquiries', inq.m + inq.g + inq.p, 'count', `${inq.m} from members, ${inq.g} from guests, ${inq.p} from your pages`),
+    m('website_clicks', 'activity', 'Website clicks', clk.n, 'count'),
+    m('event_registrations', 'activity', 'Event registrations', ev.reg, 'count'),
+    m('event_attendance', 'activity', 'Event attendance', ev.att, 'count'),
+    m('crm_leads', 'activity', 'CRM leads', leads.n, 'count'),
+    m('qualified_opportunities', 'activity', 'Qualified opportunities', qopp.n, 'count'),
+    m('post_engagement', 'activity', 'Social media engagement', eng.r + eng.c, 'count', `${eng.r} reactions, ${eng.c} comments`),
   ];
   // Twelve months ending with the month the period ends in.
   const months = (await t.query(`select to_char(g, 'YYYY-MM') m, g::date s, (g + interval '1 month' - interval '1 day')::date e
@@ -157,7 +225,7 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
   const refM = (await t.query(`select to_char(${day('created_at')}, 'YYYY-MM') m, count(*)::int n from referrals where receiving_business_id = $1 and ${day('created_at')} between $2 and $3 group by 1`, [biz, f0, e0])).rows;
   const chart = months.map((x: any) => ({ month: x.m, receivedCents: Number(recM.find((r: any) => r.m === x.m)?.a ?? 0), givenCents: Number(givM.find((r: any) => r.m === x.m)?.a ?? 0), referralsReceived: refM.find((r: any) => r.m === x.m)?.n ?? 0 }));
   return { period: range, metrics, chart, periods: PERIODS.map(p => ({ key: p, label: PERIOD_LABEL[p] })),
-    method: 'Dates use Central time. Weeks start on Monday. Revenue is what members reported, added up as entered; it is information only and is not matched, confirmed or audited. Contracts, retainers, invoices and refunds are not tracked. Figures show zero when there are no records and Not available when a figure cannot be worked out.' };
+    method: 'Dates use Central time. Weeks start on Monday. Revenue is what members reported, added up as entered; it is information only and is not matched, confirmed or audited. Contracts, retainers, invoices and refunds are not tracked. Views and visitors count each visitor once a day and leave out search engines, link previews and your own people. Figures show zero when there are no records and Not available when a figure cannot be worked out.' };
 }
 
 const cell = (v: string | number) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };

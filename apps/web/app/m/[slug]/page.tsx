@@ -5,6 +5,7 @@ import { Act, Btn, Flash } from '@/components/portal/Kit';
 import { initials } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 import { AskBusiness, AskSent } from '@/components/AskBusiness';
+import { ViewBeacon } from '@/components/ViewBeacon';
 
 export const dynamic = 'force-dynamic';
 const BASE = process.env.SITE_URL ?? 'https://thenetdfw.com';
@@ -32,6 +33,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const qr = sp.src === 'qr'; const mine = !!me?.businesses.some(x => x.id === biz.id);
   return (
     <section className="section">
+      {mine ? null : <ViewBeacon kind="profile" slug={slug} />}
       <div className="wrap profile">
         <div>
           <div className="frame" style={{ marginBottom: 20 }}>

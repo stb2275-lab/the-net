@@ -57,5 +57,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-47 | Grant agent AI-use values and conflicting evidence hold (Grant Agent V4 package) | 1 | 0dc51bf | READY FOR VERIFICATION |
 | RR-48 | Grant agent register details GA-0079, GA-0108, GA-0124, GA-0132, GA-0134, GA-0142 (Grant Agent V4 package) | 1 | d012042 | READY FOR VERIFICATION |
 | RR-49 | Community Platform Specification A-05 personalized daily dashboard, register lines C21-0328 to C21-0339 and C21-0343 | 1 | 7a597ce | READY FOR VERIFICATION |
+| RR-50 | Blocked members list for app store review (mobile thread request, Apple guideline 1.2 and Google Play user generated content policy), and the defect the mobile thread found in it | 1 | 40ad538, 497faea | READY FOR VERIFICATION |
+| RR-51 | Member Texts package README lines MT-0035 to MT-0040 (CRM Member texts: choose an update or upcoming event, optionally only Going, preview deduplicated numbers, save a test, no delivery; member preferences), taken from the V8 engineering source | 1 | 863a11e | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

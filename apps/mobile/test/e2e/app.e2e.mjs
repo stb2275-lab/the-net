@@ -99,9 +99,17 @@ test('Discover finds a member, the member page opens, and Message starts a real 
   await tid('message-send').click();
   await page.getByText(body).waitFor();
   await shot('06-conversation');
-  const convs = (await call('GET', '/v1/messages/conversations', { token: fx.a.user.token })).json.conversations;
-  const msgs = (await call('GET', `/v1/messages/conversations/${convs[0].id}/messages`, { token: fx.a.user.token })).json.messages;
-  assert.equal(msgs.at(-1).body, body);
+  // The receiving business sees the message in one of its conversations (the send can land a moment after the screen shows it).
+  let last;
+  for (let i = 0; i < 20 && last !== body; i++) {
+    const convs = (await call('GET', '/v1/messages/conversations', { token: fx.a.user.token })).json.conversations;
+    for (const c of convs) {
+      const msgs = (await call('GET', `/v1/messages/conversations/${c.id}/messages`, { token: fx.a.user.token })).json.messages;
+      if (msgs.some(m => m.body === body)) { last = body; break; }
+    }
+    if (last !== body) await page.waitForTimeout(250);
+  }
+  assert.equal(last, body);
 });
 
 test('event RSVP from the phone registers the member', async () => {

@@ -15,6 +15,7 @@ export default async function Referrals({ searchParams }: { searchParams: SP }) 
   if (!biz) return (<><Title>Referrals</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Referrals are sent and received by member businesses.</Empty></>);
   const back = `/portal/referrals?tab=${tab}`;
   const [list, b3, dir] = await Promise.all([api<{ referrals: any[]; counts: any }>(`/v1/referrals?businessId=${biz.id}&box=all`), api<{ invites: any[]; goal: number; credited: number }>(`/v1/referrals/bring-three/${biz.id}`), directory(biz.id)]);
+  const b3s = tab === 'three' ? await api<{ firstDays: number; finalDays: number; tasks: any[] }>(`/v1/referrals/bring-three/${biz.id}/settings`) : null;
   const refs = list.ok ? list.data.referrals : [];
   const shown = refs.filter(r => tab === 'sent' ? r.party === 'referrer' : r.party === 'receiver');
   return (
@@ -85,9 +86,20 @@ export default async function Referrals({ searchParams }: { searchParams: SP }) 
             {!b3.ok ? <ApiNotice error={b3} /> : b3.data.invites.length ? b3.data.invites.map(i => (
               <div key={i.id} className="row"><div><b>{i.businessName}</b> <Tag gold={i.credited}>{i.credited ? 'Credited' : human(i.status)}</Tag>
                 <div className="small muted">{[i.contactName, i.contactEmail, i.contactPhone].filter(Boolean).join(' · ')}{i.nextStep ? ` · next: ${i.nextStep}` : ''}</div></div>
-                <div className="btns">{['interested', 'declined'].map(s => <Act key={s} path={`/v1/referrals/bring-three/${biz.id}/${i.id}/status`} back={back}><input type="hidden" name="status" value={s} /><Btn kind="quiet">{human(s)}</Btn></Act>)}</div></div>
+                <div className="small">{i.optedOutAt ? 'Asked not to be contacted. Follow-ups stopped.' : i.repliedAt ? 'Replied. Follow-ups stopped.' : i.pausedAt ? 'Follow-ups paused.' : i.sentAt && ['invited', 'delivered', 'interested'].includes(i.status) ? 'Follow-up tasks are on.' : null}</div>
+                <div className="btns">{(i.status === 'draft' ? ['invited', 'interested', 'declined'] : ['interested', 'declined']).map(s => <Act key={s} path={`/v1/referrals/bring-three/${biz.id}/${i.id}/status`} back={back}><input type="hidden" name="status" value={s} /><Btn kind="quiet">{s === 'invited' ? 'Mark invited' : human(s)}</Btn></Act>)}
+                  {i.sentAt && !i.optedOutAt && ['invited', 'delivered', 'interested'].includes(i.status) ? <>
+                    {!i.repliedAt ? <Act path={`/v1/referrals/bring-three/${biz.id}/${i.id}/followup`} back={back}><input type="hidden" name="action" value="replied" /><Btn kind="line">They replied</Btn></Act> : null}
+                    <Act path={`/v1/referrals/bring-three/${biz.id}/${i.id}/followup`} back={back}><input type="hidden" name="action" value="opted_out" /><Btn kind="quiet">Asked not to be contacted</Btn></Act>
+                    {!i.repliedAt ? <Act path={`/v1/referrals/bring-three/${biz.id}/${i.id}/followup`} back={back}><input type="hidden" name="action" value={i.pausedAt ? 'resume' : 'pause'} /><Btn kind="quiet">{i.pausedAt ? 'Resume follow-ups' : 'Pause follow-ups'}</Btn></Act> : null}</> : null}</div></div>
             )) : <p className="muted">No invitations yet.</p>}
           </div>
+          <div>
+          {b3s && b3s.ok ? <div className="panel"><h2>Follow-up tasks</h2>
+            <p className="small muted">After you mark an invitation as invited, a follow-up task appears in your CRM after the first wait and a final task after the second. They stop when the business replies, declines, asks not to be contacted, applies or the invitation expires, or when you pause them. Nothing is sent to the business for you.</p>
+            <Act path={`/v1/referrals/bring-three/${biz.id}/settings`} method="PUT" back={back}><div className="grid g2"><Field label="First follow-up after (days)" name="firstDays:n" type="number" min={1} max={30} defaultValue={b3s.data.firstDays} required /><Field label="Final follow-up after (days)" name="finalDays:n" type="number" min={2} max={60} defaultValue={b3s.data.finalDays} required /></div><Btn kind="line">Save timing</Btn></Act>
+            {b3s.data.tasks.length ? <div className="small stack">{b3s.data.tasks.slice(0, 12).map(k => <div key={k.id}>{k.title} · {k.status === "open" ? "open" : k.status === "done" ? "done" : "cancelled"}</div>)}</div> : <p className="small muted">No follow-up tasks yet.</p>}
+            <p className="small"><a href="/portal/crm">Open your CRM tasks</a></p></div> : null}
           <Act path={`/v1/referrals/bring-three/${biz.id}`} back={back} className="panel">
             <h2>Invite a business</h2>
             <Field label="Business name" name="businessName" required />
@@ -97,6 +109,7 @@ export default async function Referrals({ searchParams }: { searchParams: SP }) 
             <Field label="Next step" name="nextStep" />
             <Btn>Add to my list</Btn>
           </Act>
+          </div>
         </div>
       )}
     </>

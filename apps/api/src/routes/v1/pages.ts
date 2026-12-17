@@ -5,6 +5,7 @@ import { audit } from '../../lib/audit.js';
 import { bad, notFound } from '../../lib/errors.js';
 import { requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notifyChange } from '../../lib/realtime.js';
+import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
 
 export const SECTION_KEYS = ['who_i_am', 'how_started', 'why_started', 'problem_solved', 'products_services', 'what_makes_different', 'accomplishments',
@@ -158,6 +159,34 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     const url = `${app.cfg.PUBLIC_WEB_URL}/m/${slug}?src=qr`;
     const png = await QRCode.toBuffer(url, { type: 'png', width: 1024, margin: 2, errorCorrectionLevel: 'M' });
     return reply.header('content-type', 'image/png').header('content-disposition', `attachment; filename="${slug}-qr.png"`).send(png);
+  });
+
+  // RR-86 (S25-0403, S25-0404, S25-0412): a question from a storytelling page, a Spotlight page or a member page QR scan becomes a CRM lead.
+  app.post('/inquiries', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } }, schema: { tags: ['pages'], body: z.object({
+    slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), featureId: uuid.optional(), via: z.enum(['page', 'qr']).default('page'),
+    name: z.string().trim().min(1).max(120), email: z.string().trim().email().max(254), message: z.string().trim().min(5).max(2000), consent: z.literal(true) })
+    .refine(b => !!b.slug !== !!b.featureId, { message: 'Give a page or a Spotlight, not both.' }) } }, async (req, reply) => {
+    const b = req.body;
+    const r = await app.db.tx(req.ctx(), async t => {
+      const biz = b.slug ? (await t.query('select id from businesses where slug = $1', [b.slug])).rows[0]?.id ?? null : null;
+      if (b.slug && !biz) throw notFound('member page');
+      const r = (await t.query('select app.capture_page_inquiry($1,$2,$3,$4,$5,$6,$7) r', [biz, b.featureId ?? null, b.via, b.name, b.email, b.message, b.consent])).rows[0].r;
+      if (!r) throw notFound(b.featureId ? 'Spotlight' : 'member page');
+      if (r.created) for (const u of (await t.query('select * from app.biz_leads($1) as u', [r.businessId])).rows.map(x => x.u as string))
+        await notify(t, { userId: u, event: 'page.inquiry', title: `New question from your ${String(r.detail).toLowerCase()}`, body: `From ${b.name}. Reply from your CRM.`, link: '/portal/inquiries?tab=pages',
+          dedupeKey: `pinq:${r.businessId}:${b.email.toLowerCase()}:${u}:${new Date().toISOString().slice(0, 10)}` });
+      return r;
+    });
+    return reply.code(202).send({ ok: true, message: `Your question was sent to ${r.businessName}. They may contact you about this question only.` });
+  });
+  app.get('/:businessId/inquiries', { schema: { tags: ['pages'], params: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager', 'sales_rep']);
+      const rows = (await t.query(`select q.*, f.headline from page_inquiries q left join spotlight_features f on f.id = q.feature_id where q.business_id = $1 order by q.created_at desc limit 200`, [req.params.businessId])).rows;
+      return { inquiries: rows.map(q => ({ id: q.id, page: q.page, via: q.via, featureId: q.feature_id, spotlight: q.headline ?? null, name: q.guest_name, email: q.guest_email, message: q.message,
+        createdAt: q.created_at, crmContactId: q.crm_contact_id, signedIn: !!q.from_user_id })) };
+    });
   });
 
   // B-09 portfolio and completed projects. Owners and managers of the business keep them.

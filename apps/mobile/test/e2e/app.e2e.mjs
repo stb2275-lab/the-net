@@ -502,7 +502,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1944,6 +1944,92 @@ test('my posts: drafts edited and published, a scheduled post moved in Central t
   assert.equal(await card.getByTestId('my-post-edit').count(), 0);
   const r = (await mine('removed')).find(p => p.id === gone.id);
   assert.deepEqual([r.removedReason, r.canEdit], ['Off-topic sales pitch.', false]);
+});
+
+test('collaboration rooms: a project room opened on the phone, a post kept encrypted and read back, another member joins, a pairing room and an invite-only room stay hidden from other members, and leaving takes the member out, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const { a, c } = fx;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const name = `Phone room ${fx.tag}`;
+
+  // Open a project room from the phone; the creator becomes its host and lands in the room.
+  await go('/business');
+  await tid('menu-rooms').click();
+  await tid('rooms').waitFor();
+  await tid('room-name').fill(name);
+  await tid('room-kind-project').click();
+  await tid('room-purpose').fill('Joint bid on a county building project.');
+  await tid('room-create').click();
+  await page.waitForURL(/\/business\/room\//);
+  const roomId = page.url().split('/business/room/')[1].split(/[?#]/)[0];
+  await tid('room-no-posts').waitFor();
+  let list = (await ok('GET', '/v1/spotlight/rooms', { token })).rooms;
+  let row = list.find(r => r.id === roomId);
+  assert.deepEqual([row.name, row.kind, row.description, row.joined, row.openToJoin, row.members], [name, 'project', 'Joint bid on a county building project.', true, true, 1]);
+
+  // A post from the phone is stored encrypted and reads back through the API.
+  await tid('room-post-body').fill(`First note in the room ${fx.tag}`);
+  await tid('room-post-send').click();
+  await tid('room-post').filter({ hasText: `First note in the room ${fx.tag}` }).waitFor();
+  let d = await ok('GET', `/v1/spotlight/rooms/${roomId}`, { token });
+  assert.equal(d.posts.at(-1).body, `First note in the room ${fx.tag}`);
+  const enc = execFileSync('psql', [process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev', '-qtAX', '-c', `select body_enc from collab_room_posts where room_id = '${roomId}'`], { encoding: 'utf8' }).trim();
+  assert.ok(enc && !enc.includes('First note'), 'room post body is stored encrypted');
+
+  // Gamma cannot read the room before joining; Alpha joins through the API and shows in the phone's member list.
+  assert.equal((await call('GET', `/v1/spotlight/rooms/${roomId}`, { token: c.user.token })).status, 403);
+  await ok('POST', `/v1/spotlight/rooms/${roomId}/join`, { token: a.user.token, body: { businessId: a.business.id } });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  await tid('room-member').filter({ hasText: a.name }).waitFor();
+  assert.equal(await tid('room-member').count(), 2);
+  await tid('room-member').first().filter({ hasText: 'Host' }).waitFor();
+
+  // Monthly pairings: the administrator pairs listed businesses; each pair gets an invite-only room. Beta sees its pairing and opens the room; a member outside the pair cannot join or read it and does not see it listed.
+  const mon = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+  await ok('POST', '/v1/spotlight/pairings/generate', { token: fx.admin.token, body: { month: mon } });
+  const pr = (await ok('GET', `/v1/spotlight/pairings?businessId=${fx.b.business.id}`, { token })).pairings.find(p => String(p.month).startsWith(mon));
+  assert.ok(pr && pr.roomId, 'Beta has a pairing this month');
+  const outsider = pr.partner.name === a.name ? c : a;
+  // A room outside a member's reach answers 404 (hidden), the same for join and read, and is not listed.
+  const hidden = async (id, tok) => {
+    assert.equal((await call('POST', `/v1/spotlight/rooms/${id}/join`, { token: tok, body: {} })).status, 404);
+    assert.equal((await call('GET', `/v1/spotlight/rooms/${id}`, { token: tok })).status, 404);
+    assert.ok(!(await ok('GET', '/v1/spotlight/rooms', { token: tok })).rooms.some(r => r.id === id));
+  };
+  await hidden(pr.roomId, outsider.user.token);
+
+  // A member opens an invite-only room from the phone (website RR-78 fix): Beta is its host and other members cannot see or join it.
+  await go('/business/rooms');
+  await tid('room-name').fill(`Invite only ${fx.tag}`);
+  await tid('room-open').click();
+  await tid('room-create').click();
+  await page.waitForURL(/\/business\/room\//);
+  const closedId = page.url().split('/business/room/')[1].split(/[?#]/)[0];
+  await tid('room-member').filter({ hasText: 'Host' }).waitFor();
+  row = (await ok('GET', '/v1/spotlight/rooms', { token })).rooms.find(r => r.id === closedId);
+  assert.deepEqual([row.name, row.openToJoin, row.joined, row.members], [`Invite only ${fx.tag}`, false, true, 1]);
+  await hidden(closedId, c.user.token);
+  await hidden(closedId, a.user.token);
+  await go('/business/rooms');
+  const pcard = tid('pairing-row').filter({ hasText: pr.partner.name });
+  await pcard.waitFor();
+  await pcard.getByTestId('pairing-open').click();
+  await page.waitForURL(new RegExp(`/business/room/${pr.roomId}`));
+  await tid('room-member').filter({ hasText: pr.partner.name }).first().waitFor();
+  await go('/business/rooms');
+
+  // Beta leaves from the phone and the room offers Join again.
+  await tid('room-row').filter({ hasText: name }).click();
+  await page.waitForURL(new RegExp(`/business/room/${roomId}`));
+  await tid('room-leave').click();
+  await page.waitForURL(/\/business\/rooms$/);
+  list = (await ok('GET', '/v1/spotlight/rooms', { token })).rooms;
+  row = list.find(r => r.id === roomId);
+  assert.equal(row.joined, false);
+  // Alpha is still in the room, so the room counts one member for Alpha. (Members outside a room see a count of 0 under the API's row rules; reported to the website thread.)
+  assert.deepEqual((await ok('GET', '/v1/spotlight/rooms', { token: a.user.token })).rooms.filter(r => r.id === roomId).map(r => [r.joined, r.members]), [[true, 1]]);
+  assert.equal((await call('GET', `/v1/spotlight/rooms/${roomId}`, { token })).status, 403);
+  await tid('room-row').filter({ hasText: name }).getByTestId('room-join').waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

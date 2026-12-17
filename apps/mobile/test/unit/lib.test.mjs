@@ -21,7 +21,11 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/offers?tab=x&redeem=bad'), { screen: 'offers', tab: 'browse' });
   assert.deepEqual(parseLink('thenet://portal/offers?tab=mine&redeem=ABCD234567'), { screen: 'offers', tab: 'mine', redeem: 'ABCD234567' });
   assert.equal(routeFor({ screen: 'offers', tab: 'mine', redeem: 'ABCD234567' }), '/business/offers?tab=mine&redeem=ABCD234567');
-  assert.equal(parseLink('https://thenetdfw.com/portal/rooms'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms'), { screen: 'rooms' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms?id=8f1c2d3e-1111-4222-8333-944455566677'), { screen: 'room', id: '8f1c2d3e-1111-4222-8333-944455566677' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms?id=bad'), { screen: 'rooms' });
+  assert.equal(routeFor({ screen: 'room', id: 'x1' }), '/business/room/x1');
+  assert.equal(parseLink('https://thenetdfw.com/portal/whiteboard'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/settings?tab=account#privacy'), { screen: 'privacy' });
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });

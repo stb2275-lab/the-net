@@ -1,0 +1,59 @@
+import React, { useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Screen, P, H1, H2, LoadState, Card, Button, Field, Notice } from '../../../src/components/ui';
+import { api } from '../../../src/lib/api';
+import { useLoad } from '../../../src/lib/useLoad';
+import { useI18n } from '../../../src/lib/i18n';
+import { errorText } from '../../../src/lib/errors';
+import { dateTime } from '../../../src/lib/format';
+
+type Detail = { room: { id: string; name: string; kind: string; description: string | null };
+  members: { name: string; business: string | null; slug: string | null; role: string }[]; posts: { id: string; author: string; body: string | null; createdAt: string }[] };
+
+// One collaboration room (GET /v1/spotlight/rooms/:id). Only room members can read it; posts are stored encrypted.
+export default function RoomScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { t, locale } = useI18n();
+  const tx = t as unknown as Record<string, string>;
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [body, setBody] = useState('');
+  const { data, error, loading, offline, reload } = useLoad(() => api<Detail>(`/v1/spotlight/rooms/${id}`), [id], `room-${id}`);
+  const post = async () => {
+    setMsg(null);
+    try { await api(`/v1/spotlight/rooms/${id}/posts`, { body: { body: body.trim() } }); setBody(''); reload(); }
+    catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+  };
+  const leave = async () => {
+    setMsg(null);
+    try { await api(`/v1/spotlight/rooms/${id}/join`, { body: { leave: true } }); router.replace('/business/rooms'); }
+    catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+  };
+  const r = data?.room;
+  return (
+    <Screen testID="room" refreshing={loading} onRefresh={reload} edges={['bottom']}>
+      <Stack.Screen options={{ title: r?.name ?? t.rmTitle }} />
+      <P muted style={{ fontSize: 13 }}>{t.rmRoomNote}</P>
+      {msg ? <Notice tone={msg.tone} testID="room-msg">{msg.text}</Notice> : null}
+      <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
+      {r ? <>
+        <H1>{r.name}</H1>
+        {r.description ? <P muted>{r.description}</P> : null}
+        {data!.posts.length ? data!.posts.map(p => <Card key={p.id} testID="room-post">
+          <P style={{ fontWeight: '700', fontSize: 14 }}>{p.author}</P>
+          <P style={{ fontSize: 14 }}>{p.body ?? ''}</P>
+          <P muted style={{ fontSize: 12 }}>{dateTime(p.createdAt, locale)}</P>
+        </Card>) : <P muted testID="room-no-posts">{t.rmNoPosts}</P>}
+        <Card testID="room-post-form">
+          <Field label={t.rmPostLbl} value={body} onChangeText={setBody} multiline maxLength={4000} testID="room-post-body" />
+          <Button title={t.rmPost} disabled={!body.trim()} onPress={post} testID="room-post-send" />
+        </Card>
+        <H2>{t.rmMembersH}</H2>
+        {data!.members.map((m, i) => <Card key={i} testID="room-member">
+          <P style={{ fontWeight: '700', fontSize: 14 }}>{m.name}</P>
+          <P muted style={{ fontSize: 13 }}>{[m.business, tx[`rmRole_${m.role}`] ?? m.role].filter(Boolean).join(' · ')}</P>
+        </Card>)}
+        <Button kind="line" title={t.rmLeave} onPress={leave} testID="room-leave" />
+      </> : null}
+    </Screen>
+  );
+}

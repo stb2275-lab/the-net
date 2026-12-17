@@ -13,7 +13,7 @@ test('the home page is a personalized daily dashboard built from the member\'s o
   const { h, cookie } = await adminSession();
   const biz = (await (await fetch(API + '/v1/auth/me', { headers: h })).json()).businesses[0].id;
   const title = 'Daily dashboard test call ' + Date.now();
-  const task = await (await fetch(API + `/v1/crm/${biz}/tasks`, { method: 'POST', headers: h, body: JSON.stringify({ title, dueAt: new Date(Date.now() - 2 * 864e5).toISOString() }) })).json();
+  const task = await (await fetch(API + `/v1/crm/${biz}/tasks`, { method: 'POST', headers: h, body: JSON.stringify({ title, dueAt: new Date(Date.now() - 400 * 864e5).toISOString() }) })).json();
   const taskId = task.id ?? task.task?.id;
   assert.ok(taskId, JSON.stringify(task));
   const b = await chromium.launch();
@@ -22,10 +22,16 @@ test('the home page is a personalized daily dashboard built from the member\'s o
     await p.goto(WEB + '/portal?v=1');
     const body = await p.locator('main').innerText();
     assert.doesNotMatch(body, /Not yet|appear here once/);
-    const api = await (await fetch(API + `/v1/dashboard?businessId=${biz}`, { headers: h })).json();
+    // Other test files add tasks and shares at the same time, so the page figure must fall between the API figures read just before and just after it.
+    const before = (await (await fetch(API + `/v1/dashboard?businessId=${biz}`, { headers: h })).json()).counts;
+    await p.goto(WEB + '/portal?v=counts');
     const counts = await p.getByTestId('dash-counts').innerText();
-    assert.match(counts, new RegExp(`${api.counts.outstandingTasks}\\s*Outstanding tasks`, 'i'));
-    assert.match(counts, new RegExp(`${api.counts.sharesGiven}\\s*Shares given`, 'i'));
+    const after = (await (await fetch(API + `/v1/dashboard?businessId=${biz}`, { headers: h })).json()).counts;
+    const shown = label => Number((counts.match(new RegExp(`(\\d+)\\s*${label}`, 'i')) ?? [])[1]);
+    for (const [key, label] of [['outstandingTasks', 'Outstanding tasks'], ['sharesGiven', 'Shares given']]) {
+      const n = shown(label), lo = Math.min(before[key], after[key]), hi = Math.max(before[key], after[key]);
+      assert.ok(n >= lo && n <= hi, `${label}: page ${n}, API ${before[key]} then ${after[key]}`);
+    }
     for (const id of ['matches', 'messages', 'referrals', 'tasks', 'grants', 'contracts', 'lessons', 'announcements', 'collaboration', 'marketplace'])
       await p.getByTestId('dash-' + id).waitFor();
     const tasks = p.getByTestId('dash-tasks');

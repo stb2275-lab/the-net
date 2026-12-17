@@ -26,6 +26,7 @@ export function SpotlightCard({ x, full }: { x: Spotlight; full?: boolean }) {
       {full && x.services.length ? <View style={{ marginBottom: space(2) }}><Text style={{ color: color.gold400, fontWeight: '700', marginBottom: 4 }}>{t.featuredServices}</Text>
         {x.services.map(i => <P light key={i.id} style={{ marginBottom: 2 }}>{i.name}{price(i, locale)}</P>)}</View> : null}
       <Button testID="spotlight-meet" title={`${t.meet} ${x.business.name}`} onPress={() => router.push(`/m/${x.business.slug}`)} />
+      {full ? <Button kind="dark" testID="spotlight-ask" title={t.askTitle.replace('{name}', x.business.name)} onPress={() => router.push(`/spotlight/ask/${x.id}`)} /> : null}
       {full && x.videoUrl?.startsWith('https://') ? <Button kind="line" title={t.watchInterview} onPress={() => Linking.openURL(x.videoUrl!)} /> : null}
       {!full ? <Pressable testID="spotlight-all" accessibilityRole="link" onPress={() => router.push('/spotlight')}><Text style={{ color: color.gold400, textAlign: 'center', marginTop: space(2), fontWeight: '600' }}>{t.readAllStories} ›</Text></Pressable> : null}
     </Card>

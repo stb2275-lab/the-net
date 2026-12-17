@@ -34,6 +34,13 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });
   assert.equal(routeFor({ screen: 'inquiries' }), '/business/inquiries');
+  // Website RR-86: page question notices open the From my pages tab; the page QR code carries ?src=qr; Spotlight questions have their own page.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries?tab=pages'), { screen: 'inquiries', tab: 'pages' });
+  assert.equal(routeFor({ screen: 'inquiries', tab: 'pages' }), '/business/inquiries?tab=pages');
+  assert.deepEqual(parseLink('https://thenetdfw.com/m/alpha-roofing?src=qr'), { screen: 'member', slug: 'alpha-roofing', qr: true });
+  assert.equal(routeFor({ screen: 'member', slug: 'alpha-roofing', qr: true }), '/m/alpha-roofing?src=qr');
+  assert.deepEqual(parseLink('https://thenetdfw.com/spotlight/ask/0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d'), { screen: 'spotlightAsk', id: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d' });
+  assert.equal(routeFor({ screen: 'spotlightAsk', id: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d' }), '/spotlight/ask/0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/introductions'), { screen: 'introductions' });
   assert.equal(routeFor({ screen: 'introductions' }), '/business/introductions');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/one-to-ones'), { screen: 'network', tab: 'meetings' });

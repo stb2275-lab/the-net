@@ -67,7 +67,7 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
         <Field label={t.gqName} value={gName} onChangeText={setGName} maxLength={120} autoComplete="name" testID="guest-name" />
         <Field label={t.gqEmail} value={gEmail} onChangeText={setGEmail} maxLength={254} autoCapitalize="none" keyboardType="email-address" autoComplete="email" testID="guest-email" />
         <Field label={t.gqQuestion} value={msg} onChangeText={setMsg} multiline maxLength={2000} testID="guest-message" />
-        <P testID="guest-consent" accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent(c => !c)}>{consent ? '☑' : '☐'} {t.gqConsent}</P>
+        <P testID="guest-consent" accessibilityRole="checkbox" accessibilityState={{ checked: consent }} aria-checked={consent} onPress={() => setConsent(c => !c)}>{consent ? '☑' : '☐'} {t.gqConsent}</P>
         <Button small title={t.gqSend} disabled={!guestOk} onPress={sendGuest} testID="guest-send" />
         <Button small kind="line" title={t.cancel} onPress={() => setOpen(false)} />
         <P muted style={{ fontSize: 13 }}>{t.gqMembers}</P>

@@ -5,14 +5,15 @@ const HOSTS = ['thenetdfw.com', 'www.thenetdfw.com'];
 
 export type Target =
   | { screen: 'card'; token: string }
-  | { screen: 'member'; slug: string }
+  | { screen: 'member'; slug: string; qr?: true }
   | { screen: 'event'; id: string }
   | { screen: 'post'; id: string }
   | { screen: 'spotlight' }
   | { screen: 'sponsor'; slug: string }
   | { screen: 'offers'; tab: 'browse' | 'passes' | 'mine'; redeem?: string }
   | { screen: 'privacy' }
-  | { screen: 'inquiries' }
+  | { screen: 'inquiries'; tab?: 'pages' }
+  | { screen: 'spotlightAsk'; id: string }
   | { screen: 'introductions' }
   | { screen: 'network'; tab: NetTab }
   | { screen: 'quote'; id: string }
@@ -58,9 +59,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   const [a, b, c] = parts;
   if (!a) return { screen: 'home' };
   if (a === 'c' && b && TOKEN.test(b)) return { screen: 'card', token: b };
-  if (a === 'm' && b && SLUG.test(b)) return { screen: 'member', slug: b };
+  // The member page QR code carries ?src=qr, so a question asked after a scan is marked as from the QR code (website RR-86).
+  if (a === 'm' && b && SLUG.test(b)) return { screen: 'member', slug: b, ...(new URLSearchParams(query).get('src') === 'qr' ? { qr: true as const } : {}) };
   if (a === 'events' && b && UUID.test(b)) return { screen: 'event', id: b };
   if (a === 'social' && b === 'p' && c && UUID.test(c)) return { screen: 'post', id: c };
+  if (a === 'spotlight' && b === 'ask' && c && UUID.test(c)) return { screen: 'spotlightAsk', id: c };
   if (a === 'spotlight') return { screen: 'spotlight' };
   if (a === 'sponsors' && b && SLUG.test(b)) return { screen: 'sponsor', slug: b };
   // Member Offers: notices link /portal/offers?tab=..., and a QR pass carries ?tab=mine&redeem=<code> for the offering business.
@@ -69,7 +72,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     return { screen: 'offers', tab: tab === 'passes' || tab === 'mine' ? tab : 'browse', ...(/^[A-Z2-9]{10}$/.test(code) ? { redeem: code } : {}) };
   }
   // Storefront inquiry notices, including questions from visitors, link to /portal/inquiries.
-  if (a === 'portal' && b === 'inquiries' && !c) return { screen: 'inquiries' };
+  if (a === 'portal' && b === 'inquiries' && !c) return { screen: 'inquiries', ...(new URLSearchParams(query).get('tab') === 'pages' ? { tab: 'pages' as const } : {}) };
   if (a === 'portal' && b === 'introductions' && !c) return { screen: 'introductions' };
   // Member network notices: one-to-ones (the API's /portal/one-to-ones link and /portal/network?tab=meetings), quotes and jobs.
   if (a === 'portal' && b === 'one-to-ones' && !c) return { screen: 'network', tab: 'meetings' };
@@ -125,13 +128,14 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
 export function routeFor(t: Target): string {
   switch (t.screen) {
     case 'card': return `/c/${t.token}`;
-    case 'member': return `/m/${t.slug}`;
+    case 'member': return `/m/${t.slug}${t.qr ? '?src=qr' : ''}`;
     case 'event': return `/events/${t.id}`;
     case 'post': return `/social/p/${t.id}`;
     case 'spotlight': return '/spotlight';
     case 'sponsor': return `/sponsors/${t.slug}`;
     case 'privacy': return '/business/privacy';
-    case 'inquiries': return '/business/inquiries';
+    case 'inquiries': return `/business/inquiries${t.tab ? `?tab=${t.tab}` : ''}`;
+    case 'spotlightAsk': return `/spotlight/ask/${t.id}`;
     case 'introductions': return '/business/introductions';
     case 'network': return `/business/network?tab=${t.tab}`;
     case 'quote': return `/business/quote/${t.id}`;

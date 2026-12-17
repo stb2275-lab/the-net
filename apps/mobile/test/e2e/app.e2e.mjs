@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/inquiries?tab=pages', `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2433,6 +2433,63 @@ test('my profile testimonials, portfolio projects and team: a testimonial goes t
   await c2.getByTestId('pj-remove').click();
   await c2.waitFor({ state: 'detached' });
   assert.ok(!(await ok('GET', `/v1/pages/${b.id}/projects`, { token })).projects.some(x => x.id === pj.id));
+});
+
+test('questions from member pages: a question asked on a member page after a QR scan and on a Spotlight page reaches that business as a CRM lead, the own page has no question form, and the business reads questions from its pages on the phone, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a.business; const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const alphaQs = async () => (await ok('GET', `/v1/pages/${a.id}/inquiries`, { token: fx.a.user.token })).inquiries;
+
+  // Beta opens Alpha's page from the page QR code and asks a question; the button stays off until the consent box is ticked.
+  await go(`/m/${a.slug}?src=qr`);
+  const ask = tid('ask-business');
+  await ask.waitFor();
+  await ask.getByTestId('ask-name').fill(`Beta asker ${fx.tag}`);
+  await ask.getByTestId('ask-email').fill(`qr-${fx.tag}@example.org`);
+  await ask.getByTestId('ask-message').fill(`Do you repair flat roofs on warehouses ${fx.tag}`);
+  assert.equal(await ask.getByTestId('ask-send').isDisabled(), true);
+  await ask.getByTestId('ask-consent').click();
+  await ask.getByTestId('ask-send').click();
+  await tid('ask-sent').filter({ hasText: 'They may contact you about this question only.' }).waitFor();
+  let q = (await alphaQs()).find(x => x.message === `Do you repair flat roofs on warehouses ${fx.tag}`);
+  assert.deepEqual([q.page, q.via, q.name, q.email, q.signedIn, !!q.crmContactId], ['profile', 'qr', `Beta asker ${fx.tag}`, `qr-${fx.tag}@example.org`, true, true]);
+  const lead = (await ok('GET', `/v1/crm/${a.id}/contacts/${q.crmContactId}`, { token: fx.a.user.token }));
+  assert.equal(JSON.stringify(lead).includes(`qr-${fx.tag}@example.org`), true);
+
+  // The Spotlight page has Ask a question; that question is marked as from the Spotlight page.
+  await go('/spotlight');
+  await tid('spotlight-feature').filter({ hasText: `Alpha Roofing ${fx.tag} keeps Dallas dry` }).getByTestId('spotlight-ask').click();
+  await tid('spotlight-ask').waitFor();
+  const sa = tid('ask-business');
+  await sa.getByTestId('ask-name').fill(`Spotlight reader ${fx.tag}`);
+  await sa.getByTestId('ask-email').fill(`spot-${fx.tag}@example.org`);
+  await sa.getByTestId('ask-message').fill(`I read your story. Can you quote a church roof ${fx.tag}`);
+  await sa.getByTestId('ask-consent').click();
+  await sa.getByTestId('ask-send').click();
+  await tid('ask-sent').waitFor();
+  q = (await alphaQs()).find(x => x.message === `I read your story. Can you quote a church roof ${fx.tag}`);
+  assert.deepEqual([q.page, q.via, q.featureId], ['spotlight', 'page', fx.spotApp]);
+
+  // Beta's own page has no question form.
+  await go(`/m/${b.slug}`);
+  await tid('member-like-this').waitFor();
+  assert.equal(await tid('ask-business').count(), 0);
+
+  // Gamma (signed in) and a visitor (not signed in) ask Beta; Beta reads both under From my pages and opens the lead in the CRM.
+  await ok('POST', '/v1/pages/inquiries', { token: fx.c.user.token, body: { slug: b.slug, name: `Gamma asker ${fx.tag}`, email: `gamma-ask-${fx.tag}@example.org`, message: `Do you make vehicle wraps ${fx.tag}`, consent: true } });
+  await ok('POST', '/v1/pages/inquiries', { body: { slug: b.slug, name: `Walk in ${fx.tag}`, email: `walkin-${fx.tag}@example.org`, message: `Window graphics price ${fx.tag}`, consent: true } });
+  // Another business cannot read Beta's page questions.
+  assert.equal((await call('GET', `/v1/pages/${b.id}/inquiries`, { token: fx.c.user.token })).status, 403);
+  await go('/business/inquiries?tab=pages');
+  await tid('inq-pages').waitFor();
+  const g = tid('page-inquiry').filter({ hasText: `Do you make vehicle wraps ${fx.tag}` });
+  await g.filter({ hasText: 'Signed in' }).filter({ hasText: 'Storytelling page' }).filter({ hasText: `gamma-ask-${fx.tag}@example.org` }).waitFor();
+  await tid('page-inquiry').filter({ hasText: `Window graphics price ${fx.tag}` }).filter({ hasText: 'Not verified' }).waitFor();
+  const mineQs = (await ok('GET', `/v1/pages/${b.id}/inquiries`, { token })).inquiries;
+  assert.equal(await tid('page-inquiry').count(), mineQs.length);
+  await g.getByTestId('page-open-crm').click();
+  await page.waitForURL(new RegExp(`/business/contact/${mineQs.find(x => x.name === `Gamma asker ${fx.tag}`).crmContactId}`));
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

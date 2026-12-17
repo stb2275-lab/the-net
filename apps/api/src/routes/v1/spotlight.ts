@@ -309,6 +309,8 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- share scoreboard
+  // RR-96: months follow Central time, like the rest of THE NET, so the last evening of a month still shows that month.
+  const centralMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()) + '-01';
   // A share counts when a member records the public link of the post. THE NET feed reposts of a member's post count automatically.
   app.post('/shares', { config: { rateLimit: { max: 60, timeWindow: '1 hour' } }, schema: { tags: ['spotlight'], body: z.object({ businessId: uuid, featuredBusinessId: uuid,
     platform: z.enum(['linkedin', 'facebook', 'instagram', 'x', 'tiktok', 'youtube', 'email', 'other']), url: https, itemId: uuid.optional(),
@@ -349,14 +351,14 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   // RR-93: the Share Scoreboard on the public website. Listed member businesses only: name, page, shares given, members featured, shares received. No links or reach.
   app.get('/scoreboard/public', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['spotlight'], querystring: z.object({ month: month.optional() }) } }, async (req) => {
-    const m = req.query.month ?? new Date().toISOString().slice(0, 8) + '01';
+    const m = req.query.month ?? centralMonth();
     const assoc = req.association?.id; if (!assoc) throw notFound('association');
     const rows = await app.db.system(async t => (await t.query(`with s as (
-          select business_id, featured_business_id from shares where created_at >= $1::date and created_at < ($1::date + interval '1 month')
+          select business_id, featured_business_id from shares where created_at >= ($1::date::timestamp at time zone 'America/Chicago') and created_at < (($1::date + interval '1 month')::timestamp at time zone 'America/Chicago')
           union all
           select p.business_id, o.business_id from posts p join posts o on o.id = coalesce(p.repost_of, p.quote_of)
           where p.business_id is not null and o.business_id is not null and p.business_id <> o.business_id and p.status = 'published'
-            and p.published_at >= $1::date and p.published_at < ($1::date + interval '1 month'))
+            and p.published_at >= ($1::date::timestamp at time zone 'America/Chicago') and p.published_at < (($1::date + interval '1 month')::timestamp at time zone 'America/Chicago'))
         select b.id, b.display_name, b.slug, count(*)::int given, count(distinct s.featured_business_id)::int members_featured,
           (select count(*)::int from s s2 where s2.featured_business_id = b.id) received
         from s join businesses b on b.id = s.business_id where b.association_id = $2 and app.biz_listed(b.id)
@@ -365,25 +367,25 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.get('/scoreboard', { schema: { tags: ['spotlight'], querystring: z.object({ month: month.optional(), businessId: uuid.optional() }) } }, async (req) => {
     req.requireUser(); const q = req.query;
-    const m = q.month ?? new Date().toISOString().slice(0, 8) + '01';
+    const m = q.month ?? centralMonth();
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
       const rows = (await t.query(`with s as (
-          select business_id, featured_business_id, 'link' src from shares where created_at >= $1::date and created_at < ($1::date + interval '1 month')
+          select business_id, featured_business_id, 'link' src from shares where created_at >= ($1::date::timestamp at time zone 'America/Chicago') and created_at < (($1::date + interval '1 month')::timestamp at time zone 'America/Chicago')
           union all
           select p.business_id, o.business_id, 'feed' from posts p join posts o on o.id = coalesce(p.repost_of, p.quote_of)
           where p.business_id is not null and o.business_id is not null and p.business_id <> o.business_id and p.status = 'published'
-            and p.published_at >= $1::date and p.published_at < ($1::date + interval '1 month'))
+            and p.published_at >= ($1::date::timestamp at time zone 'America/Chicago') and p.published_at < (($1::date + interval '1 month')::timestamp at time zone 'America/Chicago'))
         select b.id, b.display_name, b.slug, count(*)::int given, count(distinct s.featured_business_id)::int members_featured,
           (select count(*)::int from s s2 where s2.featured_business_id = b.id) received
         from s join businesses b on b.id = s.business_id group by b.id order by given desc, members_featured desc limit 50`, [m])).rows;
       let mine = null;
       if (q.businessId) {
         await requireBizRole(t, q.businessId, ANY_ROLE);
-        const r = (await t.query(`select count(*)::int given, count(distinct featured_business_id)::int featured, coalesce(sum(reach), 0)::bigint reach from shares where business_id = $1 and created_at >= $2::date and created_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
+        const r = (await t.query(`select count(*)::int given, count(distinct featured_business_id)::int featured, coalesce(sum(reach), 0)::bigint reach from shares where business_id = $1 and created_at >= ($2::date::timestamp at time zone 'America/Chicago') and created_at < (($2::date + interval '1 month')::timestamp at time zone 'America/Chicago')`, [q.businessId, m])).rows[0];
         const f = (await t.query(`select count(*)::int n from posts p join posts o on o.id = coalesce(p.repost_of, p.quote_of) where p.business_id = $1 and o.business_id is not null and o.business_id <> $1
-          and p.published_at >= $2::date and p.published_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
-        const rec = (await t.query(`select count(*)::int n, coalesce(sum(reach), 0)::bigint reach from shares where featured_business_id = $1 and created_at >= $2::date and created_at < ($2::date + interval '1 month')`, [q.businessId, m])).rows[0];
+          and p.published_at >= ($2::date::timestamp at time zone 'America/Chicago') and p.published_at < (($2::date + interval '1 month')::timestamp at time zone 'America/Chicago')`, [q.businessId, m])).rows[0];
+        const rec = (await t.query(`select count(*)::int n, coalesce(sum(reach), 0)::bigint reach from shares where featured_business_id = $1 and created_at >= ($2::date::timestamp at time zone 'America/Chicago') and created_at < (($2::date + interval '1 month')::timestamp at time zone 'America/Chicago')`, [q.businessId, m])).rows[0];
         mine = { given: r.given + f.n, membersFeatured: r.featured, received: rec.n, goal: 3, reachGiven: Number(r.reach), reachReceived: Number(rec.reach) };
       }
       return { month: m, leaders: rows.map(r => ({ businessId: r.id, name: r.display_name, slug: r.slug, given: r.given, membersFeatured: r.members_featured, received: r.received })), mine };

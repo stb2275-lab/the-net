@@ -34,9 +34,10 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
     <>
       <Title sub="Your membership, how THE NET reaches you, and your account.">Membership and settings</Title>
       <Flash sp={sp} />
-      <Tabs base="/portal/settings" current={tab} tabs={[['membership', 'Membership'], ['notifications', 'Notifications'], ['account', 'Account']]} />
+      <Tabs base="/portal/settings" current={tab} tabs={[['membership', 'Membership'], ['notifications', 'Notifications'], ['texts', 'Member texts'], ['account', 'Account']]} />
       {tab === 'membership' && (biz ? <Membership bizId={biz.id} bizName={biz.name} back={back} isOwner={biz.role === 'owner'} canPay={biz.role === 'owner' || biz.role === 'manager'} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Membership belongs to a business.</Empty>)}
       {tab === 'notifications' && <Notifications />}
+      {tab === 'texts' && <MemberTexts />}
       {tab === 'account' && (
         <div className="panel"><h2>Account</h2>
           <div className="row"><div><b>{me.user.displayName}</b><div className="small muted">{me.user.email}</div></div><Tag gold>Signed in</Tag></div>
@@ -125,6 +126,14 @@ async function Notifications() {
       <button className="btn btn-gold" style={{ marginTop: 12 }}>Save preferences</button>
     </form>
   );
+}
+
+async function MemberTexts() {
+ const r=await api<{verified:boolean;maskedPhone:string|null;updates:boolean;events:boolean;textNotice:string;mode:string}>('/v1/admin-messages/text/preferences');
+ if(!r.ok) return <ApiNotice error={r}/>;
+ const p=r.data;
+ return <Act path="/v1/admin-messages/text/preferences" method="PUT" back="/portal/settings?tab=texts" bools={['updates','events']} className="panel"><h2>Member text preferences</h2><p>{p.textNotice}</p><p className="small muted">{p.verified?'Verified mobile: '+p.maskedPhone:'No verified mobile number on your account yet. Text sign-up opens once THE NET turns on mobile number checks.'} Text delivery is currently test-only.</p>
+   {p.verified&&<><Check label="Network updates" name="updates:b" checked={p.updates}/><Check label="Event announcements" name="events:b" checked={p.events}/></>}<Btn>{p.verified?'Save preferences':'Withdraw any prior permission'}</Btn></Act>;
 }
 
 async function Blocked({ back }: { back: string }) {

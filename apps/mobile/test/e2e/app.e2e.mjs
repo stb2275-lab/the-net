@@ -2831,6 +2831,48 @@ test('governance member tabs on the phone: a credential is submitted with only i
   await pl.filter({ hasText: 'Rejected' }).getByTestId('placement-note').filter({ hasText: 'Add the offer end date to the headline.' }).waitFor();
 });
 
+test('My Numbers activity: opening a member page and a product question form on the phone counts one view a day for that business, the business’s own people are not counted, and the Activity figures on the phone match the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sql = (q) => execFileSync('psql', [DB, '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  const views = (biz) => sql(`select coalesce(string_agg(kind || ':' || n, ',' order by kind), '') from (select kind, count(*) n from page_views where business_id = '${biz}' group by kind) x`);
+  const until = async (fn, want) => { for (let i = 0; i < 50; i++) { if (fn() === want) return; await page.waitForTimeout(100); } assert.equal(fn(), want); };
+  const c = fx.c; const b = fx.b.business;
+  sql(`delete from page_views where business_id in ('${c.business.id}', '${b.id}')`);
+  const lst = (await call('POST', '/v1/listings', { token: c.user.token, body: { businessId: c.business.id, kind: 'service', name: `Fleet policy review ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } })).json;
+  assert.equal((await call('POST', `/v1/listings/${lst.id}/publish`, { token: c.user.token, body: { publish: true } })).status, 200);
+
+  // Beta opens Gamma's page and asks about the new service: one page view and one product view for Gamma.
+  await go(`/m/${c.business.slug}`);
+  await until(() => views(c.business.id), 'profile:1');
+  const card = tid('listing-card').filter({ hasText: `Fleet policy review ${fx.tag}` });
+  await card.getByTestId('inquiry-open').click();
+  await until(() => views(c.business.id), 'listing:1,profile:1');
+  // The same visitor on the same day counts once.
+  await go(`/m/${c.business.slug}`);
+  await card.getByTestId('inquiry-open').click();
+  await page.waitForTimeout(800);
+  assert.equal(views(c.business.id), 'listing:1,profile:1');
+  // Beta's own page is not counted.
+  await go(`/m/${b.slug}`);
+  await tid('member').waitFor();
+  await page.waitForTimeout(800);
+  assert.equal(views(b.id), '');
+  const gm = (await call('GET', `/v1/revenue-reports/metrics?businessId=${c.business.id}&period=today`, { token: c.user.token })).json.metrics;
+  assert.deepEqual(['profile_views', 'product_views', 'unique_visitors'].map(k => gm.find(x => x.key === k).value), [1, 1, 1]);
+
+  // Alpha views Beta's page; Beta's Activity figures on the phone match the API.
+  assert.equal((await call('POST', '/v1/pages/views', { token: fx.a.user.token, body: { kind: 'profile', slug: b.slug } })).status, 204);
+  assert.equal(views(b.id), 'profile:1');
+  await go('/business/numbers');
+  await tid('period-today').click();
+  const m = (await call('GET', `/v1/revenue-reports/metrics?businessId=${b.id}&period=today`, { token })).json.metrics.filter(x => x.group === 'activity');
+  assert.equal(m.length, 10);
+  assert.equal(m.find(x => x.key === 'profile_views').value, 1);
+  const act = tid('numbers-activity');
+  for (const x of m) await act.getByTestId('metric-' + x.key).filter({ hasText: `${x.label}: ${x.value == null ? 'Not available' : x.format === 'percent' ? x.value + '%' : x.value}` }).waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

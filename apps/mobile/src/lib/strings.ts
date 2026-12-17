@@ -291,6 +291,7 @@ export const en = {
   gvExclusiveSlot: 'Exclusive in this slot',
   gvAdReviewNote: 'Every placement is reviewed before it runs and is always labeled Sponsored.',
   gvSubmitForReview: 'Submit for review',
+  activity: 'Activity',
 };
 
 export type Strings = typeof en;
@@ -586,6 +587,7 @@ export const es: Strings = {
   gvExclusiveSlot: 'Exclusivo en este espacio',
   gvAdReviewNote: 'Cada anuncio se revisa antes de publicarse y siempre lleva la etiqueta Patrocinado.',
   gvSubmitForReview: 'Enviar para revisión',
+  activity: 'Actividad',
 };
 
 export const dictionaries = { en, es };

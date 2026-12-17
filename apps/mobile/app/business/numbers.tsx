@@ -10,7 +10,7 @@ import { WEB_URL } from '../../src/lib/config';
 import { money } from '../../src/lib/format';
 import { color } from '../../src/theme';
 
-type Metric = { key: string; group: 'financial' | 'networking'; label: string; value: number | null; format: 'money' | 'count' | 'percent'; definition: string; detail?: string };
+type Metric = { key: string; group: 'financial' | 'networking' | 'activity'; label: string; value: number | null; format: 'money' | 'count' | 'percent'; definition: string; detail?: string };
 type Metrics = { period: { period: string; label: string; from: string; to: string }; metrics: Metric[]; chart: { month: string; receivedCents: number; givenCents: number; referralsReceived: number }[]; method: string };
 type Advice = { summary: string; findings: { key: string; label: string; finding: string; evidence: string; action: string | null; link: string | null; missed: boolean }[];
   plan: { day: string; items: { action: string; link: string | null; why: string }[] }[]; method: string };
@@ -44,6 +44,8 @@ export default function Numbers() {
         {group('financial')}
         <H2>{t.networking}</H2>
         {group('networking')}
+        <H2>{t.activity}</H2>
+        <View testID="numbers-activity">{group('activity')}</View>
         <Card testID="numbers-chart">
           <Eyebrow>{t.m2mRevenue}</Eyebrow>
           {m.data.chart.map(c => <View key={c.month} style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 2 }}>

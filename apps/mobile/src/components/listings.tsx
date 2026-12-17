@@ -16,7 +16,9 @@ export type PublicListing = { id: string; kind: string; name: string; descriptio
 export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
   const { t, locale } = useI18n();
   const { me, business } = useSession();
-  const [open, setOpen] = useState(false); const [msg, setMsg] = useState(''); const [consent, setConsent] = useState(false);
+  const [open, setOpen] = useState(false);
+  // Opening the question form counts one view of this product or service for its business (website RR-89, POST /v1/pages/views); the API ignores the business's own people.
+  const openForm = () => { setOpen(true); if (!own) api('/v1/pages/views', { body: { kind: 'listing', listingId: l.id } }).catch(() => {}); }; const [msg, setMsg] = useState(''); const [consent, setConsent] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const bookable = ['service', 'consultation'].includes(l.kind);
   const [kind, setKind] = useState<'inquiry' | 'booking'>('inquiry');
@@ -59,10 +61,10 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
         </> : null}
         <Field label={t.quantityOpt} value={qty} onChangeText={v => setQty(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={5} testID="inquiry-qty" />
         <Field label={t.inquiryMessage} value={msg} onChangeText={setMsg} multiline maxLength={2000} testID="inquiry-message" />
-        <P testID="inquiry-consent" accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent(c => !c)}>{consent ? '☑' : '☐'} {t.inquiryConsent}</P>
+        <P testID="inquiry-consent" accessibilityRole="checkbox" accessibilityState={{ checked: consent }} aria-checked={consent} onPress={() => setConsent(c => !c)}>{consent ? '☑' : '☐'} {t.inquiryConsent}</P>
         <Button small title={t.send} disabled={msg.trim().length < 5 || !consent} onPress={send} testID="inquiry-send" />
         <Button small kind="line" title={t.cancel} onPress={() => setOpen(false)} />
-      </> : <Button small kind="line" title={t.inquire} onPress={() => setOpen(true)} testID="inquiry-open" /> : null}
+      </> : <Button small kind="line" title={t.inquire} onPress={openForm} testID="inquiry-open" /> : null}
       {!me ? open ? <>
         <Field label={t.gqName} value={gName} onChangeText={setGName} maxLength={120} autoComplete="name" testID="guest-name" />
         <Field label={t.gqEmail} value={gEmail} onChangeText={setGEmail} maxLength={254} autoCapitalize="none" keyboardType="email-address" autoComplete="email" testID="guest-email" />
@@ -71,7 +73,7 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
         <Button small title={t.gqSend} disabled={!guestOk} onPress={sendGuest} testID="guest-send" />
         <Button small kind="line" title={t.cancel} onPress={() => setOpen(false)} />
         <P muted style={{ fontSize: 13 }}>{t.gqMembers}</P>
-      </> : <Button small kind="line" title={t.gqAsk} onPress={() => setOpen(true)} testID="guest-open" /> : null}
+      </> : <Button small kind="line" title={t.gqAsk} onPress={openForm} testID="guest-open" /> : null}
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Screen, H1, H2, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
@@ -25,6 +25,9 @@ export default function MemberScreen() {
   // Follow a member business (website RR-58: GET /v1/social/following reads the state and the follower count; POST /v1/social/follow changes it).
   const fol = useLoad(() => b ? api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${b.id}`) : Promise.resolve(null), [b?.id, me?.user.id]);
   const own = !!me?.businesses.some(x => x.id === b?.id);
+  // One view of this member page for its business (website RR-89, POST /v1/pages/views), sent once the page has loaded; the business's own people are not counted.
+  const viewed = b && (!me || !own) ? b.slug : null;
+  useEffect(() => { if (viewed) api('/v1/pages/views', { body: { kind: 'profile', slug: viewed } }).catch(() => {}); }, [viewed]);
   const toggleFollow = async () => {
     setErr(null);
     try { await api('/v1/social/follow', { body: { targetType: 'business', targetId: b!.id, follow: !fol.data?.following } }); fol.reload(); } catch (e) { setErr(errorText(e, t)); }

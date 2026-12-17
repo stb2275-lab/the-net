@@ -29,6 +29,7 @@ export type Target =
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
   | { screen: 'rooms' }
+  | { screen: 'library' }
   | { screen: 'room'; id: string }
   | { screen: 'home' };
 
@@ -107,6 +108,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     if (tb === 'leaders') return { screen: 'classroom', tab: 'levels' };
     if (tb === 'courses' || tb === 'mine' || tb === 'levels' || tb === 'mentors') return { screen: 'classroom', tab: tb };
   }
+  if (a === 'portal' && b === 'library' && !c) return { screen: 'library' };
   if (a === 'portal' && b === 'rooms' && !c) { const id = new URLSearchParams(query).get('id'); return id && UUID.test(id) ? { screen: 'room', id } : { screen: 'rooms' }; }
   if (a === 'portal' && b === 'bids' && !c) { const tb = new URLSearchParams(query).get('tab') ?? 'open'; if (tb === 'open' || tb === 'closed' || tb === 'add' || tb === 'sources') return { screen: 'bids', tab: tb }; }
   if (a === 'portal' && b === 'feed' && c === 'manage' && !parts[3]) {
@@ -144,6 +146,7 @@ export function routeFor(t: Target): string {
     case 'classroom': return `/business/classroom?tab=${t.tab}`;
     case 'course': return `/business/course/${t.id}`;
     case 'rooms': return '/business/rooms';
+    case 'library': return '/business/library';
     case 'room': return `/business/room/${t.id}`;
     case 'bids': return `/business/bids?tab=${t.tab}`;
     case 'myPosts': return `/business/my-posts?status=${t.status}`;

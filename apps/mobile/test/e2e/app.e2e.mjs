@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2208,6 +2208,67 @@ test('CRM documents and matchmaking leads: a match from Find me someone like thi
   await tid('doc-msg').filter({ hasText: 'Document removed.' }).waitFor();
   await tid('doc-none').waitFor();
   assert.equal((await ok('GET', `${base}/documents?contactId=${contactId}`, { token })).documents.length, 0);
+});
+
+test('content library: a clip posted from the phone goes into the Event Gallery and can be removed and shown again, a story from the network team waits for approval and is hidden from other businesses, a link must be https, and a taken-down clip shows the reason, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const biz = fx.b.business.id;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const items = async () => (await ok('GET', `/v1/spotlight/library?businessId=${biz}`, { token })).items;
+  const gallery = async () => (await ok('GET', '/v1/spotlight/clips?limit=12', {})).clips;
+
+  await go('/business');
+  await tid('menu-library').click();
+  await tid('library').waitFor();
+  // A link that is not https is stopped on the phone.
+  await tid('library-title').fill(`Ribbon photo ${fx.tag}`);
+  await tid('library-kind-photo').click();
+  await tid('library-url').fill('http://example.com/ribbon.jpg');
+  await tid('library-add').click();
+  await tid('library-msg').filter({ hasText: 'Use a link that starts with https://' }).waitFor();
+  assert.ok(!(await items()).some(i => i.title === `Ribbon photo ${fx.tag}`));
+
+  // A clip goes straight into the Event Gallery.
+  await tid('library-title').fill(`Grand opening clip ${fx.tag}`);
+  await tid('library-kind-clip').click();
+  await tid('library-url').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  await tid('library-caption').fill('Ribbon cutting at our new shop.');
+  await tid('library-add').click();
+  let card = tid('library-item').filter({ hasText: `Grand opening clip ${fx.tag}` });
+  await card.filter({ hasText: 'Clip · In the Event Gallery' }).waitFor();
+  let clip = (await items()).find(i => i.title === `Grand opening clip ${fx.tag}`);
+  assert.deepEqual([clip.kind, clip.url, clip.caption, clip.approved, clip.public], ['clip', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'Ribbon cutting at our new shop.', true, true]);
+  assert.ok((await gallery()).some(c => c.id === clip.id));
+
+  // Remove from the Event Gallery, then show it again.
+  await card.getByTestId('library-gallery').filter({ hasText: 'Remove from the Event Gallery' }).click();
+  await card.getByTestId('library-gallery').filter({ hasText: 'Show in the Event Gallery' }).waitFor();
+  assert.equal((await items()).find(i => i.id === clip.id).public, false);
+  assert.ok(!(await gallery()).some(c => c.id === clip.id));
+  await card.getByTestId('library-gallery').click();
+  await card.filter({ hasText: 'Clip · In the Event Gallery' }).waitFor();
+  assert.equal((await items()).find(i => i.id === clip.id).public, true);
+
+  // The network team adds a story about Beta; it waits for Beta's approval. Another business cannot approve it.
+  const story = await ok('POST', '/v1/spotlight/library', { token: fx.admin.token, body: { businessId: biz, kind: 'story', title: `Member story ${fx.tag}`, url: 'https://thenetdfw.com/stories/sample' } });
+  // Waiting items are hidden from other businesses, so Gamma's approve finds nothing.
+  assert.equal((await call('POST', `/v1/spotlight/library/${story.id}/approve`, { token: fx.c.user.token, body: { approve: true } })).status, 404);
+  assert.equal((await items()).find(i => i.id === story.id).approved, false);
+  await page.reload(); await page.waitForLoadState('networkidle');
+  card = tid('library-item').filter({ hasText: `Member story ${fx.tag}` });
+  await card.filter({ hasText: 'Story · Waiting for your approval' }).waitFor();
+  await card.getByTestId('library-approve').click();
+  await card.getByTestId('library-approve').waitFor({ state: 'detached' });
+  assert.equal((await items()).find(i => i.id === story.id).approved, true);
+
+  // An administrator takes the clip down: the reason shows and the gallery button is gone.
+  await ok('POST', `/v1/spotlight/gallery/clips/${clip.id}/take-down`, { token: fx.admin.token, body: { reason: 'Music in the clip is not licensed.' } });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  card = tid('library-item').filter({ hasText: `Grand opening clip ${fx.tag}` });
+  await card.getByTestId('library-taken-down').filter({ hasText: 'Taken down by an administrator: Music in the clip is not licensed.' }).waitFor();
+  await card.filter({ hasText: 'Clip · Taken down' }).waitFor();
+  assert.equal(await card.getByTestId('library-gallery').count(), 0);
+  assert.ok(!(await gallery()).some(c => c.id === clip.id));
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Inter } from 'next/font/google';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { SponsorBand } from '@/components/SponsorBand';
+import { InstallApp } from '@/components/InstallApp';
 import { token, api } from '@/lib/api';
 import './globals.css';
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'https://thenetdfw.com'),
   title: { default: 'THE NET | The Dallas–Fort Worth business network ecosystem', template: '%s | THE NET' },
   description: 'A business network ecosystem where Dallas–Fort Worth members place each other on their platforms and in front of each other\'s audiences.',
+  icons: { icon: '/app-icon-192.png', apple: '/app-icon-192.png' },
   robots: process.env.PUBLIC_INDEXING === 'on' ? undefined : { index: false, follow: false },
 };
 export const viewport: Viewport = { themeColor: '#04140f', width: 'device-width', initialScale: 1 };
@@ -29,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main id="main">{children}</main>
         <SponsorBand sponsors={sp.ok ? sp.data.sponsors : []} />
         <Footer />
+        <InstallApp />
       </body>
     </html>
   );

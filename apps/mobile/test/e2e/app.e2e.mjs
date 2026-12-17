@@ -502,7 +502,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1870,6 +1870,80 @@ test('government bids: an opportunity added on the phone with Central times, che
   // Bids are private to the business.
   const other = await call('GET', `/v1/ecosystem/bids?businessId=${b.business.id}`, { token: a.user.token });
   assert.ok(other.status >= 400, `another business reads bids: ${other.status}`);
+});
+
+test('my posts: drafts edited and published, a scheduled post moved in Central time, a published post edited and removed, and a moderator removal shown with its reason, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const { b } = fx;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const ct = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const mine = async (st = 'all') => (await ok('GET', `/v1/social/posts/mine?status=${st}&limit=50`, { token })).posts;
+  const mk = (body, extra) => ok('POST', '/v1/social/posts', { token, body: { kind: 'text', body, businessId: b.business.id, ...extra } });
+  const d1 = ct(new Date(Date.now() + 2 * 864e5)), d2 = ct(new Date(Date.now() + 3 * 864e5));
+  const draft = await mk(`Draft for my posts ${fx.tag}`, { action: 'draft', visibility: 'members' });
+  const sched = await mk(`Scheduled for my posts ${fx.tag}`, { action: 'schedule', visibility: 'members', scheduledAt: `${d1}T15:00:00.000Z` });
+  const pub = await mk(`Published for my posts ${fx.tag}`, { visibility: 'public' });
+  const gone = await mk(`Moderated for my posts ${fx.tag}`, { visibility: 'public' });
+  await ok('POST', '/v1/moderation/actions', { token: fx.admin.token, body: { targetType: 'post', targetId: gone.id, action: 'remove', reason: 'Off-topic sales pitch.' } });
+
+  // Drafts: edit the text and audience, then publish.
+  await go('/business/my-posts?status=draft');
+  let card = tid('my-post').filter({ hasText: `Draft for my posts ${fx.tag}` });
+  await card.getByText('Draft · Members · Not published').waitFor();
+  await card.getByTestId('my-post-edit').click();
+  card = tid('my-post').filter({ has: page.getByTestId('my-post-body') });
+  await card.getByTestId('my-post-body').fill(`Draft edited on the phone ${fx.tag}`);
+  await card.getByTestId('my-post-vis-public').click();
+  await card.getByTestId('my-post-save').click();
+  await tid('my-posts-msg').filter({ hasText: 'Saved.' }).waitFor();
+  let d = (await mine('draft')).find(p => p.id === draft.id);
+  assert.deepEqual([d.body, d.visibility, d.status], [`Draft edited on the phone ${fx.tag}`, 'public', 'draft']);
+  await tid('my-post').filter({ hasText: `Draft edited on the phone ${fx.tag}` }).getByTestId('my-post-publish').click();
+  await tid('my-posts-msg').filter({ hasText: 'Saved.' }).waitFor();
+  d = (await mine()).find(p => p.id === draft.id);
+  assert.deepEqual([d.status, d.visibility, d.body], ['published', 'public', `Draft edited on the phone ${fx.tag}`]);
+  await tid('my-post').filter({ hasText: `Draft edited on the phone ${fx.tag}` }).waitFor({ state: 'detached' });
+
+  // Scheduled: the edit form opens on the saved Central time; moving it to 10:30 Central saves 16:30 UTC.
+  await tid('my-posts-scheduled').click();
+  card = tid('my-post').filter({ hasText: `Scheduled for my posts ${fx.tag}` });
+  await card.getByTestId('my-post-edit').click();
+  card = tid('my-post').filter({ has: page.getByTestId('my-post-date') });
+  assert.equal(await card.getByTestId('my-post-date').inputValue(), d1);
+  assert.equal(await card.getByTestId('my-post-time').inputValue(), '09:00');
+  await card.getByTestId('my-post-date').fill(d2);
+  await card.getByTestId('my-post-time').fill('10:30');
+  await card.getByTestId('my-post-save').click();
+  await tid('my-posts-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const s = (await mine('scheduled')).find(p => p.id === sched.id);
+  assert.deepEqual([s.status, new Date(s.scheduledAt).toISOString()], ['scheduled', `${d2}T16:30:00.000Z`]);
+
+  // Published: edit marks it edited; removing it takes it out of the list for good.
+  await tid('my-posts-published').click();
+  card = tid('my-post').filter({ hasText: `Published for my posts ${fx.tag}` });
+  await card.getByTestId('my-post-counts').filter({ hasText: '0 likes · 0 comments · 0 reposts' }).waitFor();
+  await card.getByTestId('my-post-edit').click();
+  card = tid('my-post').filter({ has: page.getByTestId('my-post-body') });
+  await card.getByTestId('my-post-body').fill(`Published and edited ${fx.tag}`);
+  await card.getByTestId('my-post-save').click();
+  await tid('my-posts-msg').filter({ hasText: 'Saved.' }).waitFor();
+  card = tid('my-post').filter({ hasText: `Published and edited ${fx.tag}` });
+  await card.getByText(/ · Edited$/).waitFor();
+  const pv = (await mine('published')).find(p => p.id === pub.id);
+  assert.ok(pv.editedAt && pv.body === `Published and edited ${fx.tag}` && pv.visibility === 'public');
+  await card.getByTestId('my-post-remove').click();
+  await card.getByTestId('my-post-remove-yes').click();
+  await tid('my-posts-msg').filter({ hasText: 'Saved.' }).waitFor();
+  assert.ok(!(await mine()).some(p => p.id === pub.id));
+  assert.equal((await call('GET', `/v1/social/posts/${pub.id}`, {})).status, 404);
+
+  // Removed by a moderator: the reason shows and there is no Edit.
+  await tid('my-posts-removed').click();
+  card = tid('my-post').filter({ hasText: `Moderated for my posts ${fx.tag}` });
+  await card.getByTestId('my-post-removed').filter({ hasText: 'Removed: Off-topic sales pitch.' }).waitFor();
+  assert.equal(await card.getByTestId('my-post-edit').count(), 0);
+  const r = (await mine('removed')).find(p => p.id === gone.id);
+  assert.deepEqual([r.removedReason, r.canEdit], ['Off-topic sales pitch.', false]);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

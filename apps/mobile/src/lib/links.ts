@@ -24,6 +24,7 @@ export type Target =
   | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
   | { screen: 'course'; id: string }
   | { screen: 'bids'; tab: 'open' | 'closed' | 'add' | 'sources' }
+  | { screen: 'myPosts'; status: 'all' | 'published' | 'draft' | 'scheduled' | 'removed' }
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
   | { screen: 'home' };
@@ -95,6 +96,10 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     if (tb === 'courses' || tb === 'mine' || tb === 'levels' || tb === 'mentors') return { screen: 'classroom', tab: tb };
   }
   if (a === 'portal' && b === 'bids' && !c) { const tb = new URLSearchParams(query).get('tab') ?? 'open'; if (tb === 'open' || tb === 'closed' || tb === 'add' || tb === 'sources') return { screen: 'bids', tab: tb }; }
+  if (a === 'portal' && b === 'feed' && c === 'manage' && !parts[3]) {
+    const st = new URLSearchParams(query).get('status') ?? 'all';
+    return { screen: 'myPosts', status: (['all', 'published', 'draft', 'scheduled', 'removed'] as const).find(x => x === st) ?? 'all' };
+  }
   // Privacy request notices link to /portal/settings?tab=account#privacy.
   if (a === 'portal' && b === 'settings' && !c && new URLSearchParams(query).get('tab') === 'account' && /#privacy$/.test(s)) return { screen: 'privacy' };
   return null;
@@ -121,6 +126,7 @@ export function routeFor(t: Target): string {
     case 'classroom': return `/business/classroom?tab=${t.tab}`;
     case 'course': return `/business/course/${t.id}`;
     case 'bids': return `/business/bids?tab=${t.tab}`;
+    case 'myPosts': return `/business/my-posts?status=${t.status}`;
     case 'discussion': return `/business/discussion/${t.id}`;
     case 'exchange': return `/business/exchange/${t.id}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;

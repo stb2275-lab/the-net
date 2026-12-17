@@ -442,6 +442,20 @@ test('AI assistants: listed, shown as off until the provider is approved, and th
   await tid('agent-context').waitFor();
   const ctx = (await call('GET', `/v1/agents/${first.key}/context?businessId=${fx.b.business.id}`, { token })).json.context;
   assert.equal((await tid('agent-context').innerText()).trim(), ctx.trim());
+  // Permission before member data goes to the AI provider (Apple 5.1.2(i), website RR-57): the disclosure is the API's text, and giving and withdrawing are recorded.
+  const c0 = (await call('GET', '/v1/agents/consent', { token })).json;
+  assert.equal(c0.given, false);
+  assert.equal((await tid('ai-consent-text').innerText()).trim(), c0.text.trim());
+  assert.match(await tid('ai-consent-state').innerText(), /only after you give permission/);
+  await tid('ai-consent-give').click();
+  await tid('ai-consent-withdraw').waitFor();
+  const c1 = (await call('GET', '/v1/agents/consent', { token })).json;
+  assert.equal(c1.given, true);
+  assert.match(await tid('ai-consent-state').innerText(), /You gave permission on/);
+  assert.equal(await tid('agent-send').isDisabled(), true, 'the provider is still off, so nothing is sent');
+  await tid('ai-consent-withdraw').click();
+  await tid('ai-consent-give').waitFor();
+  assert.equal((await call('GET', '/v1/agents/consent', { token })).json.given, false);
   await shot('21-agent');
 });
 

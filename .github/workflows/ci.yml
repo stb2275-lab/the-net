@@ -30,7 +30,9 @@ jobs:
           psql "$ADMIN_DATABASE_URL" -c "create role thenet_owner login password 'devowner' createdb"
           psql "$ADMIN_DATABASE_URL" -v app_password=devapp -f scripts/bootstrap-roles.sql
       - run: pnpm typecheck
-      - run: pnpm test
+      # The web tests drive a browser against a running API and site with an administrator credential file, so they run on a full
+      # stack (see docs/repairs for the commands) and are left out here; every other package's tests run.
+      - run: pnpm -r --workspace-concurrency=1 --if-present --filter '!@thenet/web' test
         env:
           ADMIN_DATABASE_URL: postgres://thenet_owner:devowner@localhost:5432/postgres
       - name: Dependency vulnerability scan

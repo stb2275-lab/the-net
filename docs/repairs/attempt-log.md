@@ -156,5 +156,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M48 | Mobile whiteboard: business and room boards, notes, columns and archive | 1 | 684f7c0 | READY FOR VERIFICATION |
 | RR-M49 | Mobile Spotlight interview requests: request, consent, cancel and published Spotlights | 1 | f1f6d5a | READY FOR VERIFICATION |
 | RR-M50 | Mobile CRM automations: list, create, editor, publish, pause and catalog | 1 | 0c52703 | READY FOR VERIFICATION |
+| RR-M51 | Mobile Share Kit: tracked link, copy, download, share, record a post, withdraw | 1 | aea7d6f | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

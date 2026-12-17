@@ -145,5 +145,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M44 | Mobile governance: credentials, government affairs, group buying and sponsored placements | 1 | 404bc94 | READY FOR VERIFICATION |
 | RR-M45 | Mobile My Numbers activity figures and member page and product view counting | 1 | 5ec22f8 | READY FOR VERIFICATION |
 | RR-M46 | Mobile leadership portal: leadership mail, replies, archive, leaders and email buttons | 1 | 887e320 | READY FOR VERIFICATION |
+| RR-M47 | Mobile payments: history, Stripe test mode notice, tickets owed and the return page | 1 | fd2b2d2 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

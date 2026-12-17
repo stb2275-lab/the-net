@@ -37,6 +37,63 @@ function Advisor({ g }: { g: any }) {
   );
 }
 
+function show(m: any) { return m.value == null ? 'Not available' : m.format === 'money' ? money(m.value) : m.format === 'percent' ? `${m.value}%` : Number(m.value).toLocaleString('en-US'); }
+function qs(bizId: string, p: any, extra: Record<string, string> = {}) {
+  const q = new URLSearchParams({ businessId: bizId, period: p.period, ...(p.period === 'custom' ? { from: p.from, to: p.to } : {}), ...extra });
+  return q.toString();
+}
+function Metrics({ m, rec, bizId, metric }: { m: any; rec: any; bizId: string; metric?: string }) {
+  const p = m.period;
+  const link = (extra: Record<string, string>) => { const q = new URLSearchParams(qs(bizId, p, extra)); q.delete('businessId'); return `/portal/numbers?${q}`; };
+  const max = Math.max(1, ...m.chart.map((c: any) => Math.max(c.receivedCents, c.givenCents)));
+  const group = (g: string, title: string) => (
+    <div className="panel"><h3>{title}</h3>
+      {m.metrics.filter((x: any) => x.group === g).map((x: any) => (
+        <div key={x.key} data-testid="metric" data-key={x.key} style={{ padding: '8px 0', borderBottom: '1px solid var(--ivory-200)' }}>
+          <div className="row small"><b>{x.label}</b><b data-testid="metric-value">{show(x)}</b></div>
+          {x.detail ? <div className="small muted">{x.detail}</div> : null}
+          <div className="small muted">{x.definition}</div>
+          <a className="small" href={link({ metric: x.key }) + '#metric-records'}>See the records</a>
+        </div>))}
+    </div>);
+  return (
+    <section id="metrics" data-testid="revenue-metrics" style={{ marginBottom: 28 }}>
+      <h2>Your numbers by period</h2>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 10 }} data-testid="periods">
+        {m.periods.filter((x: any) => x.key !== 'custom').map((x: any) => (
+          <a key={x.key} href={`/portal/numbers?period=${x.key}#metrics`} className={x.key === p.period ? 'btn' : 'btn quiet'} aria-current={x.key === p.period ? 'page' : undefined} style={x.key === p.period ? { background: 'var(--gold-500)', color: '#fff' } : undefined}>{x.label}</a>))}
+      </div>
+      <form method="get" action="/portal/numbers#metrics" className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }} data-testid="custom-range">
+        <input type="hidden" name="period" value="custom" />
+        <label className="small">Start date <input type="date" name="from" required defaultValue={p.period === 'custom' ? p.from : ''} /></label>
+        <label className="small">End date <input type="date" name="to" required defaultValue={p.period === 'custom' ? p.to : ''} /></label>
+        <button className="btn quiet" type="submit">Show custom date range</button>
+      </form>
+      <p className="small"><b data-testid="period-label">{p.label}</b> · {p.from} to {p.to} · <a href={`/api/revenue-metrics?${qs(bizId, p)}`} data-testid="metrics-csv">Download these numbers as CSV</a></p>
+      <div className="grid g2" style={{ marginBottom: 16 }}>{group('financial', 'Financial')}{group('networking', 'Networking')}</div>
+      <div className="panel" data-testid="metrics-chart" style={{ marginBottom: 16 }}><h3>Revenue by month, last twelve months to {String(p.to).slice(0, 7)}</h3>
+        {m.chart.map((c: any) => (
+          <div key={c.month} className="row" style={{ gap: 10 }}><span className="small" style={{ width: 64 }}>{c.month}</span>
+            <div style={{ flex: 1 }}>
+              <div title="Received" style={{ width: `${(c.receivedCents / max) * 100}%`, background: 'var(--gold-500)', height: 8, borderRadius: 2, marginBottom: 2 }} />
+              <div title="Generated for others" style={{ width: `${(c.givenCents / max) * 100}%`, background: 'var(--emerald-700, #1f5c45)', height: 8, borderRadius: 2 }} />
+            </div>
+            <span className="small" style={{ width: 300, textAlign: 'right' }}>{money(c.receivedCents)} received · {money(c.givenCents)} generated · {c.referralsReceived} referrals</span></div>))}
+        <p className="small muted">Gold is revenue you received. Green is revenue other members reported generating with you.</p>
+      </div>
+      {metric && rec ? (
+        <div className="panel" id="metric-records" data-testid="metric-records"><h3>Records behind {m.metrics.find((x: any) => x.key === metric)?.label}</h3>
+          {rec.note ? <p className="small muted">{rec.note}</p> : null}
+          {rec.columns.length ? (rec.rows.length ? (
+            <div style={{ overflowX: 'auto' }}><table className="table small"><thead><tr>{rec.columns.map((c: string) => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>{rec.rows.map((r: any[], i: number) => <tr key={i} data-testid="record-row">{r.map((v, j) => <td key={j}>{typeof v === 'number' && /Amount|Value/.test(rec.columns[j]) ? money(v) : v}</td>)}</tr>)}</tbody></table></div>
+          ) : <p className="muted">No records for this period.</p>) : null}
+          <p className="small"><a href={`/api/revenue-metrics?${qs(bizId, p, { metric })}`} data-testid="records-csv">Download these records as CSV</a></p>
+        </div>) : null}
+      <p className="small muted">{m.method}</p>
+    </section>);
+}
+
 function Visibility({ v, bizId, entries }: { v: any; bizId: string; entries: any[] }) {
   const max = Math.max(1, ...v.reachByWeek.map((w: any) => w.reach));
   return (<>
@@ -60,13 +117,17 @@ function Visibility({ v, bizId, entries }: { v: any; bizId: string; entries: any
   </>);
 }
 
-export default async function Numbers({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+export default async function Numbers({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; period?: string; from?: string; to?: string; metric?: string }> }) {
   const sp = await searchParams;
   const { biz } = await portalContext('/portal/numbers');
   if (!biz) return (<><Title>Member-to-Member Revenue</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Member-to-Member Revenue adds up the revenue members report from relationships they made in THE NET.</Empty></>);
   const [r, log, dir, econ, adv] = await Promise.all([api<any>(`/v1/revenue-reports?businessId=${biz.id}`), api<{ entries: any[] }>(`/v1/economic/visibility-log?businessId=${biz.id}`), directory(biz.id),
     api<any>(`/v1/economic/my-numbers?businessId=${biz.id}`), api<any>(`/v1/growth-advisor?businessId=${biz.id}`)]);
   const back = '/portal/numbers';
+  const PER = ['today', 'week', 'month', 'quarter', 'year', 'lifetime', 'custom'];
+  const per = { period: PER.includes(sp.period ?? '') ? sp.period! : 'month', from: sp.from ?? '', to: sp.to ?? '' };
+  const mq = qs(biz.id, per);
+  const [met, rec] = await Promise.all([api<any>(`/v1/revenue-reports/metrics?${mq}`), sp.metric && /^[a-z_]+$/.test(sp.metric) ? api<any>(`/v1/revenue-reports/metrics/records?${mq}&metric=${sp.metric}`) : Promise.resolve(null)]);
   return (
     <>
       <Title sub="Revenue members report generating from relationships with members they met in THE NET, added up as reported.">Member-to-Member Revenue</Title>
@@ -87,6 +148,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
               <Act path={`/v1/revenue-reports/${x.id}/delete`} back={back} inline><Btn kind="quiet">Remove</Btn></Act></div>)) : <p className="muted">No revenue reported yet.</p>}</div>
         </div>
       </>)}
+      {met.ok ? <Metrics m={met.data} rec={rec && rec.ok ? rec.data : null} bizId={biz.id} metric={sp.metric} /> : sp.period ? <ApiNotice error={met} /> : null}
       {adv.ok ? <Advisor g={adv.data} /> : null}
       {econ.ok && econ.data.visibility ? (<><h2>Visibility from other members</h2><Visibility v={econ.data.visibility} bizId={biz.id} entries={log.ok ? log.data.entries : []} /></>) : null}
     </>

@@ -39,7 +39,8 @@ test('an administrator schedules Spotlight of the Month from the member profile 
   try {
     const c = await b.newContext(); await c.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await c.newPage();
     await p.goto(WEB + `/portal/database?q=${encodeURIComponent(m.name)}`);
-    await p.getByTestId('make-spotlight').first().click();
+    // Earlier runs leave businesses with the same leading words, so pick the row that names this run's business.
+    await p.locator('.panel > .row').filter({ hasText: m.name }).getByTestId('make-spotlight').click();
     await p.waitForURL(/tab=spotlight&business=/);
     const form = p.locator('form:has([data-testid="spotlight-panel"])');
     assert.match(await form.innerText(), new RegExp(m.name));

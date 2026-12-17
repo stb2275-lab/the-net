@@ -1,0 +1,164 @@
+import type { Tx } from '../db.js';
+
+// EI-14 Member-to-Member Revenue metrics by reporting period. Revenue figures are member reports added up as entered (Steven 2026-12-17:
+// "just add up what they say and let it calculate on its own ... This is information only"). Contracts, retainers and invoices are not tracked.
+export const PERIODS = ['today', 'week', 'month', 'quarter', 'year', 'lifetime', 'custom'] as const;
+export type Period = typeof PERIODS[number];
+const PERIOD_LABEL: Record<Period, string> = { today: 'Today', week: 'This week', month: 'This month', quarter: 'This quarter', year: 'This year', lifetime: 'Lifetime', custom: 'Custom date range' };
+
+type Fmt = 'money' | 'count' | 'percent';
+export type Records = { columns: string[]; rows: (string | number)[][]; note?: string };
+type Metric = { key: string; group: 'financial' | 'networking'; label: string; value: number | null; format: Fmt; definition: string; detail?: string };
+
+const QUALIFIED = ['opportunity_qualified', 'meeting_scheduled', 'proposal_submitted', 'contract_executed', 'payment_received', 'completed'];
+const CONVERTED = ['contract_executed', 'payment_received', 'completed'];
+const SOURCED = [['event', 'Event-generated opportunities'], ['social', 'Social media-generated opportunities'], ['spotlight', 'Spotlight-generated opportunities'], ['matchmaker', 'Business Matchmaker-generated opportunities']] as const;
+const CT = `'America/Chicago'`;
+const day = (col: string) => `(${col} at time zone ${CT})::date`;
+
+export const DEFINITIONS: Record<string, string> = {
+  received: 'Revenue your business reported earning from relationships with members you met in THE NET, dated inside the period, added up as entered.',
+  given: 'Revenue other member businesses reported earning from their relationship with your business, dated inside the period. You see the totals only; the reports belong to the businesses that entered them.',
+  completed: 'The number of revenue reports your business entered for the period. Each report counts as one completed transaction.',
+  average: 'Revenue received divided by completed transactions for the period. Not available when there are none.',
+  recurring: 'Member businesses you reported revenue from in two or more different months inside the period.',
+  pending: 'Open opportunities in your CRM pipelines right now, with their total entered value. This figure is not limited to the period.',
+  outstanding: 'THE NET does not track invoices, so this figure is not available.',
+  refunded: 'THE NET does not track refunds, so this figure is not available.',
+  referrals_received: 'Referrals other members sent to your business, submitted inside the period.',
+  referrals_provided: 'Referrals your business sent to other members, submitted inside the period.',
+  connections: 'New followers of your business plus introductions involving your business that were accepted inside the period.',
+  qualified: 'Referrals received inside the period that reached the qualified opportunity stage or any later stage.',
+  introductions: 'Introductions inside the period where your business asked, was introduced, or made the introduction, and the introduction was made or accepted.',
+  referral_conversion: 'Referrals received inside the period that reached contract executed, payment received or completed, divided by all referrals received inside the period.',
+  opportunity_conversion: 'CRM opportunities won inside the period divided by opportunities won or lost inside the period.',
+  event: 'CRM opportunities opened inside the period whose source, or whose contact\'s source, is an event.',
+  social: 'CRM opportunities opened inside the period whose source, or whose contact\'s source, is social media.',
+  spotlight: 'CRM opportunities opened inside the period whose source, or whose contact\'s source, is Spotlight of the Month.',
+  matchmaker: 'CRM opportunities opened inside the period whose source, or whose contact\'s source, is the Business Matchmaker.',
+};
+export const METRIC_KEYS = Object.keys(DEFINITIONS);
+
+export async function resolvePeriod(t: Tx, period: Period, from?: string, to?: string) {
+  const d = (await t.query(`select (now() at time zone ${CT})::date today`)).rows[0].today as Date | string;
+  const today = typeof d === 'string' ? d : d.toISOString().slice(0, 10);
+  const r = (await t.query(`select date_trunc('week', $1::date)::date w, date_trunc('month', $1::date)::date m, date_trunc('quarter', $1::date)::date q, date_trunc('year', $1::date)::date y`, [today])).rows[0];
+  const iso = (x: any) => (typeof x === 'string' ? x : x.toISOString().slice(0, 10));
+  const start: Record<Exclude<Period, 'custom'>, string> = { today, week: iso(r.w), month: iso(r.m), quarter: iso(r.q), year: iso(r.y), lifetime: '2000-01-01' };
+  if (period === 'custom') {
+    if (!from || !to) return { error: 'Choose a start date and an end date.' } as const;
+    if (from > to) return { error: 'The start date must be on or before the end date.' } as const;
+    if (from < '2000-01-01') return { error: 'The start date cannot be before 2000.' } as const;
+    return { period, label: `${from} to ${to}`, from, to } as const;
+  }
+  return { period, label: PERIOD_LABEL[period], from: start[period], to: today } as const;
+}
+
+const opSource = `coalesce(o.source, c.source)`;
+
+export async function metricRecords(t: Tx, biz: string, key: string, from: string, to: string): Promise<Records> {
+  const q = async (sql: string, p: unknown[]) => (await t.query(sql, p)).rows;
+  const name = (col: string) => `coalesce(${col}, 'A former member')`;
+  switch (key) {
+    case 'received': case 'completed': case 'average':
+      return { columns: ['Date', 'Member business', 'Amount', 'Note'], rows: (await q(`select r.earned_on::text d, ${name('b.display_name')} n, r.amount_cents a, coalesce(r.note,'') note
+        from revenue_reports r left join businesses b on b.id = r.from_business_id where r.business_id = $1 and r.earned_on between $2 and $3 order by r.earned_on desc, r.created_at desc`, [biz, from, to]))
+        .map(r => [r.d, r.n, Number(r.a), r.note]) };
+    case 'recurring':
+      return { columns: ['Member business', 'Months with revenue', 'Reports', 'Amount'], rows: (await q(`select ${name('b.display_name')} n, count(distinct date_trunc('month', r.earned_on))::int m, count(*)::int c, sum(r.amount_cents) a
+        from revenue_reports r left join businesses b on b.id = r.from_business_id where r.business_id = $1 and r.earned_on between $2 and $3
+        group by 1 having count(distinct date_trunc('month', r.earned_on)) >= 2 order by 4 desc`, [biz, from, to])).map(r => [r.n, r.m, r.c, Number(r.a)]) };
+    case 'given':
+      return { columns: ['Month', 'Reports', 'Amount'], rows: (await q('select month::text m, reports, amount_cents a from app.revenue_given_months($1,$2,$3)', [biz, from, to])).map(r => [r.m.slice(0, 7), r.reports, Number(r.a)]),
+        note: 'Totals only. The reports belong to the member businesses that entered them.' };
+    case 'pending':
+      return { columns: ['Opportunity', 'Stage', 'Value', 'Opened'], rows: (await q(`select o.name, o.stage_key, o.value_cents v, ${day('o.created_at')}::text d from crm_opportunities o
+        where o.business_id = $1 and o.status = 'open' order by o.created_at desc limit 1000`, [biz])).map(r => [r.name, r.stage_key, r.v == null ? '' : Number(r.v), r.d]) };
+    case 'outstanding': case 'refunded':
+      return { columns: [], rows: [], note: DEFINITIONS[key] };
+    case 'referrals_received': case 'referrals_provided': case 'qualified': case 'referral_conversion': {
+      const mine = key === 'referrals_provided' ? 'referring_business_id' : 'receiving_business_id';
+      const other = key === 'referrals_provided' ? 'receiving_business_id' : 'referring_business_id';
+      const extra = key === 'qualified' ? `and r.stage = any($4)` : '';
+      const p: unknown[] = [biz, from, to]; if (key === 'qualified') p.push(QUALIFIED);
+      return { columns: ['Submitted', 'Referral', key === 'referrals_provided' ? 'Sent to' : 'From', 'Stage', 'Source', 'Converted'], rows: (await q(`select ${day('r.created_at')}::text d, r.referral_no, ${name('b.display_name')} n, r.stage, r.source
+        from referrals r left join businesses b on b.id = r.${other} where r.${mine} = $1 and ${day('r.created_at')} between $2 and $3 ${extra} order by r.created_at desc`, p))
+        .map(r => [r.d, r.referral_no, r.n, r.stage, r.source, CONVERTED.includes(r.stage) ? 'Yes' : 'No']) };
+    }
+    case 'connections': {
+      const f = await q(`select ${day('created_at')}::text d from follows where target_type = 'business' and target_id = $1 and ${day('created_at')} between $2 and $3`, [biz, from, to]);
+      const i = await q(`select ${day('i.updated_at')}::text d, ${name('b.display_name')} n from intro_requests i
+        left join businesses b on b.id = case when i.business_id = $1 then i.target_business_id else i.business_id end
+        where (i.business_id = $1 or i.target_business_id = $1) and i.status = 'accepted' and ${day('i.updated_at')} between $2 and $3`, [biz, from, to]);
+      return { columns: ['Date', 'Connection', 'Member business'], rows: [...f.map(r => [r.d, 'New follower', '']), ...i.map(r => [r.d, 'Introduction accepted', r.n])].sort((a, b) => String(b[0]).localeCompare(String(a[0]))) };
+    }
+    case 'introductions':
+      return { columns: ['Date', 'Asked by', 'Introduced to', 'Introduced by', 'Status'], rows: (await q(`select ${day('i.created_at')}::text d, ${name('a.display_name')} a, ${name('tb.display_name')} tb, coalesce(cb.display_name,'') cb, i.status
+        from intro_requests i left join businesses a on a.id = i.business_id left join businesses tb on tb.id = i.target_business_id left join businesses cb on cb.id = i.connector_business_id
+        where $1 in (i.business_id, i.target_business_id, i.connector_business_id) and i.status in ('introduced','accepted') and ${day('i.created_at')} between $2 and $3 order by i.created_at desc`, [biz, from, to]))
+        .map(r => [r.d, r.a, r.tb, r.cb, r.status]) };
+    case 'opportunity_conversion':
+      return { columns: ['Closed', 'Opportunity', 'Result', 'Value'], rows: (await q(`select ${day('coalesce(o.won_at, o.lost_at)')}::text d, o.name, o.status, o.value_cents v from crm_opportunities o
+        where o.business_id = $1 and o.status in ('won','lost') and ${day('coalesce(o.won_at, o.lost_at)')} between $2 and $3 order by coalesce(o.won_at, o.lost_at) desc`, [biz, from, to]))
+        .map(r => [r.d, r.name, r.status === 'won' ? 'Won' : 'Lost', r.v == null ? '' : Number(r.v)]) };
+    case 'event': case 'social': case 'spotlight': case 'matchmaker':
+      return { columns: ['Opened', 'Opportunity', 'Stage', 'Status', 'Value'], rows: (await q(`select ${day('o.created_at')}::text d, o.name, o.stage_key, o.status, o.value_cents v from crm_opportunities o
+        left join crm_contacts c on c.id = o.contact_id where o.business_id = $1 and ${opSource} = $4 and ${day('o.created_at')} between $2 and $3 order by o.created_at desc`, [biz, from, to, key]))
+        .map(r => [r.d, r.name, r.stage_key, r.status, r.v == null ? '' : Number(r.v)]) };
+  }
+  return { columns: [], rows: [] };
+}
+
+export async function revenueMetrics(t: Tx, biz: string, range: { period: string; label: string; from: string; to: string }) {
+  const one = async (sql: string, p: unknown[]) => (await t.query(sql, p)).rows[0] ?? {};
+  const { from, to } = range;
+  const rec = await one(`select coalesce(sum(amount_cents),0)::bigint a, count(*)::int c from revenue_reports where business_id = $1 and earned_on between $2 and $3`, [biz, from, to]);
+  const given = await one('select * from app.revenue_given_range($1,$2,$3)', [biz, from, to]);
+  const recurring = await one(`select count(*)::int n from (select from_business_id from revenue_reports where business_id = $1 and earned_on between $2 and $3
+    group by 1 having count(distinct date_trunc('month', earned_on)) >= 2) x`, [biz, from, to]);
+  const pending = await one(`select count(*)::int n, coalesce(sum(value_cents),0)::bigint v from crm_opportunities where business_id = $1 and status = 'open'`, [biz]);
+  const refIn = await one(`select count(*)::int n, count(*) filter (where stage = any($4))::int q, count(*) filter (where stage = any($5))::int conv from referrals
+    where receiving_business_id = $1 and ${day('created_at')} between $2 and $3`, [biz, from, to, QUALIFIED, CONVERTED]);
+  const refOut = await one(`select count(*)::int n from referrals where referring_business_id = $1 and ${day('created_at')} between $2 and $3`, [biz, from, to]);
+  const fol = await one(`select count(*)::int n from follows where target_type = 'business' and target_id = $1 and ${day('created_at')} between $2 and $3`, [biz, from, to]);
+  const acc = await one(`select count(*)::int n from intro_requests where (business_id = $1 or target_business_id = $1) and status = 'accepted' and ${day('updated_at')} between $2 and $3`, [biz, from, to]);
+  const intro = await one(`select count(*)::int n from intro_requests where $1 in (business_id, target_business_id, connector_business_id) and status in ('introduced','accepted') and ${day('created_at')} between $2 and $3`, [biz, from, to]);
+  const opp = await one(`select count(*) filter (where status = 'won')::int w, count(*)::int c from crm_opportunities where business_id = $1 and status in ('won','lost')
+    and ${day('coalesce(won_at, lost_at)')} between $2 and $3`, [biz, from, to]);
+  const src = (await t.query(`select ${opSource} s, count(*)::int n from crm_opportunities o left join crm_contacts c on c.id = o.contact_id
+    where o.business_id = $1 and ${day('o.created_at')} between $2 and $3 and ${opSource} = any($4) group by 1`, [biz, from, to, SOURCED.map(s => s[0])])).rows;
+  const received = Number(rec.a), completed = rec.c;
+  const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : null);
+  const m = (key: string, group: Metric['group'], label: string, value: number | null, format: Fmt, detail?: string): Metric => ({ key, group, label, value, format, definition: DEFINITIONS[key]!, ...(detail ? { detail } : {}) });
+  const metrics: Metric[] = [
+    m('received', 'financial', 'Total business received', received, 'money'),
+    m('given', 'financial', 'Total business generated for other members', Number(given.amount_cents ?? 0), 'money', `${given.reports ?? 0} reports from ${given.businesses ?? 0} member businesses`),
+    m('completed', 'financial', 'Completed transactions', completed, 'count'),
+    m('average', 'financial', 'Average transaction value', completed ? Math.round(received / completed) : null, 'money'),
+    m('recurring', 'financial', 'Recurring business', recurring.n, 'count'),
+    m('pending', 'financial', 'Pending opportunities', pending.n, 'count', `${(Number(pending.v) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })} open value`),
+    m('outstanding', 'financial', 'Outstanding invoices', null, 'money'),
+    m('refunded', 'financial', 'Refunded transactions', null, 'count'),
+    m('referrals_received', 'networking', 'Business referrals received', refIn.n, 'count'),
+    m('referrals_provided', 'networking', 'Business referrals provided', refOut.n, 'count'),
+    m('connections', 'networking', 'New business connections', fol.n + acc.n, 'count', `${fol.n} new followers, ${acc.n} accepted introductions`),
+    m('qualified', 'networking', 'Qualified leads', refIn.q, 'count'),
+    m('introductions', 'networking', 'Business introductions', intro.n, 'count'),
+    m('referral_conversion', 'networking', 'Referral conversion rate', pct(refIn.conv, refIn.n), 'percent', `${refIn.conv} of ${refIn.n} referrals`),
+    m('opportunity_conversion', 'networking', 'Opportunity conversion rate', pct(opp.w, opp.c), 'percent', `${opp.w} won of ${opp.c} closed`),
+    ...SOURCED.map(([k, label]) => m(k, 'networking', label, src.find((r: any) => r.s === k)?.n ?? 0, 'count')),
+  ];
+  // Twelve months ending with the month the period ends in.
+  const months = (await t.query(`select to_char(g, 'YYYY-MM') m, g::date s, (g + interval '1 month' - interval '1 day')::date e
+    from generate_series(date_trunc('month', $1::date) - interval '11 months', date_trunc('month', $1::date), interval '1 month') g`, [to])).rows;
+  const f0 = months[0].s, e0 = months[months.length - 1].e;
+  const recM = (await t.query(`select to_char(earned_on, 'YYYY-MM') m, sum(amount_cents)::bigint a from revenue_reports where business_id = $1 and earned_on between $2 and $3 group by 1`, [biz, f0, e0])).rows;
+  const givM = (await t.query(`select to_char(month, 'YYYY-MM') m, amount_cents a from app.revenue_given_months($1,$2,$3)`, [biz, f0, e0])).rows;
+  const refM = (await t.query(`select to_char(${day('created_at')}, 'YYYY-MM') m, count(*)::int n from referrals where receiving_business_id = $1 and ${day('created_at')} between $2 and $3 group by 1`, [biz, f0, e0])).rows;
+  const chart = months.map((x: any) => ({ month: x.m, receivedCents: Number(recM.find((r: any) => r.m === x.m)?.a ?? 0), givenCents: Number(givM.find((r: any) => r.m === x.m)?.a ?? 0), referralsReceived: refM.find((r: any) => r.m === x.m)?.n ?? 0 }));
+  return { period: range, metrics, chart, periods: PERIODS.map(p => ({ key: p, label: PERIOD_LABEL[p] })),
+    method: 'Dates use Central time. Weeks start on Monday. Revenue is what members reported, added up as entered; it is information only and is not matched, confirmed or audited. Contracts, retainers, invoices and refunds are not tracked. Figures show zero when there are no records and Not available when a figure cannot be worked out.' };
+}
+
+const cell = (v: string | number) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
+export function toCsv(columns: string[], rows: (string | number)[][]) { return [columns, ...rows].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'; }

@@ -530,7 +530,8 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       req.requireUser();
       const rows = (await t.query(`select a.*, to_char(starts_on,'YYYY-MM-DD') s, to_char(ends_on,'YYYY-MM-DD') e, (select count(*)::int from ad_clicks c where c.ad_id = a.id) clicks from ad_placements a order by a.created_at desc limit 200`)).rows;
-      return { note: 'Clicks are counted when someone follows the link. Impressions are not measured.', ads: rows.map(r => ({ id: r.id, sponsor: r.sponsor_name, businessId: r.business_id, slot: r.slot, headline: r.headline, body: r.body, targetUrl: r.target_url,
+      const canReview = await perm(t, 'ads.manage');
+      return { note: 'Clicks are counted when someone follows the link. Impressions are not measured.', canReview, ads: rows.map(r => ({ id: r.id, sponsor: r.sponsor_name, businessId: r.business_id, slot: r.slot, headline: r.headline, body: r.body, targetUrl: r.target_url,
         startsOn: r.s, endsOn: r.e, exclusive: r.exclusive, status: r.status, reviewNote: r.review_note, clicks: r.clicks })) };
     });
   });

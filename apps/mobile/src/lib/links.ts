@@ -30,6 +30,7 @@ export type Target =
   | { screen: 'discussion'; id: string }
   | { screen: 'exchange'; id: string }
   | { screen: 'rooms'; invite?: string }
+  | { screen: 'governance'; tab: 'board' | 'committees' | 'recognition' }
   | { screen: 'library' }
   | { screen: 'profile' }
   | { screen: 'room'; id: string }
@@ -115,6 +116,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   }
   if (a === 'portal' && b === 'library' && !c) return { screen: 'library' };
   if (a === 'portal' && b === 'profile' && !c) return { screen: 'profile' };
+  // Governance notices: board motions, committee records and recognition awards open the phone's Governance screen; the other tabs stay on the website for now.
+  if (a === 'portal' && b === 'governance' && !c) {
+    const tb = new URLSearchParams(query).get('tab') ?? 'board';
+    return tb === 'board' || tb === 'committees' || tb === 'recognition' ? { screen: 'governance', tab: tb } : null;
+  }
   // Website RR-87: Invite to collaborate links /portal/rooms?invite=<businessId>; invitation notices link /portal/rooms?tab=invites.
   if (a === 'portal' && b === 'rooms' && !c) {
     const q = new URLSearchParams(query); const id = q.get('id'); const inv = q.get('invite');
@@ -156,6 +162,7 @@ export function routeFor(t: Target): string {
     case 'referrals': return '/business/referrals';
     case 'classroom': return `/business/classroom?tab=${t.tab}`;
     case 'course': return `/business/course/${t.id}`;
+    case 'governance': return `/business/governance?tab=${t.tab}`;
     case 'rooms': return t.invite ? `/business/rooms?invite=${t.invite}` : '/business/rooms';
     case 'library': return '/business/library';
     case 'profile': return '/business/profile';

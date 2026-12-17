@@ -34,6 +34,11 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });
   assert.equal(routeFor({ screen: 'inquiries' }), '/business/inquiries');
+  // Governance: board, committees and recognition open on the phone; other governance tabs stay on the website.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=board'), { screen: 'governance', tab: 'board' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance?tab=recognition'), { screen: 'governance', tab: 'recognition' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/governance'), { screen: 'governance', tab: 'board' });
+  assert.equal(routeFor({ screen: 'governance', tab: 'committees' }), '/business/governance?tab=committees');
   // Website RR-87: Invite to collaborate and invitation notices.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/rooms?invite=0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d'), { screen: 'rooms', invite: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d' });
   assert.equal(routeFor({ screen: 'rooms', invite: '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d' }), '/business/rooms?invite=0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d');
@@ -82,7 +87,7 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?contact=bad'), { screen: 'crm' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/referrals'), { screen: 'referrals' });
   assert.deepEqual(parseLink(`https://thenetdfw.com/portal/appeal/${nid}`), { screen: 'appeal', id: nid });
-  assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=board'), null);
+  assert.equal(parseLink('https://thenetdfw.com/portal/governance?tab=ads'), null);
   assert.equal(routeFor({ screen: 'appeal', id: nid }), `/business/appeal/${nid}`);
   assert.equal(routeFor({ screen: 'conversation', id: nid }), `/conversation/${nid}`);
   assert.equal(routeFor({ screen: 'numbers' }), '/business/numbers');
@@ -149,7 +154,7 @@ test('English and Spanish carry the same words, none empty, and THE NET is never
     assert.ok(String(v).trim(), `empty string ${k}`);
     assert.doesNotMatch(String(v), /\bclub\b/i, k);
   }
-  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal'].includes(k));
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no'].includes(k));
   assert.deepEqual(same, [], 'every visible phrase is translated');
 });
 

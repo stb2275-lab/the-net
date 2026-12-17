@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2646,6 +2646,95 @@ test('matchmaker filters and invitations to collaborate: My Profile saves busine
   assert.equal(rooms.find(x => x.id === r1).joined, true);
   // Beta never joined the declined room, so it stays hidden (404).
   assert.equal((await call('GET', `/v1/spotlight/rooms/${r2}`, { token })).status, 404);
+});
+
+test('governance on the phone: a board member votes on an open motion by secret ballot and sees the tally once it closes, a committee chair adds a meeting record, and a member nominates another member for a recognition award, declares a conflict and chooses whether their own award is announced, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const adm = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const msg = (text) => tid('gov-msg').filter({ hasText: text }).waitFor();
+
+  // Before Beta holds a seat, the board portal is closed to Beta, on the phone and in the API.
+  await go('/business/governance?tab=board');
+  await tid('board-only').waitFor();
+  assert.equal((await call('GET', '/v1/governance/board', { token })).status, 403);
+
+  // The administrator seats Beta and opens a secret-ballot motion with Beta as the voter.
+  await ok('PUT', `/v1/governance/board/seats/${fx.b.user.id}`, { token: adm, body: { title: 'Treasurer' } });
+  const text = `Approve the spring expo budget ${fx.tag}`;
+  const mo = (await ok('POST', '/v1/governance/board/motions', { token: adm, body: { text, method: 'secret', quorum: 1, voters: [fx.b.user.id] } })).id;
+  await ok('POST', `/v1/governance/board/motions/${mo}/open`, { token: adm });
+  await go('/business/governance?tab=committees');
+  await tid('gov-tab-board').click();
+  await tid('board-seat').filter({ hasText: `${fx.b.user.name} · Treasurer` }).waitFor();
+  const card = tid('motion').filter({ hasText: text });
+  await card.waitFor();
+  // Beta is a board member, not an administrator, so there are no open, close or certify buttons.
+  assert.equal(await card.getByTestId('motion-close').count(), 0);
+  await card.getByTestId('motion-vote-yes').click();
+  await msg('Saved.');
+  await card.getByTestId('motion-mine').filter({ hasText: 'You voted' }).waitFor();
+  assert.equal(await card.getByTestId('motion-vote-no').count(), 0);
+  let m = (await ok('GET', '/v1/governance/board', { token })).motions.find(x => x.id === mo);
+  assert.deepEqual([m.myStatus, m.status], ['voted', 'open']);
+  // A second vote is refused by the API.
+  assert.equal((await call('POST', `/v1/governance/board/motions/${mo}/vote`, { token, body: { choice: 'no' } })).json.error, 'already_voted');
+  const closed = await ok('POST', `/v1/governance/board/motions/${mo}/close`, { token: adm });
+  assert.equal(closed.result, 'passed');
+  await go('/business/governance?tab=board');
+  await tid('motion').filter({ hasText: text }).getByTestId('motion-tally').filter({ hasText: 'Yes 1 · No 0 · Abstain 0' }).waitFor();
+
+  // Committees: the administrator forms a committee with Beta as chair; Beta adds minutes on the phone.
+  const cname = `Events committee ${fx.tag}`;
+  const cid = (await ok('POST', '/v1/governance/committees', { token: adm, body: { name: cname, charter: 'Plans the network events calendar for the year.', chairUserId: fx.b.user.id } })).id;
+  await tid('gov-tab-committees').click();
+  const cc = tid('committee').filter({ hasText: cname });
+  await cc.getByTestId('committee-open').click();
+  await tid('committee-no-records').waitFor();
+  await tid('record-kind-minutes').click();
+  await tid('record-date').fill('2026-12-10');
+  await tid('record-title').fill(`December planning minutes ${fx.tag}`);
+  await tid('record-body').fill('Agreed the January mixer date and the venue shortlist.');
+  await tid('record-save').click();
+  await msg('Saved.');
+  await tid('committee-record').filter({ hasText: `December planning minutes ${fx.tag}` }).waitFor();
+  const recs = (await ok('GET', `/v1/governance/committees/${cid}/records`, { token })).records;
+  assert.deepEqual(recs.map(r => [r.kind, r.title, r.meetsOn?.slice(0, 10), r.body]), [['minutes', `December planning minutes ${fx.tag}`, '2026-12-10', 'Agreed the January mixer date and the venue shortlist.']]);
+
+  // Recognition: Beta nominates Alpha's owner with a reason, then declares a conflict.
+  const t1 = `Top connector ${fx.tag}`;
+  const a1 = (await ok('POST', '/v1/governance/awards', { token: adm, body: { category: 'Top Business Connector', title: t1, criteria: 'Made the most useful introductions this year.', period: '2026' } })).id;
+  await tid('gov-tab-recognition').click();
+  const aw = tid('award').filter({ hasText: t1 });
+  await aw.waitFor();
+  await aw.getByTestId('nominee-find').fill(fx.a.user.name);
+  await aw.getByTestId('nominee-pick').filter({ hasText: fx.a.user.name }).first().click();
+  await aw.getByTestId('nominee-chosen').waitFor();
+  await aw.getByTestId('nominee-reason').fill('Introduced three members to new customers this quarter.');
+  await aw.getByTestId('nominee-send').click();
+  await msg('Saved.');
+  const noms = (await ok('GET', `/v1/governance/awards/${a1}/nominations`, { token: adm })).nominees;
+  assert.deepEqual(noms.map(n => [n.userId, n.count, n.reasons[0].reason, n.reasons[0].by]), [[fx.a.user.id, 1, 'Introduced three members to new customers this quarter.', fx.b.user.name]]);
+  await aw.getByTestId('award-conflict-note').fill('Alpha is a client of mine.');
+  await aw.getByTestId('award-conflict').click();
+  await aw.getByTestId('award-conflicted').waitFor();
+  assert.equal((await ok('GET', '/v1/governance/awards', { token })).awards.find(x => x.id === a1).conflicted, true);
+
+  // Gamma nominates Beta for a second award; the administrator selects Beta; Beta chooses to have it announced.
+  const t2 = `Community contributor ${fx.tag}`;
+  const a2 = (await ok('POST', '/v1/governance/awards', { token: adm, body: { category: 'Community Contributor', title: t2, criteria: 'Gave the most time to member events.', period: '2026' } })).id;
+  await ok('POST', `/v1/governance/awards/${a2}/nominate`, { token: fx.c.user.token, body: { nomineeUserId: fx.b.user.id, reason: 'Hosted four member workshops this fall.' } });
+  await ok('POST', `/v1/governance/awards/${a2}/decide`, { token: adm, body: { honoreeUserId: fx.b.user.id, reason: 'Most workshop hours.' } });
+  await go('/business/governance?tab=recognition');
+  const aw2 = tid('award').filter({ hasText: t2 });
+  await aw2.getByTestId('award-public').click();
+  await msg('Saved.');
+  await aw2.getByTestId('award-honoree').filter({ hasText: fx.b.user.name }).waitFor();
+  assert.equal(await aw2.getByTestId('award-public').count(), 0);
+  const mine = (await ok('GET', '/v1/governance/awards', { token })).awards.find(x => x.id === a2);
+  assert.deepEqual([mine.status, mine.honoreePublic, mine.honoree], ['decided', true, fx.b.user.name]);
+  // Alpha now sees the announced honoree too.
+  assert.equal((await ok('GET', '/v1/governance/awards', { token: fx.a.user.token })).awards.find(x => x.id === a2).honoree, fx.b.user.name);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

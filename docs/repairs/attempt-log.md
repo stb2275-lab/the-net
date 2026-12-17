@@ -31,5 +31,9 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-22 | W-36 | 1 | 29c1d8e | READY FOR VERIFICATION |
 | RR-23 | W-02 | 1 | 43b8407 | READY FOR VERIFICATION |
 | RR-24 | W-03 | 1 | a1fde9e | READY FOR VERIFICATION |
+| RR-25 | W-39 | 1 | 6378fea | READY FOR VERIFICATION |
+| RR-26 | W-40 | 1 | 1831dc7 | READY FOR VERIFICATION |
+| RR-27 | M-20 | 1 | 6e8ffd1 | READY FOR VERIFICATION |
+| RR-28 | M-21 | 1 | c29b3c0 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

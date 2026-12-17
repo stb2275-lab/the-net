@@ -158,8 +158,8 @@ test('QR scan screen sends a THE NET link to the right screen and refuses other 
   await tid('scan-error').waitFor();
   await tid('scan-link').fill(`https://thenetdfw.com/m/${fx.a.business.slug}`);
   await tid('scan-open').click();
-  await tid('member').waitFor();
-  assert.match(await tid('member').innerText(), new RegExp(fx.a.name));
+  // Wait for the member's name itself: the screen shows before its data loads.
+  await tid('member').filter({ hasText: fx.a.name }).waitFor();
 });
 
 test('Create Post keeps an offline draft on the phone, then publishes to the shared feed', async () => {
@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/inquiries?tab=pages', `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2395,6 +2395,8 @@ test('my profile testimonials, portfolio projects and team: a testimonial goes t
   await card.getByTestId('pj-vis-private').click();
   await card.getByTestId('pj-sort').fill('5');
   await card.getByTestId('pj-save').click();
+  // The edit form closes once the save is done; the card then shows the new audience.
+  await card.getByTestId('pj-edit').waitFor();
   await card.filter({ hasText: 'Only my business' }).waitFor();
   pj = (await ok('GET', `/v1/pages/${b.id}/projects`, { token })).projects.find(x => x.id === pj.id);
   assert.deepEqual([pj.summary, pj.visibility, pj.sort], ['Designed, built and installed a lighted storefront sign.', 'private', 5]);
@@ -2490,6 +2492,68 @@ test('questions from member pages: a question asked on a member page after a QR 
   assert.equal(await tid('page-inquiry').count(), mineQs.length);
   await g.getByTestId('page-open-crm').click();
   await page.waitForURL(new RegExp(`/business/contact/${mineQs.find(x => x.name === `Gamma asker ${fx.tag}`).crmContactId}`));
+});
+
+test('CRM reports and linked deals: the reports tab shows lead conversion, follow-up, deal value and customer retention with renewals as the API counts them, a lapsed customer opens its contact, and a deal that follows a government bid offers no stage change and opens Bids', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business; const base = `/v1/crm/${b.id}`;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const sql = (q) => execFileSync('psql', [process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev', '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  const rep = () => ok('GET', `${base}/reports`, { token });
+  const before = (await rep()).retention;
+
+  // Two customers: Rita bought more than a year ago and again this month (repeat and retained); Lars bought only more than a year ago (lapsed).
+  const sales = (await ok('GET', `${base}/pipelines`, { token })).pipelines.find(p => p.kind === 'sales');
+  const contact = async (first) => (await ok('POST', `${base}/contacts`, { token, body: { firstName: first, lastName: fx.tag, email: `${first.toLowerCase()}-${fx.tag}@example.org`, allowDuplicate: true } })).contact.id;
+  const rita = await contact('Rita'); const lars = await contact('Lars');
+  const won = async (contactId, name, daysAgo) => {
+    const d = (await ok('POST', `${base}/opportunities`, { token, body: { pipelineId: sales.id, name: `${name} ${fx.tag}`, contactId, valueCents: 100000 } })).opportunity;
+    await ok('PATCH', `${base}/opportunities/${d.id}`, { token, body: { stage: 'won' } });
+    if (daysAgo) sql(`update crm_opportunities set won_at = now() - interval '${daysAgo} days' where id = '${d.id}'`);
+  };
+  await won(rita, 'Rita first order', 400); await won(rita, 'Rita second order', 0); await won(lars, 'Lars order', 420);
+  // Renewals: one renewed, one not renewed.
+  const renew = (await ok('GET', `${base}/pipelines`, { token })).pipelines.find(p => p.kind === 'renewals') ?? (await ok('POST', `${base}/pipelines`, { token, body: { kind: 'renewals' } }));
+  const r1 = (await ok('POST', `${base}/opportunities`, { token, body: { pipelineId: renew.id, name: `Annual plan A ${fx.tag}` } })).opportunity;
+  await ok('PATCH', `${base}/opportunities/${r1.id}`, { token, body: { stage: 'renewed' } });
+  const r2 = (await ok('POST', `${base}/opportunities`, { token, body: { pipelineId: renew.id, name: `Annual plan B ${fx.tag}` } })).opportunity;
+  await ok('PATCH', `${base}/opportunities/${r2.id}`, { token, body: { stage: 'not_renewed', lossReason: 'Moved out of state' } });
+
+  const d = await rep(); const rt = d.retention;
+  assert.deepEqual([rt.customers - before.customers, rt.repeatCustomers - before.repeatCustomers, rt.earlierCustomers - before.earlierCustomers, rt.retained - before.retained, rt.lapsed - before.lapsed,
+    rt.renewals.renewed - before.renewals.renewed, rt.renewals.notRenewed - before.renewals.notRenewed], [2, 1, 2, 1, 1, 1, 1]);
+  assert.ok(rt.lapsedCustomers.some(x => x.contactId === lars));
+
+  // The phone shows the same figures.
+  const pct = (v) => v == null ? 'None yet' : `${v}%`;
+  await go('/business/crm?tab=reports');
+  await tid('crm-reports').waitFor();
+  assert.match(await tid('rp-winrate').innerText(), new RegExp(`^${pct(d.winRate).replace('.', '\\.')}`));
+  assert.match(await tid('rp-customers').innerText(), new RegExp(`^${rt.customers}\\b`));
+  assert.ok((await tid('rp-repeat').innerText()).includes(`${pct(rt.repeatRate)}`) && (await tid('rp-repeat').innerText()).includes(`(${rt.repeatCustomers})`));
+  assert.ok((await tid('rp-retained').innerText()).includes(`(${rt.retained} of ${rt.earlierCustomers})`));
+  assert.match(await tid('rp-lapsed').innerText(), new RegExp(`^${rt.lapsed}\\b`));
+  assert.equal(await tid('rp-renewal-rate').innerText(), `Renewal rate: ${pct(rt.renewals.renewalRate)}`);
+  assert.equal(await tid('rp-source').count(), d.leadSources.length);
+  await tid('rp-definitions').filter({ hasText: 'Contacts with at least one won deal.' }).waitFor();
+  await tid('lapsed-customer').filter({ hasText: `Lars ${fx.tag}` }).click();
+  await page.waitForURL(new RegExp(`/business/contact/${lars}`));
+
+  // A member of another business cannot read Beta's reports.
+  assert.equal((await call('GET', `${base}/reports`, { token: fx.c.user.token })).status, 403);
+
+  // A government bid makes a deal in the Bids pipeline that follows the bid: no stage change on the phone, and a button to Bids.
+  const bid = (await ok('POST', '/v1/ecosystem/bids', { token, body: { businessId: b.id, title: `Parks signage ${fx.tag}`, agency: 'City of Dallas', level: 'city', estValueCents: 2500000 } })).id;
+  const bp = (await ok('GET', `${base}/pipelines`, { token })).pipelines.find(p => p.kind === 'bids');
+  const deal = (await ok('GET', `${base}/opportunities?pipelineId=${bp.id}`, { token })).opportunities.find(x => x.govBidId === bid);
+  assert.ok(deal);
+  await go(`/business/crm?tab=deals&pipelineId=${bp.id}`);
+  const card = tid('deal').filter({ hasText: `Parks signage ${fx.tag}` });
+  await card.getByTestId('deal-linked').filter({ hasText: 'Follows its bid; update it on Bids.' }).waitFor();
+  assert.equal(await card.getByTestId('deal-save').count(), 0);
+  assert.equal(await card.getByTestId('deal-stage-found').count(), 0);
+  await card.getByTestId('deal-linked-open').click();
+  await page.waitForURL(/\/business\/bids/);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

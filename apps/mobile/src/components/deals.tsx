@@ -11,7 +11,7 @@ import { en } from '../lib/strings';
 
 type Stage = { key: string; name: string; probability?: number; terminal?: 'won' | 'lost' };
 type Pipeline = { id: string; kind: string; name: string; stages: Stage[] };
-type Deal = { id: string; pipelineId: string; stage: string; name: string; contactId: string | null; valueCents: number | null; probability: number | null; expectedClose: string | null; status: 'open' | 'won' | 'lost'; lossReason: string | null };
+type Deal = { id: string; pipelineId: string; stage: string; name: string; contactId: string | null; valueCents: number | null; probability: number | null; expectedClose: string | null; status: 'open' | 'won' | 'lost'; lossReason: string | null; govBidId?: string | null; grantProjectId?: string | null };
 
 const enStage = en as unknown as Record<string, string>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,12 +48,17 @@ function DealCard({ d, stages, people, base, stageName, onSaved }: { d: Deal; st
       <P muted style={{ fontSize: 13 }} testID="deal-meta">{[d.valueCents != null ? money(d.valueCents, locale) : t.dlNoValue, d.contactId && people.has(d.contactId) ? people.get(d.contactId) : null, d.expectedClose ? `${t.dlCloseOn} ${closeDay(d.expectedClose, locale)}` : null].filter(Boolean).join(' · ')}</P>
       {d.contactId && people.has(d.contactId) ? <Button small kind="line" title={people.get(d.contactId)!} onPress={() => router.push(`/business/contact/${d.contactId}`)} testID="deal-contact" /> : null}
       {d.status === 'lost' && d.lossReason ? <P style={{ fontSize: 13 }} testID="deal-lost">{`${t.dlLostFor} ${d.lossReason}`}</P> : null}
+      {d.govBidId || d.grantProjectId ? <>
+        <P style={{ fontSize: 13, marginTop: 6 }} testID="deal-linked">{d.govBidId ? t.dlFollowsBid : t.dlFollowsGrant}</P>
+        <Button small kind="line" title={d.govBidId ? t.dlOpenBids : t.dlOpenGrant} onPress={() => router.push(d.govBidId ? '/business/bids' : `/business/grant/${d.grantProjectId}`)} testID="deal-linked-open" />
+      </> : <>
       <P muted style={{ fontSize: 13, marginTop: 6 }}>{t.dlMove}</P>
       <Row style={{ marginBottom: 6 }}>{stages.map(s => <Chip key={s.key} label={stageName(s)} active={stage === s.key} onPress={() => setStage(s.key)} testID={`deal-stage-${s.key}`} />)}</Row>
       {lostStage ? <Field label={t.dlReason} value={reason} onChangeText={setReason} maxLength={300} testID="deal-reason" /> : null}
       <Field label={t.dlClose} value={close} onChangeText={setClose} maxLength={10} testID="deal-close" />
       {err ? <Notice tone="error" testID="deal-error">{err}</Notice> : null}
       <Button small title={t.dlUpdate} busy={busy} onPress={save} testID="deal-save" />
+      </>}
     </Card>
   );
 }

@@ -34,6 +34,9 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'privacy' }), '/business/privacy');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries'), { screen: 'inquiries' });
   assert.equal(routeFor({ screen: 'inquiries' }), '/business/inquiries');
+  // Website RR-84: the CRM reports tab.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=reports'), { screen: 'crm', tab: 'reports' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'reports' }), '/business/crm?tab=reports');
   // Website RR-86: page question notices open the From my pages tab; the page QR code carries ?src=qr; Spotlight questions have their own page.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/inquiries?tab=pages'), { screen: 'inquiries', tab: 'pages' });
   assert.equal(routeFor({ screen: 'inquiries', tab: 'pages' }), '/business/inquiries?tab=pages');

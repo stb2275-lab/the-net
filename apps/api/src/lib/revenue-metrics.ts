@@ -140,8 +140,12 @@ export async function metricRecords(t: Tx, biz: string, key: string, from: strin
         where e.organizer_business_id = $1 and ${extra} and ${day(col)} between $2 and $3 group by 1, 2 order by 1 desc, 2`, [biz, from, to])).map(r => [r.d, r.title, r.n]) };
     }
     case 'crm_leads':
-      return { columns: ['Added', 'Contact', 'Source'], rows: (await q(`select ${day('created_at')}::text d, trim(coalesce(first_name,'') || ' ' || coalesce(last_name,'')) n, coalesce(source, '') s from crm_contacts
-        where business_id = $1 and merged_into is null and ${day('created_at')} between $2 and $3 order by created_at desc limit 2000`, [biz, from, to])).map(r => [r.d, r.n, r.s]) };
+      // RR-95 (S25-0501): each lead keeps its original source and shows what it became.
+      return { columns: ['Added', 'Contact', 'Source', 'Source detail', 'Result', 'Won value'], rows: (await q(`select ${day('c.created_at')}::text d, trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')) n, c.source s, coalesce(c.source_detail, '') sd,
+          (select case when bool_or(o.status = 'won') then 'Won' when bool_or(o.status = 'open') then 'Open opportunity' when bool_or(o.status = 'lost') then 'Lost' end from crm_opportunities o where o.contact_id = c.id) r,
+          (select sum(o.value_cents) from crm_opportunities o where o.contact_id = c.id and o.status = 'won')::bigint v
+        from crm_contacts c where c.business_id = $1 and c.merged_into is null and ${day('c.created_at')} between $2 and $3 order by c.created_at desc limit 2000`, [biz, from, to]))
+        .map(r => [r.d, r.n, LEAD_SOURCE_LABEL[r.s] ?? r.s, r.sd, r.r ?? 'No opportunity yet', r.v == null ? '' : Number(r.v)]) };
     case 'qualified_opportunities':
       return { columns: ['Opened', 'Opportunity', 'Stage', 'Status', 'Value'], rows: (await q(`select ${day('o.created_at')}::text d, o.name, o.stage_key, o.status, o.value_cents v from crm_opportunities o
         where o.business_id = $1 and ${day('o.created_at')} between $2 and $3 and (o.status = 'won' or (o.status = 'open' and coalesce(o.probability, 0) >= 40)) order by o.created_at desc`, [biz, from, to]))
@@ -226,6 +230,23 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
   const chart = months.map((x: any) => ({ month: x.m, receivedCents: Number(recM.find((r: any) => r.m === x.m)?.a ?? 0), givenCents: Number(givM.find((r: any) => r.m === x.m)?.a ?? 0), referralsReceived: refM.find((r: any) => r.m === x.m)?.n ?? 0 }));
   return { period: range, metrics, chart, periods: PERIODS.map(p => ({ key: p, label: PERIOD_LABEL[p] })),
     method: 'Dates use Central time. Weeks start on Monday. Revenue is what members reported, added up as entered; it is information only and is not matched, confirmed or audited. Contracts, retainers, invoices and refunds are not tracked. Views and visitors count each visitor once a day and leave out search engines, link previews and your own people. Figures show zero when there are no records and Not available when a figure cannot be worked out.' };
+}
+
+// RR-95 (S25-0501): leads added inside the period grouped by their original source, with what they became since. A lead counts as converted
+// when any opportunity opened for that contact is won; won value adds those opportunities' entered values.
+export const LEAD_SOURCE_LABEL: Record<string, string> = { manual: 'Added by hand', import: 'Import', referral: 'Referral', event: 'Event', directory: 'Directory', storefront: 'Storefront',
+  spotlight: 'Spotlight', social: 'Social', qr: 'QR code', matchmaker: 'Matchmaking', email_campaign: 'Email campaign', website: 'Website', bring_three: 'Bring Three',
+  bid: 'Bid', grant: 'Grant', sponsor: 'Sponsor', other: 'Other' };
+export async function leadSources(t: Tx, biz: string, from: string, to: string) {
+  const rows = (await t.query(`select c.source, count(*)::int leads,
+      count(*) filter (where exists (select 1 from crm_opportunities o where o.contact_id = c.id))::int opportunities,
+      count(*) filter (where exists (select 1 from crm_opportunities o where o.contact_id = c.id and o.status = 'won'))::int won,
+      coalesce(sum((select sum(o.value_cents) from crm_opportunities o where o.contact_id = c.id and o.status = 'won')), 0)::bigint won_value
+    from crm_contacts c where c.business_id = $1 and c.merged_into is null and ${day('c.created_at')} between $2 and $3
+    group by c.source order by leads desc, c.source`, [biz, from, to])).rows;
+  return { sources: rows.map((r: any) => ({ source: r.source as string, label: LEAD_SOURCE_LABEL[r.source] ?? r.source, leads: r.leads, withOpportunity: r.opportunities, converted: r.won,
+    wonValueCents: Number(r.won_value), conversionPercent: r.leads ? Math.round((r.won / r.leads) * 1000) / 10 : null })),
+    definition: 'Leads are contacts added to your CRM inside the period, grouped by the source recorded when each was added. With an opportunity counts leads that have any CRM opportunity. Converted counts leads with a won opportunity, at any date up to today. Won value adds the values entered on those won opportunities. Conversion is converted divided by leads.' };
 }
 
 const cell = (v: string | number) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };

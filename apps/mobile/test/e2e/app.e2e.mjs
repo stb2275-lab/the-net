@@ -501,7 +501,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1402,6 +1402,56 @@ test('visitor questions: a visitor who is not signed in asks about a public serv
   assert.equal((await call('POST', `/v1/ecosystem/listings/${priv.id}/guest-inquiries`, { body: { name: 'Pat', email, message: 'Hello there', consent: true } })).status, 404);
   await ok('POST', `/v1/listings/${lst.id}/publish`, { token, body: { publish: false } });
   await ok('POST', `/v1/listings/${priv.id}/publish`, { token, body: { publish: false } });
+});
+
+test('introductions: suggestions match the API, a member asks for an introduction from a member page through a connector, it is made and accepted, and the member makes one for others', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const { a, b, c } = fx;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const lists = async (biz, tk) => ok('GET', `/v1/ecosystem/intros?businessId=${biz}`, { token: tk });
+  // Suggested members are the API's matches.
+  const matches = (await ok('GET', `/v1/ecosystem/matches?businessId=${b.business.id}`, { token })).matches;
+  await go('/business/introductions');
+  if (matches.length) { await tid('intro-match').first().waitFor(); assert.equal(await tid('intro-match').count(), matches.length); }
+  else await tid('intro-no-matches').waitFor();
+  // From Alpha's member page, ask for an introduction through Gamma.
+  await go(`/m/${a.business.slug}`);
+  await tid('member-ask-intro').click();
+  await page.waitForURL('**/business/introductions**');
+  await tid('intro-target-picked').filter({ hasText: a.name }).waitFor();
+  await tid('intro-connector-search').fill(c.name);
+  await tid('intro-connector-search-go').click();
+  await tid('intro-connector-pick').filter({ hasText: c.name }).click();
+  await tid('intro-connector-picked').filter({ hasText: c.name }).waitFor();
+  await tid('intro-reason').fill('We bake for job sites and Alpha runs crews across Dallas every day.');
+  await tid('intro-send').click();
+  await tid('intros-msg').filter({ hasText: 'Request sent.' }).waitFor();
+  const sent = (await lists(b.business.id, token)).sent.find(i => i.target.businessId === a.business.id);
+  assert.deepEqual([sent.status, sent.connector.businessId], ['requested', c.business.id]);
+  await tid('intro-row').filter({ hasText: `${b.name} to ${a.name}` }).getByText('Requested').waitFor();
+  // A second open request for the same business is refused.
+  assert.equal((await call('POST', '/v1/ecosystem/intros', { token, body: { businessId: b.business.id, targetBusinessId: a.business.id, reason: 'Asking a second time for the same business.' } })).status, 400);
+  // Gamma makes the introduction, Alpha accepts; the member then messages Alpha from the request.
+  await ok('POST', `/v1/ecosystem/intros/${sent.id}`, { token: c.user.token, body: { action: 'introduce', note: 'You two should talk.' } });
+  await ok('POST', `/v1/ecosystem/intros/${sent.id}`, { token: a.user.token, body: { action: 'accept', note: 'Happy to meet.' } });
+  await go('/business/introductions?tab=mine');
+  const row = tid('intro-row').filter({ hasText: `${b.name} to ${a.name}` });
+  await row.getByText('Accepted').waitFor();
+  await row.getByText('Note from the introducer: You two should talk.').waitFor();
+  await row.getByText('Reply: Happy to meet.').waitFor();
+  await row.getByTestId('intro-message').click();
+  await page.waitForURL('**/conversation/**');
+  // Alpha asks to meet Gamma through Beta; Beta makes the introduction from the phone with a note.
+  const req2 = await ok('POST', '/v1/ecosystem/intros', { token: a.user.token, body: { businessId: a.business.id, targetBusinessId: c.business.id, connectorBusinessId: b.business.id, reason: 'Roofing clients keep asking us about insurance partners.' } });
+  await go('/business/introductions?tab=make');
+  const mk = tid('intro-row').filter({ hasText: `${a.name} to ${c.name}` });
+  await mk.getByTestId('intro-note').fill('Gamma insures half the roofers I know.');
+  await mk.getByTestId('intro-make').click();
+  await tid('intros-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const made = (await lists(a.business.id, a.user.token)).sent.find(i => i.id === req2.id);
+  assert.deepEqual([made.status, made.connectorNote], ['introduced', 'Gamma insures half the roofers I know.']);
+  await tid('intro-row').filter({ hasText: `${a.name} to ${c.name}` }).getByText('Introduced').waitFor();
+  assert.equal(await tid('intro-row').filter({ hasText: `${a.name} to ${c.name}` }).getByTestId('intro-make').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

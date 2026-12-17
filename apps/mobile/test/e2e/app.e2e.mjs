@@ -2338,6 +2338,103 @@ test('my profile: business basics, story page settings, story sections in Englis
   assert.equal((await call('GET', `/v1/pages/by-slug/${b.slug}?locale=en`, {})).status, 404);
 });
 
+test('my profile testimonials, portfolio projects and team: a testimonial goes to review with its disclosure and shows once approved, projects are added, edited and removed with client consent and who can see them, and the owner adds and removes a team member whose CRM access follows, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const profile = async () => { await go('/business/profile'); await tid('pf-basics').waitFor(); };
+
+  // Testimonials: an employee testimonial needs the material connection, is sent for review, and shows Approved after the admin approves it.
+  await go('/business');
+  await tid('menu-profile').click();
+  await tid('ts-form').waitFor();
+  const form = tid('ts-form');
+  await form.getByTestId('ts-name').fill(`Dana Ruiz ${fx.tag}`);
+  await form.getByTestId('ts-rel-employee').click();
+  await form.getByTestId('ts-body').fill(`They delivered our storefront sign on time ${fx.tag}.`);
+  await form.getByTestId('ts-consent').fill('Written permission by email on December 10');
+  await form.getByTestId('ts-date').fill('2026-12-10');
+  await form.getByTestId('ts-submit').click();
+  await form.getByTestId('ts-msg').filter({ hasText: 'Describe the connection for an employee or partner' }).waitFor();
+  await form.getByTestId('ts-material').fill('Works for the business part time');
+  await form.getByTestId('ts-submit').click();
+  await form.getByTestId('ts-msg').filter({ hasText: 'Sent for review.' }).waitFor();
+  let mine = (await ok('GET', `/v1/pages/${b.id}/edit`, { token })).testimonials.find(x => x.giver_name === `Dana Ruiz ${fx.tag}`);
+  assert.deepEqual([mine.status, mine.relationship, mine.material_connection, String(mine.received_at).slice(0, 10)], ['pending', 'employee', 'Works for the business part time', '2026-12-10']);
+  await tid('ts-item').filter({ hasText: `Dana Ruiz ${fx.tag}` }).filter({ hasText: 'Waiting for review' }).waitFor();
+  // Another business cannot add testimonials to Beta's page.
+  assert.equal((await call('POST', `/v1/pages/${b.id}/testimonials`, { token: fx.c.user.token, body: { giverName: 'X', relationship: 'customer', body: 'Not my business at all.', consentEvidence: 'None given at all.', receivedAt: '2026-12-10' } })).status, 403);
+  await ok('POST', `/v1/pages/testimonials/${mine.id}/review`, { token: fx.admin.token, body: { decision: 'approved' } });
+  await profile();
+  await tid('ts-item').filter({ hasText: `Dana Ruiz ${fx.tag}` }).filter({ hasText: 'Approved' }).waitFor();
+
+  // Projects: a client name needs consent and a link must be https; then add, edit and remove.
+  const pf = tid('pj-form');
+  await pf.getByTestId('pj-title').fill(`Main Street sign ${fx.tag}`);
+  await pf.getByTestId('pj-summary').fill('Designed and installed a lighted storefront sign.');
+  await pf.getByTestId('pj-completed').fill('2026-11-20');
+  await pf.getByTestId('pj-city').fill('Dallas');
+  await pf.getByTestId('pj-client').fill('Main Street Bakery');
+  await pf.getByTestId('pj-add').click();
+  await pf.getByTestId('pj-msg').filter({ hasText: 'Name a client only when the client agreed to be named.' }).waitFor();
+  await pf.getByTestId('pj-consent').click();
+  await pf.getByTestId('pj-link').fill('http://example.com/sign');
+  await pf.getByTestId('pj-add').click();
+  await pf.getByTestId('pj-msg').filter({ hasText: 'Use a link that starts with https://' }).waitFor();
+  await pf.getByTestId('pj-link').fill('https://example.com/sign');
+  await pf.getByTestId('pj-vis-members').click();
+  await pf.getByTestId('pj-add').click();
+  await pf.getByTestId('pj-msg').filter({ hasText: 'Saved.' }).waitFor();
+  let pj = (await ok('GET', `/v1/pages/${b.id}/projects`, { token })).projects.find(x => x.title === `Main Street sign ${fx.tag}`);
+  assert.deepEqual([pj.summary, String(pj.completedOn).slice(0, 10), pj.city, pj.clientName, pj.clientConsent, pj.link, pj.visibility, pj.sort],
+    ['Designed and installed a lighted storefront sign.', '2026-11-20', 'Dallas', 'Main Street Bakery', true, 'https://example.com/sign', 'members', 0]);
+  const card = tid('pj-item').filter({ hasText: `Main Street sign ${fx.tag}` });
+  await card.filter({ hasText: 'Members only' }).waitFor();
+  await card.getByTestId('pj-edit').click();
+  await card.getByTestId('pj-summary').fill('Designed, built and installed a lighted storefront sign.');
+  await card.getByTestId('pj-vis-private').click();
+  await card.getByTestId('pj-sort').fill('5');
+  await card.getByTestId('pj-save').click();
+  await card.filter({ hasText: 'Only my business' }).waitFor();
+  pj = (await ok('GET', `/v1/pages/${b.id}/projects`, { token })).projects.find(x => x.id === pj.id);
+  assert.deepEqual([pj.summary, pj.visibility, pj.sort], ['Designed, built and installed a lighted storefront sign.', 'private', 5]);
+  // Another business cannot read Beta's project list.
+  assert.equal((await call('GET', `/v1/pages/${b.id}/projects`, { token: fx.c.user.token })).status, 403);
+
+  // Team: Beta's owner adds Gamma's account as an assistant; Gamma can then read the project list; removing Gamma takes that away.
+  const team = tid('team-panel');
+  await team.getByTestId('team-member').filter({ hasText: '(you) · Owner' }).waitFor();
+  await team.getByTestId('team-email').fill(fx.c.user.email);
+  await team.getByTestId('team-role-assistant').click();
+  await team.getByTestId('team-add').click();
+  await team.getByTestId('team-msg').filter({ hasText: 'Saved.' }).waitFor();
+  await team.getByTestId('team-member').filter({ hasText: `${fx.c.user.name} · Assistant` }).waitFor();
+  let tm = await ok('GET', `/v1/businesses/${b.id}/team`, { token });
+  assert.equal(tm.team.find(x => x.userId === fx.c.user.id).role, 'assistant');
+  assert.equal((await call('GET', `/v1/pages/${b.id}/projects`, { token: fx.c.user.token })).status, 200);
+  const gt = await ok('GET', `/v1/businesses/${b.id}/team`, { token: fx.c.user.token });
+  assert.equal(gt.myRole, 'assistant');
+  // An assistant cannot add people.
+  assert.equal((await call('POST', `/v1/businesses/${b.id}/team`, { token: fx.c.user.token, body: { email: fx.a.user.email, role: 'manager' } })).status, 403);
+  // An address with no account is refused.
+  await team.getByTestId('team-email').fill(`nobody-${fx.tag}@example.org`);
+  await team.getByTestId('team-add').click();
+  await team.getByTestId('team-msg').filter({ hasNotText: 'Saved.' }).waitFor();
+  await team.locator('[data-testid="team-member"]', { hasText: fx.c.user.name }).locator('xpath=..').getByTestId('team-remove').click();
+  await team.getByTestId('team-msg').filter({ hasText: 'Removed from the team.' }).waitFor();
+  tm = await ok('GET', `/v1/businesses/${b.id}/team`, { token });
+  assert.ok(!tm.team.some(x => x.userId === fx.c.user.id));
+  assert.equal((await call('GET', `/v1/pages/${b.id}/projects`, { token: fx.c.user.token })).status, 403);
+
+  // Remove the project.
+  await profile();
+  const c2 = tid('pj-item').filter({ hasText: `Main Street sign ${fx.tag}` });
+  await c2.getByTestId('pj-edit').click();
+  await c2.getByTestId('pj-remove').click();
+  await c2.waitFor({ state: 'detached' });
+  assert.ok(!(await ok('GET', `/v1/pages/${b.id}/projects`, { token })).projects.some(x => x.id === pj.id));
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

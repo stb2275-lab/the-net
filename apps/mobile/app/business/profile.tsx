@@ -7,10 +7,11 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Business } from '../../src/lib/types';
+import { Testimonials, Projects, TeamPanel, type Testimonial } from '../../src/components/profileextra';
 
 type Vis = 'public' | 'members' | 'private';
 type Section = { section_key: string; locale: 'en' | 'es'; body: string | null; visibility: Vis };
-type Edit = { page: { status: string; tagline: string | null; booking_url: string | null; buttons: string[] | null; default_locale: 'en' | 'es' | null } | null; sections: Section[]; sectionKeys: string[] };
+type Edit = { page: { status: string; tagline: string | null; booking_url: string | null; buttons: string[] | null; default_locale: 'en' | 'es' | null } | null; sections: Section[]; sectionKeys: string[]; testimonials: Testimonial[] };
 const BUTTONS = ['contact', 'quote', 'meeting', 'products', 'refer', 'share', 'follow', 'story'] as const;
 const VIS: Vis[] = ['public', 'members', 'private'];
 const LISTED = ['active', 'past_due', 'grace'];
@@ -44,7 +45,7 @@ function SectionEditor({ biz, k, lang, s, other, onSaved }: { biz: string; k: st
   );
 }
 
-// My Profile, the same as the website's /portal/profile: business basics, story page settings, publishing and the story sections in English and Spanish.
+// My Profile, the same as the website's /portal/profile: business basics, story page settings, publishing, the story sections in English and Spanish, testimonials, portfolio projects and the team.
 export default function Profile() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
@@ -130,6 +131,9 @@ export default function Profile() {
         </Row>
         <P style={{ fontWeight: '700' }} testID="pf-editing">{lang === 'es' ? t.pfEditingEs : t.pfEditingEn}</P>
         {data.edit.sectionKeys.map(k => <SectionEditor key={k} biz={biz} k={k} lang={lang} s={sec(k, lang)} other={sec(k, lang === 'es' ? 'en' : 'es')} onSaved={reload} />)}
+        <Testimonials biz={biz} list={data.edit.testimonials ?? []} onSaved={reload} />
+        <Projects biz={biz} />
+        <TeamPanel biz={biz} />
       </> : null}
     </Screen>
   );

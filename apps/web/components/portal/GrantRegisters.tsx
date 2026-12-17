@@ -114,7 +114,7 @@ export function Award({ id, back, p, ref_ }: { id: string; back: string; p: any;
   const a = p.award;
   return (<>
     <div className="panel"><h2>Award record</h2>
-      <div className="kv small"><b>Award</b><span>{a.awardCents == null ? 'Not recorded' : money(a.awardCents)}</span><b>Spent</b><span>{money(a.totalSpentCents)}</span><b>Remaining</b><span>{a.remainingCents == null ? 'Not recorded' : money(a.remainingCents)}</span></div>
+      <div className="kv small"><b>Award</b><span>{a.awardCents == null ? 'Not recorded' : money(a.awardCents)}</span><b>Spent</b><span>{money(a.totalSpentCents)}</span><b>Remaining</b><span>{a.remainingCents == null ? 'Not recorded' : money(a.remainingCents)}</span><b>Match spent</b><span>{money(a.matchSpentCents ?? 0)}</span></div>
       {a.flags.map((f: string) => <p key={f} className="flash bad">{f}</p>)}
       {a.byCategory.map((c: any) => <div key={c.category} className="row small"><span>{human(c.category)}</span><span>{money(c.spentCents)} of {money(c.budgetedCents)} budgeted {c.over ? <Tag>Over</Tag> : null}</span></div>)}
       <p className="small muted">{a.note}</p></div>
@@ -132,11 +132,14 @@ export function Award({ id, back, p, ref_ }: { id: string; back: string; p: any;
     </div>
     <div className="grid g2">
       <div className="panel"><h2>Expenses</h2>{a.expenses.length ? a.expenses.map((x: any) => (
-        <div key={x.id} className="row small"><span>{x.spentOn} · {human(x.category)} · {x.description}{x.receipt ? ` · ${x.receipt}` : ''}</span><span>{money(x.amountCents)}
+        <div key={x.id} className="row small"><span>{x.spentOn} · {human(x.category)} · {x.description}{x.receipt ? ` · ${x.receipt}` : ''} · {x.funding === 'requested' ? 'award funds' : `${human(x.funding)} match`} <Tag gold={x.status === 'verified'}>{human(x.status)}</Tag></span><span>{money(x.amountCents)}
+          <Act path={`/v1/grants/projects/${id}/expenses/${x.id}`} method="PATCH" back={back} inline><Pick label="Status" name="status" options={[['pending', 'Pending'], ['verified', 'Verified'], ['rejected', 'Rejected']]} required defaultValue={x.status} /><Btn kind="quiet">Update</Btn></Act>
           <Act path={`/v1/grants/projects/${id}/expenses/${x.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act></span></div>)) : <p className="muted">No expenses recorded.</p>}</div>
       <Act path={`/v1/grants/projects/${id}/expenses`} back={back} className="panel"><h2>Add an expense</h2>
         <div className="grid g2"><Field label="Date" name="spentOn" type="date" required /><Pick label="Category" name="category" options={CATS.map(c => [c, human(c)] as [string, string])} required /></div>
-        <Field label="Description" name="description" required /><div className="grid g2"><Field label="Amount in dollars" name="amountCents:c" type="number" step="0.01" min={0.01} required /><Field label="Receipt or invoice" name="receipt" /></div><Btn>Add expense</Btn></Act>
+        <Field label="Description" name="description" required /><div className="grid g2"><Field label="Amount in dollars" name="amountCents:c" type="number" step="0.01" min={0.01} required /><Field label="Receipt or invoice" name="receipt" /></div>
+        <Pick label="Paid from" name="funding" options={[['requested', 'Award funds'], ['cash', 'Cash match'], ['inkind', 'In-kind match'], ['other', 'Other funds']]} defaultValue="requested" />
+        <p className="small muted">An expense is verified only after the award terms are recorded and reviewed by an owner.</p><Btn>Add expense</Btn></Act>
     </div>
   </>);
 }

@@ -41,6 +41,27 @@ const evidenceBody = z.object({ claimNo: opt(40), claim: z.string().trim().min(3
   asOf: day.optional().or(z.literal('')), validUntil: day.optional().or(z.literal('')), geography: opt(160), unit: opt(80), population: opt(160), owner: opt(160),
   basis: z.enum(['documented', 'applicant_reported', 'conflicting', 'missing']), measure: z.enum(['measured', 'estimate', 'target']).default('measured') });
 
+// One step from an opportunity to a project: the project, a synopsis source marked as not controlling, an unresolved eligibility rule, the standard tasks and any industry evidence tasks.
+export async function startFromOpportunity(t: Tx, userId: string, b: { businessId: string; title: string; number?: string; agency?: string; closeDate?: string; url?: string;
+  sectorCode?: string; applicantType?: string; source: 'grants_gov' | 'manual' | 'csv' | 'feed'; fundingType?: string }) {
+  const a = { userId };
+  await requireActiveMember(t);
+  if (!(await t.query('select app.in_biz($1) x', [b.businessId])).rows[0].x) throw forbidden();
+  await requireAck(t);
+  const biz = (await t.query('select display_name from businesses where id = $1', [b.businessId])).rows[0];
+  const g = (await t.query(`insert into grant_projects(business_id, owner_user_id, name, funder, opportunity_no, listing_url, close_at, applicant_legal_name, sector_code, applicant_type, source_kind, funding_type)
+    values ($1,$2,$3,$4,$5,$6,$7::date + time '23:59' at time zone 'America/Chicago',$8,$9,$10,$11,$12) returning id`,
+    [b.businessId, a.userId, b.title, b.agency ?? null, b.number ?? null, b.url ?? null, b.closeDate ?? null, biz?.display_name ?? null, b.sectorCode ?? null, b.applicantType ?? null, b.source, b.fundingType ?? null])).rows[0];
+  const s = (await t.query(`insert into grant_sources(project_id, kind, title, url, retrieved_on, excerpt, added_by) values ($1,'other',$2,$3,current_date,$4,$5) returning id`,
+    [g.id, b.source === 'grants_gov' ? 'Grants.gov synopsis (not the controlling notice)' : b.source === 'feed' ? 'Connected source synopsis (not the controlling notice)' : 'Saved funder research lead (not the controlling notice)', b.url ?? null,
+      'Discovery snapshot only. Retrieve the controlling notice and amendments. Dates, eligibility and requirements must be verified.', a.userId])).rows[0];
+  await t.query(`insert into grant_rules(project_id, category, rule, citation, result, added_by) values ($1,'applicant_type','Confirm applicant eligibility against the controlling notice',
+    'The synopsis is not the controlling notice. Verify against the full notice.','unresolved',$2)`, [g.id, a.userId]);
+  await seedTasks(t, g.id, a.userId, b.sectorCode ?? null, true);
+  await t.query('update grant_projects set sources_updated_at = now() where id = $1', [g.id]);
+  return { id: g.id as string, sourceId: s.id as string };
+}
+
 export const grantRegisterRoutes: FastifyPluginAsyncZod = async (app) => {
   // Assistance-only notice. Each person acknowledges the current version before starting a project, generating a package or exporting.
   app.get('/advisory', { schema: { tags: ['grants'] } }, async (req) => {
@@ -85,23 +106,7 @@ export const grantRegisterRoutes: FastifyPluginAsyncZod = async (app) => {
     closeDate: day.optional(), url: z.string().regex(/^https:\/\//).max(400).optional(), sectorCode: z.enum(GRANT_SECTORS.map(x => x.code) as [string, ...string[]]).optional(),
     applicantType: z.enum(GRANT_APPLICANT_TYPES as [string, ...string[]]).optional(), source: z.enum(['grants_gov', 'manual']).default('grants_gov') }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
-    const out = await app.db.tx(req.ctx(), async t => {
-      await requireActiveMember(t);
-      if (!(await t.query('select app.in_biz($1) x', [b.businessId])).rows[0].x) throw forbidden();
-      await requireAck(t);
-      const biz = (await t.query('select display_name from businesses where id = $1', [b.businessId])).rows[0];
-      const g = (await t.query(`insert into grant_projects(business_id, owner_user_id, name, funder, opportunity_no, listing_url, close_at, applicant_legal_name, sector_code, applicant_type, source_kind)
-        values ($1,$2,$3,$4,$5,$6,$7::date + time '23:59' at time zone 'America/Chicago',$8,$9,$10,$11) returning id`,
-        [b.businessId, a.userId, b.title, b.agency ?? null, b.number ?? null, b.url ?? null, b.closeDate ?? null, biz?.display_name ?? null, b.sectorCode ?? null, b.applicantType ?? null, b.source])).rows[0];
-      const s = (await t.query(`insert into grant_sources(project_id, kind, title, url, retrieved_on, excerpt, added_by) values ($1,'other',$2,$3,current_date,$4,$5) returning id`,
-        [g.id, b.source === 'grants_gov' ? 'Grants.gov synopsis (not the controlling notice)' : 'Saved funder research lead (not the controlling notice)', b.url ?? null,
-          'Discovery snapshot only. Retrieve the controlling notice and amendments. Dates, eligibility and requirements must be verified.', a.userId])).rows[0];
-      await t.query(`insert into grant_rules(project_id, category, rule, citation, result, added_by) values ($1,'applicant_type','Confirm applicant eligibility against the controlling notice',
-        'The synopsis is not the controlling notice. Verify against the full notice.','unresolved',$2)`, [g.id, a.userId]);
-      await seedTasks(t, g.id, a.userId, b.sectorCode ?? null, true);
-      await t.query('update grant_projects set sources_updated_at = now() where id = $1', [g.id]);
-      return { id: g.id, sourceId: s.id };
-    });
+    const out = await app.db.tx(req.ctx(), t => startFromOpportunity(t, a.userId, b));
     return reply.code(201).send(out);
   });
 
@@ -303,12 +308,13 @@ export const grantRegisterRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
   app.post('/projects/:id/expenses', { schema: { tags: ['grants'], params: z.object({ id: uuid }), body: z.object({ spentOn: day, category: z.enum(CATS),
-    description: z.string().trim().min(2).max(300), amountCents: z.number().int().positive(), receipt: opt(300) }) } }, async (req, reply) => {
+    description: z.string().trim().min(2).max(300), amountCents: z.number().int().positive(), receipt: opt(300),
+    funding: z.enum(['requested', 'cash', 'inkind', 'other']).default('requested') }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await access(t, req.params.id);
-      return (await t.query(`insert into grant_expenses(project_id, spent_on, category, description, amount_cents, receipt, added_by) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-        [req.params.id, b.spentOn, b.category, b.description, b.amountCents, b.receipt ?? null, a.userId])).rows[0];
+      return (await t.query(`insert into grant_expenses(project_id, spent_on, category, description, amount_cents, receipt, added_by, funding) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+        [req.params.id, b.spentOn, b.category, b.description, b.amountCents, b.receipt ?? null, a.userId, b.funding])).rows[0];
     });
     return reply.code(201).send(out);
   });

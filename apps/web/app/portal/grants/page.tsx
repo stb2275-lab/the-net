@@ -5,6 +5,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 import { Advisory, Discover, Eligibility, Matrix, Evidence, Tasks, Award } from '@/components/portal/GrantRegisters';
+import { Saved, Feeds, Directory, Analytics, Vault, ReviewsRisks, MeasuresPartners, Reports } from '@/components/portal/GrantComplete';
 
 const PIPE: [string, string][] = [['researching', 'Researching'], ['preparing', 'Preparing'], ['submitted', 'Submitted'], ['awarded', 'Awarded'], ['declined', 'Declined'], ['withdrawn', 'Withdrawn']];
 const BUDGET_CATS = ['personnel', 'fringe', 'travel', 'equipment', 'supplies', 'contractual', 'construction', 'other', 'indirect'];
@@ -18,6 +19,11 @@ export default async function Grants({ searchParams }: { searchParams: SP }) {
   if (sp.id) return <Project id={sp.id} tab={sp.tab ?? 'overview'} sp={sp} ref_={ref.ok ? ref.data : null} adv={adv.ok ? adv.data : null} />;
   const list = await api<{ projects: any[] }>('/v1/grants/projects');
   const found = sp.q ? await api<any>(`/v1/grants/discover?keyword=${encodeURIComponent(sp.q)}`) : null;
+  const dir = await api<any>('/v1/grants/directory');
+  const leads = await api<{ leads: any[] }>('/v1/grants/leads');
+  const an = await api<any>('/v1/grants/analytics');
+  const feedRes = sp.feed ? await api<any>(`/v1/grants/feeds/${encodeURIComponent(sp.feed)}/search?keyword=${encodeURIComponent(sp.fq ?? '')}`) : null;
+  const isAdmin = !!(dir.ok && dir.data.canManageFeeds);
   return (
     <>
       <Title sub="Your private grant workspace. Each opportunity gets its own folder with the notice, evidence, budget and every section of the application.">Grant agent</Title>
@@ -39,6 +45,11 @@ export default async function Grants({ searchParams }: { searchParams: SP }) {
       </div>
       <Discover q={sp.q} res={found?.ok ? found.data : found ? { available: false, message: found.message ?? 'The search could not run.' } : null} bizId={biz.id} back={`/portal/grants${sp.q ? `?q=${encodeURIComponent(sp.q)}` : ''}`}
         sectors={ref.ok ? ref.data.sectors : []} types={ref.ok ? ref.data.applicantTypes : []} />
+      <Feeds dir={dir.ok ? dir.data : null} res={feedRes ? (feedRes.ok ? feedRes.data : { available: false, message: feedRes.message ?? 'The feed could not be searched.' }) : null} fid={sp.feed} q={sp.fq} bizId={biz.id}
+        back={`/portal/grants${sp.feed ? `?feed=${encodeURIComponent(sp.feed)}&fq=${encodeURIComponent(sp.fq ?? '')}` : ''}`} isAdmin={isAdmin} />
+      <Saved leads={leads.ok ? leads.data.leads : []} bizId={biz.id} back="/portal/grants" dir={dir.ok ? dir.data : null} sectors={ref.ok ? ref.data.sectors : []} types={ref.ok ? ref.data.applicantTypes : []} imp={sp.imp} />
+      <Analytics an={an.ok ? an.data : null} />
+      <Directory dir={dir.ok ? dir.data : null} />
       {ref.ok ? <div className="panel"><h2>Official funding sources</h2>{ref.data.officialSources.map((s: any) => (
         <div key={s.url} className="row"><div><a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.name}</b></a><div className="small muted">{s.scope} · {s.access}</div></div><Tag>{s.kind}</Tag></div>))}</div> : null}
     </>
@@ -47,6 +58,7 @@ export default async function Grants({ searchParams }: { searchParams: SP }) {
 
 async function Project({ id, tab, sp, ref_, adv }: { id: string; tab: string; sp: { err?: string; ok?: string }; ref_: any; adv: any }) {
   const r = await api<any>(`/v1/grants/projects/${id}`);
+  const dirR = await api<any>('/v1/grants/directory'); const dir = dirR.ok ? dirR.data : null;
   if (!r.ok) return (<><Title>Grant agent</Title><ApiNotice error={r} /></>);
   const { project: g, sources, stages, budget, releaseIssues, changes = [], packages = [] } = r.data;
   const back = `/portal/grants?id=${id}&tab=${tab}`;
@@ -58,8 +70,12 @@ async function Project({ id, tab, sp, ref_, adv }: { id: string; tab: string; sp
       <Advisory adv={adv} back={back} />
       <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={`${done} of 23`} label="Stages written" gold /><Stat n={sources.length} label="Sources on file" /><Stat n={money(budget.requested)} label="Supported request" gold />
         <Stat n={releaseIssues.length ? `${releaseIssues.length} open` : 'Clear'} label="Release check" /></div>
-      <Tabs base={`/portal/grants?id=${id}&x=1`} current={tab} tabs={[['overview', 'Overview'], ['sources', 'Sources'], ['eligibility', 'Eligibility'], ['matrix', 'Compliance matrix'], ['evidence', 'Evidence'], ['stages', 'Stages'], ['budget', 'Budget'],
-        ['tasks', 'Tasks'], ['release', 'Review and export'], ['award', 'Award']]} />
+      <Tabs base={`/portal/grants?id=${id}&x=1`} current={tab} tabs={[['overview', 'Overview'], ['sources', 'Sources'], ['eligibility', 'Eligibility'], ['matrix', 'Compliance matrix'], ['evidence', 'Evidence'], ['vault', 'Documents and forms'], ['stages', 'Stages'], ['budget', 'Budget'],
+        ['reviews', 'Reviews and risks'], ['measures', 'Measures and partners'], ['tasks', 'Tasks'], ['release', 'Review and export'], ['award', 'Award']]} />
+      {tab === 'vault' && <Vault id={id} back={back} p={r.data} />}
+      {tab === 'reviews' && <ReviewsRisks id={id} back={back} p={r.data} />}
+      {tab === 'measures' && <MeasuresPartners id={id} back={back} p={r.data} />}
+      {tab === 'award' && <Reports id={id} back={back} p={r.data} />}
       {tab === 'eligibility' && <Eligibility id={id} back={back} p={r.data} ref_={ref_} />}
       {tab === 'matrix' && <Matrix id={id} back={back} p={r.data} ref_={ref_} />}
       {tab === 'evidence' && <Evidence id={id} back={back} p={r.data} />}
@@ -84,6 +100,10 @@ async function Project({ id, tab, sp, ref_, adv }: { id: string; tab: string; sp
             <Field label="Fixed match in dollars" name="matchFixedCents:c" type="number" step="0.01" min={0} /></div>
           <Field label="Summary" name="summary" type="textarea" rows={3} defaultValue={g.summary ?? ''} />
           <div className="grid g3"><Field label="Submitted on" name="submittedAt:dt" type="datetime-local" /><Field label="Receipt reference" name="receiptRef" defaultValue={g.receiptRef ?? ''} /><Pick label="Decision" name="decision" options={[['pending', 'Pending'], ['awarded', 'Awarded'], ['declined', 'Declined']]} defaultValue={g.decision ?? ''} /></div>
+          <div className="grid g2"><Pick label="Funding type" name="fundingType" options={(dir?.fundingTypes ?? []).map((x: string) => [x, x] as [string, string])} defaultValue={g.fundingType ?? ''} />
+            <Pick label="Jurisdiction" name="jurisdiction" options={(dir?.jurisdictions ?? []).map((j: any) => [j.code, j.name] as [string, string])} defaultValue={g.jurisdiction ?? ''} /></div>
+          <div className="grid g2"><Field label="Indirect cost authority (rate agreement or de minimis basis)" name="indirectAuthority" defaultValue={g.indirectAuthority ?? ''} />
+            <Field label="Minimum award in dollars" name="minAwardCents:c" type="number" step="0.01" min={0} defaultValue={g.minAwardCents == null ? '' : g.minAwardCents / 100} /></div>
           <div className="grid g2"><Field label="Submission route" name="submissionRoute" defaultValue={g.submissionRoute ?? ''} placeholder="Grants.gov Workspace, funder portal or email address in the notice" /><Field label="Final owner" name="finalOwner" defaultValue={g.finalOwner ?? ''} /></div>
           <Btn>Save</Btn></Act>)}
       {tab === 'sources' && (

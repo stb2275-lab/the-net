@@ -36,3 +36,24 @@ export type NetworkTally = { amountCents: number | null; reports: number; busine
 export function tallyVisible(n: NetworkTally | null | undefined) {
   return !!n && n.amountCents != null && n.businesses >= n.shownFrom;
 }
+
+/** Turns a wall-clock date and time typed by a host ("2027-01-14", "18:30") in a time zone into an ISO string with that zone's
+ *  offset, so the API stores the moment the host meant, daylight saving included. Returns null when the input is not a real date and time. */
+export function zonedIso(date: string, time: string, timeZone = 'America/Chicago'): string | null {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim()); const tm = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!dm || !tm) return null;
+  const [y, mo, d, h, mi] = [+dm[1], +dm[2], +dm[3], +tm[1], +tm[2]];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  const check = new Date(wall);
+  if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+  const offsetAt = (ms: number) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+    return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - ms) / 60000;
+  };
+  let off = offsetAt(wall); off = offsetAt(wall - off * 60000);
+  const sign = off < 0 ? '-' : '+'; const a = Math.abs(off);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${y}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}:00${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+}

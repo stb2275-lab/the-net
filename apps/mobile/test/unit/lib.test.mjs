@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLink, routeFor } from '../../src/lib/links.ts';
-import { money, parseDollars, tallyVisible, monthLabel, todayIso } from '../../src/lib/format.ts';
+import { money, parseDollars, tallyVisible, monthLabel, todayIso, zonedIso } from '../../src/lib/format.ts';
 import { en, es } from '../../src/lib/strings.ts';
 
 const TOK = 'xmlgVvdcIZnBbIJrwDoKqAx8';
@@ -76,4 +76,13 @@ test('offset paging asks for one extra row and stops when there are no more', as
   assert.deepEqual([p3.rows.length, p3.rows.at(-1), p3.next], [3, 52, null]);
   const exact = await offsetPage(async (l, o) => all.slice(0, 50).slice(o, o + l), 25, 25);
   assert.equal(exact.next, null);
+});
+
+test('host event times typed in Central time keep the right offset across daylight saving', () => {
+  assert.equal(zonedIso('2027-01-14', '18:30'), '2027-01-14T18:30:00-06:00');
+  assert.equal(zonedIso('2027-07-04', '9:05'), '2027-07-04T09:05:00-05:00');
+  assert.equal(new Date(zonedIso('2027-07-04', '09:05')).toISOString(), '2027-07-04T14:05:00.000Z');
+  assert.equal(zonedIso('2027-02-30', '10:00'), null);
+  assert.equal(zonedIso('2027-01-14', '25:00'), null);
+  assert.equal(zonedIso('Jan 14', '10:00'), null);
 });

@@ -10,9 +10,10 @@ import { errorText } from '../../src/lib/errors';
 import { dateTime, money } from '../../src/lib/format';
 import { WEB_URL } from '../../src/lib/config';
 import type { EventRow } from '../../src/lib/types';
+import { kindLabel } from '../../src/lib/events';
 import { color } from '../../src/theme';
 
-type Detail = { event: EventRow; myRegistration: { id: string; status: string } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
+type Detail = { event: EventRow; myRegistration: { id: string; status: string } | null; myInvite: { id: string; response: string | null } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
 
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,12 +34,17 @@ export default function EventScreen() {
       reload();
     } catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); } finally { setBusy(false); }
   };
+  const answer = (response: 'going' | 'declined') => async () => {
+    setMsg(null);
+    try { await api(`/v1/events/invites/${data!.myInvite!.id}/respond`, { body: { response } }); setMsg({ tone: 'ok', text: t.answerSaved }); reload(); }
+    catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); }
+  };
   return (
     <Screen testID="event" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <Stack.Screen options={{ title: e?.title ?? t.events }} />
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {e ? <>
-        <Eyebrow>{e.kind.replace(/_/g, ' ')}</Eyebrow>
+        <Eyebrow>{kindLabel(t, e.kind)}</Eyebrow>
         <H1>{e.title}</H1>
         <P testID="event-like-this" accessibilityRole="link" onPress={() => router.push({ pathname: '/like-this', params: { kind: 'event', id: e.id } })}>{t.likeThis}</P>
         {e.status === 'canceled' ? <Notice tone="error" testID="event-canceled-notice">{t.eventCanceled}{e.canceledReason ? ` ${e.canceledReason}` : ''}</Notice> : null}
@@ -53,6 +59,13 @@ export default function EventScreen() {
         {data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id}>{x.name} · {x.priceCents ? money(x.priceCents, locale) : '0'}{x.membersOnly ? ` · ${t.membersOnly}` : ''}</P>)}</Card> : null}
         {data!.policies.cancellation || data!.policies.refund ? <P muted style={{ fontSize: 13 }}>{[data!.policies.cancellation, data!.policies.refund].filter(Boolean).join('\n')}</P> : null}
         {msg ? <Notice tone={msg.tone} testID="rsvp-result">{msg.text}</Notice> : null}
+        {data!.myInvite && !data!.myInvite.response && e.status === 'published' ? <Card testID="event-invite">
+          <P>{t.youWereInvited}</P>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button small title={t.imIn} onPress={answer('going')} testID="event-invite-going" />
+            <Button small kind="line" title={t.cantMakeIt} onPress={answer('declined')} testID="event-invite-decline" />
+          </View>
+        </Card> : null}
         {data!.myRegistration ? <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : t.registered}</Notice>
           : e.status === 'published' && me ? (paidOnly ? <>
             <Notice>{t.paymentWebsite}</Notice>

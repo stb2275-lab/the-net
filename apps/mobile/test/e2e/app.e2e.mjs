@@ -487,7 +487,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`,
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -504,7 +504,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
 
 test('every route a menu links to renders a built screen, never not found', async () => {
   for (const p of ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', '/business/revenue', '/business/referrals', '/business/card', '/business/scan',
-    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly',
+    '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose', '/business/crm', '/business/store', '/business/numbers', '/business/agents', '/business/grants', '/business/grant-leads', '/office', '/business/weekly', '/business/hosting', `/business/host/${fx.canceledId}`,
     `/business/contact/${fx.contactIds[0]}`, '/business/agent/marketing', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`]) {
     await go(p);
     assert.equal(await tid('not-found').count(), 0, `${p} rendered not found`);
@@ -730,6 +730,97 @@ test('referrals, storefront inquiries and comment replies: the member works each
   await tid('comment-reply').filter({ hasText: 'We can, message me.' }).waitFor();
   const cs = (await call('GET', `/v1/social/posts/${post.id}/comments`, { token })).json.comments;
   assert.equal(cs.find(c => c.body === 'We can, message me.').parentId, c1.id);
+});
+
+test('host events: a member business saves a draft, publishes it, sends invites and a reminder, sees the RSVP list, answers an invite and cancels', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a, b = fx.b;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 10 * 864e5));
+  await go('/business');
+  await tid('menu-hosting').click();
+  await tid('hosting').waitFor();
+  await tid('host-open').click();
+  await tid('host-title').fill(`Bakery Breakfast ${fx.tag}`);
+  await tid('host-kind-workshop').click();
+  await tid('host-description').fill('Members meet over breakfast and trade referrals.');
+  await tid('host-date').fill(day);
+  await tid('host-start').fill('08:00');
+  await tid('host-end').fill('07:00');
+  await tid('host-venue').fill('Beta Bakery');
+  await tid('host-address').fill('200 Elm St, Dallas, TX');
+  await tid('host-capacity').fill('40');
+  await tid('host-save').click();
+  await tid('host-result').filter({ hasText: 'The end time must be after the start time.' }).waitFor();
+  await tid('host-end').fill('10:00');
+  await tid('host-save').click();
+  await tid('host-event').waitFor();
+  const mine = (await call('GET', '/v1/events?hosting=true&limit=60', { token })).json.events.find(e => e.title === `Bakery Breakfast ${fx.tag}`);
+  assert.equal(mine.status, 'draft');
+  assert.equal(mine.kind, 'workshop');
+  assert.equal(mine.capacity, 40);
+  assert.equal(mine.visibility, 'members');
+  const cst = new Date(`${day}T12:00:00Z`).toLocaleString('en-US', { timeZone: 'America/Chicago', timeZoneName: 'short' }).endsWith('CDT') ? '-05:00' : '-06:00';
+  assert.equal(new Date(mine.startsAt).toISOString(), new Date(`${day}T08:00:00${cst}`).toISOString(), 'the start time is stored as 8:00 Central');
+  assert.match(await tid('host-status').innerText(), /Draft/);
+  await shot('31-host-draft');
+  // Members events go live as soon as the host publishes.
+  await tid('host-publish').click();
+  await tid('host-msg').filter({ hasText: 'Published.' }).waitFor();
+  assert.equal((await call('GET', `/v1/events/${mine.id}`, { token })).json.event.status, 'published');
+  await tid('aud-network').click();
+  await tid('invite-note').fill('Coffee is on us.');
+  await tid('invite-send').click();
+  const sentMsg = await tid('host-msg').filter({ hasText: 'Invites sent:' }).innerText();
+  const sum = (await call('GET', `/v1/events/${mine.id}/invites/summary`, { token })).json;
+  assert.ok(sum.invited >= 2, 'Alpha and Gamma are invited');
+  assert.match(sentMsg, new RegExp(`Invites sent: ${sum.invited}\\.`));
+  await tid('sum-invited').filter({ hasText: `Invited ${sum.invited}` }).waitFor();
+  // Alpha answers going; the RSVP list and counts show it after the host refreshes.
+  const aInv = (await call('GET', '/v1/events/invites/mine', { token: a.user.token })).json.invites.find(i => i.eventId === mine.id);
+  assert.ok(aInv, 'Alpha got the invite');
+  await call('POST', `/v1/events/invites/${aInv.id}/respond`, { token: a.user.token, body: { response: 'going' } });
+  await tid('invite-remind').click();
+  await tid('host-msg').filter({ hasText: 'Reminder sent.' }).waitFor();
+  const ev = (await call('GET', `/v1/events/${mine.id}`, { token })).json.event;
+  assert.equal(ev.confirmed, 1);
+  await go(`/business/host/${mine.id}`);
+  await tid('rsvp-row').first().waitFor();
+  const att = (await call('GET', `/v1/events/${mine.id}/attendees`, { token })).json.attendees;
+  assert.equal(att.length, 1);
+  const rsvpText = await tid('host-rsvps').innerText();
+  assert.match(rsvpText, /Registered/);
+  if (att[0].business) assert.match(rsvpText, new RegExp(att[0].business));
+  await tid('sum-going').filter({ hasText: 'Going 1' }).waitFor();
+  await shot('32-host-manage');
+  // The invite side: Alpha invites Beta to a members event; Beta answers from the Events screen.
+  const start = new Date(Date.now() + 12 * 864e5);
+  const aEv = (await call('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'seminar', title: `Roof Care Talk ${fx.tag}`, startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX' } })).json;
+  await call('POST', `/v1/events/${aEv.id}/publish`, { token: a.user.token });
+  const sent = (await call('POST', `/v1/events/${aEv.id}/invites`, { token: a.user.token, body: { audience: 'selected', userIds: [b.user.id] } })).json;
+  assert.equal(sent.sent, 1);
+  await go('/events');
+  await tid('events-tab-invites').click();
+  const row = tid('invite-row').filter({ hasText: `Roof Care Talk ${fx.tag}` });
+  await row.waitFor();
+  assert.match(await row.getByTestId('invite-answer').innerText(), /Waiting for your answer/);
+  await row.getByTestId('invite-going').click();
+  await tid('invite-msg').filter({ hasText: 'Answer saved.' }).waitFor();
+  await row.getByTestId('invite-answer').filter({ hasText: 'Going' }).waitFor();
+  const bInv = (await call('GET', '/v1/events/invites/mine', { token })).json.invites.find(i => i.eventId === aEv.id);
+  assert.equal(bInv.response, 'going');
+  assert.equal((await call('GET', `/v1/events/${aEv.id}`, { token })).json.myRegistration.status, 'confirmed');
+  await shot('33-my-invites');
+  // Cancel the breakfast with a reason; Alpha's registration is closed and the event shows Canceled.
+  await go(`/business/host/${mine.id}`);
+  await tid('host-cancel-reason').fill('The kitchen is being repaired that week.');
+  await tid('host-cancel-go').click();
+  await tid('host-msg').filter({ hasText: 'Event canceled.' }).waitFor();
+  const after = (await call('GET', `/v1/events/${mine.id}`, { token })).json.event;
+  assert.equal(after.status, 'canceled');
+  assert.equal(after.canceledReason, 'The kitchen is being repaired that week.');
+  assert.equal((await call('GET', `/v1/events/${mine.id}`, { token: a.user.token })).json.myRegistration, null);
+  assert.equal(await tid('host-cancel').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

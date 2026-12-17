@@ -35,6 +35,10 @@ describe('grant agent', () => {
     expect((await inj(a.user, 'GET', `/projects/${pid}/package`)).statusCode).toBe(409);
     await inj(a.user, 'POST', `/projects/${pid}/sources`, { kind: 'notice', title: 'Skills Development Fund notice', url: 'https://twc.texas.gov/skills', version: '2099-1' });
     expect((await inj(a.user, 'PUT', `/projects/${pid}/stages/3`, { content: 'Applicant is a Texas employer.' })).json().error).toBe('eligibility_required');
+    const held = await inj(a.user, 'PUT', `/projects/${pid}/stages/8`, { content: 'Statement of need' });
+    expect(held.statusCode).toBe(409);
+    expect(held.json().error).toBe('drafting_held');
+    await inj(a.user, 'POST', `/projects/${pid}/rules`, { category: 'geography', rule: 'Training must take place in Texas', citation: 'Notice section 2.2', evidence: 'Training site lease', result: 'pass' });
     for (let n = 1; n <= 21; n++) {
       const body: any = { content: `Stage ${n} text written from the notice.` };
       if (n === 3) body.eligibility = 'pass';

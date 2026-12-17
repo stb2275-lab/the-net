@@ -53,6 +53,7 @@ describe('grant agent v4.0 validation tests', () => {
   it('unsigned partner, missing cost support, revised deadline and superseded rubric: holds on the affected sections and an explicit list of changes', async () => {
     const pid = await project('Workforce program');
     await inj(a.user, 'POST', `/projects/${pid}/sources`, { kind: 'notice', title: 'Program notice', url: 'https://example.gov/notice' });
+    await inj(a.user, 'POST', `/projects/${pid}/rules`, { category: 'geography', rule: 'Project must be located in Texas', citation: 'Notice 3.2', evidence: 'Site lease', result: 'pass' });
     for (let n = 1; n <= 21; n++) {
       const body: any = { content: `Stage ${n} draft.` };
       if (n === 3) body.eligibility = 'pass';
@@ -109,7 +110,7 @@ describe('grant agent v4.0 validation tests', () => {
   it('needs evidence holds release, and the released package carries a revision, manifest and checksums that match the files', async () => {
     const pid = await project('Release check', { aiPolicy: 'allowed' });
     await inj(a.user, 'POST', `/projects/${pid}/sources`, { kind: 'notice', title: 'Program notice', url: 'https://example.gov/notice' });
-    await inj(a.user, 'POST', `/projects/${pid}/rules`, { category: 'geography', rule: 'Project must be located in Texas', citation: 'Notice 3.2', result: 'pass' });
+    await inj(a.user, 'POST', `/projects/${pid}/rules`, { category: 'geography', rule: 'Project must be located in Texas', citation: 'Notice 3.2', evidence: 'Site lease', result: 'pass' });
     for (let n = 1; n <= 21; n++) {
       const body: any = { content: `Stage ${n} draft.` };
       if (n === 3) body.eligibility = 'pass';

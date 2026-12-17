@@ -12,7 +12,7 @@ import type { Tx } from '../../db.js';
 // opportunities (wanted and barter requests and job openings), current sponsors named for the community, and its group messaging room.
 const uuid = z.string().uuid();
 const slugOf = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
-const body = z.object({ name: z.string().trim().min(3).max(120), slug: z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).min(3).max(80).optional(),
+const body = z.object({ name: z.string().trim().min(3).max(120), slug: z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).min(3).max(80).refine(v => v !== 'public', 'reserved').optional(),
   description: z.string().trim().max(2000).optional(), industryIds: z.array(z.coerce.number().int().positive()).min(1).max(20) });
 
 async function inds(t: Tx, ids: number[]) {
@@ -27,6 +27,15 @@ async function bySlugOrId(t: Tx, key: string) {
 }
 
 export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
+  // RR-100 (PROMPT 23: S25-0777, S25-0792, S25-0794, S25-0795): what visitors see on the public website. Active communities with their
+  // industries and member counts, and open government bids and grants with their official source and check time. No member names.
+  app.get('/public', async (req) => app.db.tx(req.ctx(), async t => ({
+    communities: (await t.query('select * from app.public_communities()')).rows.map(c => ({ slug: c.slug, name: c.name, description: c.description, industries: c.industries, members: c.members })),
+  })));
+  app.get('/public/opportunities', { schema: { querystring: z.object({ kind: z.enum(['bid', 'grant']) }) } }, async (req) => app.db.tx(req.ctx(), async t => ({
+    opportunities: (await t.query('select * from app.public_community_opportunities($1)', [req.query.kind])).rows.map(o => ({ id: o.id, community: o.community, title: o.title, issuer: o.issuer,
+      level: o.level, number: o.number, sourceUrl: o.source_url, dueAt: o.due_at, estValueCents: o.est_value_cents == null ? null : Number(o.est_value_cents), summary: o.summary, sourceCheckedAt: o.source_checked_at })),
+  })));
   app.get('/', async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -46,7 +55,7 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'communities.manage');
       const ids = await inds(t, b.industryIds);
       const slug = b.slug ?? slugOf(b.name);
-      if (slug.length < 3) throw bad('bad_slug', 'Give the community a longer name or a web address of at least 3 letters.');
+      if (slug.length < 3 || slug === 'public') throw bad('bad_slug', 'Give the community a longer name or a web address of at least 3 letters other than public.');
       if ((await t.query('select 1 from industry_communities where slug = $1', [slug])).rowCount) throw bad('slug_taken', 'Another community already uses that web address.');
       const room = (await t.query(`insert into collab_rooms(name, kind, industry_id, description, open_to_join, created_by) values ($1, 'industry', $2, $3, false, $4) returning id`,
         [`${b.name} members`.slice(0, 120), ids[0], `Group messages for the ${b.name} community.`, a.userId])).rows[0].id;

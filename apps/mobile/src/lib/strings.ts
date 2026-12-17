@@ -100,6 +100,7 @@ export const en = {
   wPosts: 'Posts published', wReactions: 'Reactions received', wComments: 'Comments received', wSharesGiven: 'Shares you gave', wSharesReceived: 'Shares of your business',
   wIntroReq: 'Introductions you asked for', wIntroTarget: 'Introductions asked of you', wIntroConnector: 'Asked to connect others', wOneHeld: 'One to ones held', wOneSched: 'One to ones scheduled',
   wRefSent: 'Referrals sent', wRefRecv: 'Referrals received', wInquiries: 'Storefront inquiries', wExchange: 'Exchange responses', wGrants: 'Grant opportunities saved', wContracts: 'Contract opportunities added', wRevenue: 'Revenue reported',
+  blockedMembers: 'Blocked members', noBlocked: 'You have not blocked anyone.', blockedOn: 'Blocked',
 };
 
 export type Strings = typeof en;
@@ -204,6 +205,7 @@ export const es: Strings = {
   wPosts: 'Publicaciones', wReactions: 'Reacciones recibidas', wComments: 'Comentarios recibidos', wSharesGiven: 'Veces que compartió', wSharesReceived: 'Veces que compartieron su negocio',
   wIntroReq: 'Presentaciones que pidió', wIntroTarget: 'Presentaciones que le pidieron', wIntroConnector: 'Le pidieron conectar a otros', wOneHeld: 'Reuniones uno a uno realizadas', wOneSched: 'Reuniones uno a uno programadas',
   wRefSent: 'Referencias enviadas', wRefRecv: 'Referencias recibidas', wInquiries: 'Consultas de la tienda', wExchange: 'Respuestas del intercambio', wGrants: 'Oportunidades de subvención guardadas', wContracts: 'Oportunidades de contratos agregadas', wRevenue: 'Ingresos reportados',
+  blockedMembers: 'Miembros bloqueados', noBlocked: 'No ha bloqueado a nadie.', blockedOn: 'Bloqueado el',
 };
 
 export const dictionaries = { en, es };

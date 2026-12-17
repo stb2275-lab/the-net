@@ -27,8 +27,11 @@ export default function Settings() {
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const loadDeletion = () => me && api<Del>('/v1/auth/me/deletion-request').then(setDel).catch(() => setDel(null));
+  const [blocks, setBlocks] = useState<{ userId: string; name: string; blockedAt: string }[] | null>(null);
+  const loadBlocks = () => me && api<{ blocks: { userId: string; name: string; blockedAt: string }[] }>('/v1/social/blocks').then(r => setBlocks(r.blocks)).catch(() => setBlocks(null));
+  const unblock = async (id: string) => { await api('/v1/social/block', { body: { userId: id, block: false } }).catch(e => setMsg({ tone: 'error', text: errorText(e, t) })); loadBlocks(); };
   const loadSessions = () => me && api<{ sessions: Sess[] }>('/v1/auth/sessions').then(r => setSessions(r.sessions)).catch(() => setSessions(null));
-  useEffect(() => { biometricAvailable().then(setBioAvail); biometricEnabled().then(setBio); pushState().then(setPush); loadSessions(); loadDeletion(); }, [me?.user.id]);
+  useEffect(() => { biometricAvailable().then(setBioAvail); biometricEnabled().then(setBio); pushState().then(setPush); loadSessions(); loadDeletion(); loadBlocks(); }, [me?.user.id]);
   const changeLocale = async (l: 'en' | 'es') => { setLocale(l); if (me) await api('/v1/auth/me', { method: 'PATCH', body: { locale: l } }).catch(() => null); };
   // Account deletion request (Prompt 16 and the app store rule): the office completes it; until then the member can cancel.
   const deletion = async () => {
@@ -71,6 +74,11 @@ export default function Settings() {
           right={s.current ? null : <P muted onPress={async () => { await api(`/v1/auth/sessions/${s.id}`, { method: 'DELETE' }).catch(() => null); loadSessions(); }}>{t.signOutDevice}</P>} />)}
         <Divider />
         <Button kind="dark" title={t.signOut} testID="sign-out" onPress={async () => { await disablePush(); await signOut(); router.replace('/'); }} />
+        <Divider />
+        <H2>{t.blockedMembers}</H2>
+        {blocks && !blocks.length ? <P muted testID="blocks-empty">{t.noBlocked}</P> : null}
+        {blocks?.map(b => <ListItem key={b.userId} testID="blocked-row" title={b.name} subtitle={`${t.blockedOn} ${day(b.blockedAt, locale)}`}
+          right={<P muted onPress={() => unblock(b.userId)} testID="unblock">{t.unblock}</P>} />)}
         <Divider />
         <H2>{t.privacy}</H2>
         <P muted style={{ fontSize: 13 }}>{t.deleteAccountInfo}</P>

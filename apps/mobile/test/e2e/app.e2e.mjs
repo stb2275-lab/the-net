@@ -625,6 +625,14 @@ test('report and block: a post, a comment and a business page are reported to th
     assert.equal(await tid('post-card').filter({ hasText: `Report check post ${fx.tag}` }).count(), 0);
     const msg = await call('POST', '/v1/network/message-business', { token, body: { businessId: a.business.id } });
     assert.equal(msg.status, 403, 'messages are stopped between blocked members');
+    // Settings lists the blocked member; Unblock restores the post.
+    await go('/business/settings');
+    const row = tid('blocked-row').filter({ hasText: a.user.name });
+    await row.waitFor();
+    await row.getByTestId('unblock').click();
+    await tid('blocks-empty').waitFor();
+    assert.equal((await call('GET', '/v1/social/blocks', { token })).json.blocks.length, 0);
+    assert.equal((await call('GET', `/v1/social/posts/${post.id}`, { token })).status, 200, 'unblocked: the post shows again');
   } finally {
     await call('POST', '/v1/social/block', { token, body: { userId: a.user.id, block: false } });
   }

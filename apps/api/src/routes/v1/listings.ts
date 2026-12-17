@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { prohibitedCheck } from '../../lib/prohibited.js';
 import { audit } from '../../lib/audit.js';
 import { bad, notFound } from '../../lib/errors.js';
 import { requireBizRole, requirePerm } from '../../lib/guard.js';
@@ -31,16 +32,6 @@ export const listingView = (l: any) => ({ id: l.id, businessId: l.business_id, b
   promoText: l.promo_ends_at && new Date(l.promo_ends_at) < new Date() ? null : l.promo_text, promoEndsAt: l.promo_ends_at, externalUrl: l.external_url,
   terms: l.terms, returnPolicy: l.return_policy, primaryAction: l.primary_action, secondaryActions: l.secondary_actions, demoVideoAssetId: l.demo_video_asset_id,
   featured: l.featured, visibility: l.visibility, status: l.status, publishedAt: l.published_at, mediaAssetIds: l.media_ids ?? [] });
-
-/** Checks a listing against the administrator-maintained prohibited terms. Returns 'block', 'review' or null. */
-async function prohibitedCheck(t: Tx, text: string) {
-  const terms = (await t.query('select term, action from prohibited_terms')).rows as { term: string; action: string }[];
-  const hay = text.toLowerCase();
-  const hits = terms.filter(x => new RegExp(`(^|[^a-z0-9])${x.term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(hay));
-  if (hits.some(h => h.action === 'block')) return { action: 'block' as const, terms: hits.map(h => h.term) };
-  if (hits.length) return { action: 'review' as const, terms: hits.map(h => h.term) };
-  return null;
-}
 
 async function saveChildren(t: Tx, id: string, b: z.infer<typeof body>, businessId: string) {
   await t.query('delete from listing_media where listing_id = $1', [id]);
@@ -208,6 +199,24 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
       await audit(t, { actor: a.userId, action: 'listing.moderate_' + req.body.decision, targetType: 'listing', targetId: req.params.id, businessId: r.rows[0].business_id, detail: { note: req.body.note } });
       await notifyChange(t, 'listing', req.params.id, { public: true });
       return { ok: true, status: st };
+    });
+  });
+  // RR-54: moderators can see and remove the terms that screen listings, posts and comments.
+  app.get('/moderation/prohibited-terms', { schema: { tags: ['admin'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'products.moderate');
+      return { terms: (await t.query('select term, category, action from prohibited_terms order by term')).rows };
+    });
+  });
+  app.delete('/moderation/prohibited-terms', { schema: { tags: ['admin'], body: z.object({ term: z.string().min(2).max(80) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'products.moderate');
+      const r = await t.query('delete from prohibited_terms where term = $1', [req.body.term.toLowerCase()]);
+      if (!r.rowCount) throw notFound('prohibited_term');
+      await audit(t, { actor: a.userId, action: 'prohibited_term.remove', targetType: 'prohibited_term', targetId: req.body.term });
+      return { ok: true };
     });
   });
   app.post('/moderation/prohibited-terms', { schema: { tags: ['admin'], body: z.object({ term: z.string().min(2).max(80), category: z.string().min(2).max(60), action: z.enum(['block', 'review']) }) } }, async (req) => {

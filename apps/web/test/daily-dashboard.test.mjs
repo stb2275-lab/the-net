@@ -22,16 +22,24 @@ test('the home page is a personalized daily dashboard built from the member\'s o
     await p.goto(WEB + '/portal?v=1');
     const body = await p.locator('main').innerText();
     assert.doesNotMatch(body, /Not yet|appear here once/);
-    // Other test files add tasks and shares at the same time, so the page figure must fall between the API figures read just before and just after it.
-    const before = (await (await fetch(API + `/v1/dashboard?businessId=${biz}`, { headers: h })).json()).counts;
-    await p.goto(WEB + '/portal?v=counts');
-    const counts = await p.getByTestId('dash-counts').innerText();
-    const after = (await (await fetch(API + `/v1/dashboard?businessId=${biz}`, { headers: h })).json()).counts;
-    const shown = label => Number((counts.match(new RegExp(`(\\d+)\\s*${label}`, 'i')) ?? [])[1]);
-    for (const [key, label] of [['outstandingTasks', 'Outstanding tasks'], ['sharesGiven', 'Shares given']]) {
-      const n = shown(label), lo = Math.min(before[key], after[key]), hi = Math.max(before[key], after[key]);
-      assert.ok(n >= lo && n <= hi, `${label}: page ${n}, API ${before[key]} then ${after[key]}`);
+    // Other test files add and finish tasks and shares at the same time, so the page figure must fall between the API figures read just before and just
+    // after it. A figure can rise and fall again inside one read, so the check is retried a few times before it counts as a failure.
+    const shown = (counts, label) => Number((counts.match(new RegExp(`(\\d+)\\s*${label}`, 'i')) ?? [])[1]);
+    let miss = '';
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const before = (await (await fetch(API + `/v1/dashboard?businessId=${biz}`, { headers: h })).json()).counts;
+      await p.goto(WEB + '/portal?v=counts' + attempt);
+      const counts = await p.getByTestId('dash-counts').innerText();
+      const after = (await (await fetch(API + `/v1/dashboard?businessId=${biz}`, { headers: h })).json()).counts;
+      miss = '';
+      for (const [key, label] of [['outstandingTasks', 'Outstanding tasks'], ['sharesGiven', 'Shares given']]) {
+        const n = shown(counts, label), lo = Math.min(before[key], after[key]), hi = Math.max(before[key], after[key]);
+        if (!(n >= lo && n <= hi)) miss += `${label}: page ${n}, API ${before[key]} then ${after[key]}. `;
+      }
+      if (!miss) break;
+      await new Promise(r => setTimeout(r, 1500));
     }
+    assert.equal(miss, '');
     for (const id of ['matches', 'messages', 'referrals', 'tasks', 'grants', 'contracts', 'lessons', 'announcements', 'collaboration', 'marketplace'])
       await p.getByTestId('dash-' + id).waitFor();
     const tasks = p.getByTestId('dash-tasks');

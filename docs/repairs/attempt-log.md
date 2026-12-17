@@ -71,6 +71,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-60 | Mobile app thread, 17 December 2026 14:41 UTC: following a business creates no follower.new notice for its owner (row security hides another business's team, so the recipient list was empty), and the notice link /m/<user id> is not a page | 1 | 5140126 | READY FOR VERIFICATION |
 | RR-61 | Mobile app thread, 17 December 2026 14:58 UTC, V8 GET /v1/social/preferences: a member can mute (POST /v1/social/mute) but has no way to see or undo what they muted or follow | 1 | 359be1d | READY FOR VERIFICATION |
 | RR-62 | V8 0047 poll aggregate totals (poll totals were wrong for every reader except the author), and the post permalink /social/p/<id> that every post's permalink and every mention and comment notice links to had no website page | 1 | d700a86 | READY FOR VERIFICATION |
+| RR-63 | V8 0038 and 0041 privacy request fulfillment (copy of account data, correction, subject confirmation) and matchmaking discovery opt-out; the privacy_requests table existed since 0001 with no route, page or fulfilment | 1 | 9d8e1d8 | READY FOR VERIFICATION |
+| RR-64 | Background worker stopped at start (found while building RR-63): pg-boss 12 refuses work and schedule on queues that were never created, and QUEUES lacked crm.workflows, bring_three.followups, reports.monthly, spotlight.sync, sponsors.expire, membership.comp_end, payments.refund_registration | 1 | f7a328c | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -37,6 +37,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
       {tab === 'deletions' && <Deletions back={back} status={sp.status ?? 'requested'} />}
+      {tab === 'privacy' && <PrivacyReview back={back} />}
       {tab === 'controls' && <Controls back={back} />}
     </>
   );
@@ -386,6 +387,34 @@ async function Deletions({ back, status }: { back: string; status: string }) {
             <label className="small chk"><input type="checkbox" name="confirm:b" required /> Remove this person's sign-in and personal details</label>
             <Btn>Complete deletion</Btn></Act> : <Tag>{human(q.status)}</Tag>}
         </div>)) : <p className="muted">No {human(status).toLowerCase()} requests.</p>}
+    </div>);
+}
+
+const PRIVACY_KINDS: Record<string, string> = { export: 'Copy of account data', correct: 'Correction', opt_out_sale_share: 'Do not sell or share', delete: 'Deletion (older request)', access: 'Access (older request)' };
+async function PrivacyReview({ back }: { back: string }) {
+  const r = await api<{ requests: any[] }>('/v1/privacy/review');
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  return (
+    <div className="panel" data-testid="privacy-queue"><h2>Privacy requests</h2>
+      <p className="small muted">Members file these from Settings, Account. A request can be worked once the member confirms it with their password, and you cannot handle your own. Completing a copy request prepares an encrypted copy the member downloads for 72 hours. Completing a correction changes the member's name or headline as asked. Deletion requests use the Account deletion tab.</p>
+      {r.data.requests.length ? r.data.requests.map(q => {
+        const c = q.correction ? [q.correction.displayName ? `name "${q.correction.displayName}"` : '', q.correction.headline !== undefined ? `headline "${q.correction.headline}"` : ''].filter(Boolean).join(' and ') : '';
+        const open = !['completed', 'denied'].includes(q.status);
+        return (
+          <div key={q.id} className="row" data-testid="privacy-review-row" style={{ alignItems: 'flex-start' }}>
+            <div><b>{q.member.name}</b> <span className="small muted">{q.member.email}</span> <Tag>{PRIVACY_KINDS[q.kind] ?? human(q.kind)}</Tag>
+              <div className="small muted">Filed {String(q.createdAt).slice(0, 10)} · due {String(q.dueAt).slice(0, 10)} · {q.verifiedAt ? 'confirmed by the member' : 'waiting for the member to confirm'}</div>
+              {c ? <div className="small">Correct {c}</div> : null}
+              {q.detail ? <div className="small">{q.detail}</div> : null}
+              {q.resolution ? <div className="small muted">{q.resolution}</div> : null}
+              {open ? <Act path={`/v1/privacy/review/${q.id}`} method="PATCH" back={back}>
+                <div className="grid g3"><Pick label="Set status" name="status" required options={q.status === 'in_progress' ? [['completed', 'Completed'], ['denied', 'Declined']] : [['in_progress', 'In progress'], ['denied', 'Declined']]} />
+                  <Field label="Note to the member" name="resolution" required /><div style={{ alignSelf: 'end' }}><Btn kind="line">Save</Btn></div></div></Act> : null}
+            </div>
+            <Tag gold={q.status === 'completed'}>{human(q.status)}</Tag>
+          </div>);
+      }) : <p className="muted">No privacy requests.</p>}
     </div>);
 }
 

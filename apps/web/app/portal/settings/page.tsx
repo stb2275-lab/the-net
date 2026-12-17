@@ -5,7 +5,7 @@ import { portalContext, type SP } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
-import { Act, Btn, Field, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 import { AiPermission } from '@/components/portal/AiPermission';
 import { PayButton } from '../payments/PayButton';
 
@@ -50,6 +50,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
       {tab === 'account' && <AiPermission back={back} />}
       {tab === 'account' && <FollowsAndMutes back={back} />}
       {tab === 'account' && <Blocked back={back} />}
+      {tab === 'account' && <PrivacyRequests back={back} businesses={me.businesses.filter(b => b.role === 'owner' || b.role === 'manager')} />}
       {tab === 'account' && <DeleteAccount back={back} />}
     </>
   );
@@ -172,6 +173,46 @@ async function Blocked({ back }: { back: string }) {
       )) : <p className="muted">You have not blocked anyone. Blocked members cannot see your posts and you do not see theirs.</p>}
     </div>
   );
+}
+
+const PRIVACY_KINDS: Record<string, string> = { export: 'Copy of my account data', correct: 'Correct my name or headline', opt_out_sale_share: 'Do not sell or share my information' };
+async function PrivacyRequests({ back, businesses }: { back: string; businesses: { id: string; name: string }[] }) {
+  const [r, d] = await Promise.all([api<{ requests: any[] }>('/v1/privacy/requests'),
+    Promise.all(businesses.map(async b => ({ b, r: await api<{ enabled: boolean }>(`/v1/privacy/match-discovery?businessId=${b.id}`) })))]);
+  const here = back;
+  const when = (x: string) => new Date(x).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' });
+  return (
+    <div className="panel" id="privacy" data-testid="privacy-requests" style={{ marginTop: 16 }}><h2>Privacy requests</h2>
+      <p className="small muted">Ask for a copy of your account data, a correction, or that your information is not sold or shared. You confirm each request with your password, then member support handles it within 45 days. A copy of your data can be downloaded for 72 hours once it is ready. To delete your account, use Delete your account below.</p>
+      {!r.ok ? <ApiNotice error={r} /> : r.data.requests.map(q => (
+        <div key={q.id} className="row" data-testid="privacy-row" style={{ alignItems: 'flex-start' }}>
+          <div><b>{PRIVACY_KINDS[q.kind] ?? human(q.kind)}</b>
+            <div className="small muted">Filed {when(q.createdAt)}{q.dueAt ? ` · due ${String(q.dueAt).slice(0, 10)}` : ''}{q.verifiedAt ? ' · confirmed' : ''}{q.completedAt ? ` · closed ${String(q.completedAt).slice(0, 10)}` : ''}</div>
+            {q.resolution ? <div className="small">{q.resolution}</div> : null}
+            {q.exportAvailable ? <div className="small"><a href={`/api/privacy-export/${q.id}`} data-testid="privacy-download">Download my account data</a> (available until {when(q.exportExpiresAt)})</div> : null}
+            {!q.verifiedAt && !['completed', 'denied'].includes(q.status) ? (
+              <Act path={`/v1/privacy/requests/${q.id}/verify`} back={here} className="inline-form">
+                <label className="small">Confirm with your password <input type="password" name="password" required autoComplete="current-password" /></label> <Btn kind="line">Confirm request</Btn>
+              </Act>) : null}
+          </div>
+          <Tag gold={q.status === 'completed'}>{human(q.status)}</Tag>
+        </div>))}
+      <Act path="/v1/privacy/requests" back={here}>
+        <div className="grid g3">
+          <Pick label="Request" name="kind" required options={Object.entries(PRIVACY_KINDS)} />
+          <Field label="Name as it should read, for a correction" name="correctionName" />
+          <Field label="Headline as it should read, for a correction" name="correctionHeadline" />
+        </div>
+        <Field label="Anything member support should know, optional" name="detail" />
+        <Btn kind="line">File request</Btn>
+      </Act>
+      {d.length ? <><h3 style={{ marginTop: 16 }}>Matchmaking suggestions</h3>
+        <p className="small muted">When this is off, your business is not suggested to other members in Find me someone like this. Your member page and directory listing stay as they are.</p>
+        {d.map(({ b, r: x }) => (
+          <div key={b.id} className="row" data-testid="match-discovery"><div><b>{b.name}</b><div className="small muted">{x.ok ? (x.data.enabled ? 'Suggested to other members' : 'Not suggested to other members') : 'Not available'}</div></div>
+            {x.ok ? <Act path="/v1/privacy/match-discovery" method="PUT" back={here} inline><input type="hidden" name="businessId" value={b.id} /><input type="hidden" name="enabled:b" value={x.data.enabled ? 'false' : 'true'} />
+              <Btn kind="line">{x.data.enabled ? 'Stop suggesting my business' : 'Suggest my business again'}</Btn></Act> : null}</div>))}</> : null}
+    </div>);
 }
 
 async function DeleteAccount({ back }: { back: string }) {

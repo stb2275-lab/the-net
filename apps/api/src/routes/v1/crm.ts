@@ -2,7 +2,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { parseCsv, toCsv } from '../../lib/csv.js';
-import { bad, forbidden, notFound } from '../../lib/errors.js';
+import { ApiError, bad, forbidden, notFound } from '../../lib/errors.js';
+import { validateAttachment, scanAttachment, DocError } from '../../lib/grant-scanner.js';
 import { notify } from '../../lib/notify.js';
 import { newToken } from '../../security/tokens.js';
 import type { Tx } from '../../db.js';
@@ -178,6 +179,63 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await t.query('delete from crm_segments where id = $1 and business_id = $2 returning id', [req.params.segmentId, req.params.businessId]);
       if (!r.rowCount) throw notFound('segment');
       await audit(t, { actor: a.userId, action: 'crm.segment.delete', targetType: 'crm_segment', targetId: req.params.segmentId, businessId: req.params.businessId });
+      return { ok: true };
+    });
+  });
+
+  // ---------------------------------------------------------------- documents (S25-0425)
+  const docErr = (e: unknown): never => { if (e instanceof DocError) throw new ApiError(e.status, e.code, e.message); throw e; };
+  const docView = (d: any) => ({ id: d.id, title: d.title, filename: d.filename, contentType: d.content_type, sizeBytes: d.size_bytes, sha256: d.sha256, scanned: d.scanned,
+    contactId: d.contact_id, opportunityId: d.opportunity_id, uploadedBy: d.uploaded_by, uploadedByName: d.uploader ?? null, createdAt: d.created_at });
+  app.get('/:businessId/documents', { schema: { tags: ['crm'], params: P, querystring: z.object({ contactId: uuid.optional(), opportunityId: uuid.optional() }) } }, async (req) => {
+    req.requireUser(); const q = req.query;
+    return app.db.tx(req.ctx(), async t => {
+      await role(t, req.params.businessId);
+      const w = ['d.business_id = $1']; const v: unknown[] = [req.params.businessId];
+      if (q.contactId) { v.push(q.contactId); w.push(`d.contact_id = $${v.length}`); }
+      if (q.opportunityId) { v.push(q.opportunityId); w.push(`d.opportunity_id = $${v.length}`); }
+      const r = await t.query(`select d.id, d.title, d.filename, d.content_type, d.size_bytes, d.sha256, d.scanned, d.contact_id, d.opportunity_id, d.uploaded_by, d.created_at,
+          p.display_name as uploader from crm_documents d left join public_people p on p.id = d.uploaded_by where ${w.join(' and ')} order by d.created_at desc limit 200`, v);
+      return { documents: r.rows.map(docView) };
+    });
+  });
+
+  app.post('/:businessId/documents', { bodyLimit: 8 * 1024 * 1024, schema: { tags: ['crm'], params: P, body: z.object({ title: z.string().trim().max(200).optional(),
+    contactId: uuid.optional(), opportunityId: uuid.optional(), filename: z.string().min(3).max(200), base64: z.string().min(4).max(7 * 1024 * 1024) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if (!b.contactId && !b.opportunityId) throw bad('document_target', 'Choose the contact or deal this document belongs with.');
+    let f; try { f = validateAttachment(b.filename, b.base64); } catch (e) { return docErr(e); }
+    let scanned = false; try { scanned = await scanAttachment(f.bytes); } catch (e) { return docErr(e); }
+    return app.db.tx(req.ctx(), async t => {
+      const r0 = await role(t, req.params.businessId);
+      if (!r0 || !['owner', 'manager', 'sales_rep'].includes(r0)) throw forbidden();
+      if (b.contactId && !(await t.query('select 1 from crm_contacts where id = $1 and business_id = $2', [b.contactId, req.params.businessId])).rowCount) throw notFound('contact');
+      if (b.opportunityId && !(await t.query('select 1 from crm_opportunities where id = $1 and business_id = $2', [b.opportunityId, req.params.businessId])).rowCount) throw notFound('deal');
+      const d = (await t.query(`insert into crm_documents(business_id, contact_id, opportunity_id, title, filename, content_type, bytes, size_bytes, sha256, scanned, uploaded_by)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id, title, filename, content_type, size_bytes, sha256, scanned, contact_id, opportunity_id, uploaded_by, created_at`,
+        [req.params.businessId, b.contactId ?? null, b.opportunityId ?? null, b.title || f.name, f.name, f.contentType, f.bytes, f.bytes.length, f.sha256, scanned, a.userId])).rows[0];
+      if (b.contactId) await t.query(`insert into crm_activities(business_id, contact_id, opportunity_id, kind, body, actor_user_id) values ($1,$2,$3,'file',$4,$5)`,
+        [req.params.businessId, b.contactId, b.opportunityId ?? null, `Document added: ${d.title}`, a.userId]);
+      await audit(t, { actor: a.userId, action: 'crm.document.add', targetType: 'crm_document', targetId: d.id, businessId: req.params.businessId, detail: { sha256: f.sha256 } });
+      reply.code(201); return { document: docView(d) };
+    });
+  });
+
+  app.get('/:businessId/documents/:documentId/file', { schema: { tags: ['crm'], params: P.extend({ documentId: uuid }) } }, async (req, reply) => {
+    req.requireUser();
+    const d = await app.db.tx(req.ctx(), async t => { await role(t, req.params.businessId);
+      return (await t.query('select filename, content_type, bytes, sha256 from crm_documents where id = $1 and business_id = $2', [req.params.documentId, req.params.businessId])).rows[0]; });
+    if (!d) throw notFound('document');
+    return reply.header('content-type', d.content_type).header('x-sha256', d.sha256).header('content-disposition', `attachment; filename="${String(d.filename).replace(/"/g, '')}"`).send(d.bytes);
+  });
+
+  app.delete('/:businessId/documents/:documentId', { schema: { tags: ['crm'], params: P.extend({ documentId: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await role(t, req.params.businessId);
+      const r = await t.query('delete from crm_documents where id = $1 and business_id = $2 returning id', [req.params.documentId, req.params.businessId]);
+      if (!r.rowCount) throw notFound('document');
+      await audit(t, { actor: a.userId, action: 'crm.document.delete', targetType: 'crm_document', targetId: req.params.documentId, businessId: req.params.businessId });
       return { ok: true };
     });
   });

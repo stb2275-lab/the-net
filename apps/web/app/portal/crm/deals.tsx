@@ -20,7 +20,8 @@ export async function DealsTab({ bizId, pipelineId }: { bizId: string; pipelineI
   const deals = opps.data.opportunities.filter(o => o.pipelineId === pipe.id);
   const open = deals.filter(o => o.status === 'open');
   const value = open.reduce((s, o) => s + (o.valueCents ?? 0), 0);
-  const weighted = open.reduce((s, o) => s + Math.round((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
+  // Each deal is cut to whole cents the same way as the API forecast (value x chance, fraction of a cent dropped).
+  const weighted = open.reduce((s, o) => s + Math.trunc((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
   const people = new Map<string, string>((contacts.ok ? contacts.data.contacts : []).map(c => [c.id, [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone || 'Contact']));
   const stages: any[] = pipe.stages;
   return (
@@ -29,7 +30,7 @@ export async function DealsTab({ bizId, pipelineId }: { bizId: string; pipelineI
       <div className="grid g3" style={{ marginBottom: 16 }}>
         <Stat n={open.length} label="Open deals" gold />
         <Stat n={money(value)} label="Open deal value (estimate)" />
-        <Stat n={money(weighted)} label="Weighted by each stage's chance (estimate)" />
+        <span data-testid="deals-weighted" data-cents={weighted} style={{ display: 'contents' }}><Stat n={money(weighted)} label="Weighted by each stage's chance (estimate)" /></span>
       </div>
       <Act path={`${base}/opportunities`} back={back} className="panel">
         <h2>New deal</h2><input type="hidden" name="pipelineId" value={pipe.id} />

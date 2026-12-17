@@ -64,7 +64,7 @@ describe('Industry communities', () => {
       ($1,$2,$3,'text',$5,'published',now(),$4), ($1,$6,$7,'text',$8,'published',now(),$9)`, [assoc, a.user.id, a.business.id, cons, `New crane on site ${n}`, b.user.id, b.business.id, `Rates update ${n}`, fin]);
     await sys(`insert into events (association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility, industry_id)
       values ($1,$2,$3,'networking',$5, now() + interval '10 days', now() + interval '10 days 2 hours','America/Chicago','published','public',$4)`, [assoc, a.business.id, a.user.id, cons, `Builders breakfast ${n}`]);
-    await sys(`insert into exchange_posts (association_id, business_id, user_id, kind, title, details, seeking, industry_id, status) values ($1,$2,$3,'wanted',$5,'Need two framers next month','Framing crew',$4,'open')`,
+    await sys(`insert into exchange_posts (association_id, business_id, user_id, kind, title, details, offering, seeking, industry_id, status) values ($1,$2,$3,'barter',$5,'Need two framers next month','Concrete work','Framing crew',$4,'open')`,
       [assoc, a.business.id, a.user.id, cons, `Framers wanted ${n}`]);
     await sys(`insert into jobs (association_id, business_id, user_id, title, kind, location, description, apply_email, status) values ($1,$2,$3,$4,'full_time','Plano','Site work for commercial builds','jobs@example.org','open')`,
       [assoc, s.business.id, s.user.id, `Site supervisor ${n}`]);
@@ -76,7 +76,9 @@ describe('Industry communities', () => {
       actions: { requestIntroduction: `/portal/introductions?to=${a.business.id}`, sendReferral: `/portal/referrals?tab=new&to=${a.business.id}` } });
     expect(p.directory.find((x: any) => x.businessId === b.business.id)).toBeUndefined();
     expect(p.events.map((e: any) => e.title)).toContain(`Builders breakfast ${n}`);
-    expect(p.opportunities.find((o: any) => o.title === `Framers wanted ${n}`)).toMatchObject({ kind: 'Wanted', detail: 'Framing crew' });
+    expect(p.opportunities.find((o: any) => o.title === `Framers wanted ${n}`)).toMatchObject({ kind: 'Barter', detail: 'Framing crew' });
+    // Other test files count open requests, so this one is closed once checked.
+    await sys(`update exchange_posts set status = 'closed' where title = $1`, [`Framers wanted ${n}`]);
     expect(p.opportunities.find((o: any) => o.title === `Site supervisor ${n}`)).toMatchObject({ kind: 'Job opening' });
     expect((await inj(lone, 'GET', `/${slug}`)).statusCode).toBe(403);
   });

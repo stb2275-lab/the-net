@@ -37,7 +37,7 @@ async function load(t: Tx, id: string) {
   const tasks = (await t.query(`select *, to_char(due_on,'YYYY-MM-DD') dd from grant_tasks where project_id = $1 order by done_at nulls first, due_on nulls last, created_at`, [id])).rows;
   const events = (await t.query(`select *, to_char(occurred_on,'YYYY-MM-DD') od, to_char(due_on,'YYYY-MM-DD') dd from grant_award_events where project_id = $1 order by coalesce(due_on, occurred_on), created_at`, [id])).rows;
   const expenses = (await t.query(`select *, to_char(spent_on,'YYYY-MM-DD') sd from grant_expenses where project_id = $1 order by spent_on, created_at`, [id])).rows;
-  const documents = (await t.query(`select id, title, kind, version, required, status, filename, content_type, size_bytes, sha256, scanned, notes, uploaded_at from grant_documents where project_id = $1 order by created_at`, [id])).rows;
+  const documents = (await t.query(`select id, title, kind, version, required, status, filename, content_type, size_bytes, sha256, scanned, notes, uploaded_at, page_limit, page_count, to_char(valid_until,'YYYY-MM-DD') valid_until, valid_until < current_date expired from grant_documents where project_id = $1 order by created_at`, [id])).rows;
   const q = async (tbl: string, order = 'created_at') => (await t.query(`select *, to_char(${tbl === 'grant_forms' || tbl === 'grant_reviews' || tbl === 'grant_partners' ? 'created_at' : 'due_on'},'YYYY-MM-DD') dd from ${tbl} where project_id = $1 order by ${order}`, [id])).rows;
   const forms = await q('grant_forms'); const reviews = await q('grant_reviews'); const measures = await q('grant_measures', 'due_on nulls last, created_at');
   const risks = await q('grant_risks', 'due_on nulls last, created_at'); const partners = await q('grant_partners'); const reports = await q('grant_reports', 'due_on nulls last, created_at');
@@ -152,6 +152,8 @@ export function releaseIssues(p: { g: any; sources: any[]; stages: any[]; lines:
   for (const s of sources) if (s.kind === 'partner' && s.signed !== true) out.push(`Partner commitment is not signed: ${s.title}`);
   for (const d of (p.documents ?? [])) if (d.required && !['verified', 'signed_externally'].includes(d.status)) out.push(`Required document not verified: ${d.title}`);
   for (const f of (p.forms ?? [])) if (f.required && !['verified', 'signed_externally'].includes(f.status)) out.push(`Official form not verified: ${f.title}${f.form_number ? ` (${f.form_number})` : ''}`);
+  for (const d of (p.documents ?? [])) if (d.required && d.expired) out.push(`Required document is out of date: ${d.title} expired ${d.valid_until}`);
+  for (const d of (p.documents ?? [])) if (d.page_limit && d.page_count != null && d.page_count > d.page_limit) out.push(`Over the page limit: ${d.title} has ${d.page_count} pages, the limit is ${d.page_limit}`);
   for (const r of (p.risks ?? [])) if (r.status === 'open' && r.impact === 'high') out.push(`Unresolved high-impact risk: ${r.title}`);
   for (const r of (p.partners ?? [])) if (r.commitment === 'withdrawn') out.push(`Partner commitment withdrawn: ${r.title}`);
   for (const r of (p.reviews ?? [])) if (r.severity === 'blocking' && r.status !== 'resolved') out.push(`Blocking review finding: ${r.title}`);
@@ -261,7 +263,7 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
     applicantType: z.enum(GRANT_APPLICANT_TYPES as [string, ...string[]]).optional(), eligibleTypes: z.array(z.enum(GRANT_APPLICANT_TYPES as [string, ...string[]])).max(30).optional(),
     sectorCode: z.enum(GRANT_SECTORS.map(x => x.code) as [string, ...string[]]).optional(), vocabulary: z.string().max(3000).optional(),
     aiPolicy: z.enum(['unknown', 'allowed', 'restricted', 'prohibited']).optional(), aiPolicyCite: z.string().max(300).optional(),
-    fundingType: z.enum(FUNDING_TYPES as [string, ...string[]]).optional(), indirectAuthority: z.string().max(300).optional(), minAwardCents: z.number().int().min(0).optional(),
+    fundingType: z.enum(FUNDING_TYPES as [string, ...string[]]).optional(), indirectAuthority: z.string().max(300).optional(), indirectBase: z.string().max(300).optional(), indirectExclusions: z.string().max(1000).optional(), minAwardCents: z.number().int().min(0).optional(),
     jurisdiction: z.enum(JURISDICTIONS.map(x => x[0]) as [string, ...string[]]).optional() });
   app.post('/projects', { schema: { tags: ['grants'], body: projectBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
@@ -270,12 +272,12 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!(await t.query('select app.in_biz($1) x', [b.businessId])).rows[0].x) throw forbidden();
       await requireAck(t);
       const r = (await t.query(`insert into grant_projects(business_id, owner_user_id, name, funder, opportunity_no, listing_url, close_at, close_tz, ceiling_cents, applicant_legal_name, entity_type, industry, location, summary, match_pct, match_basis, match_fixed_cents,
-          applicant_type, eligible_types, sector_code, vocabulary, ai_policy, ai_policy_cite, funding_type, indirect_authority, min_award_cents, jurisdiction)
-        values ($1,$2,$3,$4,$5,$6,$7,coalesce($8,'Central Time'),$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,coalesce($19,'{}'::text[]),$20,$21,coalesce($22,'unknown'),$23,$24,$25,$26,$27) returning id`,
+          applicant_type, eligible_types, sector_code, vocabulary, ai_policy, ai_policy_cite, funding_type, indirect_authority, min_award_cents, jurisdiction, indirect_base, indirect_exclusions)
+        values ($1,$2,$3,$4,$5,$6,$7,coalesce($8,'Central Time'),$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,coalesce($19,'{}'::text[]),$20,$21,coalesce($22,'unknown'),$23,$24,$25,$26,$27,$28,$29) returning id`,
         [b.businessId, a.userId, b.name, b.funder ?? null, b.opportunityNo ?? null, b.listingUrl ?? null, b.closeAt ?? null, b.closeTz ?? null, b.ceilingCents ?? null, b.applicantLegalName ?? null,
           b.entityType ?? null, b.industry ?? null, b.location ?? null, b.summary ?? null, b.matchPct ?? null, b.matchBasis ?? null, b.matchFixedCents ?? null,
           b.applicantType ?? null, b.eligibleTypes ?? null, b.sectorCode ?? null, b.vocabulary ?? null, b.aiPolicy ?? null, b.aiPolicyCite ?? null,
-          b.fundingType ?? null, b.indirectAuthority ?? null, b.minAwardCents ?? null, b.jurisdiction ?? null])).rows[0];
+          b.fundingType ?? null, b.indirectAuthority ?? null, b.minAwardCents ?? null, b.jurisdiction ?? null, b.indirectBase ?? null, b.indirectExclusions ?? null])).rows[0];
       await seedTasks(t, r.id, a.userId, b.sectorCode ?? null, true);
       return r;
     });
@@ -291,7 +293,7 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
           submittedAt: g.submitted_at, receiptRef: g.receipt_ref, decision: g.decision, awardCents: g.award_cents && Number(g.award_cents), submissionRoute: g.submission_route, finalOwner: g.final_owner,
           applicantType: g.applicant_type, eligibleTypes: g.eligible_types ?? [], sectorCode: g.sector_code, vocabulary: g.vocabulary, aiPolicy: g.ai_policy, aiPolicyCite: g.ai_policy_cite,
           noticeCheckedAt: g.notice_checked_at, noticeCheckNote: g.notice_check_note, sourceKind: g.source_kind,
-          fundingType: g.funding_type, indirectAuthority: g.indirect_authority, minAwardCents: g.min_award_cents == null ? null : Number(g.min_award_cents), jurisdiction: g.jurisdiction },
+          fundingType: g.funding_type, indirectAuthority: g.indirect_authority, indirectBase: g.indirect_base, indirectExclusions: g.indirect_exclusions, minAwardCents: g.min_award_cents == null ? null : Number(g.min_award_cents), jurisdiction: g.jurisdiction },
         sector: g.sector_code ? GRANT_SECTORS.find(x => x.code === g.sector_code) ?? null : null,
         eligibility: { computed: computedEligibility(g, p.rules), typeStop: typeStop(g) },
         aiUse: { policy: g.ai_policy, label: GRANT_AI_POLICIES[g.ai_policy], cite: g.ai_policy_cite, agentAllowed: false,
@@ -306,14 +308,14 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
         tasks: p.tasks.map((x: any) => ({ id: x.id, title: x.title, origin: x.origin, stage: x.stage_n, owner: x.owner, dueOn: x.dd, done: !!x.done_at })),
         award: awardSummary(p),
         documents: p.documents.map((d: any) => ({ id: d.id, title: d.title, kind: d.kind, version: d.version, required: d.required, status: d.status, filename: d.filename, contentType: d.content_type,
-          sizeBytes: d.size_bytes, sha256: d.sha256, scanned: d.scanned, notes: d.notes, uploadedAt: d.uploaded_at })),
-        forms: p.forms.map((f: any) => ({ id: f.id, title: f.title, formNumber: f.form_number, version: f.version, sourceId: f.source_id, documentId: f.document_id, required: f.required, status: f.status, signer: f.signer, notes: f.notes })),
-        reviews: p.reviews.map((r: any) => ({ id: r.id, title: r.title, criterion: r.criterion, sourceId: r.source_id, location: r.location, severity: r.severity, status: r.status, owner: r.owner,
+          sizeBytes: d.size_bytes, sha256: d.sha256, scanned: d.scanned, notes: d.notes, uploadedAt: d.uploaded_at, pageLimit: d.page_limit, pageCount: d.page_count, validUntil: d.valid_until, expired: !!d.expired })),
+        forms: p.forms.map((f: any) => ({ id: f.id, title: f.title, formNumber: f.form_number, version: f.version, sourceId: f.source_id, documentId: f.document_id, required: f.required, status: f.status, signer: f.signer, notes: f.notes, fieldMap: f.field_map ?? [] })),
+        reviews: [...p.reviews].sort((x: any, y: any) => (x.status === 'resolved' ? 1 : 0) - (y.status === 'resolved' ? 1 : 0) || ['blocking', 'major', 'minor'].indexOf(x.severity) - ['blocking', 'major', 'minor'].indexOf(y.severity)).map((r: any) => ({ id: r.id, title: r.title, criterion: r.criterion, sourceId: r.source_id, location: r.location, severity: r.severity, status: r.status, owner: r.owner,
           score: r.score == null ? null : Number(r.score), maximum: r.maximum == null ? null : Number(r.maximum), notes: r.notes })),
         reviewNote: p.reviews.length ? 'A provisional score is a review aid only. It is never a probability of funding.' : 'No mock-review findings recorded; maintain independent review evidence.',
         measures: p.measures.map((m: any) => ({ id: m.id, title: m.title, unit: m.unit, baseline: m.baseline == null ? null : Number(m.baseline), target: m.target == null ? null : Number(m.target),
-          actual: m.actual == null ? null : Number(m.actual), period: m.period, dueOn: m.dd, sourceId: m.source_id, owner: m.owner, status: m.status, notes: m.notes })),
-        risks: p.risks.map((r: any) => ({ id: r.id, title: r.title, category: r.category, likelihood: r.likelihood, impact: r.impact, status: r.status, owner: r.owner, dueOn: r.dd, mitigation: r.mitigation, sourceId: r.source_id })),
+          actual: m.actual == null ? null : Number(m.actual), period: m.period, goal: m.goal, denominator: m.denominator, frequency: m.frequency, dueOn: m.dd, sourceId: m.source_id, owner: m.owner, status: m.status, notes: m.notes })),
+        risks: p.risks.map((r: any) => ({ id: r.id, title: r.title, category: r.category, likelihood: r.likelihood, impact: r.impact, status: r.status, owner: r.owner, dueOn: r.dd, mitigation: r.mitigation, trigger: r.trigger_text, sourceId: r.source_id })),
         partners: p.partners.map((r: any) => ({ id: r.id, title: r.title, role: r.role, amountCents: r.amount_cents == null ? null : Number(r.amount_cents), sourceId: r.source_id, commitment: r.commitment, owner: r.owner, notes: r.notes })),
         reports: p.reports.map((r: any) => ({ id: r.id, title: r.title, type: r.type, period: r.period, dueOn: r.dd, sourceId: r.source_id, documentId: r.document_id, status: r.status, owner: r.owner, notes: r.notes })),
         changes: p.changes.map((c: any) => ({ id: c.id, kind: c.kind, summary: c.summary, affectedStages: c.affected_stages, at: c.at, cleared: !!c.cleared_at })),
@@ -341,7 +343,7 @@ export const grantRoutes: FastifyPluginAsyncZod = async (app) => {
         applicantLegalName: 'applicant_legal_name', entityType: 'entity_type', industry: 'industry', location: 'location', summary: 'summary', matchPct: 'match_pct', matchBasis: 'match_basis',
         matchFixedCents: 'match_fixed_cents', pipeline: 'pipeline', submittedAt: 'submitted_at', receiptRef: 'receipt_ref', decision: 'decision', awardCents: 'award_cents', decisionOn: 'decision_on',
         submissionRoute: 'submission_route', finalOwner: 'final_owner', applicantType: 'applicant_type', eligibleTypes: 'eligible_types', sectorCode: 'sector_code', vocabulary: 'vocabulary',
-        aiPolicy: 'ai_policy', aiPolicyCite: 'ai_policy_cite', fundingType: 'funding_type', indirectAuthority: 'indirect_authority', minAwardCents: 'min_award_cents', jurisdiction: 'jurisdiction' };
+        aiPolicy: 'ai_policy', aiPolicyCite: 'ai_policy_cite', fundingType: 'funding_type', indirectAuthority: 'indirect_authority', indirectBase: 'indirect_base', indirectExclusions: 'indirect_exclusions', minAwardCents: 'min_award_cents', jurisdiction: 'jurisdiction' };
       const deadlineChanged = b.closeAt !== undefined && (!g.close_at || new Date(b.closeAt).getTime() !== new Date(g.close_at).getTime());
       const sets: string[] = []; const vals: unknown[] = [g.id];
       for (const [k, col] of Object.entries(map)) if ((b as any)[k] !== undefined) { vals.push((b as any)[k]); sets.push(`${col} = $${vals.length}`); }

@@ -113,6 +113,13 @@ test('a member finds, saves and imports opportunities, then runs the vault, form
     await af.getByRole('button', { name: 'Add form' }).click();
     await p.waitForURL(/ok=1/);
     assert.match(await p.locator('div.panel:has(h2:text("Official forms"))').innerText(), /Application for Federal Assistance \(SF-424\)\s+Missing/i);
+    await p.goto(WEB + `/portal/grants?id=${pid}&tab=vault&v=6`);
+    const forms = p.locator('div.panel:has(h2:text("Official forms"))');
+    await forms.locator('summary:has-text("Edit the field map")').click();
+    await forms.locator('textarea[name=fieldMapText]').fill('8a Legal name | Preview Studio | SAM.gov registration | Matches registration | yes\n8c UEI |  | SAM.gov | 12 characters | no');
+    await forms.getByRole('button', { name: 'Save field map' }).click();
+    await p.waitForURL(/ok=1/);
+    assert.match(await p.locator('div.panel:has(h2:text("Official forms"))').innerText(), /Checked: 8a Legal name = Preview Studio · source: SAM\.gov registration · rule: Matches registration[\s\S]*Open: 8c UEI = no value/);
 
     await p.goto(WEB + `/portal/grants?id=${pid}&tab=reviews`);
     const rf = p.locator('form:has(h2:text("Add a finding"))');
@@ -126,12 +133,15 @@ test('a member finds, saves and imports opportunities, then runs the vault, form
     await rk.locator('select[name=category]').selectOption('funding');
     await rk.locator('select[name=likelihood]').selectOption('medium');
     await rk.locator('select[name=impact]').selectOption('high');
+    await rk.locator('input[name=trigger]').fill('No match letter by May 1');
+    await rk.locator('input[name=mitigation]').fill('Reduce the request to the committed match');
     await rk.getByRole('button', { name: 'Add risk' }).click();
     await p.waitForURL(/ok=1/);
 
     await p.goto(WEB + `/portal/grants?id=${pid}&tab=measures`);
     const ms = p.locator('form:has(h2:text("Add a measure"))');
     await ms.locator('input[name=title]').fill('Storefronts improved'); await ms.locator('input[name=unit]').fill('storefronts'); await ms.locator('input[name="target:n"]').fill('12');
+    await ms.locator('input[name=goal]').fill('Priority 2: downtown revitalization'); await ms.locator('input[name=denominator]').fill('eligible storefronts'); await ms.locator('input[name=frequency]').fill('Quarterly');
     await ms.getByRole('button', { name: 'Add measure' }).click();
     await p.waitForURL(/ok=1/);
     await p.goto(WEB + `/portal/grants?id=${pid}&tab=measures&r=1`);
@@ -139,7 +149,10 @@ test('a member finds, saves and imports opportunities, then runs the vault, form
     await pt.locator('input[name=title]').fill('Downtown merchants association');
     await pt.getByRole('button', { name: 'Add partner' }).click();
     await p.waitForURL(/ok=1/);
-    assert.match(await p.locator('div.panel:has(h2:text("Performance measures"))').innerText(), /Storefronts improved\s+Planned[\s\S]*target 12 storefronts/i);
+    assert.match(await p.locator('div.panel:has(h2:text("Performance measures"))').innerText(), /Storefronts improved\s+Planned[\s\S]*target 12 storefronts of eligible storefronts · collected Quarterly[\s\S]*Goal: Priority 2: downtown revitalization/i);
+    await p.goto(WEB + `/portal/grants?id=${pid}&tab=reviews&r=2`);
+    assert.match(await p.locator('div.panel:has(h2:text("Risks"))').innerText(), /Trigger: No match letter by May 1[\s\S]*Response: Reduce the request to the committed match/);
+    await p.goto(WEB + `/portal/grants?id=${pid}&tab=measures&r=2`);
     assert.match(await p.locator('div.panel:has(h2:text("Partner commitments"))').innerText(), /Downtown merchants association\s+Proposed/i);
 
     await p.goto(WEB + `/portal/grants?id=${pid}&tab=award`);

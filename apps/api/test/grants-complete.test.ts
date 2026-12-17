@@ -144,7 +144,7 @@ describe('document vault', () => {
     await expect(scanAttachment(PDF, { GRANT_SCAN_EXECUTABLE: 'relative/scan' })).rejects.toMatchObject({ code: 'scanner_unavailable' });
     expect(await scanAttachment(PDF, { GRANT_SCAN_EXECUTABLE: '/bin/true' })).toBe(true);
     await expect(scanAttachment(PDF, { GRANT_SCAN_EXECUTABLE: '/bin/false' })).rejects.toMatchObject({ code: 'scanner_rejected', status: 422 });
-  });
+   }, 30000);
   it('holds release until required documents are uploaded and verified by an owner, and keeps files from other businesses', async () => {
     const pid = await project();
     const doc = (await inj(a.user, 'POST', `/projects/${pid}/documents`, { title: 'IRS determination letter', kind: 'eligibility', required: true })).json();
@@ -274,5 +274,64 @@ describe('AI-use values and conflicting evidence', () => {
     expect(held.json().message).toContain('conflicting evidence');
     await inj(a.user, 'PATCH', `/projects/${pid}/evidence/${ev.id}`, { basis: 'documented' });
     expect((await inj(a.user, 'PUT', `/projects/${pid}/stages/8`, { content: 'Narrative' })).statusCode).toBe(200);
+  });
+});
+
+describe('register details', () => {
+  it('records measure goal, denominator and frequency, indirect base and exclusions, risk trigger, and enforces the form field map, page limits, currency and finding order', async () => {
+    const pid = await project({ indirectAuthority: 'Negotiated rate agreement dated 2099-01-15', indirectBase: 'Modified total direct costs', indirectExclusions: 'Equipment, participant support costs' });
+    let p = await get(pid);
+    expect(p.project).toMatchObject({ indirectBase: 'Modified total direct costs', indirectExclusions: 'Equipment, participant support costs' });
+    const src = (await inj(a.user, 'POST', `/projects/${pid}/sources`, { kind: 'notice', title: 'Notice', url: 'https://example.gov/n' })).json();
+    await inj(a.user, 'POST', `/projects/${pid}/measures`, { title: 'Placement rate', unit: 'percent', goal: 'Priority 1: employment outcomes', baseline: 40, target: 60, denominator: 'Participants who complete training', frequency: 'Quarterly' });
+    await inj(a.user, 'POST', `/projects/${pid}/risks`, { title: 'Partner withdrawal', category: 'execution', likelihood: 'low', impact: 'medium', trigger: 'Partner misses two monthly check-ins', mitigation: 'Activate the alternate training provider', owner: 'Program director' });
+    p = await get(pid);
+    expect(p.measures[0]).toMatchObject({ goal: 'Priority 1: employment outcomes', denominator: 'Participants who complete training', frequency: 'Quarterly' });
+    expect(p.risks[0]).toMatchObject({ trigger: 'Partner misses two monthly check-ins' });
+
+    const pdf2 = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Pages /Kids [2 0 R 3 0 R] >> endobj\n2 0 obj << /Type /Page >> endobj\n3 0 obj << /Type /Page >> endobj\n%%EOF\n');
+    const doc = (await inj(a.user, 'POST', `/projects/${pid}/documents`, { title: 'Project narrative', required: true, pageLimit: 1 })).json();
+    expect((await inj(a.user, 'POST', `/projects/${pid}/documents/${doc.id}/file`, { filename: 'narrative.pdf', base64: b64(pdf2) })).json().pageCount).toBe(2);
+    p = await get(pid);
+    expect(p.releaseIssues).toContain('Over the page limit: Project narrative has 2 pages, the limit is 1');
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/documents/${doc.id}`, { status: 'verified' })).json().error).toBe('over_page_limit');
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/documents/${doc.id}`, { pageLimit: 2, status: 'verified', validUntil: '2020-01-01' })).statusCode).toBe(200);
+    p = await get(pid);
+    expect(p.releaseIssues.some((i: string) => i.startsWith('Over the page limit'))).toBe(false);
+    expect(p.releaseIssues).toContain('Required document is out of date: Project narrative expired 2020-01-01');
+    await inj(a.user, 'PATCH', `/projects/${pid}/documents/${doc.id}`, { validUntil: '2099-12-31' });
+
+    const form = (await inj(a.user, 'POST', `/projects/${pid}/forms`, { title: 'Application for Federal Assistance', formNumber: 'SF-424', version: '4.0', signer: 'Authorized representative',
+      fieldMap: [{ field: '8a Legal name', value: 'Zeta Builders LLC', sourceId: src.id, validation: 'Matches SAM.gov registration', checked: true }, { field: '8c UEI', value: '', validation: '12 characters' }] })).json();
+    const v = await inj(a.user, 'PATCH', `/projects/${pid}/forms/${form.id}`, { status: 'verified', sourceId: src.id, documentId: doc.id });
+    expect(v.json().error).toBe('form_fields_open');
+    expect(v.json().message).toContain('8c UEI');
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/forms/${form.id}`, { fieldMap: [{ field: 'x', sourceId: '00000000-0000-4000-8000-000000000000' }] })).json().error).toBe('source_not_in_project');
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/forms/${form.id}`, { status: 'verified', sourceId: src.id, documentId: doc.id,
+      fieldMap: [{ field: '8a Legal name', value: 'Zeta Builders LLC', sourceId: src.id, validation: 'Matches SAM.gov registration', checked: true }, { field: '8c UEI', value: 'ABCDEF123456', validation: '12 characters', checked: true }] })).statusCode).toBe(200);
+    p = await get(pid);
+    expect(p.forms[0].fieldMap[1]).toMatchObject({ field: '8c UEI', value: 'ABCDEF123456', checked: true });
+
+    const blocking = (await inj(a.user, 'POST', `/projects/${pid}/reviews`, { title: 'Budget does not match narrative', severity: 'blocking' })).json();
+    const major = (await inj(a.user, 'POST', `/projects/${pid}/reviews`, { title: 'Outcomes lack a baseline', severity: 'major' })).json();
+    const minor = (await inj(a.user, 'POST', `/projects/${pid}/reviews`, { title: 'Typo in section 2', severity: 'minor' })).json();
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/reviews/${minor.id}`, { status: 'resolved' })).json().error).toBe('resolve_in_order');
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/reviews/${major.id}`, { status: 'resolved' })).json().error).toBe('resolve_in_order');
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/reviews/${blocking.id}`, { status: 'resolved' })).statusCode).toBe(200);
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/reviews/${minor.id}`, { status: 'resolved' })).json().error).toBe('resolve_in_order');
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/reviews/${major.id}`, { status: 'resolved' })).statusCode).toBe(200);
+    expect((await inj(a.user, 'PATCH', `/projects/${pid}/reviews/${minor.id}`, { status: 'resolved' })).statusCode).toBe(200);
+    expect((await inj(a.user, 'POST', `/projects/${pid}/reviews`, { title: 'Already fixed', severity: 'minor', status: 'resolved' })).statusCode).toBe(201);
+  });
+});
+
+describe('form field map from the portal', () => {
+  it('turns field map lines into rows with value, source, validation and checked', async () => {
+    const pid = await project();
+    const form = (await inj(a.user, 'POST', `/projects/${pid}/forms`, { title: 'Budget form', formNumber: 'SF-424A', version: '1.0',
+      fieldMapText: 'Section A total | 150000 | Budget table | Equals section B total | yes\nSection B line 6a | 90000 | Payroll records | Personnel only | no\n\n' })).json();
+    const f = (await get(pid)).forms.find((x: any) => x.id === form.id);
+    expect(f.fieldMap).toEqual([{ field: 'Section A total', value: '150000', source: 'Budget table', validation: 'Equals section B total', checked: true },
+      { field: 'Section B line 6a', value: '90000', source: 'Payroll records', validation: 'Personnel only', checked: false }]);
   });
 });

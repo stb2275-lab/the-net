@@ -30,30 +30,51 @@ const toDate = (s: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(
 const docErr = (e: unknown): never => { if (e instanceof DocError) throw new ApiError(e.status, e.code, e.message); throw e; };
 
 // Simple registers with one shape each: columns come from a fixed map, never from the request.
-type Reg = { table: string; body: z.ZodObject<any>; cols: Record<string, string>; check?: (t: Tx, pid: string, row: Record<string, any>) => Promise<void> };
+type Reg = { table: string; body: z.ZodObject<any>; cols: Record<string, string>; prep?: (b: any) => any; check?: (t: Tx, pid: string, row: Record<string, any>) => Promise<void> };
 const REGS: Record<string, Reg> = {
   forms: { table: 'grant_forms', body: z.object({ title: z.string().trim().min(2).max(200), formNumber: opt(60), version: z.string().trim().min(1).max(60), sourceId: uuid.optional().or(z.literal('')),
-    documentId: uuid.optional().or(z.literal('')), required: z.boolean().default(true), status: z.enum(['missing', 'draft', 'verified', 'signed_externally']).default('missing'), signer: opt(160), notes: opt(2000) }),
-    cols: { title: 'title', formNumber: 'form_number', version: 'version', sourceId: 'source_id', documentId: 'document_id', required: 'required', status: 'status', signer: 'signer', notes: 'notes' },
+    documentId: uuid.optional().or(z.literal('')), required: z.boolean().default(true), status: z.enum(['missing', 'draft', 'verified', 'signed_externally']).default('missing'), signer: opt(160), notes: opt(2000),
+    fieldMap: z.array(z.object({ field: z.string().trim().min(1).max(200), value: z.string().max(2000).default(''), sourceId: uuid.optional().or(z.literal('')), source: z.string().max(300).default(''), validation: z.string().max(300).default(''), checked: z.boolean().default(false) })).max(200).optional(),
+    fieldMapText: z.string().max(40000).optional() }),
+    cols: { title: 'title', formNumber: 'form_number', version: 'version', sourceId: 'source_id', documentId: 'document_id', required: 'required', status: 'status', signer: 'signer', notes: 'notes', fieldMap: 'field_map' },
+    // The portal sends the field map as lines "field | value | source | validation rule | checked"; the API turns them into the same rows as fieldMap.
+    prep: (b) => {
+      if (b.fieldMapText === undefined) return b;
+      const rows = String(b.fieldMapText).split(/\r?\n/).map(l => l.split('|').map(x => x.trim())).filter(c => c[0]).slice(0, 200)
+        .map(([field, value = '', source = '', validation = '', checked = '']) => ({ field: field!.slice(0, 200), value: value.slice(0, 2000), source: source.slice(0, 300), validation: validation.slice(0, 300), checked: /^(yes|y|true|checked|x)$/i.test(checked) }));
+      const { fieldMapText: _t, ...rest } = b; return { ...rest, fieldMap: rows };
+    },
     check: async (t, pid, r) => {
       if (['verified', 'signed_externally'].includes(r.status)) {
         if (!r.source_id || !r.document_id) throw bad('form_needs_source', 'A verified official form needs its source and a verified document in the vault.');
         const d = (await t.query('select status from grant_documents where id = $1 and project_id = $2', [r.document_id, pid])).rows[0];
         if (!d || !['verified', 'signed_externally'].includes(d.status)) throw bad('form_needs_source', 'A verified official form needs its source and a verified document in the vault.');
+        const map = (typeof r.field_map === 'string' ? JSON.parse(r.field_map) : r.field_map) ?? [];
+        const open = map.filter((f: any) => !f.checked || !String(f.value ?? '').trim());
+        if (open.length) throw bad('form_fields_open', `Check every mapped field before verifying the form. Open: ${open.slice(0, 5).map((f: any) => f.field).join(', ')}.`);
       }
+      for (const f of ((typeof r.field_map === 'string' ? JSON.parse(r.field_map) : r.field_map) ?? []) as any[]) await inProject(t, 'grant_sources', f.sourceId || null, pid);
     } },
   reviews: { table: 'grant_reviews', body: z.object({ title: z.string().trim().min(2).max(300), criterion: opt(500), sourceId: uuid.optional().or(z.literal('')), location: opt(200),
     severity: z.enum(['blocking', 'major', 'minor']), status: z.enum(['open', 'resolved']).default('open'), owner: opt(160), score: z.number().min(0).optional(), maximum: z.number().positive().optional(), notes: opt(3000) }),
     cols: { title: 'title', criterion: 'criterion', sourceId: 'source_id', location: 'location', severity: 'severity', status: 'status', owner: 'owner', score: 'score', maximum: 'maximum', notes: 'notes' },
-    check: async (_t, _p, r) => { if (r.score != null && (r.maximum == null || Number(r.score) > Number(r.maximum))) throw bad('score_over_maximum', 'A score needs the rubric maximum and cannot exceed it.'); } },
+    check: async (t, pid, r) => {
+      if (r.score != null && (r.maximum == null || Number(r.score) > Number(r.maximum))) throw bad('score_over_maximum', 'A score needs the rubric maximum and cannot exceed it.');
+      // Findings are resolved in priority order: blocking, then major, then minor.
+      if (r.status === 'resolved' && r.severity !== 'blocking') {
+        const higher = r.severity === 'major' ? ['blocking'] : ['blocking', 'major'];
+        const o = (await t.query(`select title from grant_reviews where project_id = $1 and status = 'open' and severity = any($2::text[]) and id is distinct from $3 limit 1`, [pid, higher, r.id ?? null])).rows[0];
+        if (o) throw bad('resolve_in_order', `Resolve higher priority findings first: ${o.title}.`);
+      }
+    } },
   measures: { table: 'grant_measures', body: z.object({ title: z.string().trim().min(2).max(300), unit: z.string().trim().min(1).max(80), baseline: z.number().optional(), target: z.number().optional(),
-    actual: z.number().optional(), period: opt(80), dueOn: day.optional().or(z.literal('')), sourceId: uuid.optional().or(z.literal('')), owner: opt(160), status: z.enum(['planned', 'measured', 'verified']).default('planned'), notes: opt(2000) }),
-    cols: { title: 'title', unit: 'unit', baseline: 'baseline', target: 'target', actual: 'actual', period: 'period', dueOn: 'due_on', sourceId: 'source_id', owner: 'owner', status: 'status', notes: 'notes' },
+    actual: z.number().optional(), period: opt(80), denominator: opt(200), frequency: opt(80), goal: opt(500), dueOn: day.optional().or(z.literal('')), sourceId: uuid.optional().or(z.literal('')), owner: opt(160), status: z.enum(['planned', 'measured', 'verified']).default('planned'), notes: opt(2000) }),
+    cols: { title: 'title', unit: 'unit', baseline: 'baseline', target: 'target', actual: 'actual', period: 'period', denominator: 'denominator', frequency: 'frequency', goal: 'goal', dueOn: 'due_on', sourceId: 'source_id', owner: 'owner', status: 'status', notes: 'notes' },
     check: async (_t, _p, r) => { if (r.status === 'verified' && (r.actual == null || !r.source_id)) throw bad('measure_needs_actual', 'A verified measure needs the observed actual and its source.'); } },
   risks: { table: 'grant_risks', body: z.object({ title: z.string().trim().min(2).max(300), category: z.enum(['legal', 'regulatory', 'funding', 'execution', 'structural', 'data', 'other']),
     likelihood: z.enum(['low', 'medium', 'high']), impact: z.enum(['low', 'medium', 'high']), status: z.enum(['open', 'mitigated', 'accepted', 'closed']).default('open'), owner: opt(160),
-    dueOn: day.optional().or(z.literal('')), mitigation: opt(2000), sourceId: uuid.optional().or(z.literal('')) }),
-    cols: { title: 'title', category: 'category', likelihood: 'likelihood', impact: 'impact', status: 'status', owner: 'owner', dueOn: 'due_on', mitigation: 'mitigation', sourceId: 'source_id' } },
+    dueOn: day.optional().or(z.literal('')), mitigation: opt(2000), trigger: opt(1000), sourceId: uuid.optional().or(z.literal('')) }),
+    cols: { title: 'title', trigger: 'trigger_text', category: 'category', likelihood: 'likelihood', impact: 'impact', status: 'status', owner: 'owner', dueOn: 'due_on', mitigation: 'mitigation', sourceId: 'source_id' } },
   partners: { table: 'grant_partners', body: z.object({ title: z.string().trim().min(2).max(200), role: opt(200), amountCents: z.number().int().min(0).optional(), sourceId: uuid.optional().or(z.literal('')),
     commitment: z.enum(['proposed', 'documented', 'withdrawn']).default('proposed'), owner: opt(160), notes: opt(2000) }),
     cols: { title: 'title', role: 'role', amountCents: 'amount_cents', sourceId: 'source_id', commitment: 'commitment', owner: 'owner', notes: 'notes' },
@@ -231,12 +252,12 @@ export const grantCompleteRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // Document vault with file checks.
   app.post('/projects/:id/documents', { schema: { tags: ['grants'], params: z.object({ id: uuid }), body: z.object({ title: z.string().trim().min(2).max(200), kind: opt(80), version: opt(60),
-    required: z.boolean().default(false), notes: opt(2000) }) } }, async (req, reply) => {
+    required: z.boolean().default(false), notes: opt(2000), pageLimit: z.number().int().positive().max(10000).optional(), validUntil: day.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await access(t, req.params.id);
-      return (await t.query('insert into grant_documents(project_id, title, kind, version, required, notes, added_by) values ($1,$2,$3,$4,$5,$6,$7) returning id',
-        [req.params.id, b.title, b.kind ?? null, b.version ?? null, b.required, b.notes ?? null, a.userId])).rows[0];
+      return (await t.query('insert into grant_documents(project_id, title, kind, version, required, notes, added_by, page_limit, valid_until) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',
+        [req.params.id, b.title, b.kind ?? null, b.version ?? null, b.required, b.notes ?? null, a.userId, b.pageLimit ?? null, b.validUntil ?? null])).rows[0];
     });
     return reply.code(201).send(out);
   });
@@ -246,10 +267,12 @@ export const grantCompleteRoutes: FastifyPluginAsyncZod = async (app) => {
     let scanned = false; try { scanned = await scanAttachment(f.bytes); } catch (e) { return docErr(e); }
     return app.db.tx(req.ctx(), async t => {
       await access(t, req.params.id);
-      const r = await t.query(`update grant_documents set bytes = $3, filename = $4, content_type = $5, size_bytes = $6, sha256 = $7, scanned = $8, uploaded_at = now(), status = 'uploaded'
-        where id = $1 and project_id = $2`, [req.params.did, req.params.id, f.bytes, f.name, f.contentType, f.bytes.length, f.sha256, scanned]);
+      // PDF page count from the page objects in the file; other types are counted by the member.
+      const pages = f.ext === 'pdf' ? (f.bytes.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length : null;
+      const r = await t.query(`update grant_documents set bytes = $3, filename = $4, content_type = $5, size_bytes = $6, sha256 = $7, scanned = $8, uploaded_at = now(), status = 'uploaded', page_count = $9
+        where id = $1 and project_id = $2`, [req.params.did, req.params.id, f.bytes, f.name, f.contentType, f.bytes.length, f.sha256, scanned, pages]);
       if (!r.rowCount) throw notFound('document');
-      return { ok: true, filename: f.name, sizeBytes: f.bytes.length, sha256: f.sha256, scanned, status: 'uploaded' };
+      return { ok: true, filename: f.name, sizeBytes: f.bytes.length, sha256: f.sha256, scanned, status: 'uploaded', pageCount: pages };
     });
   });
   app.get('/projects/:id/documents/:did/file', { schema: { tags: ['grants'], params: z.object({ id: uuid, did: uuid }) } }, async (req, reply) => {
@@ -259,16 +282,18 @@ export const grantCompleteRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.header('content-type', d.content_type).header('x-sha256', d.sha256).header('content-disposition', `attachment; filename="${String(d.filename).replace(/"/g, '')}"`).send(d.bytes);
   });
   app.patch('/projects/:id/documents/:did', { schema: { tags: ['grants'], params: z.object({ id: uuid, did: uuid }), body: z.object({ status: z.enum(['missing', 'uploaded', 'verified', 'signed_externally']).optional(),
-    required: z.boolean().optional(), version: opt(60), notes: opt(2000) }) } }, async (req) => {
+    required: z.boolean().optional(), version: opt(60), notes: opt(2000), pageLimit: z.number().int().positive().max(10000).optional(), pageCount: z.number().int().min(0).optional(), validUntil: day.optional().or(z.literal('')) }) } }, async (req) => {
     req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       if (b.status === 'verified' || b.status === 'signed_externally') await manager(t, req.params.id, 'verifies documents'); else await access(t, req.params.id);
-      const d = (await t.query('select bytes is not null has from grant_documents where id = $1 and project_id = $2', [req.params.did, req.params.id])).rows[0];
+      const d = (await t.query('select bytes is not null has, page_limit, page_count from grant_documents where id = $1 and project_id = $2', [req.params.did, req.params.id])).rows[0];
       if (!d) throw notFound('document');
+      const lim = b.pageLimit ?? d.page_limit; const cnt = b.pageCount ?? d.page_count;
+      if ((b.status === 'verified' || b.status === 'signed_externally') && lim && cnt != null && cnt > lim) throw bad('over_page_limit', `The file has ${cnt} pages and the limit is ${lim}.`);
       if (b.status && b.status !== 'missing' && !d.has) throw bad('upload_first', 'Upload the file before marking it uploaded, verified or signed.');
       if (b.status === 'missing') await t.query('update grant_documents set bytes = null, filename = null, content_type = null, size_bytes = null, sha256 = null, scanned = false, uploaded_at = null where id = $1', [req.params.did]);
       const sets: string[] = []; const vals: unknown[] = [req.params.did];
-      for (const [k, c] of [['status', 'status'], ['required', 'required'], ['version', 'version'], ['notes', 'notes']] as const) if (b[k] !== undefined) { vals.push(b[k]); sets.push(`${c} = $${vals.length}`); }
+      for (const [k, c] of [['status', 'status'], ['required', 'required'], ['version', 'version'], ['notes', 'notes'], ['pageLimit', 'page_limit'], ['pageCount', 'page_count'], ['validUntil', 'valid_until']] as const) if (b[k] !== undefined) { vals.push(b[k] === '' ? null : b[k]); sets.push(`${c} = $${vals.length}`); }
       if (sets.length) await t.query(`update grant_documents set ${sets.join(', ')} where id = $1`, vals);
       return { ok: true };
     });
@@ -284,9 +309,9 @@ export const grantCompleteRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // Registers: forms, reviews, measures, risks, partners, reports.
   for (const [path, reg] of Object.entries(REGS)) {
-    const fieldsToRow = (b: Record<string, any>) => { const row: Record<string, any> = {}; for (const [k, c] of Object.entries(reg.cols)) if (b[k] !== undefined) row[c] = b[k] === '' ? null : b[k]; return row; };
+    const fieldsToRow = (b: Record<string, any>) => { const row: Record<string, any> = {}; for (const [k, c] of Object.entries(reg.cols)) if (b[k] !== undefined) row[c] = b[k] === '' ? null : Array.isArray(b[k]) ? JSON.stringify(b[k]) : b[k]; return row; };
     app.post(`/projects/:id/${path}`, { schema: { tags: ['grants'], params: z.object({ id: uuid }), body: reg.body } }, async (req, reply) => {
-      const a = req.requireUser(); const row = fieldsToRow(req.body as any);
+      const a = req.requireUser(); const row = fieldsToRow(reg.prep ? reg.prep(req.body) : req.body as any);
       const out = await app.db.tx(req.ctx(), async t => {
         await access(t, req.params.id);
         await inProject(t, 'grant_sources', row.source_id, req.params.id); await inProject(t, 'grant_documents', row.document_id, req.params.id);
@@ -297,7 +322,7 @@ export const grantCompleteRoutes: FastifyPluginAsyncZod = async (app) => {
       return reply.code(201).send(out);
     });
     app.patch(`/projects/:id/${path}/:rid`, { schema: { tags: ['grants'], params: z.object({ id: uuid, rid: uuid }), body: reg.body.partial() } }, async (req) => {
-      req.requireUser(); const row = fieldsToRow(req.body as any);
+      req.requireUser(); const row = fieldsToRow(reg.prep ? reg.prep(req.body) : req.body as any);
       return app.db.tx(req.ctx(), async t => {
         await access(t, req.params.id);
         const cur = (await t.query(`select * from ${reg.table} where id = $1 and project_id = $2`, [req.params.rid, req.params.id])).rows[0]; if (!cur) throw notFound(path);

@@ -14,7 +14,7 @@ const REFINE: [string, string][] = [['local', 'Local'], ['national', 'National']
 
 type Match = { businessId: string; name: string; slug: string; city: string | null; region: string | null; industry: string | null; verified: boolean;
   sponsored: { label: string } | null; reasons: string[];
-  actions: { view: string; requestIntroduction: string | null; sendMessage: string | null; requestQuote: string | null; createReferral: string | null; inviteToCollaborate: string | null; saveBusiness: unknown } };
+  actions: { view: string; requestIntroduction: string | null; sendMessage: string | null; requestQuote: string | null; createReferral: string | null; inviteToCollaborate: string | null; saveBusiness: unknown; addToCrm: unknown } };
 
 export default async function LikeThis({ searchParams }: { searchParams: Promise<{ kind?: string; id?: string; refine?: string; ok?: string; err?: string }> }) {
   const sp = await searchParams;
@@ -84,6 +84,11 @@ export default async function LikeThis({ searchParams }: { searchParams: Promise
                       <input type="hidden" name="kind" value="business" /><input type="hidden" name="refId" value={m.businessId} />
                       <button className="btn btn-line">Save business</button>
                     </form>
+                    {m.actions.addToCrm ? <form action={formAction} style={{ display: 'inline' }}>
+                      <input type="hidden" name="_path" value="/v1/matchmaker/to-crm" /><input type="hidden" name="_back" value={back} />
+                      <input type="hidden" name="_next" value="/portal/crm?contact={id}" /><input type="hidden" name="matchBusinessId" value={m.businessId} />
+                      <button className="btn btn-line" data-testid="add-to-crm">Add to my CRM</button>
+                    </form> : null}
                   </> : <Link className="btn btn-quiet" href={`/login?next=${encodeURIComponent(back)}`}>Sign in to connect</Link>}
                 </div>
               </article>

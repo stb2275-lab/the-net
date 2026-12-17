@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { notFound } from '../../lib/errors.js';
+import { bad, forbidden, notFound } from '../../lib/errors.js';
+import { audit } from '../../lib/audit.js';
 import type { Tx } from '../../db.js';
 
 // Find Me Someone Like This (S25 07).
@@ -132,10 +133,35 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
           saveBusiness: viewer ? { method: 'POST', path: '/v1/ecosystem/saved', body: { kind: 'business', refId: m.businessId } } : null,
           createReferral: viewer ? `/portal/referrals?tab=new&to=${m.businessId}` : null,
           inviteToCollaborate: viewer ? `/portal/network?tab=meetings&to=${m.businessId}` : null,
+          addToCrm: viewer ? { method: 'POST', path: '/v1/matchmaker/to-crm', body: { matchBusinessId: m.businessId } } : null,
         } })),
         message: scored.length ? null : 'No verified match was found in THE NET member directory.',
         external: { available: false, note: 'External business discovery is not connected. Every result here is a THE NET member.' },
       };
+    });
+  });
+
+  // RR-81 (S25-0408): a business found through Find me someone like this goes into the member's own CRM as a lead
+  // (source matchmaker), linked to the member business. No email or phone is copied; an existing contact for that business is reused.
+  app.post('/to-crm', { schema: { tags: ['matchmaker'], body: z.object({ matchBusinessId: uuid, businessId: uuid.optional() }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      const mine = (await t.query(`select business_id from business_members where user_id = $1 and status = 'active' and role in ('owner','manager','sales_rep')
+          and ($2::uuid is null or business_id = $2) order by (role = 'owner') desc, business_id limit 1`, [a.userId, b.businessId ?? null])).rows[0];
+      if (!mine) throw forbidden('no_crm_business', 'Your account has no business CRM you can add contacts to.');
+      if ((await t.query(`select 1 from business_members where user_id = $1 and business_id = $2 and status = 'active'`, [a.userId, b.matchBusinessId])).rowCount)
+        throw bad('own_business', 'That business is already yours.');
+      const m = (await t.query(`select id, display_name from businesses where id = $1 and app.biz_listed(id) and match_discovery_enabled`, [b.matchBusinessId])).rows[0];
+      if (!m) throw notFound('business');
+      const biz = mine.business_id as string;
+      const found = (await t.query(`select id from crm_contacts where business_id = $1 and linked_business_id = $2 and archived_at is null and merged_into is null order by created_at limit 1`, [biz, m.id])).rows[0];
+      if (found) return { contactId: found.id, existing: true, link: `/portal/crm?contact=${found.id}` };
+      const c = (await t.query(`insert into crm_contacts(business_id, first_name, source, source_detail, linked_business_id, owner_user_id, created_by)
+        values ($1,$2,'matchmaker','Find me someone like this',$3,$4,$4) returning id`, [biz, String(m.display_name).slice(0, 80), m.id, a.userId])).rows[0];
+      await t.query(`insert into crm_activities(business_id, contact_id, kind, body, actor_user_id, owner_user_id) values ($1,$2,'note',$3,$4,$4)`,
+        [biz, c.id, `Added from Find me someone like this: ${m.display_name}`, a.userId]);
+      await audit(t, { actor: a.userId, action: 'crm.contact.matchmaker', targetType: 'crm_contact', targetId: c.id, businessId: biz, detail: { matchBusinessId: m.id } });
+      reply.code(201); return { contactId: c.id, existing: false, link: `/portal/crm?contact=${c.id}` };
     });
   });
 

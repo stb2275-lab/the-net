@@ -136,6 +136,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-124 | S25-0789 public Products and Services page; S25-0340 sponsored placements on Spotlight pages; S25-0342 on industry community pages; S25-0343 on product pages | 1 | 8e617d3 | READY FOR VERIFICATION |
 | RR-125 | S25-0206 page titles, descriptions, Open Graph metadata and social sharing previews; S25-0205 permanent shareable URL for each public post | 1 | 0ce0d21 | READY FOR VERIFICATION |
 | RR-126 | S25-0569 grace periods (matching member app R-128) | 1 | 127db95 | READY FOR VERIFICATION |
+| RR-127 | S25-0346 sponsor analytics: verified impressions, clicks, inquiries and attributable conversions | 1 | 0832aed, ac6e1cc | READY FOR VERIFICATION |
+| RR-128 | Verifier note on RR-124: placement date window used the server (UTC) day | 1 | d3a68d7 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

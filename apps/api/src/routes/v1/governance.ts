@@ -527,7 +527,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       // Live placements for a slot are public and always labeled Sponsored.
       if (req.query.slot) {
-        const rows = (await t.query(`select id, sponsor_name, headline, body, image_media_id, target_url from ad_placements where status = 'approved' and current_date between starts_on and ends_on and slot = $1 order by exclusive desc, random() limit 3`, [req.query.slot])).rows;
+        const rows = (await t.query(`select id, sponsor_name, headline, body, image_media_id, target_url from ad_placements where status = 'approved' and (now() at time zone 'America/Chicago')::date between starts_on and ends_on and slot = $1 order by exclusive desc, random() limit 3`, [req.query.slot])).rows;
         return { label: 'Sponsored', ads: rows.map(r => ({ id: r.id, sponsor: r.sponsor_name, headline: r.headline, body: r.body, imageMediaId: r.image_media_id, clickUrl: `/v1/governance/ads/${r.id}/click` })) };
       }
       req.requireUser();
@@ -570,9 +570,10 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     const url = await app.db.tx(req.ctx(), async t => {
       const ad = (await t.query(`select target_url from ad_placements where id = $1 and status = 'approved'`, [req.params.id])).rows[0];
       if (!ad) throw notFound('ad');
-      const day = new Date().toISOString().slice(0, 10);
+      // RR-128: placement days run on Central time, like the rest of the network.
+      const day = (await t.query(`select (now() at time zone 'America/Chicago')::date::text d`)).rows[0].d as string;
       const h = createHash('sha256').update(`${req.ip}|${req.headers['user-agent'] ?? ''}|${day}|${req.params.id}`).digest('hex').slice(0, 32);
-      await t.query('insert into ad_clicks(ad_id, visitor_hash) values ($1,$2) on conflict do nothing', [req.params.id, h]);
+      await t.query('insert into ad_clicks(ad_id, day, visitor_hash) values ($1,$2,$3) on conflict do nothing', [req.params.id, day, h]);
       // RR-91: a placement that points to the sponsor's own page on THE NET carries the campaign, so a question asked there names it.
       const target = ad.target_url as string;
       let own = false; try { const u = new URL(target); own = u.host === new URL(app.cfg.PUBLIC_WEB_URL).host && /^\/sponsors\/[a-z0-9-]{3,80}$/.test(u.pathname) && !u.search && !u.hash; } catch { own = false; }
@@ -588,7 +589,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!ua || /bot|crawl|spider|preview|facebookexternalhit|slackbot|twitterbot|linkedinbot|whatsapp|discordbot|embedly|curl|wget|python-requests/i.test(ua)) return reply.code(204).send();
     await app.db.tx(req.ctx(), async t => {
       const day = (await t.query(`select (now() at time zone 'America/Chicago')::date::text d`)).rows[0].d as string;
-      const live = (await t.query(`select id from ad_placements where id = any($1::uuid[]) and status = 'approved' and current_date between starts_on and ends_on`, [[...new Set(req.body.adIds)]])).rows;
+      const live = (await t.query(`select id from ad_placements where id = any($1::uuid[]) and status = 'approved' and (now() at time zone 'America/Chicago')::date between starts_on and ends_on`, [[...new Set(req.body.adIds)]])).rows;
       for (const a of live) {
         const h = createHash('sha256').update(`${app.cfg.FIELD_ENCRYPTION_KEY}|${day}|${req.ip}|${ua}|${a.id}`).digest('hex').slice(0, 32);
         await t.query('insert into ad_impressions(ad_id, day, visitor_hash) values ($1,$2,$3) on conflict do nothing', [a.id, day, h]);

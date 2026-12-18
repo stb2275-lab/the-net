@@ -212,7 +212,7 @@ async function Ads({ back, bizId, bizName }: { back: string; bizId: string | nul
   const A = an?.ok ? an.data : null;
   return (
     <>
-    {A && A.placements.length ? <div className="panel" data-testid="sponsor-analytics"><h2>Results of your placements</h2>
+    {A && A.placements.length ? <div className="panel" data-testid="sponsor-analytics"><h2>Sponsor results</h2>
       <div className="grid g4" data-testid="sponsor-totals">
         {([['Seen', A.totals.impressions], ['Clicks', A.totals.clicks], ['Questions', A.totals.inquiries], ['Won deals', `${A.totals.conversions} · ${money(A.totals.conversionValueCents)}`]] as const).map(([l, v]) =>
           <div key={l}><div className="small muted">{l}</div><b className="serif" style={{ fontSize: 26 }}>{v}</b></div>)}

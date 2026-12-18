@@ -145,6 +145,11 @@ describe('document vault', () => {
     expect(await scanAttachment(PDF, { GRANT_SCAN_EXECUTABLE: '/bin/true' })).toBe(true);
     await expect(scanAttachment(PDF, { GRANT_SCAN_EXECUTABLE: '/bin/false' })).rejects.toMatchObject({ code: 'scanner_rejected', status: 422 });
    }, 30000);
+  it('trusts the exit code when a scanner exits before reading the whole file (RR-115)', async () => {
+    const big = Buffer.concat([PDF, Buffer.alloc(4 * 1024 * 1024, 32)]);
+    for (let i = 0; i < 5; i++) expect(await scanAttachment(big, { GRANT_SCAN_EXECUTABLE: '/bin/true' })).toBe(true);
+    await expect(scanAttachment(big, { GRANT_SCAN_EXECUTABLE: '/bin/false' })).rejects.toMatchObject({ code: 'scanner_rejected', status: 422 });
+  }, 30000);
   it('holds release until required documents are uploaded and verified by an owner, and keeps files from other businesses', async () => {
     const pid = await project();
     const doc = (await inj(a.user, 'POST', `/projects/${pid}/documents`, { title: 'IRS determination letter', kind: 'eligibility', required: true })).json();

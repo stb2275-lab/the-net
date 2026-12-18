@@ -37,6 +37,7 @@ import { ecosystemRoutes } from './v1/ecosystem.js';
 import { matchmakerRoutes } from './v1/matchmaker.js';
 import { communityRoutes } from './v1/communities.js';
 import { siteRoutes } from './v1/site.js';
+import { incidentRoutes } from './v1/incidents.js';
 import { voiceRoutes } from './v1/voice.js';
 import { membershipProgramRoutes } from './v1/membership-program.js';
 import { productFor } from '../lib/access.js';
@@ -120,6 +121,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(matchmakerRoutes, { prefix: '/matchmaker' });
     await v1.register(communityRoutes, { prefix: '/communities' });
     await v1.register(siteRoutes, { prefix: '/site' });
+    await v1.register(incidentRoutes, { prefix: '/admin/incidents' });
     await v1.register(voiceRoutes, { prefix: '/voice' });
     await v1.register(membershipProgramRoutes);
   }, { prefix: '/v1' });

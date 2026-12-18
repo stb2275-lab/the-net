@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -36,6 +36,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'homepage' && <HomepageSections back={back} />}
+      {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
       {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
       {tab === 'deletions' && <Deletions back={back} status={sp.status ?? 'requested'} />}
@@ -636,6 +637,67 @@ async function CommunitiesAdmin({ back, kind, status }: { back: string; kind: 'b
               <Act path={`/v1/communities/${o.communityId}/opportunities/${o.id}`} back={here}><input type="hidden" name="sourceChecked:b" value="true" /><Btn kind="line">I checked the source today</Btn></Act>
               <Act path={`/v1/communities/${o.communityId}/opportunities/${o.id}`} back={here}><select name="status" defaultValue={o.status} aria-label={`Status for ${o.title}`}>{['open', 'closed', 'withdrawn'].map(s => <option key={s} value={s}>{human(s)}</option>)}</select> <Btn kind="quiet">Update</Btn></Act></div></div>
         )) : <p className="muted">Nothing here for this view.</p>}
+      </div>
+    </>
+  );
+}
+
+// RR-106 (S25-0607): the security incident register. Status moves only through a note, so every change carries who, when and why.
+const INC_CATS: [string, string][] = [['account_compromise', 'Account compromise'], ['unauthorized_access', 'Unauthorized access'], ['data_exposure', 'Data exposure'], ['phishing', 'Phishing'],
+  ['malware', 'Malware'], ['integration_compromise', 'Integration compromise'], ['payment_fraud', 'Payment fraud'], ['service_outage', 'Service outage'], ['other', 'Other']];
+const INC_SEV: [string, string][] = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['critical', 'Critical']];
+async function Incidents({ status, incident }: { status: string; incident?: string }) {
+  const r = await api<{ counts: Record<string, number>; owners: { userId: string; name: string }[]; incidents: any[] }>(`/v1/admin/incidents?status=${status}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const here = `/portal/admin?tab=incidents&status=${status}`;
+  const owners: [string, string][] = r.data.owners.map(o => [o.userId, o.name]);
+  const catName = (k: string) => INC_CATS.find(c => c[0] === k)?.[1] ?? human(k);
+  const d = incident ? await api<{ incident: any; notes: any[] }>(`/v1/admin/incidents/${incident}`) : null;
+  const at = (x: string | null) => x ? `${dateParts(x).full} ${dateParts(x).time}` : '';
+  return (
+    <>
+      {d ? (!d.ok ? <ApiNotice error={d} /> : (() => { const i = d.data.incident; const back = `${here}&incident=${i.id}`; return (
+        <div className="panel" data-testid="incident-detail"><h2>{i.title}</h2>
+          <p><Tag gold={i.status === 'open'}>{human(i.status)}</Tag> <Tag>{human(i.severity)}</Tag> {catName(i.category)}</p>
+          <p className="small muted">Detected {at(i.detectedAt)} · reported by {i.reportedBy}{i.owner ? ` · owner ${i.owner}` : ' · no owner'}{i.affectedUsers !== null ? ` · ${i.affectedUsers} people affected` : ''}{i.affectedRecords !== null ? ` · ${i.affectedRecords} records affected` : ''}</p>
+          <p className="small muted">{[i.containedAt && `Contained ${at(i.containedAt)}`, i.resolvedAt && `Resolved ${at(i.resolvedAt)}`, i.closedAt && `Closed ${at(i.closedAt)}`].filter(Boolean).join(' · ')}</p>
+          <p>{i.summary}</p>
+          <h3>Notes</h3>
+          {d.data.notes.length ? d.data.notes.map(n => (
+            <div key={n.id} className="row" data-testid="incident-note"><div><div className="small muted">{at(n.at)} · {n.author}{n.statusTo ? ` · ${human(n.statusFrom)} to ${human(n.statusTo)}` : ''}</div><p>{n.body}</p></div></div>
+          )) : <p className="muted">No notes yet.</p>}
+          <div className="grid g2">
+            <Act path={`/v1/admin/incidents/${i.id}/notes`} back={back} className="panel"><h3>Add a note</h3>
+              <Field label="Note" name="body" type="textarea" rows={3} required />
+              <Pick label="Change status to" name="status" options={i.status === 'closed' ? [['open', 'Reopen']] : [['open', 'Open'], ['contained', 'Contained'], ['resolved', 'Resolved'], ['closed', 'Closed']].filter(x => x[0] !== i.status) as [string, string][]} />
+              <p className="small muted">Leave the status blank to keep it {human(i.status).toLowerCase()}. Notes are kept as written and cannot be changed later.</p>
+              <Btn>Add note</Btn></Act>
+            <Act path={`/v1/admin/incidents/${i.id}`} method="PATCH" back={back} className="panel"><h3>Details</h3>
+              <Pick label="Severity" name="severity" options={INC_SEV} defaultValue={i.severity} required />
+              <Pick label="Owner" name="ownerUserId" options={owners} defaultValue={i.ownerUserId ?? ''} />
+              <div className="grid g2"><Field label="People affected" name="affectedUsers:n" type="number" min={0} defaultValue={i.affectedUsers ?? ''} /><Field label="Records affected" name="affectedRecords:n" type="number" min={0} defaultValue={i.affectedRecords ?? ''} /></div>
+              <Btn kind="line">Save details</Btn></Act>
+          </div>
+          <p className="small"><a href={here}>Back to the list</a> · Suspending accounts, disabling an integration and pausing payments are on the <a href="/portal/admin?tab=controls">Controls and audit</a> tab.</p>
+        </div>); })()) : null}
+      <div className="grid g2">
+        <div className="panel"><h2>Security incidents</h2>
+          <div className="btns">{([['active', 'Open and contained'], ['open', 'Open'], ['contained', 'Contained'], ['resolved', 'Resolved'], ['closed', 'Closed'], ['all', 'All']] as const).map(([k, l]) =>
+            <a key={k} className={`btn ${k === status ? '' : 'quiet'}`} href={`/portal/admin?tab=incidents&status=${k}`}>{l}{k in r.data.counts ? ` (${r.data.counts[k]})` : ''}</a>)}</div>
+          {r.data.incidents.length ? r.data.incidents.map(i => (
+            <div key={i.id} className="row" data-testid="incident"><div><b><a href={`${here}&incident=${i.id}`}>{i.title}</a></b> <Tag gold={i.status === 'open'}>{human(i.status)}</Tag> <Tag>{human(i.severity)}</Tag>
+              <div className="small muted">{catName(i.category)} · detected {at(i.detectedAt)}{i.owner ? ` · owner ${i.owner}` : ''} · {i.notes} {i.notes === 1 ? 'note' : 'notes'}</div></div></div>
+          )) : <p className="muted">No incidents in this view.</p>}
+        </div>
+        <Act path="/v1/admin/incidents" back={here} next={`${here}&incident={id}`} className="panel"><h2>Record an incident</h2>
+          <Field label="Title" name="title" required />
+          <div className="grid g2"><Pick label="Category" name="category" options={INC_CATS} required /><Pick label="Severity" name="severity" options={INC_SEV} required /></div>
+          <Field label="Detected (Central time)" name="detectedAt:dt" type="datetime-local" required />
+          <Field label="What happened" name="summary" type="textarea" rows={4} required />
+          <div className="grid g2"><Field label="People affected" name="affectedUsers:n" type="number" min={0} /><Field label="Records affected" name="affectedRecords:n" type="number" min={0} /></div>
+          <Pick label="Owner" name="ownerUserId" options={owners} />
+          <Btn>Record incident</Btn></Act>
       </div>
     </>
   );

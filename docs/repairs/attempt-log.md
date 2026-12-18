@@ -192,5 +192,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M65 | Mobile CRM campaign types | 1 | 727d95d | READY FOR VERIFICATION |
 | RR-M66 | Mobile CRM appointments and member record | 1 | 727d95d | READY FOR VERIFICATION |
 | RR-M67 | Mobile CRM referral tracking | 1 | 727d95d | READY FOR VERIFICATION |
+| RR-M68 | Mobile CRM Texas businesses tab | 1 | 0fe6f3e | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -4,6 +4,7 @@ import { bad, notFound, forbidden } from '../../lib/errors.js';
 import { requireActiveMember, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
+import { approvalStep, clearApprovals } from '../../lib/approvals.js';
 
 // Classroom, points, levels and mentorship.
 const uuid = z.string().uuid();
@@ -83,11 +84,15 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
         await requirePerm(req, t, 'courses.approve');
         const n = (await t.query('select count(*)::int n from course_lessons l join course_modules m on m.id = l.module_id where m.course_id = $1', [c.id])).rows[0].n;
         if (!n) throw bad('no_lessons', 'Add at least one lesson before publishing.');
+        // RR-119: a second administrator's approval when the office requires two.
+        const step = await approvalStep(t, 'course', c.id, a.userId);
+        if (!step.done) return { ok: true, status: 'awaiting_second_approval', approvals: step.have, needed: step.need };
         await t.query(`update courses set status = 'published', approved_by = $2, approved_at = now() where id = $1`, [c.id, a.userId]);
         await notify(t, { userId: c.instructor_user_id, event: 'classroom.update', title: `Your course "${c.title}" is published`, link: `/portal/classroom?id=${c.id}`, dedupeKey: 'cpub:' + c.id });
       } else {
         if (c.instructor_user_id !== a.userId) await requirePerm(req, t, 'courses.manage');
         await t.query('update courses set status = $2 where id = $1', [c.id, req.body.status]);
+        await clearApprovals(t, 'course', c.id);
       }
       return { ok: true };
     });

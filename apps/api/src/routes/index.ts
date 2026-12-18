@@ -25,7 +25,7 @@ import { referralRoutes } from './v1/referrals.js';
 import { networkRoutes } from './v1/network.js';
 import { spotlightRoutes } from './v1/spotlight.js';
 import { roomPlanRoutes } from './v1/room-plans.js';
-import { sponsorAgreementRoutes, sponsorPipelineRoutes } from './v1/sponsor-agreements.js';
+import { sponsorAgreementRoutes, sponsorPipelineRoutes, sponsorRenewalRoutes } from './v1/sponsor-agreements.js';
 import { economicRoutes } from './v1/economic.js';
 import { classroomRoutes } from './v1/classroom.js';
 import { governanceRoutes } from './v1/governance.js';
@@ -121,6 +121,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(roomPlanRoutes, { prefix: '/spotlight' });
     await v1.register(sponsorAgreementRoutes, { prefix: '/spotlight' });
     await v1.register(sponsorPipelineRoutes, { prefix: '/spotlight' });
+    await v1.register(sponsorRenewalRoutes, { prefix: '/spotlight' });
     await v1.register(economicRoutes, { prefix: '/economic' });
     await v1.register(classroomRoutes, { prefix: '/classroom' });
     await v1.register(governanceRoutes, { prefix: '/governance' });

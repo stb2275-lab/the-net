@@ -31,11 +31,12 @@ export const sponsorAgreementRoutes: FastifyPluginAsyncZod = async app => {
   return app.db.tx(req.ctx(),async t=>{
    if(req.query.businessId) await requireBizRole(t,req.query.businessId,['owner','manager']); else await requirePerm(req,t,'sponsors.manage');
    const rows=(await t.query(`select g.*,b.display_name,sa.status application_status,to_char(g.starts_on,'YYYY-MM-DD') starts_on_s,to_char(g.ends_on,'YYYY-MM-DD') ends_on_s,
-     (g.status='active' and sa.status='approved' and g.ends_on between (now() at time zone 'America/Chicago')::date and (now() at time zone 'America/Chicago')::date+30 and not exists(select 1 from sponsor_agreements n where n.application_id=g.application_id and n.starts_on>g.ends_on and n.status in ('offered','accepted','active'))) renewal_due,
+     (g.status='active' and sa.status='approved' and g.ends_on between (now() at time zone 'America/Chicago')::date and (now() at time zone 'America/Chicago')::date+app.sponsor_renewal_days() and not exists(select 1 from sponsor_agreements n where n.application_id=g.application_id and n.starts_on>g.ends_on and n.status in ('offered','accepted','active'))) renewal_due,
      coalesce((select jsonb_agg(jsonb_build_object('id',d.id,'label',d.label,'completedAt',d.completed_at,'evidence',d.evidence) order by d.ordinal) from sponsor_deliverables d where d.agreement_id=g.id),'[]'::jsonb) items
     from sponsor_agreements g join businesses b on b.id=g.business_id join sponsor_applications sa on sa.id=g.application_id
     where ($1::uuid is null or g.business_id=$1) order by g.created_at desc,g.id limit 51 offset $2`,[req.query.businessId??null,req.query.offset])).rows;
-   return {agreements:rows.slice(0,50).map(view),nextOffset:rows.length>50?req.query.offset+50:null};
+   const renewalDays=(await t.query('select app.sponsor_renewal_days() d')).rows[0].d as number;
+   return {agreements:rows.slice(0,50).map(view),nextOffset:rows.length>50?req.query.offset+50:null,renewalDays};
   });
  });
  app.post('/sponsors/agreements',{schema:{tags:['sponsors'],body:z.object(fields)}},async(req,reply)=>{
@@ -153,7 +154,7 @@ export const sponsorPipelineRoutes: FastifyPluginAsyncZod = async app => {
     select a.id,a.status application_status,b.display_name business,a.business_id,st.name tier,l.id agreement_id,l.status agreement_status,l.amount_cents,l.paid_at,l.ends_on_s,
      case
       when a.status='declined' or l.status='declined' then 'declined'
-      when l.status='active' and l.ends_on<=(now() at time zone 'America/Chicago')::date+30 then 'renewal'
+      when l.status='active' and l.ends_on<=(now() at time zone 'America/Chicago')::date+app.sponsor_renewal_days() then 'renewal'
       when l.status='active' then 'active'
       when l.status='accepted' then 'accepted'
       when l.status='offered' then 'offer'
@@ -164,7 +165,59 @@ export const sponsorPipelineRoutes: FastifyPluginAsyncZod = async app => {
     order by a.created_at desc limit 500`)).rows;
    const stages=STAGES.map(key=>({key,items:rows.filter(r=>r.stage===key).map(r=>({applicationId:r.id,applicationStatus:r.application_status,businessId:r.business_id,business:r.business,tier:r.tier,
      agreementId:r.agreement_id,agreementStatus:r.agreement_status,amountCents:r.amount_cents==null?null:Number(r.amount_cents),paid:!!r.paid_at,endsOn:r.ends_on_s}))}));
-   return {stages};
+   return {stages,renewalDays:(await t.query('select app.sponsor_renewal_days() d')).rows[0].d as number};
+  });
+ });
+};
+
+// RR-132 (S25-0631; matching member app R-134): renewal notices for active sponsorships, on the office's settings. In-app only.
+const CT_LONG=(d:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(new Date(d+'T00:00:00Z'));
+const DUE=`select g.id,g.business_id,g.association_id,g.tier_name,b.display_name,to_char(g.ends_on,'YYYY-MM-DD') ends_on_s,
+   (g.ends_on-(now() at time zone 'America/Chicago')::date)::int days_left,coalesce(s.first_days,60) first_days,coalesce(s.second_days,0) second_days,coalesce(s.notify_sponsor,true) notify_sponsor
+  from sponsor_agreements g join businesses b on b.id=g.business_id left join sponsor_renewal_settings s on s.association_id=g.association_id
+  where g.status='active' and coalesce(s.enabled,true) and g.ends_on>=(now() at time zone 'America/Chicago')::date
+   and g.ends_on-(now() at time zone 'America/Chicago')::date<=coalesce(s.first_days,60)
+   and not exists(select 1 from sponsor_agreements n where n.application_id=g.application_id and n.starts_on>g.ends_on and n.status in ('offered','accepted','active'))`;
+export async function sponsorRenewalNotices(t:Tx) {
+ let sent=0;
+ for(const g of (await t.query(DUE)).rows){
+  const second=g.second_days>0&&g.days_left<=g.second_days; const stage=second?'second':'first'; const date=CT_LONG(g.ends_on_s);
+  const office=(await t.query(`select distinct a.user_id from admin_role_assignments a join admin_roles r on r.id=a.role_id where a.revoked_at is null
+    and ('*'=any(r.permissions) or 'sponsors.manage'=any(r.permissions)) and (a.association_id is null or a.association_id=$1)`,[g.association_id])).rows.map(r=>r.user_id as string);
+  for(const u of office) if(await notify(t,{userId:u,event:'sponsor.renewal',title:`Sponsorship renewal for ${g.display_name} is due ${date}${second?' (second notice)':''}`,link:'/portal/sponsors',dedupeKey:`sprenew:${g.id}:${stage}:${u}`})) sent++;
+  if(g.notify_sponsor) for(const {u} of (await t.query('select * from app.biz_leads($1) as u',[g.business_id])).rows)
+   if(await notify(t,{userId:u,event:'sponsor.renewal',title:`Your sponsorship ${g.tier_name} ends on ${date}. Contact the office to renew.`,link:'/portal/sponsors',dedupeKey:`sprenew-biz:${g.id}:${stage}:${u}`})) sent++;
+ }
+ return sent;
+}
+const renewalBody=z.object({enabled:z.boolean(),firstDays:z.number().int().min(1).max(180),secondDays:z.number().int().min(0).max(179).default(0),notifySponsor:z.boolean().default(true)});
+export const sponsorRenewalRoutes: FastifyPluginAsyncZod = async app => {
+ const read=async(t:Tx)=>{const s=(await t.query('select * from sponsor_renewal_settings where association_id=app.cur_assoc()')).rows[0];
+  return {enabled:s?.enabled??true,firstDays:s?.first_days??60,secondDays:s?.second_days??0,notifySponsor:s?.notify_sponsor??true,updatedAt:s?.updated_at??null};};
+ app.get('/sponsors/renewal-settings',{schema:{tags:['sponsors']}},async req=>{
+  req.requireUser(); return app.db.tx(req.ctx(),async t=>{await requirePerm(req,t,'sponsors.manage'); return read(t);});
+ });
+ app.put('/sponsors/renewal-settings',{schema:{tags:['sponsors'],body:renewalBody}},async req=>{
+  const a=req.requireUser(),b=req.body;
+  if(b.secondDays>0&&b.secondDays>=b.firstDays)throw bad('second_notice_too_early','The second notice must come fewer days before the end date than the first.');
+  return app.db.tx(req.ctx(),async t=>{
+   await requirePerm(req,t,'sponsors.manage');
+   await t.query(`insert into sponsor_renewal_settings(enabled,first_days,second_days,notify_sponsor,updated_by) values($1,$2,$3,$4,$5)
+     on conflict(association_id) do update set enabled=excluded.enabled,first_days=excluded.first_days,second_days=excluded.second_days,notify_sponsor=excluded.notify_sponsor,updated_by=excluded.updated_by,updated_at=now()`,
+     [b.enabled,b.firstDays,b.secondDays,b.notifySponsor,a.userId]);
+   await audit(t,{actor:a.userId,action:'sponsorship.renewal_settings',targetType:'association',detail:b});
+   return read(t);
+  });
+ });
+ // The sponsor business's own renewal notices for Home: active sponsorships inside the first notice window, when notices are on and the
+ // office tells sponsors.
+ app.get('/sponsors/renewal-notices',{schema:{tags:['sponsors'],querystring:z.object({businessId:uuid})}},async req=>{
+  req.requireUser();
+  return app.db.tx(req.ctx(),async t=>{
+   await requireBizRole(t,req.query.businessId,['owner','manager','sales_rep','assistant','finance']);
+   const rows=(await t.query(`select * from app.sponsor_renewal_due($1)`,[req.query.businessId])).rows;
+   return {notices:rows.map(r=>({agreementId:r.id,tier:r.tier_name,endsOn:r.ends_on_s,daysLeft:r.days_left,
+    text:`Your sponsorship ${r.tier_name} ends on ${CT_LONG(r.ends_on_s)}. Contact the office to renew.`}))};
   });
  });
 };

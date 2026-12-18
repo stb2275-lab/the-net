@@ -37,6 +37,8 @@ export function feeFor(amount: number, basis: { rate_pct: number | string; tiers
   return Math.round(amount * Number(basis.rate_pct) / 100);
 }
 
+// RR-124: spotlight, communities and products added (S25-0340, S25-0342, S25-0343).
+export const AD_SLOTS = ['home', 'feed', 'events', 'directory_footer', 'newsletter', 'spotlight', 'communities', 'products'] as const;
 export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
   // ================================================================ board portal
   app.get('/board', { schema: { tags: ['governance'] } }, async (req) => {
@@ -521,7 +523,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ================================================================ ad manager
-  app.get('/ads', { schema: { tags: ['governance'], querystring: z.object({ slot: z.enum(['home', 'feed', 'events', 'directory_footer', 'newsletter']).optional() }) } }, async (req) => {
+  app.get('/ads', { schema: { tags: ['governance'], querystring: z.object({ slot: z.enum(AD_SLOTS).optional() }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {
       // Live placements for a slot are public and always labeled Sponsored.
       if (req.query.slot) {
@@ -535,7 +537,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
         startsOn: r.s, endsOn: r.e, exclusive: r.exclusive, status: r.status, reviewNote: r.review_note, clicks: r.clicks })) };
     });
   });
-  app.post('/ads', { schema: { tags: ['governance'], body: z.object({ sponsorName: z.string().trim().min(2).max(120), businessId: uuid.optional(), slot: z.enum(['home', 'feed', 'events', 'directory_footer', 'newsletter']),
+  app.post('/ads', { schema: { tags: ['governance'], body: z.object({ sponsorName: z.string().trim().min(2).max(120), businessId: uuid.optional(), slot: z.enum(AD_SLOTS),
     headline: z.string().trim().min(3).max(90), body: z.string().max(280).optional(), imageMediaId: uuid.optional(), targetUrl: https, startsOn: isoDate, endsOn: isoDate, exclusive: z.boolean().default(false) }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (b.endsOn < b.startsOn) throw bad('bad_dates');

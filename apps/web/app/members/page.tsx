@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { initials } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
 
 export const metadata = { title: 'Member directory' };
 export const dynamic = 'force-dynamic';
@@ -55,6 +56,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
           <p className="small muted" style={{ marginTop: 24 }}>Members who give the most shares sort to the top of their industry.</p>
         </div>
       </section>
+      <SponsoredSlot slot="directory_footer" />
     </>
   );
 }

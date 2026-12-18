@@ -6,7 +6,8 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['board', 'Board portal'], ['committees', 'Committees'], ['recognition', 'Recognition awards'], ['credentials', 'Credentials'], ['policy', 'Government affairs'], ['groupbuy', 'Group buying'], ['ads', 'Advertising']];
-const SLOTS: [string, string][] = [['home', 'Home page'], ['feed', 'Member feed'], ['events', 'Events'], ['directory_footer', 'Directory footer'], ['newsletter', 'Newsletter']];
+const SLOTS: [string, string][] = [['home', 'Home page'], ['feed', 'Member feed'], ['events', 'Events'], ['directory_footer', 'Directory footer'], ['newsletter', 'Newsletter'],
+  ['spotlight', 'Spotlight pages'], ['communities', 'Industry community pages'], ['products', 'Products and services page']];
 
 export default async function Governance({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;

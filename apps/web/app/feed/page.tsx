@@ -3,6 +3,7 @@ import { PageHead, Empty, ApiNotice } from '@/components/Bits';
 import { api } from '@/lib/api';
 import { dateParts } from '@/lib/format';
 import { PostImpressions } from '@/components/PostImpressions';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Social Feed' };
@@ -37,6 +38,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ q
           <PostImpressions />
         </div>
       </section>
+      <SponsoredSlot slot="feed" />
     </>
   );
 }

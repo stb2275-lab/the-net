@@ -8,6 +8,7 @@ import { EventRow } from '@/components/EventRow';
 import { currentUser } from '@/lib/api';
 import { HeroJoin } from './HeroJoin';
 import { HomeFind, HomeProducts, HomePosts, HomeStories, HomeCommunities } from '@/components/HomeDiscover';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
 
 export const dynamic = 'force-dynamic';
 
@@ -154,6 +155,7 @@ export default async function Home() {
         </div>
       </section>
       {sections.filter(x => x.visible && blocks[x.key]).map(x => <Fragment key={x.key}>{blocks[x.key]}</Fragment>)}
+      <SponsoredSlot slot="home" />
     </>
   );
 }

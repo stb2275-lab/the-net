@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PageHead, Empty, ApiNotice } from '@/components/Bits';
 import { api } from '@/lib/api';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Industry Communities' };
@@ -29,6 +30,7 @@ export default async function Communities() {
           <p className="small muted" style={{ marginTop: 24 }}>Joining a community is open to active members. <Link href="/join">Apply for membership</Link></p>
         </div>
       </section>
+      <SponsoredSlot slot="communities" />
     </>
   );
 }

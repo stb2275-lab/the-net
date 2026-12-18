@@ -22,8 +22,10 @@ test('a match is added to the CRM from the matches page', async () => {
   assert.ok(match, 'a member business with at least one match');
   const crm = API + `/v1/crm/${me}`;
   // Start clean so the button makes a new contact.
-  for (const c of (await (await fetch(crm + '/contacts?source=matchmaker&limit=200', { headers: h })).json()).contacts.filter(c => c.linkedBusinessId === match.businessId))
-    await fetch(crm + `/contacts/${c.id}/archive`, { method: 'POST', headers: h, body: JSON.stringify({ archived: true }) });
+  // Other tests can link the same business by an inquiry or event sign-up, so clear those sources too.
+  for (const src of ['matchmaker', 'storefront', 'event'])
+    for (const c of (await (await fetch(crm + `/contacts?source=${src}&limit=200`, { headers: h })).json()).contacts.filter(c => c.linkedBusinessId === match.businessId))
+      await fetch(crm + `/contacts/${c.id}/archive`, { method: 'POST', headers: h, body: JSON.stringify({ archived: true }) });
   const b = await chromium.launch();
   try {
     const ctx = await b.newContext(); await ctx.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await ctx.newPage();

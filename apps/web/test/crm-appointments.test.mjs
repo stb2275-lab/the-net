@@ -74,5 +74,9 @@ test('an appointment with a member contact, its calendar file and the member rec
     }
   } finally {
     await fetch(API + `/v1/listings/${l.id}/publish`, { method: 'POST', headers: h, body: JSON.stringify({ publish: false }) });
+    // Leave nothing that other tests could pick up: archive the linked contact and take the test business off the directory.
+    for (const c of (await (await fetch(API + `/v1/crm/${biz}/contacts?source=storefront&limit=200`, { headers: h })).json()).contacts.filter(c => c.linkedBusinessId === ap.business.id))
+      await fetch(API + `/v1/crm/${biz}/contacts/${c.id}/archive`, { method: 'POST', headers: h, body: JSON.stringify({ archived: true }) });
+    await fetch(API + `/v1/admin/memberships/${ap.business.id}/suspend`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Appointments website test finished' }) });
   }
 });

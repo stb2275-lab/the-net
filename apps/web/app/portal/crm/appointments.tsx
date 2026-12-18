@@ -25,7 +25,7 @@ export function AppointmentRow({ a, bizId, back, showContact }: { a: any; bizId:
         {a.status === 'scheduled' ? <details><summary className="small">Edit</summary>
           <Act path={base} method="PATCH" back={back}>
             <div className="grid g2"><Field label="Title" name="title" defaultValue={a.title} required /><Field label="Date and time, Central" name="startsAt:dt" type="datetime-local" defaultValue={central(a.startsAt)} required /></div>
-            <div className="grid g3"><Field label="Length in minutes" name="durationMin:n" type="number" min={5} max={480} defaultValue={a.durationMin} required /><Pick label="Kind" name="mode" required options={MODES} defaultValue={a.mode} />
+            <div className="grid g3"><Field label="Length in minutes" name="durationMin:n" type="number" min={5} max={480} defaultValue={a.durationMin} required /><Pick label="Appointment type" name="mode" required options={MODES} defaultValue={a.mode} />
               <Field label="Address or phone" name="location" defaultValue={a.location ?? ''} /></div>
             <Field label="Video link (https)" name="videoUrl" type="url" defaultValue={a.videoUrl ?? ''} />
             <Field label="Notes" name="notes" type="textarea" rows={2} defaultValue={a.notes ?? ''} />
@@ -47,7 +47,7 @@ export function NewAppointment({ bizId, contactId, back }: { bizId: string; cont
     <Act path={`/v1/crm/${bizId}/appointments`} back={back} className="panel"><h3>New appointment</h3>
       <input type="hidden" name="contactId" value={contactId} />
       <div className="grid g2"><Field label="Title" name="title" required /><Field label="Date and time, Central" name="startsAt:dt" type="datetime-local" required /></div>
-      <div className="grid g3"><Field label="Length in minutes" name="durationMin:n" type="number" min={5} max={480} defaultValue={30} required /><Pick label="Kind" name="mode" required options={MODES} defaultValue="in_person" />
+      <div className="grid g3"><Field label="Length in minutes" name="durationMin:n" type="number" min={5} max={480} defaultValue={30} required /><Pick label="Appointment type" name="mode" required options={MODES} defaultValue="in_person" />
         <Field label="Address or phone" name="location" /></div>
       <Field label="Video link (https)" name="videoUrl" type="url" />
       <Field label="Notes" name="notes" type="textarea" rows={2} />

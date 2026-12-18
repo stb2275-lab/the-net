@@ -5,6 +5,48 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, human } from '@/components/portal/Kit';
 
+type Meeting = { id: string; title: string; startsAt: string; when: string; durationMin: number; place: string | null; videoUrl: string | null; agenda: string | null; status: string; past: boolean;
+  scheduledBy: string; myAnswer: string; going: number; notGoing: number; answers: { name: string; business: string | null; answer: string }[]; canCancel: boolean };
+type Plans = { milestones: { id: string; title: string; targetOn: string; status: string; statusLabel: string; reachedBy: string | null; reachedAt: string | null }[]; milestoneSummary: string;
+  meetings: Meeting[]; history: { by: string; action: string; detail: string; at: string }[] };
+const ANSWER: Record<string, string> = { going: 'Going', not_going: 'Not going', no_answer: 'No answer yet' };
+const ACTION: Record<string, string> = { milestone_added: 'added milestone', milestone_reached: 'marked reached', milestone_reopened: 'reopened milestone', meeting_scheduled: 'scheduled meeting',
+  meeting_going: 'is going to', meeting_not_going: 'is not going to', meeting_canceled: 'canceled meeting' };
+
+// RR-130 (C21-0214, C21-0215; matching member app R-131): milestones, meetings and the room history, for people in the room only.
+function RoomPlans({ id, back, pl }: { id: string; back: string; pl: Awaited<ReturnType<typeof api<Plans>>> }) {
+  if (!pl.ok) return <ApiNotice error={pl} />;
+  const p = pl.data;
+  const upcoming = p.meetings.filter(m => !m.past).reverse(); const earlier = p.meetings.filter(m => m.past);
+  const meeting = (m: Meeting) => (
+    <div key={m.id} className="row" data-testid="room-meeting" data-meeting={m.title}><div><b>{m.title}</b> {m.status === 'canceled' ? <Tag>Canceled</Tag> : null}
+      <div className="small muted">{m.when} · {m.durationMin} minutes{m.place ? ` · ${m.place}` : ''}{m.videoUrl ? <> · <a href={m.videoUrl} rel="noopener noreferrer" target="_blank">Meeting link</a></> : null}</div>
+      {m.agenda ? <div className="small">{m.agenda}</div> : null}
+      <div className="small muted" data-testid="meeting-answers">Scheduled by {m.scheduledBy} · {m.going} going, {m.notGoing} not going · {m.answers.map(a => `${a.business ?? a.name}: ${ANSWER[a.answer]}`).join('; ')}</div>
+      <div className="small">Your answer: <b data-testid="meeting-my-answer">{ANSWER[m.myAnswer]}</b></div></div>
+      <span>{m.status === 'scheduled' && !m.past ? <><Act path={`/v1/spotlight/rooms/${id}/meetings/${m.id}/answer`} back={back} inline><input type="hidden" name="going:b" value="true" /><Btn kind="line">Going</Btn></Act>{' '}
+        <Act path={`/v1/spotlight/rooms/${id}/meetings/${m.id}/answer`} back={back} inline><input type="hidden" name="going:b" value="false" /><Btn kind="quiet">Not going</Btn></Act>{' '}</> : null}
+        <a className="btn btn-quiet" href={`/api/room-meeting/${id}/${m.id}`}>Calendar file</a>
+        {m.canCancel && !m.past ? <> <Act path={`/v1/spotlight/rooms/${id}/meetings/${m.id}/cancel`} back={back} inline><Btn kind="quiet">Cancel meeting</Btn></Act></> : null}</span></div>);
+  return (<div className="grid g2">
+    <div className="panel" data-testid="room-milestones"><h2>Milestones</h2><p className="small" data-testid="milestone-summary">{p.milestoneSummary}</p>
+      {p.milestones.map(m => <div key={m.id} className="row" data-testid="room-milestone" data-milestone={m.title}><div><b>{m.title}</b> <Tag gold={m.status === 'reached'}>{m.statusLabel}</Tag>
+        <div className="small muted">Target {dateParts(m.targetOn + 'T12:00:00Z').full}{m.reachedAt ? ` · reached by ${m.reachedBy} on ${dateParts(m.reachedAt).full}` : ''}</div></div>
+        <Act path={`/v1/spotlight/rooms/${id}/milestones/${m.id}`} back={back} inline><input type="hidden" name="reached:b" value={m.reachedAt ? 'false' : 'true'} /><Btn kind="line">{m.reachedAt ? 'Reopen' : 'Mark reached'}</Btn></Act></div>)}
+      <Act path={`/v1/spotlight/rooms/${id}/milestones`} back={back}><h3>Add a milestone</h3><div className="grid g2"><Field label="Milestone" name="title" required /><Field label="Target date" name="targetOn" type="date" required /></div><Btn>Add milestone</Btn></Act>
+    </div>
+    <div className="panel" data-testid="room-meetings"><h2>Meetings</h2><p className="small muted">Times are Central. Only people in this room see these meetings.</p>
+      {upcoming.length ? upcoming.map(meeting) : <p className="muted small">No meetings coming up.</p>}
+      {earlier.length ? <details><summary className="small">Earlier meetings</summary>{earlier.map(meeting)}</details> : null}
+      <Act path={`/v1/spotlight/rooms/${id}/meetings`} back={back}><h3>Schedule a meeting</h3>
+        <div className="grid g2"><Field label="Meeting" name="title" required /><Field label="Date and time, Central" name="startsAt:dt" type="datetime-local" required /></div>
+        <div className="grid g2"><Field label="Minutes (15 to 480)" name="durationMin:n" type="number" min={15} max={480} defaultValue="60" required /><Field label="Place" name="place" /></div>
+        <Field label="Meeting link (https)" name="videoUrl" /><Field label="Agenda" name="agenda" type="textarea" rows={2} /><p className="small muted">Give a place, a meeting link or both. You are marked Going.</p><Btn>Schedule meeting</Btn></Act>
+    </div>
+    <div className="panel" data-testid="room-history"><h2>Room history</h2>{p.history.length ? p.history.map((h, i) => <div key={i} className="row small" data-testid="room-history-row"><span>{h.by} {ACTION[h.action] ?? h.action}: {h.detail}</span><span className="muted">{dateParts(h.at).full}</span></div>) : <p className="muted small">Nothing yet.</p>}</div>
+  </div>);
+}
+
 type Inv = { id: string; roomId: string; roomName: string; business: { id: string; name: string }; from: { name: string; business: string | null }; note: string | null; status: string };
 
 export default async function Rooms({ searchParams }: { searchParams: SP }) {
@@ -12,7 +54,7 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
   const { biz } = await portalContext('/portal/rooms');
   const back = `/portal/rooms${sp.id ? `?id=${sp.id}` : ''}`;
   if (sp.id) {
-    const r = await api<{ room: any; members: any[]; posts: any[] }>(`/v1/spotlight/rooms/${sp.id}`);
+    const [r, pl] = await Promise.all([api<{ room: any; members: any[]; posts: any[] }>(`/v1/spotlight/rooms/${sp.id}`), api<Plans>(`/v1/spotlight/rooms/${sp.id}/plans`)]);
     return (<><Title sub="Room posts are encrypted when stored and visible only to room members.">Collaboration room</Title><Flash sp={sp} />
       {!r.ok ? <ApiNotice error={r} /> : (<div className="grid cols-2-1">
         <div className="panel"><h2>{r.data.room.name}</h2>{r.data.room.description ? <p className="muted">{r.data.room.description}</p> : null}
@@ -20,7 +62,8 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
           <Act path={`/v1/spotlight/rooms/${sp.id}/posts`} back={back}><Field label="Post to the room" name="body" type="textarea" required rows={3} /><Btn>Post</Btn></Act></div>
         <div className="panel"><h2>Members</h2>{r.data.members.map((m, i) => <div key={i} className="row"><div><b>{m.name}</b><div className="small muted">{m.business}</div></div><span className="small muted">{human(m.role)}</span></div>)}
           <Act path={`/v1/spotlight/rooms/${sp.id}/join`} back="/portal/rooms"><input type="hidden" name="leave:b" value="true" /><Btn kind="quiet">Leave room</Btn></Act></div>
-      </div>)}</>);
+      </div>)}
+      {r.ok && pl ? <RoomPlans id={sp.id} back={back} pl={pl} /> : null}</>);
   }
   const [rooms, pairs, invs] = await Promise.all([api<{ rooms: any[] }>('/v1/spotlight/rooms'), biz ? api<{ pairings: any[] }>(`/v1/spotlight/pairings?businessId=${biz.id}`) : null,
     api<{ received: Inv[]; sent: Inv[] }>('/v1/spotlight/room-invites')]);

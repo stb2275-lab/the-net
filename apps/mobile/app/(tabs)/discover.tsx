@@ -6,6 +6,7 @@ import { cacheGet, cacheSet } from '../../src/lib/storage';
 import { usePaged } from '../../src/lib/usePaged';
 import { useI18n } from '../../src/lib/i18n';
 import type { Business } from '../../src/lib/types';
+import { SponsoredSlot } from '../../src/components/sponsored';
 
 export default function DiscoverTab() {
   const { t } = useI18n();
@@ -33,6 +34,7 @@ export default function DiscoverTab() {
         <Button small kind="dark" title={t.events} onPress={() => router.push('/events')} testID="discover-events" />
         <Button small kind="dark" title={t.spotlightHistory} onPress={() => router.push('/spotlight')} testID="discover-spotlight" />
         <Button small kind="dark" title={t.sbTitle} onPress={() => router.push('/scoreboard')} testID="discover-scoreboard" />
+        <Button small kind="dark" title={t.pxTitle} onPress={() => router.push('/products')} testID="discover-products" />
         <Button small kind="dark" title={t.pubCmEyebrow} onPress={() => router.push('/communities')} testID="discover-communities" />
         <Button small kind="dark" title={t.pubBidEyebrow} onPress={() => router.push('/government-bids')} testID="discover-bids" />
         <Button small kind="dark" title={t.pubGrantEyebrow} onPress={() => router.push('/grant-opportunities')} testID="discover-grants" />
@@ -46,6 +48,7 @@ export default function DiscoverTab() {
       {data && !data.length ? <P muted>{t.noMembers}</P> : null}
       {data?.map(b => <ListItem key={b.id} testID="directory-row" title={b.name + (b.verified ? ` · ${t.verified}` : '')} subtitle={[b.city, b.summary].filter(Boolean).join(' · ')} onPress={() => router.push(`/m/${b.slug}`)} />)}
       {hasMore ? <Button testID="directory-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
-    </Screen>
+    <SponsoredSlot slot="directory_footer" />
+      </Screen>
   );
 }

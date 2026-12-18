@@ -11,6 +11,7 @@ import { useSession } from '../../src/lib/session';
 import type { EventRow, Network, Spotlight } from '../../src/lib/types';
 import { color } from '../../src/theme';
 import { day } from '../../src/lib/format';
+import { SponsoredSlot } from '../../src/components/sponsored';
 
 type Story = { id: string; body: string; publishedAt: string; author: { name: string }; business: { name: string; slug: string } | null };
 type Home = { stories: Story[]; spotlights: Spotlight[]; network: Network | null; sponsors: { name: string; slug: string; tier: string }[]; events: EventRow[]; daily: Daily | null };
@@ -54,6 +55,7 @@ export default function HomeTab() {
           </Card> : null}
           <Row style={{ justifyContent: 'space-between' }}><H2>{t.upcomingEvents}</H2><Text accessibilityRole="link" onPress={() => router.push('/events')} style={{ color: color.gold700, fontWeight: '700' }}>{t.seeAll}</Text></Row>
           {data.events.length ? data.events.map(e => <EventCard key={e.id} e={e} />) : <P muted>{t.noEvents}</P>}
+          <SponsoredSlot slot="home" />
           {data.stories.length ? <View testID="home-stories">
             <Row style={{ justifyContent: 'space-between' }}><H2>{t.hsTitle}</H2><Text accessibilityRole="link" onPress={() => router.push('/feed')} style={{ color: color.gold700, fontWeight: '700' }}>{t.hsFullFeed}</Text></Row>
             {data.stories.map(p => <Card key={p.id} testID="home-story" onPress={() => router.push(`/social/p/${p.id}`)}>

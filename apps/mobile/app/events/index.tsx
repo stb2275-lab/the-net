@@ -9,6 +9,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { dateTime } from '../../src/lib/format';
 import type { EventRow } from '../../src/lib/types';
+import { SponsoredSlot } from '../../src/components/sponsored';
 
 type Invite = { id: string; response: 'going' | 'maybe' | 'declined' | null; eventId: string; title: string; startsAt: string; timeZone: string; venueName: string | null; status: string; organizer: string; invitedBy: string | null };
 
@@ -52,6 +53,7 @@ export default function Events() {
           </>}
         </Card>)}
       </>}
-    </Screen>
+    <SponsoredSlot slot="events" />
+      </Screen>
   );
 }

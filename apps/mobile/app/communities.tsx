@@ -7,6 +7,7 @@ import { useLoad } from '../src/lib/useLoad';
 import { useI18n } from '../src/lib/i18n';
 import { useSession } from '../src/lib/session';
 import { WEB_URL } from '../src/lib/config';
+import { SponsoredSlot } from '../src/components/sponsored';
 
 // Industry communities for every visitor, the same as the website's public /communities (GET /v1/communities/public, website RR-100).
 // Members open a community's page; visitors are sent to sign in or to apply.
@@ -33,6 +34,7 @@ export default function PublicCommunities() {
         </Card>))}
       <P muted style={{ fontSize: 13 }}>{t.pubCmJoinNote}</P>
       {!me ? <Button small kind="line" title={t.sbJoin} onPress={() => Linking.openURL(`${WEB_URL}/join`)} testID="pub-cm-join" /> : null}
-    </Screen>
+    <SponsoredSlot slot="communities" />
+      </Screen>
   );
 }

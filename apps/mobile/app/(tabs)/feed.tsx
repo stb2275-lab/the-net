@@ -10,6 +10,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Post } from '../../src/lib/types';
+import { SponsoredSlot } from '../../src/components/sponsored';
 
 const FILTERS = ['all', 'following', 'local', 'opportunities', 'events', 'spotlights', 'stories', 'trending'] as const;
 
@@ -67,6 +68,7 @@ export default function SocialTab() {
         {data && !data.length ? <P muted>{t.noPosts}</P> : null}
         {data?.map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
         {hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
+      <SponsoredSlot slot="feed" />
       </Screen>
       {me ? <CreatePostButton /> : null}
     </View>

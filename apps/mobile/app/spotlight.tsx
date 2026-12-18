@@ -7,6 +7,7 @@ import { useLoad } from '../src/lib/useLoad';
 import { useI18n } from '../src/lib/i18n';
 import { monthLabel } from '../src/lib/format';
 import type { Spotlight } from '../src/lib/types';
+import { SponsoredSlot } from '../src/components/sponsored';
 
 // Current spotlight (app channel) in full, then the permanent Spotlight History by month.
 export default function SpotlightScreen() {
@@ -24,6 +25,7 @@ export default function SpotlightScreen() {
         {data.past.length ? data.past.map(x => <ListItem key={x.id} testID="history-row" title={`${monthLabel(x.month, locale)} · ${x.business.name}`} subtitle={x.headline} onPress={() => router.push(`/m/${x.business.slug}`)} />)
           : <P muted>{t.noSpotlight}</P>}
       </> : null}
-    </Screen>
+    <SponsoredSlot slot="spotlight" />
+      </Screen>
   );
 }

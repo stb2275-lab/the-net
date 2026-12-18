@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -4609,6 +4609,57 @@ test('success stories: the home screen shows the newest public success story pos
     await page.getByText(`Members only story ${fx.tag}`).first().waitFor();
   } finally {
     for (const id of [pub, mem]) await call('DELETE', `/v1/social/posts/${id}`, { token: a.user.token, body: {} });
+  }
+});
+
+test('products page and sponsored placements: the public Products and Services page lists what the API lists with search and a services choice, sponsored placements show on the products and Spotlight pages labeled Sponsored, a tap counts one click, and the ads form offers the new places', async () => {
+  const c = fx.c; const admin = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sql = (q) => execFileSync('psql', [DB, '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  const name = `Bookkeeping cleanup ${fx.tag}`;
+  const lst = await ok('POST', '/v1/listings', { token: c.user.token, body: { businessId: c.business.id, kind: 'service', name, pricingMode: 'request', primaryAction: 'request_information', visibility: 'public' } });
+  await ok('POST', `/v1/listings/${lst.id}/publish`, { token: c.user.token, body: { publish: true } });
+  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const mkAd = async (slot, headline) => { const ad = await ok('POST', '/v1/governance/ads', { token: admin, body: { sponsorName: c.name, businessId: c.business.id, slot, headline, targetUrl: 'https://example.org/offer', startsOn: today, endsOn: later } });
+    await ok('POST', `/v1/governance/ads/${ad.id}/review`, { token: admin, body: { decision: 'approved' } }); return ad; };
+  const pAd = await mkAd('products', `Gamma products ad ${fx.tag.slice(0, 20)}`);
+  const sAd = await mkAd('spotlight', `Gamma spotlight ad ${fx.tag.slice(0, 20)}`);
+  try {
+    await go('/discover');
+    await tid('discover-products').click();
+    await tid('products').waitFor();
+    const all = (await ok('GET', '/v1/listings?limit=60')).listings;
+    await tid('listing-card').first().waitFor();
+    assert.equal(await tid('listing-card').count(), all.length);
+    const svc = (await ok('GET', '/v1/listings?limit=60&kind=service,consultation,custom_quote')).listings;
+    await tid('pr-group-services').click();
+    await page.waitForTimeout(800);
+    assert.equal(await tid('listing-card').count(), svc.length);
+    await tid('pr-search').fill(name);
+    await tid('pr-search-go').click();
+    await page.waitForTimeout(800);
+    assert.equal(await tid('listing-card').count(), 1);
+    await tid('listing-card').filter({ hasText: name }).waitFor();
+    await tid('pr-business').filter({ hasText: c.name }).waitFor();
+    // The products placement, labeled Sponsored; a tap counts one click.
+    const ad = tid('sponsored-ad').filter({ hasText: `Gamma products ad ${fx.tag.slice(0, 20)}` });
+    await ad.getByText('Sponsored').waitFor();
+    assert.equal(sql(`select count(*) from ad_clicks where ad_id = '${pAd.id}'`), '0');
+    const [pop] = await Promise.all([ctx.waitForEvent('page'), ad.click()]);
+    for (let i = 0; i < 50 && sql(`select count(*) from ad_clicks where ad_id = '${pAd.id}'`) !== '1'; i++) await page.waitForTimeout(100);
+    assert.equal(sql(`select count(*) from ad_clicks where ad_id = '${pAd.id}'`), '1');
+    await pop.close();
+    // The Spotlight page placement.
+    await go('/spotlight');
+    await tid('sponsored-ad').filter({ hasText: `Gamma spotlight ad ${fx.tag.slice(0, 20)}` }).waitFor();
+    assert.equal(await tid('sponsored-ad').filter({ hasText: `Gamma products ad ${fx.tag.slice(0, 20)}` }).count(), 0);
+    // The ads form offers the three new places.
+    await go('/business/governance?tab=ads');
+    for (const s of ['spotlight', 'communities', 'products']) await tid(`ad-slot-${s}`).waitFor();
+    await tid('ad-slot-products').filter({ hasText: 'Products and services page' }).waitFor();
+  } finally {
+    for (const a of [pAd, sAd]) await call('POST', `/v1/governance/ads/${a.id}/review`, { token: admin, body: { decision: 'ended' } });
   }
 });
 

@@ -809,6 +809,19 @@ export const en = {
   hsTitle: "Business success stories",
   hsFullFeed: "The full feed",
   feedStories: "Success stories",
+  gvSlot_spotlight: "Spotlight pages",
+  gvSlot_communities: "Industry community pages",
+  gvSlot_products: "Products and services page",
+  pxEyebrow: "Business Exchange",
+  pxTitle: "Products and Services",
+  pxLede: "What THE NET member businesses offer. Ask a business about any item, or find others like it.",
+  pxSearch: "Search products and services",
+  pxAll: "All",
+  pxProducts: "Products",
+  pxServices: "Services",
+  pxNoMatch: "Nothing matches that search",
+  pxNone: "No items published here yet",
+  pxNoneNote: "Member businesses publish products and services from their storefront in the member portal.",
 };
 
 export type Strings = typeof en;
@@ -1622,6 +1635,19 @@ export const es: Strings = {
   hsTitle: "Historias de éxito de negocios",
   hsFullFeed: "Todo el feed",
   feedStories: "Historias de éxito",
+  gvSlot_spotlight: "Páginas de Spotlight",
+  gvSlot_communities: "Páginas de comunidades de industria",
+  gvSlot_products: "Página de productos y servicios",
+  pxEyebrow: "Intercambio de negocios",
+  pxTitle: "Productos y servicios",
+  pxLede: "Lo que ofrecen los negocios miembros de THE NET. Pregunte a un negocio por cualquier artículo o encuentre otros parecidos.",
+  pxSearch: "Buscar productos y servicios",
+  pxAll: "Todos",
+  pxProducts: "Productos",
+  pxServices: "Servicios",
+  pxNoMatch: "Nada coincide con esa búsqueda",
+  pxNone: "Todavía no hay artículos publicados aquí",
+  pxNoneNote: "Los negocios miembros publican productos y servicios desde su tienda en el portal de miembros.",
 };
 
 export const dictionaries = { en, es };

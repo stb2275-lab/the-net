@@ -143,7 +143,7 @@ export function GroupBuyTab({ setMsg }: { setMsg: SetMsg }) {
   );
 }
 
-const SLOTS = ['home', 'feed', 'events', 'directory_footer', 'newsletter'] as const;
+const SLOTS = ['home', 'feed', 'events', 'directory_footer', 'newsletter', 'spotlight', 'communities', 'products'] as const;
 type Ad = { id: string; sponsor: string; businessId: string | null; slot: string; headline: string; body: string | null; targetUrl: string; startsOn: string; endsOn: string; exclusive: boolean; status: string; reviewNote: string | null; clicks: number };
 
 export function AdsTab({ setMsg }: { setMsg: SetMsg }) {

@@ -189,5 +189,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M62 | Mobile sponsorship steps (apply, agreement, signature, 501(c)(3) documents, terms) | 1 | 9332264 | READY FOR VERIFICATION |
 | RR-M63 | Mobile CRM lead forms and public form page | 1 | 72f1318 | READY FOR VERIFICATION |
 | RR-M64 | Mobile CRM Social and Marketing tabs | 1 | a052fe9 | READY FOR VERIFICATION |
+| RR-M65 | Mobile CRM campaign types | 1 | 727d95d | READY FOR VERIFICATION |
+| RR-M66 | Mobile CRM appointments and member record | 1 | 727d95d | READY FOR VERIFICATION |
+| RR-M67 | Mobile CRM referral tracking | 1 | 727d95d | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

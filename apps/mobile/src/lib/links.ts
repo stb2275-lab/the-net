@@ -52,6 +52,10 @@ export type Target =
   | { screen: 'profile' }
   | { screen: 'room'; id: string }
   | { screen: 'industryReports' }
+  | { screen: 'tab'; tab: 'feed' | 'discover' | 'events' }
+  | { screen: 'listingAsk'; id: string }
+  | { screen: 'signIn'; forgot?: true }
+  | { screen: 'likeThis'; kind: 'post' | 'business' | 'listing' | 'spotlight' | 'event'; id: string }
   | { screen: 'resetPassword'; token: string }
   | { screen: 'verifyEmail'; token: string }
   | { screen: 'home' };
@@ -91,6 +95,17 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // The member page QR code carries ?src=qr, so a question asked after a scan is marked as from the QR code (website RR-86).
   if (a === 'm' && b && SLUG.test(b)) return { screen: 'member', slug: b, ...(new URLSearchParams(query).get('src') === 'qr' ? { qr: true as const } : {}) };
   if (a === 'events' && b && UUID.test(b)) return { screen: 'event', id: b };
+  // Public website pages that have a phone screen of their own: the social feed, the member directory, events,
+  // the Business Exchange (the phone's Products and Services) and its Ask about this form, sign-in, and Find me someone like this.
+  if ((a === 'feed' || a === 'events') && !b) return { screen: 'tab', tab: a };
+  if (a === 'members' && !b) return { screen: 'tab', tab: 'discover' };
+  if (a === 'exchange' && !b) return { screen: 'publicPage', path: '/products' };
+  if (a === 'exchange' && b === 'ask' && c && UUID.test(c) && !parts[3]) return { screen: 'listingAsk', id: c };
+  if ((a === 'login' || a === 'forgot-password') && !b) return a === 'login' ? { screen: 'signIn' } : { screen: 'signIn', forgot: true };
+  if (a === 'like-this' && !b) {
+    const qs = new URLSearchParams(query); const kind = qs.get('kind'); const id = qs.get('id');
+    return (kind === 'post' || kind === 'business' || kind === 'listing' || kind === 'spotlight' || kind === 'event') && id && UUID.test(id) ? { screen: 'likeThis', kind, id } : null;
+  }
   if (a === 'social' && b === 'p' && c && UUID.test(c)) return { screen: 'post', id: c };
   if (a === 'spotlight' && b === 'ask' && c && UUID.test(c)) return { screen: 'spotlightAsk', id: c };
   if (a === 'spotlight') return { screen: 'spotlight' };
@@ -280,6 +295,10 @@ export function routeFor(t: Target): string {
     case 'discussion': return `/business/discussion/${t.id}`;
     case 'exchange': return `/business/exchange/${t.id}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
+    case 'tab': return `/${t.tab}`;
+    case 'listingAsk': return `/exchange/ask/${t.id}`;
+    case 'signIn': return t.forgot ? '/sign-in?mode=forgot' : '/sign-in';
+    case 'likeThis': return `/like-this?kind=${t.kind}&id=${t.id}`;
     case 'industryReports': return '/business/industry-reports';
     case 'resetPassword': return `/reset-password?token=${encodeURIComponent(t.token)}`;
     case 'verifyEmail': return `/verify-email?token=${encodeURIComponent(t.token)}`;

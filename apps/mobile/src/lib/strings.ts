@@ -1043,6 +1043,9 @@ export const en = {
   rdocRemoveYes: "Yes, remove it",
   rmpAct_document_added: "added document",
   rmpAct_document_removed: "removed document",
+  xaTitle: "Ask about this",
+  xaFrom: "From {name}. They reply to you directly.",
+  xaAbout: "About {name}",
 };
 
 export type Strings = typeof en;
@@ -2090,6 +2093,9 @@ export const es: Strings = {
   rdocRemoveYes: "Sí, quitarlo",
   rmpAct_document_added: "agregó el documento",
   rmpAct_document_removed: "quitó el documento",
+  xaTitle: "Preguntar sobre esto",
+  xaFrom: "De {name}. Le responden directamente.",
+  xaAbout: "Acerca de {name}",
 };
 
 export const dictionaries = { en, es };

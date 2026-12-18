@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -5513,6 +5513,48 @@ test('room shared documents on the phone: a person in the room adds a PDF that d
   assert.equal(await tid('room-history-row').count(), p.history.length);
   await tid('room-history-row').filter({ hasText: 'added document' }).first().waitFor();
   await tid('room-history-row').filter({ hasText: 'removed document' }).waitFor();
+});
+
+test('Business Exchange ask link on the phone: the website link for one product or service opens it with the visitor form when signed out and the member form for another business, and its links lead to the member page and Find me someone like this', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const name = `Window washing ${fx.tag}`;
+  const lst = await ok('POST', '/v1/listings', { token, body: { businessId: b.business.id, kind: 'service', name, pricingMode: 'request', primaryAction: 'request_information', visibility: 'public' } });
+  await ok('POST', `/v1/listings/${lst.id}/publish`, { token, body: { publish: true } });
+  const email = `exchange-${fx.tag.toLowerCase()}@example.org`;
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  try {
+    await g.goto(`${APP}/exchange/ask/${lst.id}`); await g.waitForLoadState('networkidle');
+    await g.getByTestId('listing-ask-business').filter({ hasText: `From ${b.name}` }).waitFor();
+    const card = g.getByTestId('listing-card').filter({ hasText: name });
+    assert.equal(await card.getByTestId('inquiry-open').count(), 0);
+    await card.getByTestId('guest-open').click();
+    await card.getByTestId('guest-name').fill('Sam Visitor');
+    await card.getByTestId('guest-email').fill(email);
+    await card.getByTestId('guest-message').fill('Do you wash second floor windows');
+    await card.getByTestId('guest-consent').click();
+    await card.getByTestId('guest-send').click();
+    await card.getByTestId('inquiry-result').filter({ hasText: 'Your request was sent.' }).waitFor();
+  } finally { await gctx.close(); }
+  const q = (await ok('GET', `/v1/ecosystem/guest-inquiries?businessId=${b.business.id}`, { token })).inquiries.find(x => x.email === email);
+  assert.deepEqual([q.name, q.listing.name, q.message], ['Sam Visitor', name, 'Do you wash second floor windows']);
+
+  // Gamma, signed in, gets the member form; the links open the member page and Find me someone like this.
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), fx.c.user.token);
+  try {
+    await go(`/exchange/ask/${lst.id}`);
+    const card = tid('listing-card').filter({ hasText: name });
+    await card.getByTestId('inquiry-open').waitFor();
+    assert.equal(await card.getByTestId('guest-open').count(), 0);
+    await tid('listing-ask-member').click();
+    await page.waitForURL(new RegExp(`/m/${b.business.slug}`));
+    await go(`/exchange/ask/${lst.id}`);
+    await tid('listing-ask-like').click();
+    await page.waitForURL(new RegExp(`/like-this\\?.*id=${lst.id}`));
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+  await ok('POST', `/v1/listings/${lst.id}/publish`, { token, body: { publish: false } });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

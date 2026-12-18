@@ -105,6 +105,22 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/scoreboard'), { screen: 'shares' });
   assert.equal(routeFor({ screen: 'scoreboard' }), '/scoreboard');
   assert.equal(routeFor({ screen: 'shares' }), '/business/shares');
+  // Public website pages with phone screens.
+  const lid = '11111111-2222-4333-8444-555555555555';
+  assert.deepEqual(parseLink('https://thenetdfw.com/feed'), { screen: 'tab', tab: 'feed' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/events'), { screen: 'tab', tab: 'events' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/members'), { screen: 'tab', tab: 'discover' });
+  assert.equal(routeFor({ screen: 'tab', tab: 'discover' }), '/discover');
+  assert.deepEqual(parseLink('https://thenetdfw.com/exchange'), { screen: 'publicPage', path: '/products' });
+  assert.deepEqual(parseLink(`https://thenetdfw.com/exchange/ask/${lid}`), { screen: 'listingAsk', id: lid });
+  assert.equal(parseLink('https://thenetdfw.com/exchange/ask/not-an-id'), null);
+  assert.equal(routeFor({ screen: 'listingAsk', id: lid }), `/exchange/ask/${lid}`);
+  assert.deepEqual(parseLink('https://thenetdfw.com/login'), { screen: 'signIn' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/forgot-password'), { screen: 'signIn', forgot: true });
+  assert.equal(routeFor({ screen: 'signIn', forgot: true }), '/sign-in?mode=forgot');
+  assert.deepEqual(parseLink(`https://thenetdfw.com/like-this?kind=listing&id=${lid}`), { screen: 'likeThis', kind: 'listing', id: lid });
+  assert.equal(parseLink(`https://thenetdfw.com/like-this?kind=other&id=${lid}`), null);
+  assert.equal(routeFor({ screen: 'likeThis', kind: 'listing', id: lid }), `/like-this?kind=listing&id=${lid}`);
   // Industry reports.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/reports'), { screen: 'industryReports' });
   assert.equal(routeFor({ screen: 'industryReports' }), '/business/industry-reports');

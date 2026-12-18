@@ -44,6 +44,17 @@ describe('Invitation messages', () => {
     expect(g.standard.text).toContain('{link}');
   });
 
+  it('keeps the filled text message within 320 characters and the link whole (RR-140)', async () => {
+    const tpl = 'Hello from {business}. ' + 'We meet every week and share customers. '.repeat(6).trim() + ' {person} {link} Thanks';
+    expect(tpl.length).toBeLessThanOrEqual(320);
+    expect((await go(admin, 'PUT', '/v1/onboarding/invite-templates', { ...blank, text: tpl })).statusCode).toBe(200);
+    const d = (await msgs()).json();
+    expect(d.text.length).toBeLessThanOrEqual(320);
+    expect(d.text.endsWith(`\u2026 ${link} Thanks`)).toBe(true);
+    expect(d.text.startsWith('Hello from Invite Message Bakery. We meet every week')).toBe(true);
+    expect((await go(admin, 'PUT', '/v1/onboarding/invite-templates', blank)).statusCode).toBe(200);
+  });
+
   it('refuses a message without {link}, an unknown placeholder, a text over 320 characters, and anyone without association.manage', async () => {
     expect((await go(admin, 'PUT', '/v1/onboarding/invite-templates', { ...blank, text: 'Please join us, it is great.' })).json().error).toBe('link_placeholder_required');
     expect((await go(admin, 'PUT', '/v1/onboarding/invite-templates', { ...blank, social: 'Join {company} here {link}' })).json().error).toBe('unknown_placeholder');

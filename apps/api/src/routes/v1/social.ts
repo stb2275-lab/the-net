@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { bad, notFound, forbidden } from '../../lib/errors.js';
-import { requireActiveMember } from '../../lib/guard.js';
+import { requireActiveMember, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import { notifyChange } from '../../lib/realtime.js';
 import type { Tx } from '../../db.js';
@@ -14,6 +14,9 @@ export const POST_KINDS = ['announcement', 'text', 'photo', 'video', 'product_de
   'referral_request', 'job', 'community', 'poll', 'event', 'intro_video', 'question'] as const;
 const FILTERS = ['all', 'following', 'local', 'industry', 'opportunities', 'events', 'products', 'spotlights', 'stories', 'questions', 'trending', 'newest'] as const;
 // RR-142 (C21-0029): a question counts as answered only while its marked answer is a published comment.
+// RR-143 (C21-0033): a pin shows until the end of its last day in Central time.
+const PIN_LIVE = `p.pinned_at is not null and (p.pin_until is null or p.pin_until >= (now() at time zone 'America/Chicago')::date)`;
+const MAX_PINS = 3;
 const ANSWERED_SQL = `exists (select 1 from comments ac where ac.id = p.answer_comment_id and ac.status = 'published')`;
 
 export function parseHashtags(body: string) {
@@ -61,13 +64,15 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
     poll: polls.some(o => o.post_id === p.id) ? { options: polls.filter(o => o.post_id === p.id).map(o => ({ id: o.id, label: o.label, votes: o.votes })), myVote: voted.find(v => v.post_id === p.id)?.option_id ?? null } : null,
     myReaction: mine.find(m => m.post_id === p.id)?.kind ?? null, saved: saved.some(s => s.post_id === p.id),
     permalink: `/social/p/${p.id}`,
+    pinned: p.pinned_at && (!p.pin_until || String(p.pin_until_text) >= centralDay()) ? { at: p.pinned_at, until: p.pin_until_text ?? null } : null,
     question: p.kind === 'question' ? (() => { const q = qa.find(x => x.id === p.id);
       return { answered: !!q?.answer_id, statusLabel: q?.answer_id ? 'Answered' : 'Waiting for an answer', answers: q?.answers ?? 0, answerId: q?.answer_id ?? null,
         answerBy: q?.answer_id ? { id: q.answer_by, name: q.answer_by_name } : null, answeredAt: q?.answer_id ? q.answered_at : null }; })() : null,
   }));
 }
 
-const BASE = `select p.*, pcat.key as category_key, pcat.name_en as category_en, pcat.name_es as category_es, u.display_name as author_name, u.headline as author_headline, u.avatar_asset_id as author_avatar, b.display_name as business_name, case when app.biz_listed(b.id) then b.slug end as business_slug,
+const centralDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const BASE = `select p.*, to_char(p.pin_until, 'YYYY-MM-DD') as pin_until_text, pcat.key as category_key, pcat.name_en as category_en, pcat.name_es as category_es, u.display_name as author_name, u.headline as author_headline, u.avatar_asset_id as author_avatar, b.display_name as business_name, case when app.biz_listed(b.id) then b.slug end as business_slug,
   ps.reactions, ps.comments, ps.reposts from posts p join public_people u on u.id = p.author_user_id left join businesses b on b.id = p.business_id left join post_stats ps on ps.post_id = p.id
   left join post_categories pcat on pcat.id = p.category_id`;
 
@@ -257,7 +262,12 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       // RR-142: counts for the three question filters (All questions, Waiting for an answer, Answered), live questions the reader can see.
       const questionCounts = q.filter === 'questions' ? (await t.query(`select count(*)::int total, count(*) filter (where ${ANSWERED_SQL})::int answered from posts p
         where p.kind = 'question' and p.status = 'published'`)).rows.map(x => ({ all: x.total, waiting: x.total - x.answered, answered: x.answered }))[0] : undefined;
-      return { posts: await postView(t, rows, viewer), order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null, ...(questionCounts ? { questionCounts } : {}) };
+      // RR-143: live pinned posts lead the All view on its first page; the page lists them once, at the top.
+      const first = q.filter === 'all' && !q.offset && !q.before && !q.q && !q.hashtag && !q.category && !q.businessId && !q.authorId;
+      const pinRows = first ? (await t.query(`${BASE} where p.status = 'published' and ${PIN_LIVE} order by p.pinned_at desc limit ${MAX_PINS}`)).rows : [];
+      const canPin = viewer ? !!(await t.query(`select app.has_perm('content.moderate') ok`)).rows[0]?.ok : false;
+      return { pinned: await postView(t, pinRows, viewer), posts: await postView(t, rows.filter(x => !pinRows.some(y => y.id === x.id)), viewer), canPin,
+        order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null, ...(questionCounts ? { questionCounts } : {}) };
     });
   });
 
@@ -354,6 +364,27 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
         await t.query('update posts set answer_comment_id = $2, answered_at = now() where id = $1', [p.id, id]);
         await notify(t, { userId: c.author_user_id, event: 'post.answer', title: `${p.biz ?? p.who} marked your answer as the answer to their question`, link: `/social/p/${p.id}`, dedupeKey: `answer:${p.id}:${id}` });
       } else await t.query('update posts set answer_comment_id = null, answered_at = null where id = $1', [p.id]);
+      await notifyChange(t, 'post', p.id, { public: true });
+      return { ok: true };
+    });
+  });
+
+  // RR-143 (C21-0033): the office pins a published post to the top of the feed (optional last day, Central) or unpins it; three at most.
+  app.post('/posts/:id/pin', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ pinned: z.boolean(), until: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal('')]).optional() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'content.moderate');
+      const p = (await t.query(`select p.id, p.status, ${PIN_LIVE} live from posts p where p.id = $1`, [req.params.id])).rows[0];
+      if (!p) throw notFound('post');
+      const until = req.body.until || null;
+      if (req.body.pinned) {
+        if (p.status !== 'published') throw bad('not_published', 'Only a published post can be pinned.');
+        if (until && until < centralDay()) throw bad('pin_until_past', 'Choose today or a later day.');
+        const n = (await t.query(`select count(*)::int n from posts p where p.status = 'published' and ${PIN_LIVE} and p.id <> $1`, [p.id])).rows[0].n;
+        if (n >= MAX_PINS) throw bad('pin_limit', `Up to ${MAX_PINS} posts can be pinned at once. Unpin one first.`);
+        await t.query('update posts set pinned_at = now(), pinned_by = $2, pin_until = $3 where id = $1', [p.id, a.userId, until]);
+      } else await t.query('update posts set pinned_at = null, pinned_by = null, pin_until = null where id = $1', [p.id]);
+      await audit(t, { actor: a.userId, action: req.body.pinned ? 'post.pin' : 'post.unpin', targetType: 'post', targetId: p.id, detail: { until } });
       await notifyChange(t, 'post', p.id, { public: true });
       return { ok: true };
     });

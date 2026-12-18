@@ -26,7 +26,7 @@ const RIGHTS = ['member_use', 'internal_only', 'public_domain', 'licensed', 'per
 const JOB_KINDS = ['full_time', 'part_time', 'contract', 'internship', 'apprenticeship'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Member network, the same records as the website's /portal/network tabs: One-to-ones, Quotes, Jobs, Discussions, Resources, Business Wanted and Bartering
+// Business Exchange, the same records as the website's /portal/network tabs: One-to-ones, Quotes, Jobs, Discussions, Resources, Business Wanted and Bartering
 // (/v1/network/one-to-ones, /quotes, /jobs, /discussions, /resources, /exchange).
 export default function Network() {
   const { t, locale } = useI18n();
@@ -115,6 +115,7 @@ export default function Network() {
       <Row style={{ marginBottom: 8 }}>
         {([['meetings', t.nwTabMeetings], ['quotes', t.nwTabQuotes], ['jobs', t.nwTabJobs], ['discussions', t.nwTabDiscussions], ['resources', t.nwTabResources], ['wanted', t.nwTabWanted], ['barter', t.nwTabBarter]] as [Tab, string][]).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => { setMsg(null); setTab(k); }} testID={`network-tab-${k}`} />)}
       </Row>
+      <P muted style={{ fontSize: 13 }} testID="tab-line">{(t as unknown as Record<string, string>)[`nwLine_${tab}`]}</P>
       {msg ? <Notice tone={msg.tone} testID="network-msg">{msg.text}</Notice> : null}
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
 

@@ -6483,6 +6483,41 @@ test('Purpose lines on the phone: each member screen the website explains (RR-16
   }
 });
 
+test('Business tab menu on the phone: the website member menu groups in the same order with the same headings, each entry with the website description, and the Business Exchange tabs each carry their one-line purpose', async () => {
+  await go('/business');
+  await tid('business').waitFor();
+  const groups = ['start', 'page', 'members', 'events', 'run', 'funding', 'assoc', 'account'];
+  const heads = ['Start here', 'My page', 'Members', 'Events and learning', 'Run my business', 'Funding and contracts', 'Association', 'My account'];
+  const found = await page.locator('[data-testid^="menu-group-"]').evaluateAll(els => els.map(e => e.getAttribute('data-testid').replace('menu-group-', '')));
+  assert.deepEqual(found, groups);
+  assert.deepEqual(await page.locator('[data-testid^="menu-group-"]').evaluateAll(els => els.map(e => e.firstElementChild.textContent.trim())), heads);
+  const hint = async (key, name, text) => {
+    const item = tid(`menu-${key}`);
+    assert.equal((await item.innerText()).split('\n').map(x => x.trim()).filter(x => x && x !== '›').join(' | '), `${name} | ${text}`, key);
+  };
+  await hint('profile', 'My Profile', 'What members and visitors see about your business');
+  await hint('store', 'Storefront', 'Products and services shown on your page');
+  await hint('members', 'Members and Map', 'Find any member by business, industry or city');
+  await hint('network', 'Business Exchange', 'Quotes, jobs, one-to-ones and trades');
+  await hint('rooms', 'Collaboration Rooms', 'Work together in industry and project rooms');
+  await hint('whiteboard', 'Whiteboard', 'Plan on a shared board; room boards are inside each room');
+  await hint('revenue', 'Member-to-Member Revenue', 'Revenue from members you met here');
+  await hint('grants', 'Grant agent', 'Find and prepare grant applications');
+  await hint('settings', 'Settings', 'Membership, notifications and account');
+  assert.equal(await tid('menu-group-members').getByTestId('menu-share-kit').count(), 1, 'Share Kit sits under Members');
+  assert.equal(await tid('menu-group-funding').getByTestId('menu-bids').count(), 1, 'Government bids sit under Funding and contracts');
+
+  // Business Exchange: each tab's one-line purpose in the website's words.
+  await tid('menu-network').click();
+  await tid('network').waitFor();
+  const lines = { meetings: 'Book a one-to-one with another member to learn what each of you does.', quotes: 'Ask several members to price a job and compare.', jobs: 'Post work you need done or find work members need done.',
+    discussions: 'Ask questions and talk shop with other members.', resources: 'Templates, guides and links members share.', wanted: 'Say what your business is looking for so members can offer it.', barter: 'Trade goods or services with another member instead of paying.' };
+  for (const [tab, line] of Object.entries(lines)) {
+    await go(`/business/network?tab=${tab}`);
+    assert.equal((await tid('tab-line').innerText()).trim(), line, tab);
+  }
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -159,5 +159,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M51 | Mobile Share Kit: tracked link, copy, download, share, record a post, withdraw | 1 | aea7d6f | READY FOR VERIFICATION |
 | RR-M52 | Mobile industry communities: list, join and leave, community page, moderator remove | 1 | f93540b | READY FOR VERIFICATION |
 | RR-M53 | Mobile My Numbers lead sources: by source, each lead's result, CSV | 1 | 0e99270 | READY FOR VERIFICATION |
+| RR-M54 | Mobile matchmaker territory, capability and qualification filters; profile fields | 1 | d72d52e | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

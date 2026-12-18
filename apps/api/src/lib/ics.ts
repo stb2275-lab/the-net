@@ -52,3 +52,21 @@ export function expandRecurrence(rule: string, first: Date, tz: string): Date[] 
   }
   return out;
 }
+
+// RR-114: an appointment as a calendar file in America/Chicago time (matching the member app). The time zone block follows the
+// United States daylight saving rules in force since 2007.
+const CHICAGO = ['BEGIN:VTIMEZONE', 'TZID:America/Chicago',
+  'BEGIN:DAYLIGHT', 'TZOFFSETFROM:-0600', 'TZOFFSETTO:-0500', 'TZNAME:CDT', 'DTSTART:20070311T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0600', 'TZNAME:CST', 'DTSTART:20071104T020000', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU', 'END:STANDARD',
+  'END:VTIMEZONE'];
+const local = (d: Date) => { const p = parts(d, 'America/Chicago'); const z = (n: number) => String(n).padStart(2, '0'); return `${p.y}${z(p.m)}${z(p.d)}T${z(p.h)}${z(p.mi)}${z(p.s)}`; };
+export function appointmentIcs(a: { id: string; title: string; startsAt: Date; durationMin: number; location?: string | null; videoUrl?: string | null; notes?: string | null; status: string; updatedAt: Date }) {
+  const end = new Date(a.startsAt.getTime() + a.durationMin * 60000);
+  const where = [a.location, a.videoUrl].filter(Boolean).join(' ');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//THE NET//CRM appointments//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...CHICAGO, 'BEGIN:VEVENT',
+    `UID:${a.id}@thenet-crm`, `DTSTAMP:${utc(new Date())}`, `LAST-MODIFIED:${utc(a.updatedAt)}`,
+    `DTSTART;TZID=America/Chicago:${local(a.startsAt)}`, `DTEND;TZID=America/Chicago:${local(end)}`, `SUMMARY:${esc(a.title)}`,
+    ...(a.notes ? [`DESCRIPTION:${esc(a.notes)}`] : []), ...(where ? [`LOCATION:${esc(where)}`] : []), ...(a.videoUrl ? [`URL:${a.videoUrl}`] : []),
+    `STATUS:${a.status === 'canceled' ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT', 'END:VCALENDAR'];
+  return lines.map(fold).join('\r\n') + '\r\n';
+}

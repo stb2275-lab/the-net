@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { dateParts, money } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Tag, human } from '@/components/portal/Kit';
+import { AppointmentRow, NewAppointment, MemberRecord } from './appointments';
 
 const KINDS: [string, string][] = [['note', 'Note'], ['call', 'Call'], ['meeting', 'Meeting'], ['email', 'Email'], ['sms', 'Text'], ['social', 'Social'], ['event', 'Event'], ['quote', 'Quote'], ['reply', 'Reply']];
 
@@ -15,6 +16,8 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
   const { contact: c, timeline, tasks, opportunities, referrals } = r.data;
   // RR-79 (S25-0425): documents kept with this contact or with one of its deals.
   const docs = await api<{ documents: any[] }>(`${base}/documents?contactId=${id}`);
+  // RR-114: this contact's appointments, newest first.
+  const appts = await api<{ appointments: any[] }>(`${base}/appointments?when=all&contactId=${id}`);
   const kb = (n: number) => n < 1024 ? `${n} bytes` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone || 'Contact';
   return (
@@ -46,6 +49,14 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
             <Field label="Due, Central time" name="dueAt:dt" type="datetime-local" />
             <div className="btns"><Btn kind="line">Add task</Btn></div>
           </Act>
+        </div>
+      </div>
+      <MemberRecord bizId={bizId} contactId={id} />
+      <div className="grid g2">
+        <NewAppointment bizId={bizId} contactId={id} back={back} />
+        <div className="panel" data-testid="contact-appointments"><h3>Appointments</h3>
+          {!appts.ok ? <ApiNotice error={appts} /> : appts.data.appointments.length ? appts.data.appointments.map((a: any) => <AppointmentRow key={a.id} a={a} bizId={bizId} back={back} />)
+            : <p className="muted">No appointments with this contact.</p>}
         </div>
       </div>
       <div className="grid g2">

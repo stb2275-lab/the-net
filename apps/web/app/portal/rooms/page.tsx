@@ -9,13 +9,15 @@ type Meeting = { id: string; title: string; startsAt: string; when: string; dura
   scheduledBy: string; myAnswer: string; going: number; notGoing: number; answers: { name: string; business: string | null; answer: string }[]; canCancel: boolean };
 type Plans = { milestones: { id: string; title: string; targetOn: string; status: string; statusLabel: string; reachedBy: string | null; reachedAt: string | null }[]; milestoneSummary: string;
   meetings: Meeting[]; history: { by: string; action: string; detail: string; at: string }[];
-  tasks: Task[]; taskSummary: string; people: { id: string; name: string; business: string | null }[] };
+  tasks: Task[]; taskSummary: string; documentLimit: number;
+  documents: { id: string; title: string; filename: string; contentType: string; sizeBytes: number; sha256: string; addedBy: string; addedAt: string; canRemove: boolean }[]; people: { id: string; name: string; business: string | null }[] };
 type Task = { id: string; title: string; assignedTo: { id: string; name: string }; mine: boolean; dueOn: string | null; status: string; statusLabel: string; addedBy: string;
   doneBy: string | null; doneAt: string | null; canMark: boolean; canReassign: boolean };
 const ANSWER: Record<string, string> = { going: 'Going', not_going: 'Not going', no_answer: 'No answer yet' };
 const ACTION: Record<string, string> = { milestone_added: 'added milestone', milestone_reached: 'marked reached', milestone_reopened: 'reopened milestone', meeting_scheduled: 'scheduled meeting',
   meeting_going: 'is going to', meeting_not_going: 'is not going to', meeting_canceled: 'canceled meeting', task_added: 'added task', task_done: 'marked done',
-  task_reopened: 'reopened task', task_reassigned: 'reassigned task' };
+  task_reopened: 'reopened task', task_reassigned: 'reassigned task', document_added: 'added document', document_removed: 'removed document' };
+const size = (n: number) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 // RR-130 (C21-0214, C21-0215; matching member app R-131): milestones, meetings and the room history, for people in the room only.
 function RoomPlans({ id, back, pl }: { id: string; back: string; pl: Awaited<ReturnType<typeof api<Plans>>> }) {
@@ -47,6 +49,14 @@ function RoomPlans({ id, back, pl }: { id: string; back: string; pl: Awaited<Ret
       <Act path={`/v1/spotlight/rooms/${id}/tasks`} back={back}><h3>Add a task</h3><Field label="Task" name="title" required />
         <div className="grid g2"><Pick label="Assign to" name="assignedTo" options={p.people.map(q => [q.id, q.business ? `${q.name}, ${q.business}` : q.name] as [string, string])} required /><Field label="Due date (optional)" name="dueOn" type="date" /></div>
         <p className="small muted">The person you assign is told in the app.</p><Btn>Add task</Btn></Act>
+    </div>
+    <div className="panel" data-testid="room-documents"><h2>Shared documents</h2><p className="small muted">Only people in this room see these documents. {p.documents.length} of {p.documentLimit}.</p>
+      {p.documents.length ? p.documents.map(d => <div key={d.id} className="row" data-testid="room-document" data-doc={d.title}><div><a href={`/api/room-doc/${id}/${d.id}`}><b>{d.title}</b></a>
+        <div className="small muted">{d.filename} · {size(d.sizeBytes)} · added by {d.addedBy} on {dateParts(d.addedAt).full}</div><div className="small muted" style={{ wordBreak: 'break-all' }}>SHA-256 {d.sha256}</div></div>
+        {d.canRemove ? <Act path={`/v1/spotlight/rooms/${id}/documents/${d.id}`} method="DELETE" back={back} inline><Btn kind="quiet">Remove</Btn></Act> : null}</div>) : <p className="muted small">No documents yet.</p>}
+      <form action="/api/room-doc/upload" method="post" encType="multipart/form-data"><h3>Add a document</h3><input type="hidden" name="roomId" value={id} />
+        <Field label="Title (optional)" name="title" /><label className="fld"><span>File</span><input type="file" name="file" required /></label>
+        <p className="small muted">PDF, Word, Excel, PowerPoint, OpenDocument, RTF, text, CSV, images or ZIP, up to 5 MB.</p><Btn>Add document</Btn></form>
     </div>
     <div className="panel" data-testid="room-meetings"><h2>Meetings</h2><p className="small muted">Times are Central. Only people in this room see these meetings.</p>
       {upcoming.length ? upcoming.map(meeting) : <p className="muted small">No meetings coming up.</p>}

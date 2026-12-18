@@ -10,6 +10,7 @@ import { kindLabel, statusLabel, rsvpLabel } from '../../../src/lib/events';
 import type { EventRow } from '../../../src/lib/types';
 import { useSession } from '../../../src/lib/session';
 import { WebsitePartners } from '../../../src/components/eventpartners';
+import { EventResults } from '../../../src/components/eventresults';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
 type Attendee = { id: string; name: string | null; business: string | null; status: string; quantity: number; waitlistPosition: number | null; checkedInAt: string | null };
@@ -81,6 +82,7 @@ export default function HostEvent() {
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}
             subtitle={`${rsvpLabel(t, a.status)}${a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}${a.quantity > 1 ? ` · ${a.quantity}` : ''}`} />) : <P muted testID="rsvp-empty">{t.noRegistrations}</P>}
         </Card>
+        <EventResults id={e.id} />
         <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} />
         {live ? <Card testID="host-cancel">
           <H2>{t.cancelEvent}</H2>

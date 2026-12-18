@@ -5957,6 +5957,48 @@ test('Account in Settings: the phone shows the signed-in account as the API repo
   } finally { await call('PUT', '/v1/agents/consent', { token, body: { given: c0.given, source: 'web' } }); }
 });
 
+test('Event results on the phone: a member visit to a published event page is counted once for the day, the host and its own people are not counted, and the host screen shows the figures the API reports', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const start = new Date(Date.now() + 9 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
+  const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Results mixer ${fx.tag}`, description: 'Members meet and trade referrals.',
+    startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public',
+    cancellationPolicy: 'Cancel any time before the event.' } });
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token });
+  await ok('POST', `/v1/events/${ev.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
+  const stats = async () => ok('GET', `/v1/events/${ev.id}/analytics`, { token });
+  const waitVisits = async (n) => { let a; for (let i = 0; i < 40; i++) { a = await stats(); if (a.visits >= n) break; await page.waitForTimeout(250); } return a; };
+
+  // The host's own visit is not counted.
+  await Promise.all([page.waitForResponse(r => r.url().endsWith('/v1/pages/views') && r.request().method() === 'POST'), go(`/events/${ev.id}`)]);
+  assert.equal((await stats()).visits, 0);
+  // Another member opens the page twice on the phone: one visit for the day.
+  try {
+    await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), fx.c.user.token);
+    await Promise.all([page.waitForResponse(r => r.url().endsWith('/v1/pages/views') && r.request().method() === 'POST'), go(`/events/${ev.id}`)]);
+    await Promise.all([page.waitForResponse(r => r.url().endsWith('/v1/pages/views') && r.request().method() === 'POST'), go(`/events/${ev.id}`)]);
+    await ok('POST', `/v1/events/${ev.id}/register`, { token: fx.c.user.token, body: { quantity: 1, policyAccepted: true, idempotencyKey: `results-${fx.tag}` } });
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+  const a = await waitVisits(1);
+  assert.equal(a.visits, 1);
+  assert.equal(a.visitsLast7Days, 1);
+  assert.equal(a.registered, 1);
+  assert.equal(a.registeredFromVisitsPct, 100);
+
+  await go(`/business/host/${ev.id}`);
+  const box = tid('event-results');
+  await box.getByTestId('evr-visits').filter({ hasText: 'Page visits: 1' }).waitFor();
+  assert.equal((await box.getByTestId('evr-registered').innerText()).trim(), `Seats registered: ${a.registered}`);
+  assert.equal((await box.getByTestId('evr-checked-in').innerText()).trim(), `Checked in: ${a.checkedIn}`);
+  assert.equal((await box.getByTestId('evr-attendance').innerText()).trim(), `Attendance: ${a.attendancePct == null ? 'Not yet' : a.attendancePct + '%'}`);
+  const pc = (v) => (v == null ? 'Not yet' : `${v}%`);
+  assert.equal((await box.getByTestId('event-results-detail').innerText()).trim(), `${a.visitsLast7Days} visits in the last 7 days · ${pc(a.registeredFromVisitsPct)} of visits registered · ${a.waitlisted} on the waitlist · ${a.pendingPayment} waiting for payment · ${a.canceled} canceled · ${a.followUpConsent} agreed to follow-up · ${a.fromPartners} through partner websites · ${a.guests} guests`);
+  assert.equal((await box.getByTestId('event-results-defs').innerText()).trim(), `${a.definitions.visits} ${a.definitions.attendancePct} ${a.definitions.registeredFromVisitsPct}`);
+  // Another business cannot read the results.
+  assert.equal((await call('GET', `/v1/events/${ev.id}/analytics`, { token: fx.c.user.token })).status, 403);
+  await ok('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'Test finished', wholeSeries: false } });
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

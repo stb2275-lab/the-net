@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Switch, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Screen, H1, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
@@ -28,6 +28,9 @@ export default function EventScreen() {
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const { data, error, loading, offline, reload } = useLoad(() => api<Detail>(`/v1/events/${id}`), [id, me?.user.id], 'event-' + id);
   const e = data?.event;
+  // One visit to a published event page for the host's Event results (website RR-156, POST /v1/pages/views kind event); the host's own people are not counted.
+  const counted = e && (e.status === 'published' || e.status === 'completed') ? e.id : null;
+  useEffect(() => { if (counted) api('/v1/pages/views', { body: { kind: 'event', eventId: counted } }).catch(() => {}); }, [counted]);
   const free = data ? data.tickets.filter(x => x.priceCents === 0) : [];
   const paidOnly = !!data && data.tickets.length > 0 && !free.length;
   const rsvp = async () => {

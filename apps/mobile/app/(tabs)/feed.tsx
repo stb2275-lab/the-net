@@ -11,7 +11,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Post } from '../../src/lib/types';
 
-const FILTERS = ['all', 'following', 'local', 'opportunities', 'events', 'spotlights', 'trending'] as const;
+const FILTERS = ['all', 'following', 'local', 'opportunities', 'events', 'spotlights', 'stories', 'trending'] as const;
 
 export default function SocialTab() {
   const { t } = useI18n();
@@ -33,7 +33,7 @@ export default function SocialTab() {
     }
   };
   const { rows: data, error, loading, reload, setRows: setData, hasMore, loadMore, loadingMore } = usePaged<Post>(page, [filter, me?.user.id]);
-  const label: Record<string, string> = { all: t.feedAll, following: t.feedFollowing, local: t.feedLocal, opportunities: t.feedOpportunities, events: t.feedEvents, spotlights: t.feedSpotlights, trending: t.feedTrending };
+  const label: Record<string, string> = { all: t.feedAll, following: t.feedFollowing, local: t.feedLocal, opportunities: t.feedOpportunities, events: t.feedEvents, spotlights: t.feedSpotlights, stories: t.feedStories, trending: t.feedTrending };
   const patch = (id: string, f: (p: Post) => Post) => setData(d => d ? d.map(p => p.id === id ? f(p) : p) : d);
   const react = async (p: Post) => {
     setMsg(null);
@@ -59,7 +59,7 @@ export default function SocialTab() {
       <Screen testID="feed" refreshing={loading} onRefresh={reload}>
         <H1>{t.tabSocial}</H1>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
-          {FILTERS.filter(f => me || f === 'all' || f === 'trending' || f === 'spotlights').map(f => <Chip key={f} testID={'filter-' + f} label={label[f]!} active={filter === f} onPress={() => setFilter(f)} />)}
+          {FILTERS.filter(f => me || f === 'all' || f === 'trending' || f === 'spotlights' || f === 'stories').map(f => <Chip key={f} testID={'filter-' + f} label={label[f]!} active={filter === f} onPress={() => setFilter(f)} />)}
         </ScrollView>
         {msg ? <Notice tone="error">{msg}</Notice> : null}
         {muted ? <Notice tone="ok" testID="feed-muted">{t.mutedNotice}</Notice> : null}

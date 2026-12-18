@@ -10,23 +10,27 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import type { EventRow, Network, Spotlight } from '../../src/lib/types';
 import { color } from '../../src/theme';
+import { day } from '../../src/lib/format';
 
-type Home = { spotlights: Spotlight[]; network: Network | null; sponsors: { name: string; slug: string; tier: string }[]; events: EventRow[]; daily: Daily | null };
+type Story = { id: string; body: string; publishedAt: string; author: { name: string }; business: { name: string; slug: string } | null };
+type Home = { stories: Story[]; spotlights: Spotlight[]; network: Network | null; sponsors: { name: string; slug: string; tier: string }[]; events: EventRow[]; daily: Daily | null };
 
 // Mobile home page. The Spotlight of the Month comes from the app channel, so a spotlight an administrator marks
 // "Mobile application visibility" appears here automatically when the scheduler publishes it.
 export default function HomeTab() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { me, business } = useSession();
   const { data, error, loading, offline, reload } = useLoad<Home>(async () => {
-    const [sp, rev, spons, ev, daily] = await Promise.all([
+    const [sp, rev, spons, ev, daily, st] = await Promise.all([
       api<{ features: Spotlight[] }>('/v1/spotlight/features?channel=app&limit=1', { auth: false }),
       api<{ network: Network }>('/v1/revenue-reports/network', { auth: false }).catch(() => null),
       api<{ sponsors: Home['sponsors'] }>('/v1/spotlight/sponsors/current', { auth: false }).catch(() => ({ sponsors: [] })),
       api<{ events: EventRow[] }>(`/v1/events?limit=12&from=${encodeURIComponent(new Date().toISOString())}`),
       business ? api<Daily>(`/v1/dashboard?businessId=${business.id}`).catch(() => null) : Promise.resolve(null),
+      // Website RR-122 (S25-0778): the newest public success story posts, hidden when there are none.
+      api<{ posts: Story[] }>('/v1/social/feed?filter=stories&limit=3', { auth: false }).catch(() => ({ posts: [] as Story[] })),
     ]);
-    return { spotlights: sp.features, network: rev?.network ?? null, sponsors: spons.sponsors, events: ev.events.filter(e => e.status !== 'canceled').slice(0, 3), daily };
+    return { stories: st.posts, spotlights: sp.features, network: rev?.network ?? null, sponsors: spons.sponsors, events: ev.events.filter(e => e.status !== 'canceled').slice(0, 3), daily };
   }, [me?.user.id, business?.id], 'home');
   return (
     <View style={{ flex: 1 }}>
@@ -50,6 +54,13 @@ export default function HomeTab() {
           </Card> : null}
           <Row style={{ justifyContent: 'space-between' }}><H2>{t.upcomingEvents}</H2><Text accessibilityRole="link" onPress={() => router.push('/events')} style={{ color: color.gold700, fontWeight: '700' }}>{t.seeAll}</Text></Row>
           {data.events.length ? data.events.map(e => <EventCard key={e.id} e={e} />) : <P muted>{t.noEvents}</P>}
+          {data.stories.length ? <View testID="home-stories">
+            <Row style={{ justifyContent: 'space-between' }}><H2>{t.hsTitle}</H2><Text accessibilityRole="link" onPress={() => router.push('/feed')} style={{ color: color.gold700, fontWeight: '700' }}>{t.hsFullFeed}</Text></Row>
+            {data.stories.map(p => <Card key={p.id} testID="home-story" onPress={() => router.push(`/social/p/${p.id}`)}>
+              <P muted style={{ fontSize: 13 }}>{`${p.business?.name ?? p.author.name} · ${day(p.publishedAt, locale)}`}</P>
+              <P>{p.body.length > 240 ? `${p.body.slice(0, 240)}…` : p.body}</P>
+            </Card>)}
+          </View> : null}
         </> : null}
       </Screen>
       {me ? <CreatePostButton /> : null}

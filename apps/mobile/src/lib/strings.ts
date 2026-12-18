@@ -806,6 +806,9 @@ export const en = {
   mpgShare: "Share My Business",
   mpgShareCopied: "Link copied. Paste it anywhere to share this business.",
   mpgShareBlocked: "Copying is blocked here. Share this link:",
+  hsTitle: "Business success stories",
+  hsFullFeed: "The full feed",
+  feedStories: "Success stories",
 };
 
 export type Strings = typeof en;
@@ -1616,6 +1619,9 @@ export const es: Strings = {
   mpgShare: "Compartir mi negocio",
   mpgShareCopied: "Enlace copiado. Péguelo donde quiera para compartir este negocio.",
   mpgShareBlocked: "Aquí no se puede copiar. Comparta este enlace:",
+  hsTitle: "Historias de éxito de negocios",
+  hsFullFeed: "Todo el feed",
+  feedStories: "Historias de éxito",
 };
 
 export const dictionaries = { en, es };

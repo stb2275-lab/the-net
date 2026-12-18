@@ -4583,6 +4583,35 @@ test('member page connect, refer and share: Connect With This Business and Refer
   } finally { await gctx.close(); }
 });
 
+test('success stories: the home screen shows the newest public success story posts for everyone, a members only story stays off it, a story opens its post page, and the feed has a Success stories filter, matching the API', async () => {
+  const a = fx.a;
+  const mk = async (body, visibility) => (await call('POST', '/v1/social/posts', { token: a.user.token, body: { kind: 'success_story', body, visibility, businessId: a.business.id, action: 'publish' } })).json.id;
+  const pub = await mk(`We closed a joint bid with a member ${fx.tag}`, 'public');
+  const mem = await mk(`Members only story ${fx.tag}`, 'members');
+  try {
+    const api = (await call('GET', '/v1/social/feed?filter=stories&limit=3')).json.posts;
+    assert.ok(api.some(p => p.id === pub));
+    assert.ok(!api.some(p => p.id === mem));
+    const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+    const g = await gctx.newPage();
+    try {
+      await g.goto(`${APP}/`); await g.waitForLoadState('networkidle');
+      await g.getByTestId('home-stories').waitFor();
+      assert.equal(await g.getByTestId('home-story').count(), api.length);
+      assert.equal(await g.getByTestId('home-story').filter({ hasText: `Members only story ${fx.tag}` }).count(), 0);
+      await g.getByTestId('home-story').filter({ hasText: `We closed a joint bid with a member ${fx.tag}` }).click();
+      await g.waitForURL(`**/social/p/${pub}`);
+    } finally { await gctx.close(); }
+    // Signed in, the feed filter lists success stories only.
+    await go('/feed');
+    await Promise.all([page.waitForResponse(r => r.url().includes('filter=stories')), tid('filter-stories').click()]);
+    await page.getByText(`We closed a joint bid with a member ${fx.tag}`).first().waitFor();
+    await page.getByText(`Members only story ${fx.tag}`).first().waitFor();
+  } finally {
+    for (const id of [pub, mem]) await call('DELETE', `/v1/social/posts/${id}`, { token: a.user.token, body: {} });
+  }
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

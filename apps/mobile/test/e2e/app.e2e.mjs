@@ -6620,6 +6620,58 @@ test('Invites, agents and room boards on the phone: Members I choose adds member
   await page.waitForURL(new RegExp(`/business/whiteboard\\?id=${board}`));
 });
 
+test('Status meanings on the phone: membership, application, hosted event, payment and sponsorship statuses each carry the website one-line meaning (website RR-170)', async () => {
+  const tk = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const M = { membership: { approved_unpaid: 'Approved. The first dues are not paid yet.', active: 'Member in good standing.', past_due: 'Dues are late. Access continues for now.', grace: 'Past the paid-through date, inside the grace days.', suspended: 'Access is paused by the network office.', canceled: 'The membership was ended.', expired: 'The paid-through date and grace days have passed.' },
+    application: { submitted: 'Waiting for the membership office.', under_review: 'The membership office is reviewing it.', approved: 'Accepted into THE NET.', rejected: 'Not accepted.', withdrawn: 'Withdrawn by the applicant.' },
+    event: { draft: 'Only the host can see it.', pending_approval: 'Waiting for THE NET to approve it.', published: 'Live. Members can register.', suspended: 'Taken down by THE NET.', canceled: 'Canceled. Everyone registered was told.', completed: 'The event has ended.' },
+    payment: { created: 'Checkout was opened but not finished.', open: 'Stripe is confirming the payment.', paid: 'The money was received.', expired: 'Checkout closed without a payment.', failed: 'The card was not charged.' },
+    sponsor: { pending: 'With the network office for review.', agreement_sent: 'The agreement is ready to sign.', signed: 'Signed and waiting for office approval.', approved: 'Approved and active.', declined: 'Not accepted by the network office.', ended: 'The sponsorship period is over.' } };
+  const texts = async (scope) => (await scope.getByTestId('status-meaning').allInnerTexts()).map(x => x.trim());
+
+  const st = (await call('GET', `/v1/membership/status?businessId=${fx.b.business.id}`, { token: tk })).json;
+  await go('/business/settings');
+  await tid('membership').waitFor();
+  await tid('mbs-status').waitFor();
+  await tid('mbs-application').first().waitFor();
+  assert.equal(await tid('mbs-application').count(), st.applications.length);
+  const want = [M.membership[st.membership.status], ...st.applications.map(a => M.application[a.status])].filter(Boolean);
+  assert.deepEqual(await texts(tid('membership')), want);
+  assert.match((await tid('mbs-application').first().innerText()).trim(), /^Applied /);
+
+  const start = new Date(Date.now() + 12 * 864e5);
+  const draft = await call('POST', '/v1/events', { token: tk, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Status draft ${fx.tag}`, description: 'A draft to read its status line.',
+    startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Bakery', address: '200 Elm St, Dallas, TX', visibility: 'members', guestEligibility: 'members_only' } });
+  assert.equal(draft.status, 201, JSON.stringify(draft.json));
+  const hosted = (await call('GET', '/v1/events?hosting=true&limit=60', { token: tk })).json.events;
+  await go('/business/hosting');
+  await tid('hosting-row').first().waitFor();
+  const rows = await tid('hosting-row').count();
+  assert.equal(rows, hosted.length);
+  for (let i = 0; i < rows; i++) assert.deepEqual(await texts(tid('hosting-row').nth(i)), M.event[hosted[i].status] ? [M.event[hosted[i].status]] : [], hosted[i].title);
+  await tid('hosting-row').filter({ hasText: `Status draft ${fx.tag}` }).getByTestId('status-meaning').filter({ hasText: 'Only the host can see it.' }).waitFor();
+
+  const pays = (await call('GET', '/v1/payments', { token: tk })).json.payments;
+  await go('/business/payments');
+  await tid('pay-none').or(tid('payment').first()).waitFor();
+  assert.equal(await tid('payment').count() >= pays.length, true);
+  for (let i = 0; i < await tid('payment').count(); i++) {
+    const n = await tid('payment').nth(i).getByTestId('status-meaning').count();
+    if (n) assert.ok(Object.values(M.payment).includes((await tid('payment').nth(i).getByTestId('status-meaning').innerText()).trim()));
+  }
+
+  // Gamma's own sponsorship applications, signed in as Gamma's owner.
+  const apps = (await call('GET', `/v1/spotlight/sponsors/applications?businessId=${fx.c.business.id}`, { token: fx.c.user.token })).json.applications;
+  assert.ok(apps.length > 0, 'Gamma has a sponsorship application from the sponsor profile test');
+  await page.evaluate(x => sessionStorage.setItem('thenet.session', x), fx.c.user.token);
+  await go('/business/sponsorship');
+  await tid('sx-app-row').first().waitFor();
+  assert.equal(await tid('sx-app-row').count(), apps.length);
+  for (let i = 0; i < apps.length; i++) assert.deepEqual(await texts(tid('sx-app-row').nth(i)), M.sponsor[apps[i].status] ? [M.sponsor[apps[i].status]] : []);
+  await page.evaluate(x => sessionStorage.setItem('thenet.session', x), tk);
+  await go('/business');
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

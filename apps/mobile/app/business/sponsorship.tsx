@@ -9,6 +9,7 @@ import { errorText } from '../../src/lib/errors';
 import { money, day } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
 import { saveBytes } from '../../src/lib/files';
+import { statusMeaning } from '../../src/lib/statusmeaning';
 
 // Becoming a sponsor of THE NET, the same steps as the website's /portal/sponsors: apply for a tier, open the agreement the network office
 // uploads, sign it with full name and title, and after approval download the 501(c)(3) documents and accept the term agreement.
@@ -170,6 +171,7 @@ export default function Sponsorship() {
         <H2>{t.sxYourApps}</H2>
         {apps.length ? apps.map(x => <Card key={x.id} testID="sx-app-row">
           <P style={{ fontWeight: '700' }}>{`${x.tier}, ${tx[`sxSt_${x.status}`] ?? x.status}`}</P>
+          {statusMeaning(t, 'sponsor', x.status) ? <P muted style={{ fontSize: 13 }} testID="status-meaning">{statusMeaning(t, 'sponsor', x.status)}</P> : null}
           <P muted style={{ fontSize: 13 }}>{day(x.createdAt.slice(0, 10), locale)}</P>
           {x.id !== focus ? <Button title={t.sxOpen} kind="line" onPress={() => router.setParams({ app: x.id })} testID="sx-app-open" /> : null}
         </Card>) : <P muted>{t.sxNoApps}</P>}

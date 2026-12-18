@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { money, day, dateTime } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
+import { statusMeaning } from '../../src/lib/statusmeaning';
 
 // Payments, the same as the website's /portal/payments (/v1/payments): card payments for membership dues, sponsorships and event tickets.
 // Card details are typed on Stripe's own checkout page, never in the app. Card payments run only in Stripe test mode, and only when the server has test keys.
@@ -66,6 +67,7 @@ export default function Payments() {
         <H2>{t.payHistory}</H2>
         {data.all.length ? data.all.map(x => <Card key={x.id} testID="payment">
           <Eyebrow>{`${day(x.createdAt, locale)} · ${tx[`paySt_${x.status}`] ?? x.status}${x.testMode ? ` · ${t.payTest}` : ''}`}</Eyebrow>
+          {statusMeaning(t, 'payment', x.status) ? <P muted style={{ fontSize: 13 }} testID="status-meaning">{statusMeaning(t, 'payment', x.status)}</P> : null}
           <P style={{ fontWeight: '700' }}>{`${tx[`payFor_${x.purpose}`] ?? x.purpose}: ${x.description}`}</P>
           <P muted style={{ fontSize: 13 }}>{[money(x.amountCents, locale, x.currency), period(x)].filter(Boolean).join(' · ')}</P>
         </Card>) : <P muted testID="pay-none">{t.payNone}</P>}

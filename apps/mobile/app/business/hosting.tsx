@@ -11,6 +11,7 @@ import { errorText } from '../../src/lib/errors';
 import { dateTime, zonedIso } from '../../src/lib/format';
 import { EVENT_KINDS, kindLabel, statusLabel } from '../../src/lib/events';
 import type { EventRow } from '../../src/lib/types';
+import { statusMeaning } from '../../src/lib/statusmeaning';
 
 const TZ = 'America/Chicago';
 
@@ -78,7 +79,7 @@ export default function Hosting() {
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data && !data.length ? <P muted testID="hosting-empty">{t.noHosting}</P> : null}
       {data?.map(e => <ListItem key={e.id} testID="hosting-row" title={e.title}
-        subtitle={`${statusLabel(t, e.status)} · ${dateTime(e.startsAt, locale, e.timeZone)} · ${e.confirmed} ${t.registeredCount}`} onPress={() => router.push(`/business/host/${e.id}`)} />)}
+        subtitle={`${statusLabel(t, e.status)} · ${dateTime(e.startsAt, locale, e.timeZone)} · ${e.confirmed} ${t.registeredCount}`} note={statusMeaning(t, 'event', e.status)} noteTestID="status-meaning" onPress={() => router.push(`/business/host/${e.id}`)} />)}
     </Screen>
   );
 }

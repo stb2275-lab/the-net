@@ -125,6 +125,14 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=forms'), { screen: 'crm', tab: 'forms' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=marketing'), { screen: 'crm', tab: 'marketing' });
   assert.equal(routeFor({ screen: 'crm', tab: 'social' }), '/business/crm?tab=social');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=social&type=grand_opening'), { screen: 'crm', tab: 'social', type: 'grand_opening' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=social&type=bogus'), { screen: 'crm', tab: 'social' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'social', type: 'none' }), '/business/crm?tab=social&type=none');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=appointments&when=past'), { screen: 'crm', tab: 'appointments', when: 'past' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'appointments' }), '/business/crm?tab=appointments');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=referral&month=2026-11'), { screen: 'crm', tab: 'referral', month: '2026-11' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=referral&month=2026-13'), { screen: 'crm', tab: 'referral' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'referral', month: '2026-11' }), '/business/crm?tab=referral&month=2026-11');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors?app=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'sponsorship', app: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors'), { screen: 'sponsorship' });
   assert.notDeepEqual(parseLink('https://thenetdfw.com/portal/sponsors?view=office'), { screen: 'sponsorship' });

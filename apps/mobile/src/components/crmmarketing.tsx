@@ -12,13 +12,15 @@ import { contactName, type Contact } from '../lib/crm';
 
 // The website's CRM Social and Marketing tabs (/v1/crm/:biz/campaigns and /v1/crm/:biz/marketing). Tracked campaign links count clicks and leads;
 // spend, impressions and ad clicks are typed in by hand, and nothing is pulled from ad networks or social platforms.
-type Campaign = { id: string; name: string; channel: string; status: string; trackedUrl: string | null; clicks: number; uniqueDailyVisitors: number; leads: number };
+type Campaign = { id: string; name: string; channel: string; campaignType: string | null; status: string; trackedUrl: string | null; clicks: number; uniqueDailyVisitors: number; leads: number };
 type Returns = { id: string; name: string; channel: string; spentCents: number | null; impressions: number | null; adClicks: number | null; trackedClicks: number; leads: number; won: number; wonValueCents: number; costPerLeadCents: number | null; wonValueToSpend: number | null };
 type Plan = { id: string; month: string; objective: string; channel: string; budgetCents: number; leadGoal: number; status: string };
 type Marketing = { campaigns: Returns[]; plan: Plan[]; sources: { source: string; contacts: number }[]; definitions: string };
 // Platform names are brand names, the same in both languages.
 const BRAND: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', threads: 'Threads', pinterest: 'Pinterest', snapchat: 'Snapchat', whatsapp: 'WhatsApp' };
 export const SOCIAL = ['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube', 'x', 'threads', 'pinterest', 'snapchat', 'whatsapp', 'google_business'];
+// Website RR-112: campaign types in the agreed order, matching the member app. Empty means no type.
+export const CAMPAIGN_TYPES = ['product_launch', 'grand_opening', 'business_introduction', 'educational_video', 'event_promotion', 'business_anniversary', 'community_initiative', 'special_offer', 'new_service_announcement'];
 const PLAN_CHANNELS = ['Social', 'Email', 'Member events', 'Member texts (test mode)', 'Referrals', 'Search ads', 'Print', 'Other'];
 const STATUSES = ['planned', 'active', 'completed', 'canceled'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,13 +41,16 @@ function useMsg() {
   return { msg, setMsg, busy, run };
 }
 
-export function SocialTab({ biz, manager }: { biz: string; manager: boolean }) {
+export function SocialTab({ biz, manager, type: initialType }: { biz: string; manager: boolean; type?: string }) {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const camps = useLoad(() => api<{ campaigns: Campaign[] }>(`/v1/crm/${biz}/campaigns`).then(r => r.campaigns.filter(c => SOCIAL.includes(c.channel))), [biz]);
   const leads = useLoad(() => api<{ contacts: (Contact & { sourceDetail: string | null; emailOk: boolean; createdAt: string })[] }>(`/v1/crm/${biz}/contacts?source=social&limit=100`).then(r => r.contacts), [biz]);
   const { msg, setMsg, busy, run } = useMsg();
-  const [f, setF] = useState({ name: '', channel: '', destinationUrl: '', startsOn: '', endsOn: '' });
+  const [f, setF] = useState({ name: '', channel: '', campaignType: '', destinationUrl: '', startsOn: '', endsOn: '' });
+  const [ty, setTy] = useState<string | null>(initialType === 'none' || CAMPAIGN_TYPES.includes(initialType ?? '') ? initialType! : null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const typeName = (k: string | null) => k ? tx[`ctT_${k}`] ?? k : t.ctNone;
   const list = camps.data ?? [];
   const sum = (k: 'clicks' | 'uniqueDailyVisitors' | 'leads') => list.reduce((s, c) => s + c[k], 0);
   const create = () => run('create', async () => {
@@ -53,8 +58,10 @@ export function SocialTab({ biz, manager }: { biz: string; manager: boolean }) {
     if (!f.channel) throw new LocalProblem(t.mkNeedPlatform);
     if (!/^https:\/\/\S+$/.test(f.destinationUrl.trim())) throw new LocalProblem(t.mkNeedHttps);
     if ((f.startsOn && !DATE.test(f.startsOn)) || (f.endsOn && !DATE.test(f.endsOn))) throw new LocalProblem(t.mkBadDate);
-    await api(`/v1/crm/${biz}/campaigns`, { body: { name: f.name.trim(), channel: f.channel, destinationUrl: f.destinationUrl.trim(), ...(f.startsOn ? { startsOn: f.startsOn } : {}), ...(f.endsOn ? { endsOn: f.endsOn } : {}) } });
-  }, t.mkCreated, () => { setF({ name: '', channel: '', destinationUrl: '', startsOn: '', endsOn: '' }); camps.reload(); });
+    await api(`/v1/crm/${biz}/campaigns`, { body: { name: f.name.trim(), channel: f.channel, destinationUrl: f.destinationUrl.trim(), ...(f.campaignType ? { campaignType: f.campaignType } : {}), ...(f.startsOn ? { startsOn: f.startsOn } : {}), ...(f.endsOn ? { endsOn: f.endsOn } : {}) } });
+  }, t.mkCreated, () => { setF({ name: '', channel: '', campaignType: '', destinationUrl: '', startsOn: '', endsOn: '' }); camps.reload(); });
+  const setType = (c: Campaign, k: string) => run('ty' + c.id, () => api(`/v1/crm/${biz}/campaigns/${c.id}`, { method: 'PATCH', body: { campaignType: k } }), t.mkSaved, () => { setEditing(null); camps.reload(); });
+  const shown = ty ? list.filter(c => ty === 'none' ? c.campaignType == null : c.campaignType === ty) : list;
   const copy = async (c: Campaign) => { if (!c.trackedUrl) return; await Clipboard.setStringAsync(c.trackedUrl); setMsg({ tone: 'ok', text: t.lfCopied }); };
   return (
     <View testID="crm-social">
@@ -74,18 +81,32 @@ export function SocialTab({ biz, manager }: { biz: string; manager: boolean }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
           {SOCIAL.map(k => <Chip key={k} label={BRAND[k] ?? tx[`soCh_${k}`] ?? k} active={f.channel === k} onPress={() => setF({ ...f, channel: k })} testID={`so-ch-${k}`} />)}
         </View>
+        <P muted style={{ fontSize: 13 }}>{t.ctType}</P>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          <Chip label={t.ctNone} active={!f.campaignType} onPress={() => setF({ ...f, campaignType: '' })} testID="so-type-none" />
+          {CAMPAIGN_TYPES.map(k => <Chip key={k} label={typeName(k)} active={f.campaignType === k} onPress={() => setF({ ...f, campaignType: k })} testID={`so-type-${k}`} />)}
+        </View>
         <Field label={t.soDest} value={f.destinationUrl} onChangeText={v => setF({ ...f, destinationUrl: v })} autoCapitalize="none" keyboardType="url" maxLength={500} testID="so-dest" />
         <Field label={t.soStarts} value={f.startsOn} onChangeText={v => setF({ ...f, startsOn: v })} placeholder="YYYY-MM-DD" maxLength={10} testID="so-starts" />
         <Field label={t.soEnds} value={f.endsOn} onChangeText={v => setF({ ...f, endsOn: v })} placeholder="YYYY-MM-DD" maxLength={10} testID="so-ends" />
         <Button title={t.soCreate} busy={busy === 'create'} onPress={create} testID="so-create" />
       </Card> : null}
       <H2>{t.soResults}</H2>
-      {camps.data && !list.length ? <P muted>{t.soNone}</P> : null}
-      {list.map(c => <Card key={c.id} testID="so-campaign">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }} testID="so-filter">
+        <Chip label={t.ctAll} active={!ty} onPress={() => setTy(null)} testID="so-filter-all" />
+        {[...CAMPAIGN_TYPES, 'none'].map(k => <Chip key={k} label={k === 'none' ? t.ctNone : typeName(k)} active={ty === k} onPress={() => setTy(k)} testID={`so-filter-${k}`} />)}
+      </View>
+      {camps.data && !list.length ? <P muted>{t.soNone}</P> : camps.data && !shown.length ? <P muted testID="so-none-of-type">{t.ctNoneOfType}</P> : null}
+      {shown.map(c => <Card key={c.id} testID="so-campaign">
         <P style={{ fontWeight: '700' }}>{`${c.name}, ${BRAND[c.channel] ?? tx[`soCh_${c.channel}`] ?? c.channel}`}</P>
+        {c.campaignType ? <P style={{ fontSize: 13 }} testID="so-type-tag">{typeName(c.campaignType)}</P> : null}
         <P>{`${t.soClicks}: ${c.clicks}. ${t.soVisitors}: ${c.uniqueDailyVisitors}. ${t.soLeads}: ${c.leads}. ${tx[`mkSt_${c.status}`] ?? c.status}`}</P>
         {c.trackedUrl ? <><P style={{ fontSize: 13 }} testID="so-link">{c.trackedUrl}</P>
           <Button small kind="line" title={t.lfCopy} onPress={() => copy(c)} testID="so-copy" /></> : null}
+        {manager ? editing === c.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }} testID="so-type-pick">
+          <Chip label={t.ctNone} active={c.campaignType == null} onPress={() => setType(c, 'none')} testID="so-set-none" />
+          {CAMPAIGN_TYPES.map(k => <Chip key={k} label={typeName(k)} active={c.campaignType === k} onPress={() => setType(c, k)} testID={`so-set-${k}`} />)}
+        </View> : <Button small kind="line" title={t.ctChange} onPress={() => setEditing(c.id)} testID="so-change-type" /> : null}
       </Card>)}
       <P muted style={{ fontSize: 13 }}>{t.soPlatformsNote}</P>
       <H2>{t.soSocialLeads}</H2>

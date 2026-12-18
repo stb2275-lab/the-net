@@ -239,6 +239,13 @@ test('CRM: contacts load a page at a time, a contact opens, a note and a task ar
   await tid('activity-body').fill(`Called about the spring order ${fx.tag}`);
   await tid('activity-save').click();
   await tid('contact-activity').filter({ hasText: `Called about the spring order ${fx.tag}` }).waitFor();
+  // Every activity kind the website offers is offered here, and an event activity (also written by check-ins, website RR-159) is labeled Event.
+  for (const k of ['note', 'call', 'meeting', 'email', 'sms', 'social', 'event', 'quote', 'reply']) await tid('kind-' + k).waitFor();
+  await tid('kind-event').click();
+  await tid('activity-body').fill(`Attended Rooftop Mixer ${fx.tag}`);
+  await tid('activity-save').click();
+  await tid('contact-activity').filter({ hasText: `Attended Rooftop Mixer ${fx.tag}` }).first().waitFor();
+  assert.match(await tid('contact-activity').filter({ hasText: `Attended Rooftop Mixer ${fx.tag}` }).first().innerText(), /Event · /);
   await tid('task-title').fill(`Send the quote ${fx.tag}`);
   await tid('task-due').fill('2027-01-15');
   await tid('task-save').click();

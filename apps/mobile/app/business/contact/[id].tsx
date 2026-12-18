@@ -15,7 +15,8 @@ import { ContactAppointments } from '../../../src/components/appointments';
 
 type Detail = { contact: Contact; timeline: { id: string; kind: string; body: string | null; at: string }[]; tasks: Task[];
   opportunities: { id: string; name: string; stage: string; status: string; valueCents: number | null; currency: string }[] };
-const KINDS = ['note', 'call', 'meeting', 'email'] as const;
+// The same activity kinds the website offers (apps/web/app/portal/crm/contact.tsx). Event activities also arrive from check-ins (website RR-159).
+const KINDS = ['note', 'call', 'meeting', 'email', 'sms', 'social', 'event', 'quote', 'reply'] as const;
 
 // One contact: how to reach them, everything logged with them, their tasks and opportunities, and quick logging from the phone.
 export default function ContactDetail() {
@@ -30,7 +31,7 @@ export default function ContactDetail() {
   const [due, setDue] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const kindLabel: Record<string, string> = { note: t.kindNote, call: t.kindCall, meeting: t.kindMeeting, email: t.kindEmail };
+  const kindLabel: Record<string, string> = { note: t.kindNote, call: t.kindCall, meeting: t.kindMeeting, email: t.kindEmail, sms: t.actKind_sms, social: t.actKind_social, event: t.actKind_event, quote: t.actKind_quote, reply: t.actKind_reply, file: t.actKind_file };
   const run = async (what: string, f: () => Promise<unknown>, ok: string) => {
     setBusy(what); setMsg(null);
     try { await f(); if (ok) setMsg({ tone: 'ok', text: ok }); reload(); } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); } finally { setBusy(null); }

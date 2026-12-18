@@ -1257,6 +1257,12 @@ export const en = {
   pfPreviewNote: "See how your public page looks, including sections you have not published yet. Visitors see it only after you publish it.",
   pfPreviewEn: "Preview in English",
   pfPreviewEs: "Preview in Spanish",
+  actKind_sms: "Text",
+  actKind_social: "Social",
+  actKind_event: "Event",
+  actKind_quote: "Quote",
+  actKind_reply: "Reply",
+  actKind_file: "File",
 };
 
 export type Strings = typeof en;
@@ -2518,6 +2524,12 @@ export const es: Strings = {
   pfPreviewNote: "Vea cómo se ve su página pública, incluidas las secciones que aún no ha publicado. Los visitantes la ven solo después de que usted la publique.",
   pfPreviewEn: "Vista previa en inglés",
   pfPreviewEs: "Vista previa en español",
+  actKind_sms: "Mensaje de texto",
+  actKind_social: "Redes sociales",
+  actKind_event: "Evento",
+  actKind_quote: "Cotización",
+  actKind_reply: "Respuesta",
+  actKind_file: "Archivo",
 };
 
 export const dictionaries = { en, es };

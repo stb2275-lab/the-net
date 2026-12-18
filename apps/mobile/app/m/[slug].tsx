@@ -8,6 +8,7 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
+import { tagList, handleUrl } from '../../src/lib/handles';
 import { errorText } from '../../src/lib/errors';
 import type { Business } from '../../src/lib/types';
 import { ListingCard, type PublicListing } from '../../src/components/listings';
@@ -80,6 +81,7 @@ export default function MemberScreen() {
         {b.seeksFromMembers ? <Card><Eyebrow>{t.seeksFromMembers}</Eyebrow><P>{b.seeksFromMembers}</P></Card> : null}
         {b.serviceArea ? <P muted>{t.serviceArea}: {b.serviceArea}</P> : null}
         {b.socialLinks?.length ? <P style={{ fontSize: 14 }} testID="social-links">{b.socialLinks.map((u, i) => <React.Fragment key={u}>{i ? ', ' : ''}<P accessibilityRole="link" testID="social-link" style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(u)}>{hostOf(u)}</P></React.Fragment>)}</P> : null}
+        {tagList(b.socialHandles).length ? <P style={{ fontSize: 14 }} testID="social-handles">{`${t.socTagUs}: `}{tagList(b.socialHandles).map((x, n) => <React.Fragment key={x.platform}>{n ? ' · ' : ''}<P accessibilityRole="link" testID={`social-handle-${x.platform}`} style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(handleUrl(x.platform, x.handle))}>{`${x.label} ${x.tag}`}</P></React.Fragment>)}</P> : null}
         {story.data ? <StoryPage p={story.data} /> : null}
         {fby.data && fby.data.total > 0 ? <Card testID="featured-by">
           <H2>{t.fbyTitle}</H2>

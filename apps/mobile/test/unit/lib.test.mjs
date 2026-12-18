@@ -362,3 +362,15 @@ test('event calendar periods are Central days, the same as the website calendar'
   assert.equal(onDay(ev, '2026-12-19').length, 2);
   assert.equal(onDay(ev, '2026-12-20').length, 0);
 });
+
+test('social handles: tag line and links match the website rules (RR-M108)', async () => {
+  const { tagList, handleUrl, withTags } = await import('../../src/lib/handles.ts');
+  const h = { instagram: 'shop', facebook: 'shop.dfw', linkedin: 'company/shop-dfw', tiktok: null };
+  assert.deepEqual(tagList(h).map(x => `${x.label} ${x.tag}`), ['Instagram @shop', 'Facebook @shop.dfw', 'LinkedIn shop-dfw']);
+  assert.equal(handleUrl('linkedin', 'shop-dfw'), 'https://www.linkedin.com/company/shop-dfw');
+  assert.equal(handleUrl('linkedin', 'in/pat'), 'https://www.linkedin.com/in/pat');
+  assert.equal(handleUrl('tiktok', 'shop'), 'https://www.tiktok.com/@shop');
+  assert.equal(withTags('Hi', h), 'Hi\n\nInstagram @shop · Facebook @shop.dfw · LinkedIn shop-dfw');
+  assert.equal(withTags('Hi', {}), 'Hi');
+  for (const k of ['socHandlesTitle', 'socHandlesNote', 'socHandle', 'socHandlesSave', 'socTagUs', 'socTag', 'socTagNote']) assert.ok(en[k] && es[k], k);
+});

@@ -7,6 +7,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Business } from '../../src/lib/types';
+import { HANDLE_PLATFORMS } from '../../src/lib/handles';
 import { Testimonials, Projects, TeamPanel, MatchProfile, type Testimonial } from '../../src/components/profileextra';
 
 type Vis = 'public' | 'members' | 'private';
@@ -58,6 +59,7 @@ export default function Profile() {
   }, [biz], `profile-${biz}`);
   const [basics, setBasics] = useState({ name: '', city: '', summary: '', services: '' });
   const [social, setSocial] = useState('');
+  const [handles, setHandles] = useState<Record<string, string>>({});
   const [pageF, setPageF] = useState({ tagline: '', booking: '', buttons: [] as string[], lang: 'en' as 'en' | 'es' });
   const [lang, setLang] = useState<'en' | 'es'>(locale);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -67,6 +69,7 @@ export default function Profile() {
     const b = data.business as Business & { city?: string | null };
     setBasics({ name: b.name ?? '', city: b.city ?? '', summary: b.summary ?? '', services: b.services ?? '' });
     setSocial((b.socialLinks ?? []).join(', '));
+    setHandles(Object.fromEntries(HANDLE_PLATFORMS.map(([k]) => [k, b.socialHandles?.[k] ?? ''])));
     const p = data.edit.page;
     setPageF({ tagline: p?.tagline ?? '', booking: p?.booking_url ?? '', buttons: p?.buttons ?? [], lang: p?.default_locale ?? 'en' });
   }, [data]);
@@ -87,6 +90,8 @@ export default function Profile() {
     if (links.length > 8) { setMsg({ tone: 'error', text: t.pfSocialMax }); return; }
     await run('social', () => api(`/v1/businesses/${biz}`, { method: 'PATCH', body: { socialLinks: links } }));
   };
+  // Social handles, the same as the website's My Profile (website RR-163): one save, a box left empty is cleared.
+  const saveHandles = () => run('handles', () => api(`/v1/businesses/${biz}/social-handles`, { method: 'PUT', body: Object.fromEntries(HANDLE_PLATFORMS.map(([k]) => [k, (handles[k] ?? '').trim()]).filter(([, v]) => v)) }));
   const savePage = async () => {
     if (pageF.booking.trim() && !/^https:\/\//.test(pageF.booking.trim())) { setMsg({ tone: 'error', text: t.pfHttps }); return; }
     await run('page', () => api(`/v1/pages/${biz}`, { method: 'PUT', body: { tagline: pageF.tagline.trim() || null, bookingUrl: pageF.booking.trim() || null, buttons: pageF.buttons, defaultLocale: pageF.lang } }));
@@ -119,6 +124,12 @@ export default function Profile() {
           <P muted style={{ fontSize: 13 }}>{t.pfSocialNote}</P>
           <Field label={t.pfSocialTitle} value={social} onChangeText={setSocial} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={2500} testID="pf-social-links" />
           <Button kind="line" title={t.pfSocialSave} busy={busy === 'social'} onPress={saveSocial} testID="pf-social-save" />
+        </Card>
+        <Card testID="pf-handles">
+          <H2>{t.socHandlesTitle}</H2>
+          <P muted style={{ fontSize: 13 }}>{t.socHandlesNote}</P>
+          {HANDLE_PLATFORMS.map(([k, label]) => <Field key={k} label={t.socHandle.replace('{p}', label)} value={handles[k] ?? ''} onChangeText={v => setHandles(h => ({ ...h, [k]: v }))} autoCapitalize="none" autoCorrect={false} placeholder={k === 'linkedin' ? 'company/your-business' : 'yourbusiness'} maxLength={100} testID={`pf-handle-${k}`} />)}
+          <Button kind="line" title={t.socHandlesSave} busy={busy === 'handles'} onPress={saveHandles} testID="pf-handles-save" />
         </Card>
         <Card testID="pf-page">
           <H2>{t.pfPageSettings}</H2>

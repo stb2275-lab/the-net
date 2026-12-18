@@ -7,11 +7,12 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { useSession } from '../../src/lib/session';
+import { tagList, withTags } from '../../src/lib/handles';
 
 // Share Kit, the same as the website's /portal/share (/v1/share-kit): approved material about member businesses, ready to share on the member's
 // own accounts. Three separate counts: kit buttons used (intent only), posts the member records with the public link, and clicks on the
 // business's tracked link. THE NET never posts for the member and never asks for social passwords.
-type Item = { id: string; kind: string; title: string; assetUrl: string; caption: string | null; business: { id: string; name: string; slug: string };
+type Item = { id: string; kind: string; title: string; assetUrl: string; caption: string | null; business: { id: string; name: string; slug: string; socialHandles?: Record<string, string | null> | null };
   own: boolean; trackedLink: string | null; counts: { intents: number; confirmedPosts: number; trackedClicks: number } };
 const PLATFORMS: [string, string][] = [['linkedin', 'LinkedIn'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['email', 'Email'], ['other', '']];
 const CHANNELS: [string, string, (u: string, c: string, subject: string) => string][] = [
@@ -30,7 +31,9 @@ function ItemCard({ i, biz, reload }: { i: Item; biz: string; reload: () => void
   const [channels, setChannels] = useState(false);
   const [post, setPost] = useState(false); const [platform, setPlatform] = useState(''); const [url, setUrl] = useState('');
   const [withdraw, setWithdraw] = useState(false); const [reason, setReason] = useState('');
-  const caption = i.caption ?? i.title;
+  // Items about another business carry its tag line after a blank line, the same as the website (RR-163).
+  const tags = i.own ? [] : tagList(i.business.socialHandles);
+  const caption = i.own ? (i.caption ?? i.title) : withTags(i.caption ?? i.title, i.business.socialHandles);
   const intent = (action: string, channel?: string) => api(`/v1/share-kit/items/${i.id}/intent`, { body: { businessId: biz, action, ...(channel ? { channel } : {}) } }).catch(() => undefined);
   // The tracked link is made once, the first time it is copied or shared, and reused after that.
   const ensure = async () => {
@@ -53,6 +56,7 @@ function ItemCard({ i, biz, reload }: { i: Item; biz: string; reload: () => void
       <H2>{i.title}</H2>
       <P muted style={{ fontSize: 13 }}>{`${i.own ? t.skAboutYours : `${t.skAbout} ${i.business.name}`} · ${tx[`lbKind_${i.kind}`] ?? i.kind}`}</P>
       {i.caption ? <P>{i.caption}</P> : null}
+      {tags.length ? <P style={{ fontSize: 13 }} testID="sk-tag-handles">{`${t.socTag} ${i.business.name}: ${tags.map(x => `${x.label} ${x.tag}`).join(' · ')}. ${t.socTagNote}`}</P> : null}
       <P style={{ fontSize: 13 }} testID="sk-link">{`${t.skYourLink}: ${link ?? t.skLinkLater}`}</P>
       <Row style={{ marginTop: 6 }}>
         <Button small title={t.skCopyCaption} onPress={async () => { const l = await ensure(); await copy(`${caption}${l ? ' ' + l : ''}`.trim(), 'copy_caption', t.skCaptionCopied); }} testID="sk-copy-caption" />

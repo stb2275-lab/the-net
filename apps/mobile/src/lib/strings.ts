@@ -1321,6 +1321,13 @@ export const en = {
   epExplain: "Accepting makes your business a partner on this event. You get your own links to share with your customers and followers and an embed for your website. People who sign up through your links join the host's one list, you both see how many you brought, and members who agree to it are added to your CRM as leads. Nothing is posted for you.",
   epExplainMembers: "Accepting makes your business a partner on this event. You get your own links to share with your customers and followers. People who sign up through your links join the host's one list, you both see how many you brought, and members who agree to it are added to your CRM as leads. Nothing is posted for you.",
   epHostNoteMembers: "A partner is another member business that helps fill the room. Invite one below. It accepts on its own Events screen, then shares its own links by email and social posts (this event is for members, so it is not placed on public websites). Everyone who signs up through a partner link lands on this one list, so capacity, the waitlist and duplicate checks apply once. You see how many each partner brought. A member who signs up through a partner link can agree to let that partner follow up too, and then also lands in the partner's CRM. {n} registered directly on THE NET.",
+  socHandlesTitle: "Social handles",
+  socHandlesNote: "Your account names, so other members tag the right account when they share about you. Type them without the @. Leave a box empty to remove it.",
+  socHandle: "{p} handle",
+  socHandlesSave: "Save handles",
+  socTagUs: "Tag us",
+  socTag: "Tag",
+  socTagNote: "Copy caption includes these tags."
 };
 
 export type Strings = typeof en;
@@ -2646,6 +2653,13 @@ export const es: Strings = {
   epExplain: "Al aceptar, su negocio se vuelve socio de este evento. Recibe sus propios enlaces para compartir con sus clientes y seguidores y una inserción para su sitio web. Las personas que se registran por sus enlaces entran en la misma lista del anfitrión, ambos ven cuántas personas trajo usted, y los miembros que lo aceptan se agregan a su CRM como prospectos. No se publica nada en su nombre.",
   epExplainMembers: "Al aceptar, su negocio se vuelve socio de este evento. Recibe sus propios enlaces para compartir con sus clientes y seguidores. Las personas que se registran por sus enlaces entran en la misma lista del anfitrión, ambos ven cuántas personas trajo usted, y los miembros que lo aceptan se agregan a su CRM como prospectos. No se publica nada en su nombre.",
   epHostNoteMembers: "Un socio es otro negocio miembro que ayuda a llenar el lugar. Invite a uno abajo. Acepta en su propia pantalla de Eventos y luego comparte sus propios enlaces por correo y publicaciones en redes sociales (este evento es para miembros, así que no se coloca en sitios web públicos). Todas las personas que se registran por el enlace de un socio entran en esta misma lista, así que la capacidad, la lista de espera y la revisión de duplicados se aplican una sola vez. Usted ve cuántas personas trajo cada socio. Un miembro que se registra por el enlace de un socio puede aceptar que ese socio también le dé seguimiento, y entonces también entra en el CRM del socio. {n} se registraron directamente en THE NET.",
+  socHandlesTitle: "Cuentas en redes sociales",
+  socHandlesNote: "Los nombres de sus cuentas, para que otros miembros etiqueten la cuenta correcta cuando compartan sobre usted. Escríbalos sin la @. Deje un campo vacío para quitarlo.",
+  socHandle: "Usuario de {p}",
+  socHandlesSave: "Guardar cuentas",
+  socTagUs: "Etiquétenos",
+  socTag: "Etiquete a",
+  socTagNote: "Copiar texto incluye estas etiquetas."
 };
 
 export const dictionaries = { en, es };

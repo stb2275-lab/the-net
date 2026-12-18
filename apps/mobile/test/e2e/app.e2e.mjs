@@ -6203,6 +6203,61 @@ test('Hosting an event on the phone: the six-step guide, a members event with a 
   } finally { await call('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'Test finished', wholeSeries: false } }); }
 });
 
+test('Social handles on the phone: My Profile saves the four handles, the member page shows Tag us with a link to each account, and the Share Kit shows the tag line on items about another member and puts it in the copied caption, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const b = fx.b.business; const a = fx.a.business;
+  const h = `beta${fx.tag}`;
+
+  // Beta types its handles on My Profile; the @ and a pasted profile address are taken off by the API.
+  await go('/business/profile');
+  await tid('pf-handles').waitFor();
+  await tid('pf-handles').getByText('Your account names, so other members tag the right account when they share about you.', { exact: false }).waitFor();
+  await tid('pf-handle-instagram').fill(`@${h}`);
+  await tid('pf-handle-facebook').fill(`https://www.facebook.com/${h}`);
+  await tid('pf-handle-linkedin').fill(`company/${h}`);
+  await tid('pf-handle-tiktok').fill('');
+  await tid('pf-handles-save').click();
+  await tid('pf-msg').filter({ hasText: 'Saved.' }).waitFor();
+  let pub = (await ok('GET', `/v1/businesses/by-slug/${b.slug}`, {})).business;
+  assert.deepEqual(pub.socialHandles, { instagram: h, facebook: h, linkedin: `company/${h}` });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  assert.equal(await tid('pf-handle-instagram').inputValue(), h);
+  assert.equal(await tid('pf-handle-tiktok').inputValue(), '');
+
+  // The member page shows Tag us in platform order, each one a link to that account.
+  await go(`/m/${b.slug}`);
+  const tags = tid('social-handles');
+  await tags.waitFor();
+  assert.equal((await tags.innerText()).trim(), `Tag us: Instagram @${h} · Facebook @${h} · LinkedIn ${h}`);
+  assert.equal(await tid('social-handle-tiktok').count(), 0);
+
+  // Alpha's handles show as a tag line on Alpha's item in Beta's Share Kit, and Copy caption puts them after a blank line.
+  await ok('PUT', `/v1/businesses/${a.id}/social-handles`, { token: fx.a.user.token, body: { instagram: `alpha${fx.tag}`, tiktok: `alpha${fx.tag}` } });
+  const item = await ok('POST', '/v1/spotlight/library', { token: fx.a.user.token, body: { businessId: a.id, kind: 'photo', title: `Grand reopening ${fx.tag}`, url: 'https://thenetdfw.com/photos/reopening.jpg', caption: 'We reopened on Main Street.' } });
+  await ok('POST', '/v1/spotlight/library', { token, body: { businessId: b.id, kind: 'graphic', title: `Our team ${fx.tag}`, url: 'https://thenetdfw.com/graphics/team.png' } });
+  await go('/business/share-kit');
+  const card = tid('sk-item').filter({ hasText: `Grand reopening ${fx.tag}` });
+  await card.waitFor();
+  const kit = (await ok('GET', `/v1/share-kit/items?businessId=${b.id}`, { token })).items.find(x => x.id === item.id);
+  assert.deepEqual(kit.business.socialHandles, { instagram: `alpha${fx.tag}`, tiktok: `alpha${fx.tag}` });
+  assert.equal((await card.getByTestId('sk-tag-handles').innerText()).trim(), `Tag ${kit.business.name}: Instagram @alpha${fx.tag} · TikTok @alpha${fx.tag}. Copy caption includes these tags.`);
+  assert.equal(await tid('sk-item').filter({ hasText: `Our team ${fx.tag}` }).getByTestId('sk-tag-handles').count(), 0, 'no tag line on your own item');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await card.getByTestId('sk-copy-caption').click();
+  await card.getByTestId('sk-msg').filter({ hasText: 'Caption copied with your link.' }).waitFor();
+  const link = (await ok('GET', `/v1/share-kit/items?businessId=${b.id}`, { token })).items.find(x => x.id === item.id).trackedLink;
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `We reopened on Main Street.\n\nInstagram @alpha${fx.tag} · TikTok @alpha${fx.tag} ${link}`);
+
+  // Saving with every box empty clears the handles, and the member page then has no Tag us line.
+  await ok('PUT', `/v1/businesses/${a.id}/social-handles`, { token: fx.a.user.token, body: {} });
+  pub = (await ok('PUT', `/v1/businesses/${b.id}/social-handles`, { token, body: {} }));
+  assert.deepEqual(pub.socialHandles, {});
+  await go(`/m/${b.slug}`);
+  await tid('member').waitFor();
+  assert.equal(await tid('social-handles').count(), 0, 'cleared handles leave no Tag us line');
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

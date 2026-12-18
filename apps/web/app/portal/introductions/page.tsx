@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { portalContext, directory, type SP } from '@/lib/portal';
 import { dateParts } from '@/lib/format';
-import { Title } from '@/components/portal/Title';
+import { Title, MembersLine } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
@@ -18,6 +18,7 @@ export default async function Introductions({ searchParams }: { searchParams: Pr
   return (
     <>
       <Title sub="Find the right member and ask for a warm introduction, through a member who knows them or through the membership office." steps={['Pick a suggested member or search for one.', 'Say why you want to meet.', 'The person introducing you passes it on; you get a notification when the other side accepts.']}>Introductions</Title>
+      <MembersLine />
       <Flash sp={sp} />
       <Tabs base="/portal/introductions" current={tab} tabs={[['matches', 'Suggested members'], ['ask', 'Ask for an introduction'], ['mine', 'My requests'], ['make', 'Introductions to make']]} />
       {tab === 'matches' && <Matches bizId={biz.id} />}

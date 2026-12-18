@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
 import { dateParts } from '@/lib/format';
-import { Title } from '@/components/portal/Title';
+import { Title, MembersLine } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Tabs, Tag, human } from '@/components/portal/Kit';
 
@@ -38,6 +38,7 @@ export default async function Networking({ searchParams }: { searchParams: Promi
   return (
     <>
       <Title sub="Your introductions, relationships, referrals and collaboration in one place, and who to meet this week." steps={['Check This week for the members suggested for you.', 'Ask for an introduction or send a message.', 'Your numbers update as you meet and refer.']}>Networking</Title>
+      <MembersLine />
       <Tabs base={sp.biz ? `/portal/networking?biz=${sp.biz}` : '/portal/networking'} current={tab} tabs={[['overview', 'Networking dashboard'], ['weekly', 'This week']]} />
       {tab === 'overview' ? <Dashboard bizId={biz.id} /> : <ThisWeek bizId={biz.id} />}
     </>

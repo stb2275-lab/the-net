@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
-import { Title } from '@/components/portal/Title';
+import { Title, MembersLine } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Tag, Tabs, Act, Btn, Flash } from '@/components/portal/Kit';
 
@@ -20,6 +20,7 @@ export default async function Members({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <Title sub="Every active member of THE NET, by business, industry and city.">Members and Map</Title>
+      <MembersLine />
       <Tabs base="/portal/members" current={tab} tabs={TABS} />
       <form className="btns" action="/portal/members"><input type="hidden" name="tab" value={tab} /><label className="fld" style={{ flex: 1 }}><span>Search by name, business, industry or city</span><input name="q" defaultValue={sp.q ?? ''} /></label><button className="btn btn-line">Search</button></form>
       {tab === 'members' ? (members.length ? <div className="grid g3">{members.map(m => (

@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import { portalContext, directory, type SP } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
-import { Title } from '@/components/portal/Title';
+import { Title, MembersLine } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
@@ -30,6 +30,7 @@ export default async function Network({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <Title sub="Meet members, ask for quotes, post jobs, talk shop, share resources and trade.">Business Exchange</Title>
+      <MembersLine />
       <Flash sp={sp} />
       <Tabs base="/portal/network" current={tab} tabs={TABS} />
       {TAB_LINE[tab] ? <p className="small muted" data-testid="tab-line">{TAB_LINE[tab]}</p> : null}

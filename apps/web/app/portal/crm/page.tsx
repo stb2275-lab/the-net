@@ -52,7 +52,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const officeTab: [string, string][] = office.ok ? [['office', 'Member messages'], ['texts', 'Member texts']] : [];
   const leader = await api<{ leader: boolean }>('/v1/leadership/me');
   const leaderTab: [string, string][] = leader.ok && leader.data.leader ? [['leadership', 'Leadership']] : [];
-  if (sp0.tab === 'referral') return (<><Title sub="New members each member brought in, and how the referral leader highlighted at events is chosen.">CRM</Title><Flash sp={sp0} />
+  if (sp0.tab === 'referral') return (<><Title sub="Office view in the CRM: the new members each member brought in, and how the referral leader highlighted at events is chosen.">CRM</Title><Flash sp={sp0} />
     {biz ? <Tabs base="/portal/crm" current="referral" tabs={[['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets'], ['reports', 'Reports'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}
     <ReferralTab bizId={biz?.id ?? null} bizSlug={biz?.slug ?? null} month={(sp0 as any).month} site={site} /></>);
   if (sp0.tab === 'leadership') return (<><Title sub="Private mail between THE NET leaders, with email buttons for your own email program.">CRM</Title><Flash sp={sp0} />
@@ -67,15 +67,15 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const { q = '' } = sp;
   const tab = sp.tab ?? 'contacts';
   const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets'], ['reports', 'Reports'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} />;
-  if (sp.contact && tab === 'contacts') return <><Title sub={`Private to ${biz.name}. One contact, everything logged with them, and their follow-ups.`}>CRM</Title><Flash sp={sp} />{tabs}<ContactDetail bizId={biz.id} id={sp.contact} /></>;
-  if (tab === 'deals') return <><Title sub={`Private to ${biz.name}. Deals by stage: add one, move it along, and see open value.`}>CRM</Title><Flash sp={sp} />{tabs}<DealsTab bizId={biz.id} pipelineId={sp.pipelineId} /></>;
-  if (tab === 'tickets') return <><Title sub={`Private to ${biz.name}. Customer support tickets on your contacts.`}>CRM</Title><Flash sp={sp} />{tabs}<TicketsTab bizId={biz.id} view={(sp as any).view} /></>;
-  if (tab === 'appointments') return <><Title sub={`Private to ${biz.name}. Appointments with your contacts, in Central time.`}>CRM</Title><Flash sp={sp} />{tabs}<AppointmentsTab bizId={biz.id} when={(sp as any).when} /></>;
-  if (tab === 'reports') return <><Title sub={`Private to ${biz.name}. Lead conversion, follow-up activity, deal value estimates and customer retention.`}>CRM</Title><Flash sp={sp} />{tabs}<ReportsTab bizId={biz.id} /></>;
-  if (tab === 'marketing') return <><Title sub={`Private to ${biz.name}. What each campaign brought in, what it cost, and your monthly plan.`}>CRM</Title><Flash sp={sp} />{tabs}<MarketingTab bizId={biz.id} /></>;
-  if (tab === 'social') return <><Title sub={`Private to ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} type={(sp as any).type} /></>;
-  if (tab === 'texas') return <><Title sub={`Private to ${biz.name}. Load a Texas business list, choose businesses by county, city, ZIP, industry or region, then add them to Prospecting or download them.`}>CRM</Title><Flash sp={sp} />{tabs}<TexasTab bizId={biz.id} sp={sp as any} /></>;
-  if (tab === 'forms') return <><Title sub={`Private to ${biz.name}. Build a form, share its link, and every submission becomes a contact.`}>CRM</Title><Flash sp={sp} />{tabs}<FormsTab bizId={biz.id} /></>;
+  if (sp.contact && tab === 'contacts') return <><Title sub={`Your private customer list for ${biz.name}. One contact, everything logged with them, and their follow-ups.`}>CRM</Title><Flash sp={sp} />{tabs}<ContactDetail bizId={biz.id} id={sp.contact} /></>;
+  if (tab === 'deals') return <><Title sub={`Your private customer list for ${biz.name}. Deals by stage: add one, move it along, and see open value.`}>CRM</Title><Flash sp={sp} />{tabs}<DealsTab bizId={biz.id} pipelineId={sp.pipelineId} /></>;
+  if (tab === 'tickets') return <><Title sub={`Your private customer list for ${biz.name}. Customer support tickets on your contacts.`}>CRM</Title><Flash sp={sp} />{tabs}<TicketsTab bizId={biz.id} view={(sp as any).view} /></>;
+  if (tab === 'appointments') return <><Title sub={`Your private customer list for ${biz.name}. Appointments with your contacts, in Central time.`}>CRM</Title><Flash sp={sp} />{tabs}<AppointmentsTab bizId={biz.id} when={(sp as any).when} /></>;
+  if (tab === 'reports') return <><Title sub={`Your private customer list for ${biz.name}. Lead conversion, follow-up activity, deal value estimates and customer retention.`}>CRM</Title><Flash sp={sp} />{tabs}<ReportsTab bizId={biz.id} /></>;
+  if (tab === 'marketing') return <><Title sub={`Your private customer list for ${biz.name}. What each campaign brought in, what it cost, and your monthly plan.`}>CRM</Title><Flash sp={sp} />{tabs}<MarketingTab bizId={biz.id} /></>;
+  if (tab === 'social') return <><Title sub={`Your private customer list for ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} type={(sp as any).type} /></>;
+  if (tab === 'texas') return <><Title sub={`Your private customer list for ${biz.name}. Load a Texas business list, choose businesses by county, city, ZIP, industry or region, then add them to Prospecting or download them.`}>CRM</Title><Flash sp={sp} />{tabs}<TexasTab bizId={biz.id} sp={sp as any} /></>;
+  if (tab === 'forms') return <><Title sub={`Your private customer list for ${biz.name}. Build a form, share its link, and every submission becomes a contact.`}>CRM</Title><Flash sp={sp} />{tabs}<FormsTab bizId={biz.id} /></>;
   const base = `/v1/crm/${biz.id}`;
   const canSpot = await api<{ manage: boolean }>('/v1/spotlight/features/can');
   const spot = canSpot.ok && canSpot.data.manage;
@@ -99,7 +99,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const openValue = opps.ok ? opps.data.opportunities.reduce((s, o) => s + (o.valueCents ?? 0), 0) : 0;
   return (
     <>
-      <Title sub={`Private to ${biz.name}. Contacts, deals and follow-ups.`}>CRM</Title>
+      <Title sub={`Your private customer list for ${biz.name}. Contacts, deals and follow-ups.`}>CRM</Title>
       <Flash sp={sp0} />
       {tabs}
       <div className="grid g4" style={{ marginBottom: 20 }}>

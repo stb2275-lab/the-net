@@ -1,6 +1,9 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { bad, forbidden, notFound } from '../../lib/errors.js';
+import { ApiError, bad, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { audit } from '../../lib/audit.js';
+import { validateAttachment, scanAttachment, DocError } from '../../lib/grant-scanner.js';
+import { createHash } from 'node:crypto';
 import { appointmentIcs } from '../../lib/ics.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
@@ -24,6 +27,7 @@ async function member(t: Tx, room: string) {
 const history = (t: Tx, room: string, action: string, detail: string) =>
   t.query('insert into collab_room_history(room_id, user_id, action, detail) values ($1, app.uid(), $2, $3)', [room, action, detail.slice(0, 400)]);
 
+const MAX_DOCS = 50;
 export async function roomPlans(t: Tx, room: string) {
   const today = centralToday();
   const ms = (await t.query(`select x.*, to_char(x.target_on, 'YYYY-MM-DD') target, p.display_name reached_name from collab_room_milestones x left join public_people p on p.id = x.reached_by
@@ -58,11 +62,16 @@ export async function roomPlans(t: Tx, room: string) {
       canMark: x.assigned_to === me || x.created_by === me || host, canReassign: !x.done_at && (x.created_by === me || host) };
   });
   const done = tasks.filter(x => x.status === 'done').length;
+  const docs = (await t.query(`select d.id, d.title, d.filename, d.content_type, d.size_bytes, d.sha256, d.created_at, d.uploaded_by, p.display_name uploader
+    from collab_room_documents d join public_people p on p.id = d.uploaded_by where d.room_id = $1 order by d.created_at desc`, [room])).rows;
+  const documents = docs.map(d => ({ id: d.id, title: d.title, filename: d.filename, contentType: d.content_type, sizeBytes: d.size_bytes, sha256: d.sha256,
+    addedBy: d.uploader, addedAt: new Date(d.created_at).toISOString(), canRemove: d.uploaded_by === me || host }));
   const hist = (await t.query(`select h.*, p.display_name from collab_room_history h join public_people p on p.id = h.user_id where h.room_id = $1 order by h.created_at desc, h.id desc limit 100`, [room])).rows;
   return {
     milestones, milestoneSummary: milestones.length ? `${reached} of ${milestones.length} milestone${milestones.length === 1 ? '' : 's'} reached` : 'No milestones yet',
     meetings, timeZone: TZ,
     tasks, taskSummary: tasks.length ? `${done} of ${tasks.length} task${tasks.length === 1 ? '' : 's'} done` : 'No tasks yet',
+    documents, documentLimit: MAX_DOCS,
     people: people.map(p => ({ id: p.user_id, name: p.display_name, business: p.biz ?? null })),
     history: hist.map(h => ({ by: h.display_name, action: h.action, detail: h.detail, at: new Date(h.created_at).toISOString() })),
   };
@@ -148,6 +157,51 @@ export const roomPlanRoutes: FastifyPluginAsyncZod = async (app) => {
         await history(t, r.id, 'task_reassigned', `${x.title}, now assigned to ${name}`);
         await tell(t, r, b.assignedTo, x);
       }
+      return { ok: true };
+    });
+  });
+
+  // RR-144 (C21-0212): shared documents.
+  const docErr = (e: unknown): never => { if (e instanceof DocError) throw new ApiError(e.status, e.code, e.message); throw e; };
+  app.post('/rooms/:id/documents', { bodyLimit: 8 * 1024 * 1024, schema: { tags: ['rooms'], params: P, body: z.object({ title: z.string().trim().max(200).optional(),
+    filename: z.string().min(3).max(200), base64: z.string().min(4).max(7 * 1024 * 1024) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    let f; try { f = validateAttachment(b.filename, b.base64); } catch (e) { return docErr(e); }
+    let scanned = false; try { scanned = await scanAttachment(f.bytes); } catch (e) { return docErr(e); }
+    const out = await app.db.tx(req.ctx(), async t => {
+      const r = await member(t, req.params.id); active(r);
+      await t.query('select pg_advisory_xact_lock(hashtext($1))', ['roomdocs:' + r.id]);
+      if ((await t.query('select count(*)::int n from collab_room_documents where room_id = $1', [r.id])).rows[0].n >= MAX_DOCS) throw conflict('room_documents_full', `A room holds up to ${MAX_DOCS} documents. Remove one first.`);
+      const title = b.title || f.name;
+      const d = (await t.query(`insert into collab_room_documents(room_id, title, filename, content_type, bytes, size_bytes, sha256, scanned, uploaded_by) values ($1,$2,$3,$4,$5,$6,$7,$8, app.uid()) returning id`,
+        [r.id, title, f.name, f.contentType, f.bytes, f.bytes.length, f.sha256, scanned])).rows[0];
+      await history(t, r.id, 'document_added', `${title} (${f.name})`);
+      await audit(t, { actor: a.userId, action: 'room.document_added', targetType: 'room_document', targetId: d.id, detail: { room: r.id, sha256: f.sha256 } });
+      return { id: d.id, sha256: f.sha256 };
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.get('/rooms/:id/documents/:did', { schema: { tags: ['rooms'], params: P.extend({ did: uuid }) } }, async (req, reply) => {
+    req.requireUser();
+    const f = await app.db.tx(req.ctx(), async t => { const r = await member(t, req.params.id);
+      return (await t.query('select filename, content_type, bytes, sha256 from collab_room_documents where id = $1 and room_id = $2', [req.params.did, r.id])).rows[0]; });
+    if (!f) throw notFound('document');
+    if (createHash('sha256').update(f.bytes).digest('hex') !== f.sha256) throw conflict('file_check_failed', 'This file no longer matches its recorded fingerprint and was not sent.');
+    return reply.header('content-type', f.content_type).header('x-sha256', f.sha256).header('x-content-type-options', 'nosniff').header('cache-control', 'private, no-store')
+      .header('content-disposition', `attachment; filename="${String(f.filename).replace(/"/g, '')}"`).send(f.bytes);
+  });
+
+  app.delete('/rooms/:id/documents/:did', { schema: { tags: ['rooms'], params: P.extend({ did: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = await member(t, req.params.id);
+      const d = (await t.query('select id, title, uploaded_by = app.uid() mine from collab_room_documents where id = $1 and room_id = $2', [req.params.did, r.id])).rows[0];
+      if (!d) throw notFound('document');
+      if (!d.mine && !r.h) throw forbidden('uploader_or_host', 'Only the person who added the document or the room host can remove it.');
+      await t.query('delete from collab_room_documents where id = $1', [d.id]);
+      await history(t, r.id, 'document_removed', d.title);
+      await audit(t, { actor: a.userId, action: 'room.document_removed', targetType: 'room_document', targetId: d.id, detail: { room: r.id, title: d.title } });
       return { ok: true };
     });
   });

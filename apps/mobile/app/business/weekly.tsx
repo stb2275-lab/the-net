@@ -1,5 +1,6 @@
 import React from 'react';
 import { Screen, H1, H2, P, Card, ListItem, LoadState, Notice } from '../../src/components/ui';
+import { PageIntro } from '../../src/components/pageintro';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
@@ -32,6 +33,7 @@ export default function WeeklyScreen() {
   return (
     <Screen testID="weekly" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <H1>{t.weeklyTitle}</H1>
+      <PageIntro k="weekly" />
       {!business ? <Notice>{t.noBusiness}</Notice> : null}
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data ? <>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Share } from 'react-native';
+import { PageIntro } from '../../src/components/pageintro';
 import { Screen, H1, P, Card, Button, LoadState, Notice } from '../../src/components/ui';
 import { api, authHeaders, url } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -17,6 +18,7 @@ export default function MyCard() {
   const c = data?.card;
   return (
     <Screen testID="my-card" refreshing={loading} onRefresh={reload} edges={['bottom']}>
+      <PageIntro k="card" />
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data && !c ? <Notice testID="card-not-set">{t.cardNotSet}</Notice> : null}
       {c ? <>

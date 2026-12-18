@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { PageIntro } from '../../src/components/pageintro';
 import { Screen, H2, P, Eyebrow, Chip, Row, Card, Button, Notice, LoadState } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -66,6 +67,7 @@ export default function Networking() {
   return (
     <Screen testID="networking" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted>{t.nkLede}</P>
+      <PageIntro k="networking" />
       <Row style={{ marginVertical: 8 }}>
         <Chip label={t.nkTabOverview} active={tab === 'overview'} onPress={() => setTab('overview')} testID="nk-tab-overview" />
         <Chip label={t.nkTabWeekly} active={tab === 'weekly'} onPress={() => setTab('weekly')} testID="nk-tab-weekly" />

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Screen, H2, P, Card, Field, Button, ListItem, LoadState, Notice, Chip, Row, Eyebrow } from '../../src/components/ui';
+import { PageIntro } from '../../src/components/pageintro';
 import { api } from '../../src/lib/api';
 import { usePaged, offsetPage } from '../../src/lib/usePaged';
 import { useI18n } from '../../src/lib/i18n';
@@ -51,6 +52,7 @@ export default function Store() {
   const priceText = (l: Listing) => l.pricingMode === 'fixed' ? money(l.priceCents, locale) : l.pricingMode === 'range' ? `${money(l.priceMinCents, locale)} – ${money(l.priceMaxCents, locale)}` : t.priceRequest;
   return (
     <Screen testID="store" refreshing={list.loading} onRefresh={list.reload} edges={['bottom']}>
+      <PageIntro k="store" />
       {msg ? <Notice tone={msg.tone} testID="store-result">{msg.text}</Notice> : null}
       {open ? <Card testID="store-new">
         <H2>{t.newListing}</H2>

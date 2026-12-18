@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import { PageIntro } from '../../src/components/pageintro';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice, ListItem } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
@@ -197,6 +198,7 @@ function FlowList() {
   return (
     <>
       <P muted>{t.wfIntro}</P>
+      <PageIntro k="workflows" />
       {msg ? <Notice tone={msg.tone} testID="wf-msg">{msg.text}</Notice> : null}
       <H2>{t.wfYours}</H2>
       {!business ? <P muted testID="wf-nobiz">{t.wfNoBiz}</P> : <>

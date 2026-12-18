@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { PageIntro } from '../../src/components/pageintro';
 import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice, Eyebrow } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -67,6 +68,7 @@ export default function Introductions() {
   return (
     <Screen testID="introductions" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.inNote}</P>
+      <PageIntro k="introductions" />
       <Row style={{ marginBottom: 8 }}>
         {([['matches', t.inTabMatches], ['ask', t.inTabAsk], ['mine', t.inTabMine], ['make', t.inTabMake]] as [Tab, string][]).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => { setMsg(null); setTab(k); }} testID={`intros-tab-${k}`} />)}
       </Row>

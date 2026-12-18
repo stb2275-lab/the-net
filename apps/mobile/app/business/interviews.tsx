@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Linking } from 'react-native';
+import { PageIntro } from '../../src/components/pageintro';
 import { Screen, P, H2, LoadState, Card, Button, Field, Notice, Eyebrow, Row } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -32,6 +33,7 @@ export default function Interviews() {
   return (
     <Screen testID="interviews" refreshing={iv.loading} onRefresh={() => { iv.reload(); ft.reload(); }} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.ivNote}</P>
+      <PageIntro k="interviews" />
       {msg ? <Notice tone={msg.tone} testID="iv-msg">{msg.text}</Notice> : null}
       <H2>{t.ivMine}</H2>
       {iv.loading || iv.error ? <LoadState loading={iv.loading} error={iv.error} onRetry={iv.reload} hasData={false} />

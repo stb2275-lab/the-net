@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { PageIntro } from '../../src/components/pageintro';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
@@ -90,6 +91,7 @@ function BoardList() {
   </Card>;
   return (
     <>
+      <PageIntro k="whiteboard" />
       <P muted style={{ fontSize: 13 }}>{t.wbNoteList}</P>
       {msg ? <Notice tone={msg.tone} testID="wb-msg">{msg.text}</Notice> : null}
       <H2>{business ? `${business.name} · ${t.wbBoards}` : t.wbBizBoards}</H2>

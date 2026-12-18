@@ -17,6 +17,7 @@ export default function Library() {
   const tx = t as unknown as Record<string, string>;
   const { business } = useSession();
   const biz = business!.id;
+  const [more, setMore] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [f, setF] = useState({ title: '', kind: 'clip' as (typeof KINDS)[number], url: '', caption: '' });
   const [busy, setBusy] = useState<string | null>(null);
@@ -36,6 +37,8 @@ export default function Library() {
   return (
     <Screen testID="library" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.lbNote}</P>
+      <P accessibilityRole="button" style={{ fontSize: 13, textDecorationLine: 'underline', marginBottom: 6 }} onPress={() => setMore(!more)} testID="library-more">{more ? t.piLess : t.piMore}</P>
+      {more ? <P muted style={{ fontSize: 13 }} testID="library-more-text">{t.lbMoreDetail}</P> : null}
       {msg ? <Notice tone={msg.tone} testID="library-msg">{msg.text}</Notice> : null}
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data ? data.length ? data.map(i => {

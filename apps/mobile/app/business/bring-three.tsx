@@ -40,6 +40,7 @@ export default function BringThree() {
   if (!biz) return <Screen testID="bring-three" edges={['bottom']}><Notice>{t.noBusiness}</Notice></Screen>;
   return (
     <Screen testID="bring-three" refreshing={loading} onRefresh={reload} edges={['bottom']}>
+      <P style={{ fontSize: 14 }} testID="bring-three-what">{t.b3What}</P>
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data ? <P testID="b3-credited" style={{ fontWeight: '700' }}>{`${data.credited} / ${data.goal} ${t.b3Credited}`}</P> : null}
       <P muted style={{ fontSize: 13 }}>{t.b3Note}</P>

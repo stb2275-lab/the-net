@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { PageIntro } from '../../src/components/pageintro';
 import { Screen, P, Chip, Row, ListItem, LoadState, Card, Button, Field, Notice, H2 } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -37,6 +38,7 @@ export default function Referrals() {
   }, t.referralSent);
   return (
     <Screen testID="referrals" refreshing={loading} onRefresh={reload} edges={['bottom']}>
+      <PageIntro k="referrals" />
       <Row style={{ marginBottom: 12 }}>
         <Chip label={t.feedAll} active={box === 'all'} onPress={() => setBox('all')} />
         <Chip label={`${t.sent}${data ? ' ' + data.counts.sent : ''}`} active={box === 'sent'} onPress={() => setBox('sent')} />

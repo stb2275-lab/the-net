@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { PageIntro } from '../../src/components/pageintro';
 import { router } from 'expo-router';
 import { Screen, H1, P, Chip, LoadState, Notice, Button, Row } from '../../src/components/ui';
 import { PostCard, CreatePostButton } from '../../src/components/blocks';
@@ -68,6 +69,7 @@ export default function SocialTab() {
     <View style={{ flex: 1 }}>
       <Screen testID="feed" refreshing={loading} onRefresh={reload}>
         <H1>{t.tabSocial}</H1>
+        <PageIntro k="feed" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
           {FILTERS.filter(f => me || f === 'all' || f === 'trending' || f === 'spotlights' || f === 'stories').map(f => <Chip key={f} testID={'filter-' + f} label={label[f]!} active={filter === f} onPress={() => setFilter(f)} />)}
         </ScrollView>

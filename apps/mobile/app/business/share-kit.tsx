@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, Share, View } from 'react-native';
+import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
@@ -106,6 +107,7 @@ export default function ShareKit() {
   return (
     <Screen testID="share-kit" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted>{t.skIntro}</P>
+      <P style={{ fontSize: 13 }} testID="share-scoreboard-link">{`${t.skScoreLine} `}<P accessibilityRole="link" style={{ fontSize: 13, textDecorationLine: 'underline' }} onPress={() => router.push('/scoreboard')}>{t.skScoreLink}</P>.</P>
       {(loading || error) && !data ? <LoadState loading={loading} error={error} onRetry={reload} hasData={false} />
         : data?.length ? data.map(i => <ItemCard key={i.id} i={i} biz={biz} reload={reload} />)
         : <P muted testID="sk-none">{t.skNone}</P>}

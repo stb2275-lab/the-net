@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { router } from 'expo-router';
+import { PageIntro } from '../../src/components/pageintro';
 import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice, Eyebrow } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -103,6 +104,8 @@ export default function Profile() {
   return (
     <Screen testID="profile" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.pfNote}</P>
+      <PageIntro k="profile" />
+      {business?.slug ? <Button small kind="line" title={t.pfPreviewTop} onPress={() => router.push(`/m/${business.slug}?preview=1`)} testID="pf-preview-top" /> : null}
       {msg ? <Notice tone={msg.tone} testID="pf-msg">{msg.text}</Notice> : null}
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data ? <>

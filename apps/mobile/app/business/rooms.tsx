@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { PageIntro } from '../../src/components/pageintro';
 import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice, Eyebrow } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -69,6 +70,7 @@ export default function Rooms() {
   return (
     <Screen testID="rooms" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.rmNote}</P>
+      <PageIntro k="rooms" />
       {msg ? <Notice tone={msg.tone} testID="rooms-msg">{msg.text}</Notice> : null}
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {invite ? <Card testID="room-invite-panel">

@@ -6426,6 +6426,63 @@ test('Door ticket and after the event on the phone: My ticket shows the QR and n
   assert.equal(await tid('after-survey-send').count(), 0, 'the survey goes once');
 });
 
+test('Purpose lines on the phone: each member screen the website explains (RR-166) shows the same purpose line and numbered steps, the Content Library folds the takedown rule under More detail, and the Share Kit links to the Share Scoreboard', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const screens = [
+    ['/business/card', 'A card people open from your QR code. You choose which details everyone, members, or only businesses you exchanged contacts with can see.', ['Choose what each kind of viewer sees.', 'Download or show your QR code.', 'When someone scans it, they get your card and can swap contacts with you.']],
+    ['/feed', 'Share news, offers and wins with the whole network. Members can like, comment and repost.', ['Write a post or choose a type such as Promotion or Success story.', 'Choose who sees it.', 'Post now or schedule it.']],
+    ['/business/grants', 'Your private grant workspace. Each opportunity gets its own folder with the notice, evidence, budget and every section of the application.', ['Find a grant.', 'Check eligibility.', 'Build the application section by section.', 'Submit through the funder.']],
+    ['/business/interviews', null, ['Request an interview.', 'The office schedules it.', 'You approve the finished feature before it is published.']],
+    ['/business/introductions', null, ['Pick a suggested member or search for one.', 'Say why you want to meet.', 'The person introducing you passes it on; you get a notification when the other side accepts.']],
+    ['/business/networking', null, ['Check This week for the members suggested for you.', 'Ask for an introduction or send a message.', 'Your numbers update as you meet and refer.']],
+    ['/business/numbers', 'Revenue members report generating from relationships with members they met in THE NET, added up as reported.', ['When a deal comes from a member you met here, press Add revenue under Report revenue.', 'Enter the amount and the member.', 'It adds to your total and to the network total on the home page.']],
+    ['/business/profile', null, ['Fill in your business details.', 'Add a logo or photo.', 'Press Preview my page to see it as visitors do.']],
+    ['/business/referrals', "Send business to another member, and see business sent to you. Contact details reach the receiver only after acceptance and only with the prospect's permission.", []],
+    ['/business/rooms', null, ['Join your industry room or start a project room.', 'Invite the members you are working with.', 'Share posts, tasks and documents inside the room.']],
+    ['/business/store', 'Products and services shown on your member page. Checkout stays off until payment terms are approved, so buyers request a quote, book or contact you.', ['Add a product or service.', 'Choose whether buyers ask for a quote, book a time or contact you.', 'Requests arrive in Inquiries and Bookings.']],
+    ['/business/workflows', null, ['Pick a ready-made flow or start blank.', 'Choose what starts it, such as a new contact.', 'Choose what happens, such as a task or a drafted email.', 'Turn it on.']],
+    ['/business/weekly', "Each week the office features up to five member businesses on everyone's Home page, with a ready post members can share. Ask for a week here. Only your business and the office see your requests.", []],
+    ['/business/whiteboard', 'Plan together on a shared board. Business boards are private to your team; room boards are shared with the members of that collaboration room.', []],
+  ];
+  for (const [route, purpose, steps] of screens) {
+    await go(route);
+    if (purpose) assert.equal((await tid('page-purpose').first().innerText()).trim(), purpose, route);
+    else assert.equal(await tid('page-purpose').count(), 0, route);
+    if (steps.length) await tid('how-steps').first().waitFor();
+    assert.deepEqual((await tid('how-step').allInnerTexts()).map(x => x.trim()), steps.map((x, i) => `${i + 1}. ${x}`), route);
+  }
+  // Pages whose purpose line changed in their own words.
+  await go('/business/profile');
+  await page.getByText('This is what members and visitors see about your business. Saving updates your public member page at once.').waitFor();
+  await tid('pf-preview-top').click();
+  await page.waitForURL(new RegExp(`/m/${fx.b.business.slug}\\?preview=1`));
+  await go('/business/workflows');
+  await page.getByText('Set THE NET to do routine follow-up for you. Email and texts go only to contacts who gave permission.').waitFor();
+  await go('/business/library');
+  await page.getByText('Photos, clips and stories about your business. Approve anything the network team adds before it is used.').waitFor();
+  assert.equal(await tid('library-more-text').count(), 0);
+  await tid('library-more').click();
+  assert.equal((await tid('library-more-text').innerText()).trim(), 'Clips go into the Event Gallery as soon as they are posted. Administrators can take a clip down or stop a business from posting clips, and the reason is shown here.');
+  await go('/business/bring-three');
+  assert.equal((await tid('bring-three-what').innerText()).trim(), 'Invite three businesses you know to join THE NET. You get credit when they are approved.');
+  await go('/business/share-kit');
+  assert.equal((await tid('share-scoreboard-link').innerText()).trim(), 'Shares you make here count on the Share Scoreboard.');
+  await tid('share-scoreboard-link').getByText('Share Scoreboard').click();
+  await page.waitForURL(/\/scoreboard$/);
+  // The storefront empty state, when this business has no listings.
+  for (const who of [fx.b, fx.c]) {
+    const tk = who === fx.b ? token : fx.c.user.token;
+    const rows = (await call('GET', `/v1/listings?manage=true&businessId=${who.business.id}&limit=1&offset=0`, { token: tk })).json;
+    if (!Array.isArray(rows?.listings) || rows.listings.length) continue;
+    await page.evaluate(x => sessionStorage.setItem('thenet.session', x), tk);
+    try {
+      await go('/business/store');
+      await page.getByText('No listings yet. Add your first product or service so members can find and book it.').waitFor();
+    } finally { await page.evaluate(x => sessionStorage.setItem('thenet.session', x), token); }
+    break;
+  }
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

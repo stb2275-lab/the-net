@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { PageIntro } from '../../src/components/pageintro';
 import { router } from 'expo-router';
 import { Screen, H2, P, Card, Button, ListItem, LoadState, Chip, Row, Eyebrow, Divider, Notice } from '../../src/components/ui';
 import { api, ApiError, authHeaders, url } from '../../src/lib/api';
@@ -60,6 +61,7 @@ export default function Numbers() {
     subtitle={openDef === x.key ? x.definition : x.detail ?? null} onPress={() => setOpenDef(openDef === x.key ? null : x.key)} />);
   return (
     <Screen testID="numbers" refreshing={m.loading} onRefresh={() => { m.reload(); a.reload(); r.reload(); ls.reload(); }} edges={['bottom']}>
+      <PageIntro k="numbers" />
       <Row style={{ marginBottom: 12 }}>{PERIODS.map(p => <Chip key={p} testID={'period-' + p} label={label[p]!} active={period === p} onPress={() => { setPeriod(p); setLeads(null); }} />)}</Row>
       <LoadState loading={m.loading} error={m.error} offline={m.offline} onRetry={m.reload} hasData={!!m.data} />
       {m.data ? <>

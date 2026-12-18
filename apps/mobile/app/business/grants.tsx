@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, ScrollView } from 'react-native';
+import { PageIntro } from '../../src/components/pageintro';
 import { router } from 'expo-router';
 import { Screen, H2, P, Card, Field, Button, ListItem, LoadState, Notice, Chip, Eyebrow, Divider } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
@@ -54,6 +55,7 @@ export default function Grants() {
   const acked = !!adv.data?.acknowledged;
   return (
     <Screen testID="grants" refreshing={list.loading} onRefresh={() => { adv.reload(); list.reload(); cal.reload(); }} edges={['bottom']}>
+      <PageIntro k="grants" />
       <LoadState loading={adv.loading} error={adv.error} onRetry={adv.reload} hasData={!!adv.data} />
       {adv.data ? <Card testID="grant-advisory">
         <Eyebrow>{adv.data.title}</Eyebrow>

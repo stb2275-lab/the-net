@@ -7,6 +7,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Tabs, Flash, Act, Btn, Hidden } from '@/components/portal/Kit';
 import { SocialTab, FormsTab } from './tabs';
+import { CrmTabs } from './CrmTabs';
 import { OfficeTab } from './office';
 import { TextTab } from './texts';
 import { MarketingTab } from './marketing';
@@ -53,20 +54,20 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const leader = await api<{ leader: boolean }>('/v1/leadership/me');
   const leaderTab: [string, string][] = leader.ok && leader.data.leader ? [['leadership', 'Leadership']] : [];
   if (sp0.tab === 'referral') return (<><Title sub="Office view in the CRM: the new members each member brought in, and how the referral leader highlighted at events is chosen.">CRM</Title><Flash sp={sp0} />
-    {biz ? <Tabs base="/portal/crm" current="referral" tabs={[['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets'], ['reports', 'Reports'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}
+    {biz ? <CrmTabs current="referral" extra={[...officeTab, ...leaderTab]} /> : null}
     <ReferralTab bizId={biz?.id ?? null} bizSlug={biz?.slug ?? null} month={(sp0 as any).month} site={site} /></>);
   if (sp0.tab === 'leadership') return (<><Title sub="Private mail between THE NET leaders, with email buttons for your own email program.">CRM</Title><Flash sp={sp0} />
-    {biz ? <Tabs base="/portal/crm" current="leadership" tabs={[['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets'], ['reports', 'Reports'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}
+    {biz ? <CrmTabs current="leadership" extra={[...officeTab, ...leaderTab]} /> : null}
     <LeadershipPanel base="/portal/crm?tab=leadership" sp={sp0 as any} /></>);
   if (office.ok && sp0.tab === 'texts') return (<><Title sub="Text messages to members about updates and events, in test mode. Nothing is sent.">CRM</Title><Flash sp={sp0} />
-    {biz ? <Tabs base="/portal/crm" current="texts" tabs={[['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets'], ['reports', 'Reports'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : <Tabs base="/portal/crm" current="texts" tabs={officeTab} />}<TextTab options={office.data} /></>);
+    {biz ? <CrmTabs current="texts" extra={[...officeTab, ...leaderTab]} /> : <CrmTabs current="texts" extra={officeTab} business={false} />}<TextTab options={office.data} /></>);
   if (office.ok && (sp0.tab === 'office' || !biz)) return (<><Title sub="Messages from the office to members, delivered in THE NET with replies back to you. No limit on how many members you reach.">CRM</Title><Flash sp={sp0} />
-    {biz ? <Tabs base="/portal/crm" current="office" tabs={[['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets'], ['reports', 'Reports'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} /> : null}<OfficeTab options={office.data} msg={sp0.msg} /></>);
+    {biz ? <CrmTabs current="office" extra={[...officeTab, ...leaderTab]} /> : null}<OfficeTab options={office.data} msg={sp0.msg} /></>);
   if (!biz) return (<><Title>CRM</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>The CRM belongs to a business on your account.</Empty></>);
   const sp = await searchParams;
   const { q = '' } = sp;
   const tab = sp.tab ?? 'contacts';
-  const tabs = <Tabs base="/portal/crm" current={tab} tabs={[['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets'], ['reports', 'Reports'], ['social', 'Social'], ['marketing', 'Marketing'], ['forms', 'Lead forms'], ['texas', 'Texas businesses'], ['referral', 'Referral tracking'], ...officeTab, ...leaderTab]} />;
+  const tabs = <CrmTabs current={tab} extra={[...officeTab, ...leaderTab]} />;
   if (sp.contact && tab === 'contacts') return <><Title sub={`Your private customer list for ${biz.name}. One contact, everything logged with them, and their follow-ups.`}>CRM</Title><Flash sp={sp} />{tabs}<ContactDetail bizId={biz.id} id={sp.contact} /></>;
   if (tab === 'deals') return <><Title sub={`Your private customer list for ${biz.name}. Deals by stage: add one, move it along, and see open value.`}>CRM</Title><Flash sp={sp} />{tabs}<DealsTab bizId={biz.id} pipelineId={sp.pipelineId} /></>;
   if (tab === 'tickets') return <><Title sub={`Your private customer list for ${biz.name}. Customer support tickets on your contacts.`}>CRM</Title><Flash sp={sp} />{tabs}<TicketsTab bizId={biz.id} view={(sp as any).view} /></>;

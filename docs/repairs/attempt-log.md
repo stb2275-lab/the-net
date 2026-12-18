@@ -162,5 +162,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-150 | Mobile thread note: partner answer notice linked an Events tab that does not exist | 1 | 66eb089 | READY FOR VERIFICATION |
 | RR-151 | C21-0128 personalized weekly networking recommendation report; C21-0127 networking dashboard (pending introductions, active relationships, referrals, collaboration history) | 1 | a726f66 | READY FOR VERIFICATION |
 | RR-152 | S25-0635 configurable triggers for grant deadlines | 1 | 8fa440e | READY FOR VERIFICATION |
+| RR-154 | S25-0067 notify the selected member before publication (Spotlight of the Month) | 1 | 1540aa5, 70f3ca4 | READY FOR VERIFICATION |
+| RR-155 | Verifier finding W-06: app.biz_manage returned null for a caller with no role, so definer guards in app.sponsor_month_report and app.save_card_exchange did not refuse | 1 | d26fdcd | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

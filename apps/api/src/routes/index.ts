@@ -42,6 +42,7 @@ import { systemHealthRoutes } from './v1/system-health.js';
 import { networkCalendarRoutes } from './v1/network-calendar.js';
 import { referralActivityRoutes } from './v1/referral-activity.js';
 import { onboardingRoutes } from './v1/onboarding.js';
+import { crmPermissionRoutes } from './v1/crm-permissions.js';
 import { voiceRoutes } from './v1/voice.js';
 import { membershipProgramRoutes } from './v1/membership-program.js';
 import { productFor } from '../lib/access.js';
@@ -134,6 +135,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(networkCalendarRoutes, { prefix: '/admin/publishing-calendar' });
     await v1.register(referralActivityRoutes, { prefix: '/admin/referral-activity' });
     await v1.register(onboardingRoutes, { prefix: '/onboarding' });
+    await v1.register(crmPermissionRoutes, { prefix: '/admin/crm-permissions' });
     await v1.register(voiceRoutes, { prefix: '/voice' });
     await v1.register(membershipProgramRoutes);
   }, { prefix: '/v1' });

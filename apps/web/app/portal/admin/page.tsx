@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['crmperms', 'CRM permissions'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -39,6 +39,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'calendar' && <NetworkCalendar month={sp.month} />}
       {tab === 'referrals' && <ReferralActivity month={sp.month} />}
       {tab === 'onboarding' && <Onboarding />}
+      {tab === 'crmperms' && <CrmPermissions q={sp.q} />}
       {tab === 'health' && <SystemHealth />}
       {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
       {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
@@ -810,6 +811,41 @@ async function Onboarding() {
           <td>{m.stepsDone} of {r.data.total}</td><td>{m.invitedBy ?? 'No one recorded'}</td></tr>)}</tbody></table> : <Empty title="No active members yet" />}
     </div>
   );
+}
+
+// RR-118 (S25-0598): central management of CRM permissions: what each role can do, every business team, role changes and removals with a
+// reason, and break-glass access grants.
+const CRM_ROLE_LABEL: Record<string, string> = { owner: 'Owner', manager: 'Manager', sales_rep: 'Sales representative', assistant: 'Assistant', finance: 'Finance' };
+async function CrmPermissions({ q }: { q?: string }) {
+  const back = `/portal/admin?tab=crmperms${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+  const r = await api<any>(`/v1/admin/crm-permissions${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const d = r.data;
+  const when = (iso: string) => { const x = dateParts(iso); return `${x.full} at ${x.time}`; };
+  return (<>
+    <div className="panel" data-testid="crm-roles"><h2>What each CRM role can do</h2>
+      <table className="table small"><thead><tr><th>Role</th><th>Reads</th><th>Adds and changes</th><th>Also</th>{d.canSeeTeams ? <th>People with this role</th> : null}</tr></thead>
+        <tbody>{d.roles.map((x: any) => <tr key={x.role}><td>{x.label}</td><td>{x.read}</td><td>{x.write}</td><td>{x.other}</td>{d.canSeeTeams ? <td>{d.counts[x.role]}</td> : null}</tr>)}</tbody></table>
+      <p className="small muted">Each business owner manages their own team on My Profile. The office can change a person's role or remove their access here with a written reason, kept in the audit log. The owner is never changed here.</p></div>
+    {d.canSeeTeams ? <div className="panel" data-testid="crm-teams"><h2>Business teams</h2>
+      <form className="row" style={{ borderBottom: 0, gap: 8 }} action="/portal/admin"><input type="hidden" name="tab" value="crmperms" />
+        <input name="q" defaultValue={q ?? ''} aria-label="Search businesses or people" placeholder="Business or person" /><button className="btn btn-line">Search</button></form>
+      {d.teams.length ? d.teams.map((b: any) => <div key={b.businessId} className="row" data-testid="crm-team" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}>
+        <b>{b.slug ? <a href={`/m/${b.slug}`}>{b.name}</a> : b.name}</b>
+        {b.people.map((p: any) => <div key={p.userId} className="row" data-testid="crm-team-person" data-role={p.role} style={{ alignItems: 'center' }}><span>{p.name} <Tag>{CRM_ROLE_LABEL[p.role] ?? p.role}</Tag></span>
+          {d.canChange && p.role !== 'owner' ? <Act path="/v1/admin/crm-permissions/members" back={back} inline><input type="hidden" name="businessId" value={b.businessId} /><input type="hidden" name="userId" value={p.userId} />
+            <select name="role" aria-label={`New CRM role for ${p.name}`} defaultValue={p.role} required>{['manager', 'sales_rep', 'assistant', 'finance'].map(k => <option key={k} value={k}>{CRM_ROLE_LABEL[k]}</option>)}<option value="remove">Remove access</option></select>
+            <input name="reason" aria-label={`Reason for ${p.name}`} placeholder="Reason (kept in the audit log)" required minLength={10} /><Btn kind="line">Save</Btn></Act> : null}</div>)}
+      </div></div>) : <Empty title="No teams match" />}</div> : null}
+    <div className="panel" data-testid="access-grants"><h2>Break-glass access to member CRMs</h2>
+      <p className="small muted">Time-limited access an administrator took to a member's private CRM, with the reason given. {d.canRevokeGrants ? 'A security administrator can end active access early.' : 'You see the access you took yourself.'}</p>
+      {d.grants.length ? <table className="table small"><thead><tr><th>Business</th><th>Administrator</th><th>Reason</th><th>Started</th><th>Ends</th><th>Status</th></tr></thead>
+        <tbody>{d.grants.map((g: any) => <tr key={g.id} data-testid="access-grant"><td>{g.business}</td><td>{g.admin}</td><td>{g.reason}</td><td>{when(g.createdAt)}</td><td>{when(g.expiresAt)}</td>
+          <td>{g.active ? <>Active{d.canRevokeGrants ? <Act path={`/v1/admin/crm-permissions/grants/${g.id}/revoke`} back={back}><input name="reason" aria-label="Reason to end access" placeholder="Reason" required minLength={10} /><Btn kind="quiet">End access now</Btn></Act> : null}</>
+            : g.revokedAt ? `Ended early ${when(g.revokedAt)}` : 'Expired'}</td></tr>)}</tbody></table> : <p className="muted">No access grants.</p>}
+    </div>
+  </>);
 }
 
 async function ReferralActivity({ month: m }: { month?: string }) {

@@ -23,6 +23,7 @@ test('the Reports tab matches the reports API, retention included', async () => 
   try {
     const ctx = await b.newContext(); await ctx.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await ctx.newPage();
     await p.goto(WEB + `/portal/crm?v=${stamp}`);
+    await p.getByTestId('crm-more').locator('summary').click();
     await p.getByRole('link', { name: 'Reports', exact: true }).click();
     await p.waitForURL(/tab=reports/);
     const page = p.getByTestId('crm-reports');

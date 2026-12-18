@@ -7,6 +7,7 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 import { AiPermission } from '@/components/portal/AiPermission';
+import { EndedExport } from '@/components/portal/EndedExport';
 import { PayButton } from '../payments/PayButton';
 
 type Prefs = { events: { event: string; channels: Record<'in_app' | 'push' | 'email' | 'sms', string> }[]; settings: { quiet_start: string | null; quiet_end: string | null; digest_hour: number } | null };
@@ -185,6 +186,7 @@ async function PrivacyRequests({ back, businesses }: { back: string; businesses:
   return (
     <div className="panel" id="privacy" data-testid="privacy-requests" style={{ marginTop: 16 }}><h2>Privacy requests</h2>
       <p className="small muted">Ask for a copy of your account data, a correction, or that your information is not sold or shared. You confirm each request with your password, then member support handles it within 45 days. A copy of your data can be downloaded for 72 hours once it is ready. To delete your account, use Delete your account below.</p>
+      <EndedExport />
       {!r.ok ? <ApiNotice error={r} /> : r.data.requests.map(q => (
         <div key={q.id} className="row" data-testid="privacy-row" style={{ alignItems: 'flex-start' }}>
           <div><b>{PRIVACY_KINDS[q.kind] ?? human(q.kind)}</b>

@@ -806,7 +806,17 @@ async function Onboarding() {
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   const yn = (v: boolean) => (v ? 'Yes' : 'No');
+  // RR-129 (S25-0393): the wording of the members' invitation messages.
+  const tp = await api<{ templates: Record<string, string | null>; standard: Record<string, string>; placeholders: string[] }>('/v1/onboarding/invite-templates');
   return (
+    <>
+    {tp.ok ? <Act path="/v1/onboarding/invite-templates" method="PUT" back="/portal/admin?tab=onboarding" className="panel"><div data-testid="invite-templates"><h2>Invitation messages</h2>
+      <p className="small muted">Members see these on their Referral tab, filled in with their own details, and send them from their own email, messages or social accounts. Placeholders: {tp.data.placeholders.join(', ')}. Every message must include {'{link}'}. Leave a field blank to use the standard wording shown in it.</p>
+      <Field label="Email subject" name="emailSubject" defaultValue={tp.data.templates.emailSubject ?? ''} placeholder={tp.data.standard.emailSubject} />
+      <Field label="Email message" name="emailBody" type="textarea" rows={7} defaultValue={tp.data.templates.emailBody ?? ''} placeholder={tp.data.standard.emailBody} />
+      <Field label="Text message, up to 320 characters" name="text" type="textarea" rows={3} defaultValue={tp.data.templates.text ?? ''} placeholder={tp.data.standard.text} />
+      <Field label="Social media post" name="social" type="textarea" rows={3} defaultValue={tp.data.templates.social ?? ''} placeholder={tp.data.standard.social} />
+      <Btn>Save invitation messages</Btn></div></Act> : null}
     <div className="panel" data-testid="onboarding-admin"><h2>Onboarding</h2>
       <p className="small muted">Active members, least complete first. Only the steps anyone on THE NET can see are shown: profile, logo or photo, social links, first post and community. Event sign-ups, CRM contacts and invitations stay private.</p>
       {r.data.members.length ? <table className="table small"><thead><tr><th>Member</th><th>Approved</th><th>Profile</th><th>Logo or photo</th><th>Social links</th><th>First post</th><th>Community</th><th>Steps done</th><th>Invited by</th></tr></thead>
@@ -814,6 +824,7 @@ async function Onboarding() {
           <td>{yn(m.steps.profile)}</td><td>{yn(m.steps.logo)}</td><td>{yn(m.steps.social)}</td><td>{yn(m.steps.firstPost)}</td><td>{yn(m.steps.community)}</td>
           <td>{m.stepsDone} of {r.data.total}</td><td>{m.invitedBy ?? 'No one recorded'}</td></tr>)}</tbody></table> : <Empty title="No active members yet" />}
     </div>
+    </>
   );
 }
 

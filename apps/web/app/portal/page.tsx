@@ -47,12 +47,16 @@ export default async function PortalHome() {
   ]);
   // RR-117 (C21-0134): the getting started checklist, worked out from the member's own records.
   const gs = biz ? await api<{ done: number; total: number; percent: number; steps: any[] }>(`/v1/onboarding/checklist?businessId=${biz.id}`) : null;
+  // RR-126 (S25-0569): a member in the dues grace period sees when dues were due and the last day of the grace period.
+  const ms = biz ? await api<{ membership: any }>(`/v1/membership/status?businessId=${biz.id}`) : null;
+  const grace = ms?.ok ? ms.data.membership?.grace ?? null : null;
   const next = events.ok ? events.data.events[0] : null;
   const d = dash?.ok ? dash.data : null;
   const w = week?.ok ? week.data : null;
   return (
     <>
       <Title sub="Here is your day on THE NET.">Good to see you, {firstName}</Title>
+      {grace ? <div className="notice" data-testid="dues-grace-notice" style={{ marginBottom: 20 }}>Your dues have been past due since {dateParts(grace.pastDueSince + 'T12:00:00').full}. Your membership stays in good standing through the grace period, which ends {dateParts(grace.lastDay + 'T12:00:00').full}. <Link href="/portal/settings?tab=membership">Membership</Link></div> : null}
       <div className="grid g4" style={{ marginBottom: 20 }} data-testid="dash-counts">
         <Stat n={d ? d.counts.unreadMessages : 0} label="Unread messages" />
         <Stat n={d ? d.counts.referralsAwaiting : 0} label="Referrals waiting on you" gold />

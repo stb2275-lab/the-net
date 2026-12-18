@@ -110,6 +110,8 @@ export const crmAppointmentRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!c.linked_user_id) return { linked: false };
       const m = c.linked_user_id; const biz = req.params.businessId;
       const standing = (await t.query('select app.member_in_standing($1) ok', [m])).rows[0].ok as boolean;
+      // RR-126 (S25-0569): a member in the dues grace period stays in good standing; the record says since when dues are past due.
+      const grace = (await t.query(`select business_name, to_char(paid_through + 1, 'YYYY-MM-DD') since, to_char(last_grace_day, 'YYYY-MM-DD') last from app.member_dues_grace($1)`, [m])).rows;
       const events = (await t.query(`select e.id, e.title, e.starts_at, r.status, r.checked_in_at from event_registrations r join events e on e.id = r.event_id
         where r.user_id = $1 and e.organizer_business_id = $2 order by e.starts_at desc limit 20`, [m, biz])).rows;
       const posts = (await t.query(`select id, body, published_at from posts where author_user_id = $1 and status = 'published' order by published_at desc limit 5`, [m])).rows;
@@ -129,6 +131,7 @@ export const crmAppointmentRoutes: FastifyPluginAsyncZod = async (app) => {
       const lessons = (await t.query(`select count(*)::int n from point_ledger where user_id = $1 and event_key = 'lesson_completed'`, [m])).rows[0].n;
       return {
         linked: true, membership: standing ? 'in_good_standing' : 'not_in_good_standing',
+        duesGrace: grace.map(g => ({ business: g.business_name, pastDueSince: g.since, lastDay: g.last })),
         events: events.map(e => ({ id: e.id, title: e.title, startsAt: new Date(e.starts_at).toISOString(), status: e.status, checkedInAt: e.checked_in_at ? new Date(e.checked_in_at).toISOString() : null })),
         posts: { count: postCount, recent: posts.map(p => ({ id: p.id, excerpt: String(p.body).slice(0, 160), publishedAt: p.published_at ? new Date(p.published_at).toISOString() : null })) },
         discussions: { count: (await t.query(`select count(*)::int n from discussions where author_user_id = $1 and removed_at is null and (community_id is null or app.community_member(community_id))`, [m])).rows[0].n,

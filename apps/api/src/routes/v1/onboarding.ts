@@ -16,9 +16,9 @@ const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
 // {network} {link}. The office can replace any of them; every message must keep {link}.
 export const STANDARD_INVITES = {
   emailSubject: '{person} invites you to apply to {network}',
-  emailBody: 'Hi,\n\nI am a member of {network}, the Dallas–Fort Worth business network ecosystem where member businesses place each other on their platforms and in front of each other\'s audiences. I think your business would be a good fit, and I would like to invite you to apply.\n\nYou can apply through my invitation link: {link}\n\n{person}\n{business}',
+  emailBody: 'Hi,\n\nI am a member of {network}, the Dallas–Fort Worth business network ecosystem where member businesses place each other on their platforms and in front of each other\'s audiences. I think your business would be a good fit, and I would like to invite you to apply.\n\nYou can apply through my invitation link here: {link}\n\n{person}\n{business}',
   text: 'Hi, it is {person} from {business}. I would like to invite you to apply to {network}, a Dallas–Fort Worth business network ecosystem. Apply here: {link}',
-  social: '{business} is a member of {network}, where Dallas–Fort Worth businesses put each other in front of their audiences. Business owners, apply through my invitation link: {link}',
+  social: '{business} is a member of {network}, where Dallas–Fort Worth businesses put each other in front of their audiences. Business owners can apply through my invitation link here: {link}',
 };
 const fill = (tpl: string, v: Record<string, string>) => tpl.replace(/\{(business|person|network|link)\}/g, (_, k: string) => v[k] ?? '');
 

@@ -23,10 +23,10 @@ describe('Invitation messages', () => {
     const d = r.json();
     expect(d.link).toBe(link);
     expect(d.email.subject).toBe('Invite Message Bakery Owner invites you to apply to THE NET');
-    expect(d.email.body).toContain(`You can apply through my invitation link: ${link}\n\nInvite Message Bakery Owner\nInvite Message Bakery`);
+    expect(d.email.body).toContain(`You can apply through my invitation link here: ${link}\n\nInvite Message Bakery Owner\nInvite Message Bakery`);
     expect(d.text).toBe(`Hi, it is Invite Message Bakery Owner from Invite Message Bakery. I would like to invite you to apply to THE NET, a Dallas–Fort Worth business network ecosystem. Apply here: ${link}`);
     expect(d.text.length).toBeLessThanOrEqual(320);
-    expect(d.social).toContain(`apply through my invitation link: ${link}`);
+    expect(d.social).toContain(`apply through my invitation link here: ${link}`);
     expect(d.note).toMatch(/THE NET sends nothing/);
     for (const x of [d.email.subject, d.email.body, d.text, d.social]) expect(x).not.toMatch(/\{(business|person|network|link)\}/);
   });

@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { bad, forbidden, notFound } from '../../lib/errors.js';
 import { appointmentIcs } from '../../lib/ics.js';
+import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
 
 // RR-130 (C21-0214 milestones, C21-0215 meetings; matching member app R-131). Inside a collaboration room, anyone in the room can add a
@@ -45,10 +46,24 @@ export async function roomPlans(t: Tx, room: string) {
       myAnswer: ans.has(me) ? (ans.get(me) ? 'going' : 'not_going') : 'no_answer', going: answers.filter(a => a.answer === 'going').length,
       notGoing: answers.filter(a => a.answer === 'not_going').length, answers, canCancel: x.status === 'scheduled' && (x.created_by === me || x.host) };
   });
+  const tk = (await t.query(`select x.*, to_char(x.due_on, 'YYYY-MM-DD') due, a.display_name assignee, c.display_name creator, d.display_name done_name
+    from collab_room_tasks x join public_people a on a.id = x.assigned_to join public_people c on c.id = x.created_by left join public_people d on d.id = x.done_by
+    where x.room_id = $1 order by (x.done_at is not null), x.due_on nulls last, x.created_at`, [room])).rows;
+  const host = (await t.query('select app.room_host($1) h', [room])).rows[0].h as boolean;
+  const tasks = tk.map(x => {
+    const status = x.done_at ? 'done' : x.due && x.due < today ? 'overdue' : 'open';
+    return { id: x.id, title: x.title, assignedTo: { id: x.assigned_to, name: x.assignee }, mine: x.assigned_to === me, dueOn: x.due ?? null, status,
+      statusLabel: status === 'done' ? 'Done' : status === 'overdue' ? 'Overdue' : 'Open', addedBy: x.creator, doneBy: x.done_name ?? null,
+      doneAt: x.done_at ? new Date(x.done_at).toISOString() : null,
+      canMark: x.assigned_to === me || x.created_by === me || host, canReassign: !x.done_at && (x.created_by === me || host) };
+  });
+  const done = tasks.filter(x => x.status === 'done').length;
   const hist = (await t.query(`select h.*, p.display_name from collab_room_history h join public_people p on p.id = h.user_id where h.room_id = $1 order by h.created_at desc, h.id desc limit 100`, [room])).rows;
   return {
     milestones, milestoneSummary: milestones.length ? `${reached} of ${milestones.length} milestone${milestones.length === 1 ? '' : 's'} reached` : 'No milestones yet',
     meetings, timeZone: TZ,
+    tasks, taskSummary: tasks.length ? `${done} of ${tasks.length} task${tasks.length === 1 ? '' : 's'} done` : 'No tasks yet',
+    people: people.map(p => ({ id: p.user_id, name: p.display_name, business: p.biz ?? null })),
     history: hist.map(h => ({ by: h.display_name, action: h.action, detail: h.detail, at: new Date(h.created_at).toISOString() })),
   };
 }
@@ -83,6 +98,56 @@ export const roomPlanRoutes: FastifyPluginAsyncZod = async (app) => {
       if (req.body.reached) await t.query('update collab_room_milestones set reached_at = now(), reached_by = app.uid() where id = $1', [m.id]);
       else await t.query('update collab_room_milestones set reached_at = null, reached_by = null where id = $1', [m.id]);
       await history(t, r.id, req.body.reached ? 'milestone_reached' : 'milestone_reopened', m.title);
+      return { ok: true };
+    });
+  });
+
+  // RR-141 (C21-0211): task assignments.
+  const person = async (t: Tx, room: string, user: string) => {
+    const p = (await t.query('select p.display_name from collab_room_members m join public_people p on p.id = m.user_id where m.room_id = $1 and m.user_id = $2', [room, user])).rows[0];
+    if (!p) throw bad('not_in_room', 'Assign the task to a person in this room.');
+    return p.display_name as string;
+  };
+  const tell = async (t: Tx, r: { id: string; name: string }, user: string, task: { id: string; title: string }) => {
+    const me = (await t.query('select app.uid() u')).rows[0].u;
+    if (user !== me) await notify(t, { userId: user, event: 'room.task', title: `Task for you in ${r.name}: ${task.title}`, link: `/portal/rooms?id=${r.id}`, dedupeKey: `roomtask:${task.id}:${user}` });
+  };
+
+  app.post('/rooms/:id/tasks', { schema: { tags: ['rooms'], params: P, body: z.object({ title: z.string().trim().min(2).max(160), assignedTo: uuid,
+    dueOn: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal('')]).optional() }) } }, async (req, reply) => {
+    req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      const r = await member(t, req.params.id); active(r);
+      const name = await person(t, r.id, b.assignedTo);
+      const x = (await t.query('insert into collab_room_tasks(room_id, title, assigned_to, due_on, created_by) values ($1,$2,$3,$4, app.uid()) returning id', [r.id, b.title, b.assignedTo, b.dueOn || null])).rows[0];
+      await history(t, r.id, 'task_added', `${b.title}, assigned to ${name}${b.dueOn ? `, due ${dayText(b.dueOn)}` : ''}`);
+      await tell(t, r, b.assignedTo, { id: x.id, title: b.title });
+      return x;
+    });
+    return reply.code(201).send(out);
+  });
+
+  app.post('/rooms/:id/tasks/:tid', { schema: { tags: ['rooms'], params: P.extend({ tid: uuid }), body: z.object({ done: z.boolean().optional(), assignedTo: uuid.optional() }) } }, async (req) => {
+    req.requireUser(); const b = req.body;
+    if (b.done === undefined && !b.assignedTo) throw bad('nothing_to_change', 'Mark the task done, reopen it or assign it to someone.');
+    return app.db.tx(req.ctx(), async t => {
+      const r = await member(t, req.params.id); active(r);
+      const x = (await t.query('select *, assigned_to = app.uid() mine, created_by = app.uid() added from collab_room_tasks where id = $1 and room_id = $2', [req.params.tid, r.id])).rows[0];
+      if (!x) throw notFound('task');
+      if (b.done !== undefined && b.done !== !!x.done_at) {
+        if (!x.mine && !x.added && !r.h) throw forbidden('assignee_creator_or_host', 'Only the person assigned, the person who added the task or the room host can mark it.');
+        if (b.done) await t.query('update collab_room_tasks set done_at = now(), done_by = app.uid() where id = $1', [x.id]);
+        else await t.query('update collab_room_tasks set done_at = null, done_by = null where id = $1', [x.id]);
+        await history(t, r.id, b.done ? 'task_done' : 'task_reopened', x.title);
+      }
+      if (b.assignedTo && b.assignedTo !== x.assigned_to) {
+        if (!x.added && !r.h) throw forbidden('creator_or_host', 'Only the person who added the task or the room host can reassign it.');
+        if (x.done_at && b.done !== false) throw bad('task_done', 'Reopen the task before you reassign it.');
+        const name = await person(t, r.id, b.assignedTo);
+        await t.query('update collab_room_tasks set assigned_to = $2 where id = $1', [x.id, b.assignedTo]);
+        await history(t, r.id, 'task_reassigned', `${x.title}, now assigned to ${name}`);
+        await tell(t, r, b.assignedTo, x);
+      }
       return { ok: true };
     });
   });

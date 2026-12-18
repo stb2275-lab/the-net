@@ -148,6 +148,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-136 | C21-0157 social profile directory (matching member app R-136) | 1 | b559941 | READY FOR VERIFICATION |
 | RR-137 | Verifier observation on RR-126: dues grace dates on CRM member records | 1 | 77bc2aa | READY FOR VERIFICATION |
 | RR-138 | C21-0163 weekly business promotion campaigns (matching member app R-137) | 1 | df6def3 | READY FOR VERIFICATION |
+| RR-139 | C21-0154 and C21-0156 cross-promotion requests partners accept or decline (matching member app R-139) | 1 | 5570268 | READY FOR VERIFICATION |
+| RR-140 | Verifier observation on RR-129: invitation text message limit after filling | 1 | 3283373 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

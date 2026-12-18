@@ -141,5 +141,9 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-129 | S25-0393 Bring Three invitation messages (matching member app R-129) | 1 | 5212278, db47170 | READY FOR VERIFICATION |
 | RR-130 | C21-0214 room milestones and C21-0215 room meetings (matching member app R-131) | 1 | 85e4922 | READY FOR VERIFICATION |
 | RR-131 | S25-0581 export rights after a membership ends (matching member app R-133) | 1 | 477ab67 | READY FOR VERIFICATION |
+| RR-132 | S25-0631 sponsor renewal triggers (matching member app R-134) | 1 | 506ea44 | READY FOR VERIFICATION |
+| RR-133 | S25-0634 bid deadline notices | 1 | df1c6dd | READY FOR VERIFICATION |
+| RR-134 | Test fix: feed composer test (found in the RR-132 full web run) | 1 | ae69b9d | READY FOR VERIFICATION |
+| RR-135 | C21-0160 brand asset storage (matching member app R-135) | 1 | 31b07b8 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

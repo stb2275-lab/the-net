@@ -504,7 +504,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/business/networking', '/business/networking?tab=weekly', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/business/networking', '/business/networking?tab=weekly', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', `/m/${fx.b.business.slug}?preview=1`, `/m/${fx.b.business.slug}?preview=1&lang=es`, '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -5997,6 +5997,51 @@ test('Event results on the phone: a member visit to a published event page is co
   // Another business cannot read the results.
   assert.equal((await call('GET', `/v1/events/${ev.id}/analytics`, { token: fx.c.user.token })).status, 403);
   await ok('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'Test finished', wholeSeries: false } });
+});
+
+test('Page preview on the phone: My Profile opens the business page in preview with draft sections in English and Spanish, the page shows its story sections, and visitors see only what is published', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const biz = fx.b.business.id; const slug = fx.b.business.slug;
+  const before = (await ok('GET', `/v1/pages/${biz}/edit`, { token })).sections.filter(x => x.section_key === 'accomplishments');
+  const en = `Finished ${fx.tag} roof projects across Dallas.`; const es = `Terminamos ${fx.tag} proyectos de techos en Dallas.`;
+  try {
+    await ok('PUT', `/v1/pages/${biz}/sections/accomplishments`, { token, body: { locale: 'en', body: en, visibility: 'public' } });
+    await ok('PUT', `/v1/pages/${biz}/sections/accomplishments`, { token, body: { locale: 'es', body: es, visibility: 'public' } });
+    const pe = await ok('GET', `/v1/pages/${biz}/preview?locale=en`, { token });
+    assert.equal(pe.preview, true);
+    await go('/business/profile');
+    await tid('pf-preview').waitFor();
+    await tid('pf-preview-en').click();
+    await page.waitForURL(new RegExp(`/m/${slug}\\?preview=1$`));
+    const banner = pe.page?.status === 'published' ? 'Preview of your page.' : 'Preview of your page. It is not published yet, so visitors cannot see it.';
+    assert.equal((await tid('page-preview-banner').innerText()).trim(), banner);
+    await tid('story-section').filter({ hasText: 'Accomplishments' }).getByTestId('story-section-body').filter({ hasText: en }).waitFor();
+    const shown = pe.sections.filter(x => x.key !== 'story' && String(typeof x.body === 'string' ? x.body : x.body?.text ?? '').trim()).length;
+    assert.equal(await tid('story-section').count(), shown);
+    await go('/business/profile');
+    await tid('pf-preview-es').click();
+    await page.waitForURL(new RegExp(`/m/${slug}\\?preview=1&lang=es$`));
+    await tid('story-section-body').filter({ hasText: es }).waitFor();
+    // A visitor sees the section only when the page is published.
+    await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), fx.c.user.token);
+    try {
+      await go(`/m/${slug}`);
+      await tid('member').waitFor();
+      const pub = await call('GET', `/v1/pages/by-slug/${slug}?locale=en`, {});
+      if (pub.status === 200) await tid('story-section-body').filter({ hasText: en }).waitFor();
+      else { assert.equal(pub.status, 404); await page.waitForTimeout(800); assert.equal(await tid('story-section').count(), 0); }
+      assert.equal(await tid('page-preview-banner').count(), 0);
+      // Preview mode is only for the business's own team: another member gets the public page.
+      await go(`/m/${slug}?preview=1`);
+      await tid('member').waitFor();
+      await page.waitForTimeout(800);
+      assert.equal(await tid('page-preview-banner').count(), 0);
+    } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+  } finally {
+    for (const l of ['en', 'es']) { const o = before.find(x => x.locale === l);
+      await call('PUT', `/v1/pages/${biz}/sections/accomplishments`, { token, body: { locale: l, body: o?.body ?? '', visibility: o?.visibility ?? 'public' } }); }
+  }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

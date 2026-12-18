@@ -1247,6 +1247,16 @@ export const en = {
   evrDefVisits: "Visits to the public event page, one per visitor per day. Bots and your own people are not counted.",
   evrDefAttendance: "Checked-in seats out of registered seats.",
   evrDefFromVisits: "Confirmed registrations out of page visits. Registrations from the app or a direct link also count.",
+  pgBook: "Book",
+  pgProjects: "Portfolio and completed projects",
+  pgViewProject: "View project",
+  pgClients: "What clients say",
+  pgPreviewLive: "Preview of your page.",
+  pgPreviewDraft: "Preview of your page. It is not published yet, so visitors cannot see it.",
+  pfPreviewTitle: "Preview my page",
+  pfPreviewNote: "See how your public page looks, including sections you have not published yet. Visitors see it only after you publish it.",
+  pfPreviewEn: "Preview in English",
+  pfPreviewEs: "Preview in Spanish",
 };
 
 export type Strings = typeof en;
@@ -2498,6 +2508,16 @@ export const es: Strings = {
   evrDefVisits: "Visitas a la página pública del evento, una por visitante por día. No se cuentan bots ni su propio personal.",
   evrDefAttendance: "Lugares con llegada registrada entre lugares registrados.",
   evrDefFromVisits: "Registros confirmados entre visitas a la página. También cuentan los registros desde la app o desde un enlace directo.",
+  pgBook: "Reservar",
+  pgProjects: "Portafolio y proyectos terminados",
+  pgViewProject: "Ver proyecto",
+  pgClients: "Lo que dicen los clientes",
+  pgPreviewLive: "Vista previa de su página.",
+  pgPreviewDraft: "Vista previa de su página. Aún no está publicada, así que los visitantes no pueden verla.",
+  pfPreviewTitle: "Vista previa de mi página",
+  pfPreviewNote: "Vea cómo se ve su página pública, incluidas las secciones que aún no ha publicado. Los visitantes la ven solo después de que usted la publique.",
+  pfPreviewEn: "Vista previa en inglés",
+  pfPreviewEs: "Vista previa en español",
 };
 
 export const dictionaries = { en, es };

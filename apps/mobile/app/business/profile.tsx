@@ -133,6 +133,14 @@ export default function Profile() {
           </Row>
           <Button kind="line" title={t.pfSavePage} busy={busy === 'page'} onPress={savePage} testID="pf-page-save" />
         </Card>
+        <Card testID="pf-preview">
+          <H2>{t.pfPreviewTitle}</H2>
+          <P muted style={{ fontSize: 13 }}>{t.pfPreviewNote}</P>
+          <Row>
+            <Button small kind="line" title={t.pfPreviewEn} onPress={() => router.push(`/m/${business!.slug}?preview=1`)} testID="pf-preview-en" />
+            <Button small kind="line" title={t.pfPreviewEs} onPress={() => router.push(`/m/${business!.slug}?preview=1&lang=es`)} testID="pf-preview-es" />
+          </Row>
+        </Card>
         <Card testID="pf-publish">
           <H2>{t.pfPublishH}</H2>
           <P testID="pf-status">{`${t.pfStatus}: ${live ? t.pfPublished : t.pfNotPublished}`}</P>

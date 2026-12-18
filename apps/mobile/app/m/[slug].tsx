@@ -13,13 +13,14 @@ import type { Business } from '../../src/lib/types';
 import { ListingCard, type PublicListing } from '../../src/components/listings';
 import { SaveButton } from '../../src/components/save';
 import { AskBusiness } from '../../src/components/askbusiness';
+import { StoryPage, type PagePayload } from '../../src/components/storypage';
 
 const hostOf = (u: string) => u.replace(/^https?:\/\//i, '').split(/[/?#:]/)[0]!.replace(/^www\./i, '').toLowerCase();
 
 type Ind = { id: number; nameEn: string; nameEs: string };
 
 export default function MemberScreen() {
-  const { slug, src } = useLocalSearchParams<{ slug: string; src?: string }>();
+  const { slug, src, preview, lang } = useLocalSearchParams<{ slug: string; src?: string; preview?: string; lang?: string }>();
   const { t, locale } = useI18n();
   const { me } = useSession();
   const [err, setErr] = useState<string | null>(null);
@@ -29,8 +30,14 @@ export default function MemberScreen() {
   // Follow a member business (website RR-58: GET /v1/social/following reads the state and the follower count; POST /v1/social/follow changes it).
   const fol = useLoad(() => b ? api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${b.id}`) : Promise.resolve(null), [b?.id, me?.user.id]);
   const own = !!me?.businesses.some(x => x.id === b?.id);
+  // The story page (sections, portfolio, testimonials, booking), as on the website's /m page. With ?preview=1 the business team sees its own page
+  // as it will look, published or not, drafts included, in English or Spanish (?lang=es), from GET /v1/pages/:id/preview (website RR-158).
+  const pv = preview === '1' ? me?.businesses.find(x => x.slug === slug) ?? null : null;
+  const pageLocale = pv ? (lang === 'es' ? 'es' : 'en') : locale;
+  const story = useLoad(() => (pv ? api<PagePayload>(`/v1/pages/${pv.id}/preview?locale=${pageLocale}`)
+    : api<PagePayload>(`/v1/pages/by-slug/${encodeURIComponent(slug)}?locale=${pageLocale}`, { auth: false })).catch(() => null), [slug, pv?.id, pageLocale]);
   // One view of this member page for its business (website RR-89, POST /v1/pages/views), sent once the page has loaded; the business's own people are not counted.
-  const viewed = b && (!me || !own) ? b.slug : null;
+  const viewed = b && !pv && (!me || !own) ? b.slug : null;
   useEffect(() => { if (viewed) api('/v1/pages/views', { body: { kind: 'profile', slug: viewed } }).catch(() => {}); }, [viewed]);
   const toggleFollow = async () => {
     setErr(null);
@@ -58,6 +65,7 @@ export default function MemberScreen() {
       <Stack.Screen options={{ title: b?.name ?? '' }} />
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {b ? <>
+        {pv ? <Notice tone="info" testID="page-preview-banner">{story.data?.page?.status === 'published' ? t.pgPreviewLive : t.pgPreviewDraft}</Notice> : null}
         {b.verified ? <Eyebrow>{t.verified}</Eyebrow> : null}
         <H1>{b.name}</H1>
         <P muted>{[b.city, b.region].filter(Boolean).join(', ')}{data!.industries.length ? ' · ' + data!.industries.map(i => locale === 'es' ? i.nameEs : i.nameEn).join(', ') : ''}</P>
@@ -70,6 +78,7 @@ export default function MemberScreen() {
         {b.seeksFromMembers ? <Card><Eyebrow>{t.seeksFromMembers}</Eyebrow><P>{b.seeksFromMembers}</P></Card> : null}
         {b.serviceArea ? <P muted>{t.serviceArea}: {b.serviceArea}</P> : null}
         {b.socialLinks?.length ? <P style={{ fontSize: 14 }} testID="social-links">{b.socialLinks.map((u, i) => <React.Fragment key={u}>{i ? ', ' : ''}<P accessibilityRole="link" testID="social-link" style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(u)}>{hostOf(u)}</P></React.Fragment>)}</P> : null}
+        {story.data ? <StoryPage p={story.data} /> : null}
         {listings.data?.length ? <><H2>{t.productsTitle}</H2>{listings.data.map(l => <ListingCard key={l.id} l={l} own={!!me?.businesses.some(x => x.id === b.id)} />)}</> : null}
         {err ? <Notice tone="error">{err}</Notice> : null}
         {own ? null : <AskBusiness name={b.name} slug={b.slug} qr={src === 'qr'} />}

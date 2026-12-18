@@ -34,6 +34,6 @@ test('a public success story shows on the homepage', async () => {
     assert.match(await p.getByTestId('homepage-section-stories').innerText(), /Business success stories/);
   } finally {
     await b.close();
-    for (const id of [pub, mem]) await fetch(API + `/v1/social/posts/${id}`, { method: 'DELETE', headers: h });
+    for (const id of [pub, mem]) await fetch(API + `/v1/social/posts/${id}`, { method: 'DELETE', headers: h, body: '{}' });
   }
 });

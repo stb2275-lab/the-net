@@ -1,5 +1,5 @@
 // RR-147 (S25-0204): public search by business name, industry, location, hashtag, product and service. A visitor opens Search from the
-// site menu and finds a member business by its name and by its city, its published service, and its public post by hashtag; the hashtag
+// site footer and finds a member business by its name and by its city, its published service, and its public post by hashtag; the hashtag
 // links on the public feed open the posts with that tag; the member directory takes a location. Needs ADMIN_CRED.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,7 +39,7 @@ test('public search: businesses by name and location, products and services, pos
   try {
     const p = await (await b.newContext()).newPage();
     await p.goto(WEB + '/');
-    await p.locator('header').getByRole('link', { name: 'Search' }).first().click();
+    await p.locator('footer').getByRole('link', { name: 'Search', exact: true }).first().click();
     await p.waitForURL(/\/search$/);
     const form = p.getByTestId('site-search');
     await form.locator('input[name=q]').fill(`Quillon ${w}`);

@@ -582,6 +582,19 @@ export const en = {
   leadSrc_grant: "Grant",
   leadSrc_sponsor: "Sponsor",
   leadSrc_other: "Other",
+  mfTerritory: "Service territory",
+  mfTerritoryHint: "City, county or state",
+  mfCapability: "Capability",
+  mfQualification: "Qualification",
+  mfQualifications: "Qualifications",
+  mfNationwide: "Nationwide",
+  mfInternational: "International",
+  mprScope: "Who I serve",
+  mprQuals: "Professional qualifications",
+  scope_local: "Local customers",
+  scope_regional: "Regional customers",
+  scope_national: "Customers nationwide",
+  scope_international: "Customers in other countries too",
 };
 
 export type Strings = typeof en;
@@ -1168,6 +1181,19 @@ export const es: Strings = {
   leadSrc_grant: "Subvención",
   leadSrc_sponsor: "Patrocinador",
   leadSrc_other: "Otro",
+  mfTerritory: "Territorio de servicio",
+  mfTerritoryHint: "Ciudad, condado o estado",
+  mfCapability: "Capacidad",
+  mfQualification: "Certificación",
+  mfQualifications: "Certificaciones",
+  mfNationwide: "Todo el país",
+  mfInternational: "Internacional",
+  mprScope: "A quién sirvo",
+  mprQuals: "Certificaciones profesionales",
+  scope_local: "Clientes locales",
+  scope_regional: "Clientes regionales",
+  scope_national: "Clientes en todo el país",
+  scope_international: "También clientes en otros países",
 };
 
 export const dictionaries = { en, es };

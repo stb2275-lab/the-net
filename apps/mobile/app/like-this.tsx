@@ -11,7 +11,7 @@ import { color } from '../src/theme';
 import type { Strings } from '../src/lib/strings';
 
 type Match = { businessId: string; name: string; slug: string; city: string | null; region: string | null; industry: string | null; industryEs: string | null;
-  verified: boolean; sponsored: { label: string } | null; reasons: string[]; businessSize?: string | null; availability?: string | null; referralsWanted?: string | null;
+  verified: boolean; sponsored: { label: string } | null; reasons: string[]; businessSize?: string | null; availability?: string | null; referralsWanted?: string | null; serviceArea?: string | null; serviceScope?: string; qualifications?: string | null;
   actions?: { addToCrm?: unknown; inviteToCollaborate?: string | null } };
 type Res = { source: { label: string }; matches: Match[]; message: string | null; external: { note: string } };
 
@@ -34,9 +34,13 @@ export default function LikeThis() {
   const [avail, setAvail] = useState<string>('any');
   const [wantsDraft, setWantsDraft] = useState('');
   const [wants, setWants] = useState('');
+  // Website RR-94: service territory, capability and qualification, each its own filter; every word typed must appear.
+  const [draft, setDraft] = useState({ territory: '', capability: '', qualification: '' });
+  const [more, setMore] = useState({ territory: '', capability: '', qualification: '' });
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const ok = KINDS.includes(q.kind) && !!q.id;
-  const filt = `${size !== 'any' ? `&size=${size}` : ''}${avail !== 'any' ? `&availability=${avail}` : ''}${wants ? `&wants=${encodeURIComponent(wants)}` : ''}`;
+  const filt = `${size !== 'any' ? `&size=${size}` : ''}${avail !== 'any' ? `&availability=${avail}` : ''}${wants ? `&wants=${encodeURIComponent(wants)}` : ''}`
+    + (['territory', 'capability', 'qualification'] as const).map(k => more[k] ? `&${k}=${encodeURIComponent(more[k])}` : '').join('');
   const { data, error, loading, reload } = useLoad(() => ok ? api<Res>(`/v1/matchmaker/like-this?kind=${q.kind}&id=${q.id}${refine.length ? '&refine=' + refine.join(',') : ''}${filt}`) : Promise.resolve(null),
     [q.kind, q.id, refine.join(','), filt, me?.user.id]);
   const toggle = (k: string) => setRefine(r => r.includes(k) ? r.filter(x => x !== k) : [...r, k]);
@@ -72,7 +76,10 @@ export default function LikeThis() {
           <P muted style={{ fontSize: 13 }}>{t.mfAvail}</P>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{AVAIL_FILTER.map(k => <Chip key={k} testID={`mf-avail-${k}`} label={tx[`mfAvail_${k}`]!} active={avail === k} onPress={() => setAvail(k)} />)}</View>
           <Field label={t.mfWants} value={wantsDraft} onChangeText={setWantsDraft} maxLength={100} testID="mf-wants" />
-          <Button small kind="line" title={t.mfFilter} onPress={() => setWants(wantsDraft.trim())} testID="mf-apply" />
+          <Field label={t.mfTerritory} value={draft.territory} onChangeText={v => setDraft({ ...draft, territory: v })} maxLength={100} placeholder={t.mfTerritoryHint} testID="mf-territory" />
+          <Field label={t.mfCapability} value={draft.capability} onChangeText={v => setDraft({ ...draft, capability: v })} maxLength={100} testID="mf-capability" />
+          <Field label={t.mfQualification} value={draft.qualification} onChangeText={v => setDraft({ ...draft, qualification: v })} maxLength={100} testID="mf-qualification" />
+          <Button small kind="line" title={t.mfFilter} onPress={() => { setWants(wantsDraft.trim()); setMore({ territory: draft.territory.trim(), capability: draft.capability.trim(), qualification: draft.qualification.trim() }); }} testID="mf-apply" />
         </Card>
         {note ? <Notice tone={note.tone} testID="like-note">{note.text}</Notice> : null}
         {added ? <Button small kind="line" title={t.lcOpenContact} onPress={() => router.push(`/business/contact/${added}`)} testID="like-open-contact" /> : null}
@@ -83,7 +90,7 @@ export default function LikeThis() {
           <P muted style={{ fontSize: 13 }}>{[locale === 'es' ? m.industryEs ?? m.industry : m.industry, [m.city, m.region].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</P>
           {m.verified ? <Eyebrow>{t.verified}</Eyebrow> : null}
           {m.sponsored ? <P muted style={{ fontSize: 12 }}>{m.sponsored.label}</P> : null}
-          <P muted style={{ fontSize: 13 }} testID="match-profile">{`${t.mfSize}: ${tx[`size_${m.businessSize}`] ?? t.notGiven} · ${t.mfAvail}: ${tx[`avail_${m.availability}`] ?? t.notGiven}\n${t.mfReferralsWanted}: ${m.referralsWanted || t.notGiven}`}</P>
+          <P muted style={{ fontSize: 13 }} testID="match-profile">{`${t.mfSize}: ${tx[`size_${m.businessSize}`] ?? t.notGiven} · ${t.mfAvail}: ${tx[`avail_${m.availability}`] ?? t.notGiven}\n${t.mfReferralsWanted}: ${m.referralsWanted || t.notGiven}\n${t.mfTerritory}: ${m.serviceArea || (m.serviceScope === 'national' ? t.mfNationwide : m.serviceScope === 'international' ? t.mfInternational : t.notGiven)}\n${t.mfQualifications}: ${m.qualifications || t.notGiven}`}</P>
           <P style={{ fontWeight: '700', marginTop: 6 }}>{t.whyMatch}</P>
           {m.reasons.map(r => <P key={r} testID="like-reason" style={{ fontSize: 14 }}>{r}</P>)}
           <Row>

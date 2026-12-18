@@ -104,7 +104,7 @@ export default function Profile() {
             {listed ? <Button kind="line" title={t.pfViewPage} onPress={() => router.push(`/m/${business!.slug}`)} testID="pf-view" /> : null}
           </Row>
         </Card>
-        <MatchProfile biz={biz} b={data.business as Business & { businessSize?: string | null; availabilityStatus?: string | null; referralPreferences?: string | null }} onSaved={reload} />
+        <MatchProfile biz={biz} b={data.business as Business & { businessSize?: string | null; availabilityStatus?: string | null; referralPreferences?: string | null; serviceArea?: string | null; serviceScope?: string | null; qualifications?: string | null }} onSaved={reload} />
         <Card testID="pf-page">
           <H2>{t.pfPageSettings}</H2>
           <Field label={t.pfTagline} value={pageF.tagline} onChangeText={v => setPageF({ ...pageF, tagline: v })} maxLength={200} testID="pf-tagline" />

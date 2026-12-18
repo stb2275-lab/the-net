@@ -3400,6 +3400,79 @@ test('My Numbers lead sources on the phone: leads added this month are grouped b
   assert.ok(want.split('\r\n')[0].startsWith('Period,From,To,Source,Leads'));
 });
 
+test('matchmaking by service territory, capability and qualification on the phone: My Profile saves the territory, who the business serves and its qualifications, and each new filter on Find me someone like this gives the API’s matches with the territory and qualifications on every card', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const b = fx.b.business; const c = fx.c.business;
+  const bizB = async () => (await ok('GET', `/v1/businesses/by-slug/${b.slug}`, { token })).business;
+
+  await go('/business/profile');
+  const mp = tid('pf-match');
+  await mp.waitFor();
+  await mp.getByTestId('mp-area').fill(`Fort Worth and Tarrant County ${fx.tag}`);
+  await mp.getByTestId('mp-scope-regional').click();
+  await mp.getByTestId('mp-quals').fill(`Licensed caterer, ServSafe ${fx.tag}`);
+  await mp.getByTestId('mp-save').click();
+  await mp.getByTestId('mp-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const now = await bizB();
+  assert.deepEqual([now.serviceArea, now.serviceScope, now.qualifications], [`Fort Worth and Tarrant County ${fx.tag}`, 'regional', `Licensed caterer, ServSafe ${fx.tag}`]);
+
+  // Gamma serves Arlington and lists a qualification. A member's own business is never suggested to them, so Beta looks for Gamma.
+  await ok('PATCH', `/v1/businesses/${c.id}`, { token: fx.c.user.token, body: { serviceArea: `Arlington and Tarrant County ${fx.tag}`, serviceScope: 'regional', qualifications: `OSHA 30 ${fx.tag}` } });
+
+  const api = async (q) => (await ok('GET', `/v1/matchmaker/like-this?kind=business&id=${fx.a.business.id}${q}`, { token })).matches;
+  const names = async () => (await tid('like-match').allInnerTexts()).map(x => x.split('\n')[0]);
+  const count = (n) => page.waitForFunction((n) => document.querySelectorAll('[data-testid="like-match"]').length === n || (n === 0 && document.querySelector('[data-testid="like-empty"]')), n);
+  const filter = async (k, v) => {
+    for (const f of ['territory', 'capability', 'qualification']) await tid(`mf-${f}`).fill(f === k ? v : '');
+    await tid('mf-apply').click();
+  };
+  await go(`/like-this?kind=business&id=${fx.a.business.id}`);
+  await tid('match-filters').waitFor();
+  await count((await api('')).length);
+
+  // Territory: every word must appear in the city, region or service area.
+  await filter('territory', `Tarrant ${fx.tag}`);
+  let m = await api(`&territory=${encodeURIComponent(`Tarrant ${fx.tag}`)}`);
+  assert.deepEqual(m.map(x => x.businessId), [c.id]);
+  await count(1);
+  assert.deepEqual(await names(), [fx.c.name]);
+  const gamma = tid('like-match').filter({ hasText: fx.c.name });
+  assert.ok((await gamma.getByTestId('match-profile').innerText()).includes(`Service territory: Arlington and Tarrant County ${fx.tag}\nQualifications: OSHA 30 ${fx.tag}`));
+  await gamma.getByTestId('like-reason').filter({ hasText: `Serves Tarrant ${fx.tag}` }).waitFor();
+  await filter('territory', `Austin ${fx.tag}`);
+  assert.equal((await api(`&territory=${encodeURIComponent(`Austin ${fx.tag}`)}`)).length, 0);
+  await tid('like-empty').waitFor();
+
+  // A business serving customers nationwide covers any territory.
+  await ok('PATCH', `/v1/businesses/${c.id}`, { token: fx.c.user.token, body: { serviceArea: '', serviceScope: 'national' } });
+  await filter('territory', `Tarrant ${fx.tag}`);
+  await filter('territory', `Austin ${fx.tag}`);
+  m = await api(`&territory=${encodeURIComponent(`Austin ${fx.tag}`)}`);
+  assert.deepEqual(m.map(x => x.businessId), [c.id]);
+  await count(1);
+  assert.ok((await gamma.getByTestId('match-profile').innerText()).includes(`Service territory: Nationwide\nQualifications: OSHA 30 ${fx.tag}`));
+  await gamma.getByTestId('like-reason').filter({ hasText: m[0].reasons.find(r => r.startsWith('Covers')) }).waitFor();
+
+  // Qualification on its own.
+  await filter('qualification', `OSHA ${fx.tag}`);
+  m = await api(`&qualification=${encodeURIComponent(`OSHA ${fx.tag}`)}`);
+  assert.deepEqual(m.map(x => x.businessId), [c.id]);
+  await count(1);
+  await gamma.getByTestId('like-reason').filter({ hasText: `Lists the qualification: OSHA ${fx.tag}` }).waitFor();
+  await filter('qualification', `Plumbing license ${fx.tag}`);
+  await tid('like-empty').waitFor();
+
+  // Capability reads services, summary, offers and listings: a word nobody lists leaves no matches.
+  await filter('capability', `zeppelin${fx.tag}`);
+  assert.equal((await api(`&capability=${encodeURIComponent(`zeppelin${fx.tag}`)}`)).length, 0);
+  await tid('like-empty').waitFor();
+  await filter('capability', 'Commercial services');
+  m = await api('&capability=Commercial%20services');
+  await count(m.length);
+  assert.deepEqual(await names(), m.map(x => x.name));
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -63,6 +63,7 @@ export default function EventScreen() {
           <P><Text style={{ fontWeight: '700' }}>{t.when}: </Text>{dateTime(e.startsAt, locale, e.timeZone)}</P>
           <P><Text style={{ fontWeight: '700' }}>{t.where}: </Text>{[e.venueName, e.address].filter(Boolean).join(', ') || (e.hasVirtualLink ? t.virtual : '')}</P>
           {e.organizerName ? <P><Text style={{ fontWeight: '700' }}>{t.host}: </Text><Text style={{ color: color.gold700 }} onPress={() => e.organizerSlug && router.push(`/m/${e.organizerSlug}`)}>{e.organizerName}</Text></P> : null}
+          {me?.businesses.some(b => b.slug === e.organizerSlug) ? <Button small kind="line" title={t.manageEvent} onPress={() => router.push(`/business/host/${e.id}`)} testID="event-manage" /> : null}
           {e.spotsLeft != null ? <P muted>{e.spotsLeft} {t.spotsLeft}</P> : null}
           {e.virtualUrl?.startsWith('https://') ? <Button kind="line" small title={t.virtual} onPress={() => Linking.openURL(e.virtualUrl!)} /> : null}
         </Card>

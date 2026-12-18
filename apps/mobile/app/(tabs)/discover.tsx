@@ -31,6 +31,7 @@ export default function DiscoverTab() {
     <Screen testID="discover" refreshing={loading} onRefresh={reload}>
       <H1>{t.discoverTitle}</H1>
       <Row>
+        <Button small kind="dark" title={t.srEyebrow} onPress={() => router.push('/search')} testID="discover-search" />
         <Button small kind="dark" title={t.events} onPress={() => router.push('/events')} testID="discover-events" />
         <Button small kind="dark" title={t.spotlightHistory} onPress={() => router.push('/spotlight')} testID="discover-spotlight" />
         <Button small kind="dark" title={t.sbTitle} onPress={() => router.push('/scoreboard')} testID="discover-scoreboard" />

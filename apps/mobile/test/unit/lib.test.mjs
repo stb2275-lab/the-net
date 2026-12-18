@@ -5,6 +5,7 @@ import { parseLink, routeFor } from '../../src/lib/links.ts';
 import { clipPlatform } from '../../src/lib/clips.ts';
 import { money, parseDollars, tallyVisible, monthLabel, todayIso, zonedIso } from '../../src/lib/format.ts';
 import { en, es } from '../../src/lib/strings.ts';
+import { period, onDay, centralDay, centralMidnight, validDay, addDays } from '../../src/lib/calendar.ts';
 
 const TOK = 'xmlgVvdcIZnBbIJrwDoKqAx8';
 const ID = '2c108143-4fc3-4250-a33d-1cf526e30a9b';
@@ -144,6 +145,16 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/r/AbCdEfGhIjKlMnOp'), { screen: 'partnerLink', token: 'AbCdEfGhIjKlMnOp' });
   assert.equal(routeFor({ screen: 'partnerLink', token: 'AbCdEfGhIjKlMnOp' }), '/r/AbCdEfGhIjKlMnOp');
   assert.equal(parseLink('https://thenetdfw.com/r/short'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/search?q=%23roofing&city=Dallas&industry=12'), { screen: 'search', q: '#roofing', city: 'Dallas', industry: '12' });
+  assert.equal(routeFor({ screen: 'search', q: '#roofing', city: 'Dallas', industry: '12' }), '/search?q=%23roofing&city=Dallas&industry=12');
+  assert.deepEqual(parseLink('https://thenetdfw.com/search'), { screen: 'search' });
+  assert.equal(routeFor({ screen: 'search' }), '/search');
+  assert.deepEqual(parseLink('https://thenetdfw.com/s/AbCdEfGhIjKlMnOp'), { screen: 'sharedLink', token: 'AbCdEfGhIjKlMnOp' });
+  assert.equal(routeFor({ screen: 'sharedLink', token: 'AbCdEfGhIjKlMnOp' }), '/s/AbCdEfGhIjKlMnOp');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=calendar&view=month&date=2027-01-05&mine=yes'), { screen: 'calendar', view: 'month', date: '2027-01-05', mine: true });
+  assert.equal(routeFor({ screen: 'calendar', view: 'month', date: '2027-01-05', mine: true }), '/events?view=month&date=2027-01-05&mine=yes');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=calendar&view=week'), { screen: 'calendar', view: 'week' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=calendar'), { screen: 'tab', tab: 'events' });
   assert.deepEqual(parseLink('https://thenetdfw.com/events/11111111-2222-4333-8444-555555555555?ref=AbCdEfGhIjKlMnOp'), { screen: 'event', id: '11111111-2222-4333-8444-555555555555', ref: 'AbCdEfGhIjKlMnOp' });
   assert.equal(routeFor({ screen: 'event', id: '11111111-2222-4333-8444-555555555555', ref: 'AbCdEfGhIjKlMnOp' }), '/events/11111111-2222-4333-8444-555555555555?ref=AbCdEfGhIjKlMnOp');
   assert.deepEqual(parseLink('https://thenetdfw.com/events/11111111-2222-4333-8444-555555555555?ref=bad'), { screen: 'event', id: '11111111-2222-4333-8444-555555555555' });
@@ -318,4 +329,23 @@ test('host event times typed in Central time keep the right offset across daylig
   assert.equal(zonedIso('2027-02-30', '10:00'), null);
   assert.equal(zonedIso('2027-01-14', '25:00'), null);
   assert.equal(zonedIso('Jan 14', '10:00'), null);
+});
+
+test('event calendar periods are Central days, the same as the website calendar', () => {
+  assert.equal(centralMidnight('2026-12-18'), '2026-12-18T06:00:00.000Z');
+  assert.equal(centralMidnight('2026-07-04'), '2026-07-04T05:00:00.000Z');
+  assert.equal(centralDay('2026-12-18T05:59:00Z'), '2026-12-17');
+  assert.equal(centralDay('2026-12-18T06:00:00Z'), '2026-12-18');
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.ok(validDay('2026-02-28')); assert.ok(!validDay('2026-2-28')); assert.ok(!validDay(undefined));
+  assert.deepEqual(period('day', '2026-12-18'), { start: '2026-12-18', end: '2026-12-19', prev: '2026-12-17', from: '2026-12-18T06:00:00.000Z', to: '2026-12-19T05:59:59.999Z', days: 1 });
+  // 18 December 2026 is a Friday; the week runs Sunday to Saturday.
+  const w = period('week', '2026-12-18');
+  assert.deepEqual([w.start, w.end, w.prev, w.days], ['2026-12-13', '2026-12-20', '2026-12-06', 7]);
+  const m = period('month', '2026-03-18');
+  assert.deepEqual([m.start, m.end, m.prev, m.days, m.from, m.to], ['2026-03-01', '2026-04-01', '2026-02-01', 31, '2026-03-01T06:00:00.000Z', '2026-04-01T04:59:59.999Z']);
+  const ev = [{ startsAt: '2026-12-18T23:00:00Z', endsAt: '2026-12-19T07:00:00Z' }, { startsAt: '2026-12-19T15:00:00Z', endsAt: '2026-12-19T17:00:00Z' }];
+  assert.equal(onDay(ev, '2026-12-18').length, 1);
+  assert.equal(onDay(ev, '2026-12-19').length, 2);
+  assert.equal(onDay(ev, '2026-12-20').length, 0);
 });

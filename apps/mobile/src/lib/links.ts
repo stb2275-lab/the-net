@@ -9,6 +9,9 @@ export type Target =
   | { screen: 'member'; slug: string; qr?: true }
   | { screen: 'event'; id: string; ref?: string }
   | { screen: 'partnerLink'; token: string }
+  | { screen: 'sharedLink'; token: string }
+  | { screen: 'search'; q?: string; city?: string; industry?: string }
+  | { screen: 'calendar'; view: 'day' | 'week' | 'month'; date?: string; mine?: true }
   | { screen: 'post'; id: string }
   | { screen: 'spotlight' }
   | { screen: 'sponsor'; slug: string; ad?: string }
@@ -104,10 +107,17 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // A partner's referral link (/r/<token>) and the event page it lands on (?ref=<token>) carry the link into registration (website E-09).
   if (a === 'events' && b && UUID.test(b)) { const ref = new URLSearchParams(query).get('ref'); return ref && REF.test(ref) ? { screen: 'event', id: b, ref } : { screen: 'event', id: b }; }
   if (a === 'r' && b && REF.test(b) && !c) return { screen: 'partnerLink', token: b };
+  // A member's tracked Share Kit link (/s/<token>).
+  if (a === 's' && b && REF.test(b) && !c) return { screen: 'sharedLink', token: b };
   // Public website pages that have a phone screen of their own: the social feed, the member directory, events,
   // the Business Exchange (the phone's Products and Services) and its Ask about this form, sign-in, and Find me someone like this.
   if ((a === 'feed' || a === 'events') && !b) return { screen: 'tab', tab: a };
   if (a === 'members' && !b) return { screen: 'tab', tab: 'discover' };
+  // The public Search page (/search?q=&city=&industry=), website RR-147.
+  if (a === 'search' && !b) {
+    const sp = new URLSearchParams(query); const q = sp.get('q')?.trim().slice(0, 120); const city = sp.get('city')?.trim().slice(0, 80); const ind = sp.get('industry');
+    return { screen: 'search', ...(q ? { q } : {}), ...(city ? { city } : {}), ...(ind && /^\d+$/.test(ind) ? { industry: ind } : {}) };
+  }
   if (a === 'exchange' && !b) return { screen: 'publicPage', path: '/products' };
   if (a === 'exchange' && b === 'ask' && c && UUID.test(c) && !parts[3]) return { screen: 'listingAsk', id: c };
   if ((a === 'login' || a === 'forgot-password') && !b) return a === 'login' ? { screen: 'signIn' } : { screen: 'signIn', forgot: true };
@@ -184,6 +194,10 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     if (tb === 'partner') return { screen: 'onMySite' };
     if (tb === 'partners' || tb === 'host' || tb === 'hosting') return { screen: 'hosting' };
     if (tb === 'invites') return { screen: 'tab', tab: 'events', invites: true };
+    if (tb === 'calendar' || !tb) {
+      const v = sp.get('view'); const d = sp.get('date');
+      if (v === 'day' || v === 'week' || v === 'month') return { screen: 'calendar', view: v, ...(d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? { date: d } : {}), ...(sp.get('mine') === 'yes' ? { mine: true as const } : {}) };
+    }
     return { screen: 'tab', tab: 'events' };
   }
   if (a === 'portal' && b === 'grants' && !c) return { screen: 'grants' };
@@ -271,6 +285,9 @@ export function routeFor(t: Target): string {
     case 'member': return `/m/${t.slug}${t.qr ? '?src=qr' : ''}`;
     case 'event': return t.ref ? `/events/${t.id}?ref=${t.ref}` : `/events/${t.id}`;
     case 'partnerLink': return `/r/${t.token}`;
+    case 'sharedLink': return `/s/${t.token}`;
+    case 'search': { const qs = new URLSearchParams(); if (t.q) qs.set('q', t.q); if (t.city) qs.set('city', t.city); if (t.industry) qs.set('industry', t.industry); const s = qs.toString(); return s ? `/search?${s}` : '/search'; }
+    case 'calendar': return `/events?view=${t.view}${t.date ? `&date=${t.date}` : ''}${t.mine ? '&mine=yes' : ''}`;
     case 'post': return `/social/p/${t.id}`;
     case 'spotlight': return '/spotlight';
     case 'sponsor': return t.ad ? `/sponsors/${t.slug}?ad=${t.ad}` : `/sponsors/${t.slug}`;

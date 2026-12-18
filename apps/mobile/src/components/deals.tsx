@@ -69,9 +69,12 @@ export function DealsTab({ biz, pipelineId, onPipeline }: { biz: string; pipelin
   const tx = t as unknown as Record<string, string>;
   const base = `/v1/crm/${biz}`;
   const { data, error, loading, offline, reload } = useLoad(async () => {
-    const [p, o, c] = await Promise.all([api<{ pipelines: Pipeline[] }>(`${base}/pipelines`), api<{ opportunities: Deal[] }>(`${base}/opportunities`), api<{ contacts: Contact[] }>(`${base}/contacts?limit=200`)]);
-    return { pipelines: p.pipelines, deals: o.opportunities, contacts: c.contacts };
-  }, [biz], `deals-${biz}`);
+    // Website RR-148: deals of the chosen pipeline only, with open totals the API counts over every open deal.
+    const [p, c] = await Promise.all([api<{ pipelines: Pipeline[] }>(`${base}/pipelines`), api<{ contacts: Contact[] }>(`${base}/contacts?limit=200`)]);
+    const pid = (p.pipelines.find(x => x.id === pipelineId) ?? p.pipelines[0])?.id;
+    const o = pid ? await api<{ opportunities: Deal[]; openSummary: { deals: number; valueCents: number; weightedCents: number } }>(`${base}/opportunities?pipelineId=${pid}`) : { opportunities: [] as Deal[], openSummary: { deals: 0, valueCents: 0, weightedCents: 0 } };
+    return { pipelines: p.pipelines, deals: o.opportunities, summary: o.openSummary, contacts: c.contacts };
+  }, [biz, pipelineId], `deals-${biz}-${pipelineId ?? ''}`);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [f, setF] = useState({ name: '', stage: '', contactId: '', find: '', value: '', close: '' });
   const [busy, setBusy] = useState(false);
@@ -97,9 +100,7 @@ export function DealsTab({ biz, pipelineId, onPipeline }: { biz: string; pipelin
   if (!data) return <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={false} />;
   if (!pipe) return <P muted testID="deals-none">{t.dlNoPipeline}</P>;
   const deals = data.deals.filter(o => o.pipelineId === pipe.id);
-  const open = deals.filter(o => o.status === 'open');
-  const value = open.reduce((s, o) => s + (o.valueCents ?? 0), 0);
-  const weighted = open.reduce((s, o) => s + Math.round((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
+  const { deals: openCount, valueCents: value, weightedCents: weighted } = data.summary;
   const q = f.find.trim().toLowerCase();
   const matches = q ? data.contacts.filter(c => [contactName(c), c.email, c.phone, c.companyName].filter(Boolean).join(' ').toLowerCase().includes(q)).slice(0, 6) : [];
   return (
@@ -107,7 +108,7 @@ export function DealsTab({ biz, pipelineId, onPipeline }: { biz: string; pipelin
       {data.pipelines.length > 1 ? <Row style={{ marginBottom: 8 }}>{data.pipelines.map(p => <Chip key={p.id} label={p.name} active={p.id === pipe.id} onPress={() => onPipeline(p.id)} testID="deals-pipeline" />)}</Row> : null}
       <Card testID="deals-stats">
         <Eyebrow>{pipe.name}</Eyebrow>
-        <P testID="deals-open">{`${t.dlOpen}: ${open.length}`}</P>
+        <P testID="deals-open">{`${t.dlOpen}: ${openCount}`}</P>
         <P testID="deals-value">{`${t.dlValue}: ${money(value, locale)}`}</P>
         <P testID="deals-weighted">{`${t.dlWeighted}: ${money(weighted, locale)}`}</P>
       </Card>

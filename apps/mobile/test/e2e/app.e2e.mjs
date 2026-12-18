@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 import { API, buildAll, call, PASSWORD, setVerifiedPhone } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { period, onDay, centralDay, centralMidnight, addDays } from '../../src/lib/calendar.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DIST = join(here, '..', '..', 'dist-web');
@@ -503,7 +504,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -2151,13 +2152,14 @@ test('CRM segments and deals: a tag and source search saved as a segment and reo
   assert.deepEqual([d.stage, d.status, d.valueCents, d.contactId, String(d.expectedClose).slice(0, 10), d.probability], ['qualified', 'open', 150000, ev.id, '2027-03-15', 40]);
   let card = tid('deal').filter({ hasText: `Phone deal ${fx.tag}` });
   await card.getByTestId('deal-meta').filter({ hasText: '$1,500 · Evelyn Segment · close March 15, 2027' }).waitFor();
+  // Website RR-148: the totals are the API's openSummary for this pipeline, the same figures the website shows.
+  const sum = (await ok('GET', `${base}/opportunities?pipelineId=${pipe.id}`, { token })).openSummary;
   const open = (await opps()).filter(o => o.status === 'open');
-  const value = open.reduce((s, o) => s + (o.valueCents ?? 0), 0);
-  const weighted = open.reduce((s, o) => s + Math.round((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
+  assert.equal(sum.deals, open.length);
   const usd = (c) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: c % 100 === 0 ? 0 : 2 }).format(c / 100);
-  await tid('deals-open').filter({ hasText: `Open deals: ${open.length}` }).waitFor();
-  await tid('deals-value').filter({ hasText: usd(value) }).waitFor();
-  await tid('deals-weighted').filter({ hasText: usd(weighted) }).waitFor();
+  await tid('deals-open').filter({ hasText: `Open deals: ${sum.deals}` }).waitFor();
+  await tid('deals-value').filter({ hasText: usd(sum.valueCents) }).waitFor();
+  await tid('deals-weighted').filter({ hasText: usd(sum.weightedCents) }).waitFor();
 
   // Lost needs a reason: without one the phone asks for it; with one the API records it.
   await card.getByTestId('deal-stage-lost').click();
@@ -3749,6 +3751,7 @@ test('public industry communities, government bids and grant opportunities on th
   await tid('discover-communities').click();
   await page.waitForURL(/\/communities$/);
   await tid('public-communities').getByText('Members working in the same industries').waitFor();
+  await tid('pub-community').first().waitFor();
   assert.equal(await tid('pub-community').count(), cms.length);
   for (const c of cms) await tid('pub-community').filter({ hasText: c.name }).filter({ hasText: c.industries.join(', ') }).filter({ hasText: c.members === 1 ? '1 member' : `${c.members} members` }).first().waitFor();
   assert.equal(await tid('pub-cm-join').count(), 0);
@@ -5659,10 +5662,13 @@ test('Events on partner websites on the phone: the host invites a member busines
     assert.ok(cc.startsWith(`<a href="${card.url}" style=`) && cc.includes(`<b>${title}</b>`) && cc.endsWith('<br>Register on THE NET</a>'), cc);
   } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
 
-  // The host's notice of the approval opens Hosting.
+  // The host's notice of the approval links the event (website RR-150); its page offers Manage, which opens the partner panel.
   await go('/business/notifications');
   await tid('notification-row').filter({ hasText: `A partner approved placing "${title}" on its website` }).first().click();
-  await page.waitForURL(/\/business\/hosting/);
+  await page.waitForURL(new RegExp(`/events/${ev.id}$`));
+  await tid('event-manage').click();
+  await page.waitForURL(new RegExp(`/business/host/${ev.id}$`));
+  await tid('ep-partner').filter({ hasText: `${c.name} · Approved` }).waitFor();
 
   // Alpha opens the link card's referral link in the app: the click is counted and the registration is credited to Gamma's link.
   await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), fx.a.user.token);
@@ -5693,6 +5699,162 @@ test('Events on partner websites on the phone: the host invites a member busines
   const notes = (await ok('GET', '/v1/notifications', { token: c.user.token })).notifications ?? [];
   assert.ok(notes.some(n => n.title === `"${title}" was removed from your website partners` && n.link === '/portal/events?tab=partner'));
   await ok('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'End of the partner test.' } });
+});
+
+test('Event calendar on the phone: day, week and month views in Central time list the same events as the API, move by period, open a day from the month, filter to my events, the host gets a Manage button on the event page, and a tracked share link opens in the app', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const a = fx.a;
+  const D = centralDay(new Date(Date.now() + 23 * 864e5));
+  const at = (h) => new Date(Date.parse(centralMidnight(D)) + h * 3600e3).toISOString();
+  const mk = async (title, h) => {
+    const e = await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'workshop', title, description: 'A members workshop.',
+      startsAt: at(h), endsAt: at(h + 2), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public', capacity: 40,
+      cancellationPolicy: 'Cancel any time before the event.' } });
+    await ok('POST', `/v1/events/${e.id}/publish`, { token: a.user.token });
+    await ok('POST', `/v1/events/${e.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
+    return e.id;
+  };
+  const t1 = `Calendar workshop ${fx.tag}`, t2 = `Second workshop ${fx.tag}`;
+  const e1 = await mk(t1, 10), e2 = await mk(t2, 18);
+  await ok('POST', `/v1/events/${e1}/register`, { token, body: { quantity: 1, policyAccepted: true } });
+  const apiOn = async (view, day, mine) => { const p = period(view, day); return (await ok('GET', `/v1/events?from=${encodeURIComponent(p.from)}&to=${encodeURIComponent(p.to)}&limit=500${mine ? '&mine=true' : ''}`, { token })).events; };
+  const label = (d) => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
+
+  // Day view from a website calendar link, through the phone's link map.
+  await go(`/events?view=day&date=${D}`);
+  await tid('calendar-title').filter({ hasText: label(D) }).waitFor();
+  const dayCard = tid(`cal-day-${D}`);
+  await dayCard.getByTestId('cal-event').filter({ hasText: t2 }).waitFor();
+  assert.equal(await dayCard.getByTestId('cal-event').count(), onDay(await apiOn('day', D), D).length);
+  const times = await page.evaluate(([s, e]) => [s, e].map(x => new Date(x).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' })), [at(10), at(12)]);
+  await dayCard.getByTestId('cal-event').filter({ hasText: `${t1} · Workshop` }).getByTestId('cal-event-meta').filter({ hasText: `${times[0]} to ${times[1]} · Main Street Hall · ${a.name} · 39 spots left` }).waitFor();
+
+  // Week view: seven days Sunday to Saturday, next and previous move by a week.
+  await tid('cal-view-week').click();
+  const w = period('week', D);
+  await tid('calendar-title').filter({ hasText: `${label(w.start)} to ${label(addDays(w.end, -1))}` }).waitFor();
+  assert.equal(await page.locator('[data-testid^="cal-day-"]').count(), 7);
+  const wk = await apiOn('week', D);
+  for (const d of [w.start, addDays(w.start, 3), D]) assert.equal(await tid(`cal-day-${d}`).getByTestId('cal-event').count(), onDay(wk, d).length, d);
+  await tid('cal-next').click();
+  await tid('calendar-title').filter({ hasText: label(w.end) }).waitFor();
+  await tid('cal-prev').click();
+  await tid('calendar-title').filter({ hasText: label(w.start) }).waitFor();
+
+  // Month view: each day shows the API's count; a day opens the day view.
+  await tid('cal-view-month').click();
+  const m = period('month', D); const mo = await apiOn('month', D);
+  await tid('calendar-title').filter({ hasText: new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(m.start + 'T00:00:00Z')) }).waitFor();
+  assert.equal(await page.locator('[data-testid^="cal-cell-2"]').count(), m.days);
+  for (let i = 0; i < m.days; i++) {
+    const d = addDays(m.start, i); const n = onDay(mo, d).length;
+    // The day number is the visible text; the spoken name gives the date and the number of events, shown as up to three dots.
+    const cell = tid(`cal-cell-${d}`);
+    assert.equal(await cell.getAttribute('aria-label'), `${Number(d.slice(8))}, ${label(d)}${n ? `, ${n} events` : ''}`, d);
+    assert.equal(await cell.getByTestId('cal-cell-count').count(), n ? 1 : 0, d);
+  }
+  await tid(`cal-cell-${D}`).click();
+  await tid('calendar-title').filter({ hasText: label(D) }).waitFor();
+
+  // Only events I signed up for: Beta registered for the first workshop only.
+  await tid('cal-mine').click();
+  await tid('cal-mine').filter({ hasText: 'Show all events' }).waitFor();
+  await tid(`cal-day-${D}`).getByTestId('cal-event').filter({ hasText: t2 }).waitFor({ state: 'detached' });
+  await tid(`cal-day-${D}`).getByTestId('cal-event').filter({ hasText: t1 }).waitFor();
+  assert.equal(await tid(`cal-day-${D}`).getByTestId('cal-event').count(), onDay(await apiOn('day', D, true), D).length);
+  await tid('cal-mine').filter({ hasText: 'Show all events' }).click();
+  await tid(`cal-day-${D}`).getByTestId('cal-event').filter({ hasText: t2 }).waitFor();
+  await tid('cal-today').click();
+  await tid('calendar-title').filter({ hasText: label(centralDay()) }).waitFor();
+  await tid('cal-view-list').click();
+  await tid('event-calendar').waitFor({ state: 'detached' });
+
+  // An event opens from the calendar; Beta is not the host, so there is no Manage button.
+  await go(`/events?view=day&date=${D}`);
+  await tid('cal-event').filter({ hasText: t2 }).click();
+  await page.waitForURL(new RegExp(`/events/${e2}$`));
+  assert.equal(await tid('event-manage').count(), 0);
+
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    // The host's own event page offers Manage, which opens the manage screen (the notices for a host link the event).
+    await go(`/events/${e2}`);
+    await tid('event-manage').click();
+    await page.waitForURL(new RegExp(`/business/host/${e2}$`));
+    await tid('website-partners').waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+
+  // A tracked share link: a THE NET page opens its phone screen and the click is counted; an unknown link says so.
+  const item = await ok('POST', '/v1/spotlight/library', { token: a.user.token, body: { businessId: a.business.id, kind: 'photo', title: `Calendar share ${fx.tag}`, url: `https://thenetdfw.com/m/${a.business.slug}`, caption: 'Visit our page.' } });
+  const link = (await ok('POST', `/v1/share-kit/items/${item.id}/link`, { token, body: { businessId: fx.b.business.id } })).trackedLink;
+  const stk = link.split('/s/')[1];
+  await go(`/s/${stk}`);
+  await page.waitForURL(new RegExp(`/m/${a.business.slug}$`));
+  await tid('member').waitFor();
+  assert.equal((await ok('GET', `/v1/share-kit/items/${item.id}/stats?businessId=${fx.b.business.id}`, { token })).trackedClicks, 1);
+  await go('/s/AAAAAAAAAAAAAAAA');
+  await tid('shared-link-dead').filter({ hasText: 'This shared link is no longer active.' }).waitFor();
+  for (const id of [e1, e2]) await ok('POST', `/v1/events/${id}/cancel`, { token: a.user.token, body: { reason: 'End of the calendar test.' } });
+});
+
+test('Search on the phone: one search across member businesses, products and services and public posts, a hashtag search, a city search that covers businesses only, and the website search link, each listing exactly what the public API returns', async () => {
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const a = fx.a;
+  const tag = ('phonesearch' + fx.tag.replace(/[^A-Za-z0-9]/g, '')).toLowerCase().slice(0, 50);
+  await ok('POST', '/v1/social/posts', { token: a.user.token, body: { kind: 'text', body: `Search check ${fx.tag} #${tag}`, businessId: a.business.id, visibility: 'public' } });
+  const pub = async (path) => (await call('GET', path, {})).json;
+  // Each search waits for the phone's own requests, so no earlier result is counted.
+  const search = async (part) => { await Promise.all([page.waitForResponse(r => r.url().includes(part)), tid('sr-go').click()]); await page.waitForLoadState('networkidle'); };
+
+  await go('/discover');
+  await tid('discover-search').click();
+  await page.waitForURL(/\/search$/);
+  await tid('sr-empty').waitFor();
+
+  // A word searches businesses, products and services, and posts.
+  await tid('sr-q').fill(a.name);
+  await search('/v1/social/feed?');
+  await tid('sr-business').filter({ hasText: a.name }).first().waitFor();
+  const q = encodeURIComponent(a.name);
+  const [bz, ls, ps] = await Promise.all([pub(`/v1/businesses?limit=12&q=${q}`), pub(`/v1/listings?limit=12&q=${q}`), pub(`/v1/social/feed?limit=10&q=${q}`)]);
+  await tid('sr-listings').waitFor(); await tid('sr-posts').waitFor();
+  assert.equal(await tid('sr-business').count(), bz.businesses.length);
+  assert.equal(await tid('sr-listing').count(), ls.listings.length);
+  assert.equal(await tid('sr-post').count(), ps.posts.length);
+  if (!ls.listings.length) await tid('sr-no-listing').waitFor();
+
+  // A hashtag searches posts by tag only.
+  await tid('sr-q').fill(`#${tag}`);
+  await search(`hashtag=${tag}`);
+  await tid('sr-posts').getByText(`Posts tagged #${tag}`).waitFor();
+  const hp = await pub(`/v1/social/feed?limit=10&hashtag=${tag}`);
+  assert.equal(hp.posts.length, 1);
+  await tid('sr-post').filter({ hasText: `Search check ${fx.tag}` }).waitFor();
+  assert.equal(await tid('sr-post').count(), 1);
+  assert.equal(await tid('sr-listings').count(), 0);
+  await tid('sr-tag').filter({ hasText: `#${tag}` }).waitFor();
+
+  // A city with a word covers member businesses only.
+  await tid('sr-q').fill('');
+  await tid('sr-city').fill('Dallas');
+  await search('limit=12&city=Dallas');
+  const cb = await pub('/v1/businesses?limit=12&city=Dallas');
+  await tid('sr-business').first().waitFor();
+  assert.equal(await tid('sr-business').count(), cb.businesses.length);
+  assert.equal(await tid('sr-posts').count(), 0);
+  await tid('sr-q').fill(a.name);
+  await search('&city=Dallas');
+  await tid('sr-scope').filter({ hasText: 'With a location or industry, the search covers member businesses.' }).waitFor();
+  const cq = await pub(`/v1/businesses?limit=12&q=${q}&city=Dallas`);
+  await page.waitForLoadState('networkidle');
+  assert.equal(await tid('sr-business').count(), cq.businesses.length);
+  assert.equal(await tid('sr-listings').count(), 0);
+
+  // The website's search link opens the phone screen with the search run, and a business opens its page.
+  await go(`/search?q=${q}`);
+  await tid('sr-business').filter({ hasText: a.name }).first().click();
+  await page.waitForURL(new RegExp(`/m/${a.business.slug}$`));
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

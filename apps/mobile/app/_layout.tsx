@@ -40,6 +40,7 @@ function Nav() {
         <Stack.Screen name="sign-in" options={{ title: t.signIn }} />
         <Stack.Screen name="exchange/ask/[id]" options={{ title: t.xaTitle }} />
         <Stack.Screen name="r/[token]" options={{ title: t.events }} />
+        <Stack.Screen name="s/[token]" options={{ title: t.slTitle }} />
         <Stack.Screen name="reset-password" options={{ title: t.pwTitle }} />
         <Stack.Screen name="verify-email" options={{ title: t.veTitle }} />
         <Stack.Screen name="compose" options={{ title: t.composeTitle, presentation: 'modal' }} />

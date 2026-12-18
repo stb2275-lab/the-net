@@ -1,9 +1,9 @@
 // RR-126 (S25-0569; matching member app R-128): dues grace period. The office sets 0 to 90 days after the paid-through date. During the
 // grace period the membership stays in good standing (status grace, page listed); the roster, the member's own status and a CRM member
-// record show since when dues are past due and the last grace day. After it the membership lapses (expired). Complimentary memberships
+// record inside the member's own business show since when dues are past due and the last grace day. After it the membership lapses (expired). Complimentary memberships
 // and memberships with a future paid-through date are left alone; a payment brings a grace membership back to active.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, ensurePlan, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, ensurePlan, register, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let a: M; let b: M; let viewer: M; let today: string;
@@ -46,13 +46,20 @@ describe('Dues grace period', () => {
     expect(ro.grace).toEqual({ pastDueSince: day(-2), lastDay: day(7) });
   });
 
-  it('shows the grace dates on the CRM member record of a linked contact', async () => {
+  it('a CRM member record shows the grace dates only inside the member\'s own business; another business sees good standing only (RR-137)', async () => {
     const c = (await go(viewer.user, 'POST', `/v1/crm/${viewer.business.id}/contacts`, { firstName: 'Gia', lastName: 'Grace', email: `gia-${n}@example.org` })).json();
     const id = (c.contact?.id ?? c.id) as string;
     await sys('update crm_contacts set linked_user_id = $2, linked_business_id = $3 where id = $1', [id, a.user.id, a.business.id]);
     const r = (await go(viewer.user, 'GET', `/v1/crm/${viewer.business.id}/contacts/${id}/member-record`)).json();
     expect(r.membership).toBe('in_good_standing');
-    expect(r.duesGrace).toEqual([{ business: `Grace Alpha ${n}`, pastDueSince: day(-2), lastDay: day(7) }]);
+    expect(r.duesGrace).toEqual([]);
+    const mate = await register(t, 'Grace Colleague');
+    await sys(`insert into business_members(business_id, user_id, role, status) values ($1,$2,'manager','active')`, [a.business.id, mate.id]);
+    const c2 = (await go(mate, 'POST', `/v1/crm/${a.business.id}/contacts`, { firstName: 'Own', lastName: 'Owner', email: `own-${n}@example.org` })).json();
+    const id2 = (c2.contact?.id ?? c2.id) as string;
+    await sys('update crm_contacts set linked_user_id = $2, linked_business_id = $3 where id = $1', [id2, a.user.id, a.business.id]);
+    const r2 = (await go(mate, 'GET', `/v1/crm/${a.business.id}/contacts/${id2}/member-record`)).json();
+    expect(r2.duesGrace).toEqual([{ business: `Grace Alpha ${n}`, pastDueSince: day(-2), lastDay: day(7) }]);
   });
 
   it('lapses the membership after the last grace day, and right after the paid-through date when the grace period is 0; a longer grace period set later brings it back', async () => {

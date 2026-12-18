@@ -207,7 +207,21 @@ async function GroupBuy({ back, bizId }: { back: string; bizId: string | null })
 async function Ads({ back, bizId, bizName }: { back: string; bizId: string | null; bizName: string }) {
   const r = await api<{ note: string; canReview: boolean; ads: any[] }>('/v1/governance/ads');
   if (!r.ok) return <ApiNotice error={r} />;
+  // RR-127 (S25-0346): results of your business's placements.
+  const an = bizId ? await api<any>(`/v1/governance/ads/analytics?businessId=${bizId}`) : null;
+  const A = an?.ok ? an.data : null;
   return (
+    <>
+    {A && A.placements.length ? <div className="panel" data-testid="sponsor-analytics"><h2>Results of your placements</h2>
+      <div className="grid g4" data-testid="sponsor-totals">
+        {([['Seen', A.totals.impressions], ['Clicks', A.totals.clicks], ['Questions', A.totals.inquiries], ['Won deals', `${A.totals.conversions} · ${money(A.totals.conversionValueCents)}`]] as const).map(([l, v]) =>
+          <div key={l}><div className="small muted">{l}</div><b className="serif" style={{ fontSize: 26 }}>{v}</b></div>)}
+      </div>
+      {A.placements.map((p: any) => <div key={p.id} className="row" data-testid="sponsor-result" data-ad={p.id}><div><b>{p.headline}</b> <Tag>{SLOTS.find(s => s[0] === p.slot)?.[1] ?? p.slot}</Tag>
+        <div className="small muted">{p.startsOn} to {p.endsOn} · {human(p.status)}</div></div>
+        <div className="small">{p.impressions} seen · {p.clicks} clicks{p.clickRatePct != null ? ` (${p.clickRatePct}%)` : ''} · {p.inquiries} questions · {p.conversions} won deals{p.conversionValueCents ? `, ${money(p.conversionValueCents)}` : ''}</div></div>)}
+      <div className="small muted" style={{ marginTop: 10 }}>{Object.values(A.definitions).map((d: any) => <p key={d} style={{ margin: '4px 0' }}>{d}</p>)}</div>
+    </div> : null}
     <div className="grid g2">
       <div className="panel"><h2>Placements</h2><p className="small muted">{r.data.note}</p>{r.data.ads.length ? r.data.ads.map(a => (
         <div key={a.id} className="row" style={{ display: 'block' }}><div><b>{a.headline}</b> <Tag gold>{human(a.status)}</Tag> <Tag>{SLOTS.find(s => s[0] === a.slot)?.[1]}</Tag></div>
@@ -219,5 +233,6 @@ async function Ads({ back, bizId, bizName }: { back: string; bizId: string | nul
         <div className="grid g2"><Field label="Starts on" name="startsOn" type="date" required /><Field label="Ends on" name="endsOn" type="date" required /></div><Check label="Exclusive in this slot" name="exclusive:b" />
         <p className="small muted">Every placement is reviewed before it runs and is always labeled Sponsored.</p><Btn>Submit for review</Btn></Act>
     </div>
+    </>
   );
 }

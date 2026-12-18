@@ -533,7 +533,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       req.requireUser();
       const rows = (await t.query(`select a.*, to_char(starts_on,'YYYY-MM-DD') s, to_char(ends_on,'YYYY-MM-DD') e, (select count(*)::int from ad_clicks c where c.ad_id = a.id) clicks from ad_placements a order by a.created_at desc limit 200`)).rows;
       const canReview = await perm(t, 'ads.manage');
-      return { note: 'Clicks are counted when someone follows the link. Impressions are not measured.', canReview, ads: rows.map(r => ({ id: r.id, sponsor: r.sponsor_name, businessId: r.business_id, slot: r.slot, headline: r.headline, body: r.body, targetUrl: r.target_url,
+      return { note: 'Clicks are counted when someone follows the link. Seen is counted when at least half of a placement is on screen for one second. Each visitor counts once a day.', canReview, ads: rows.map(r => ({ id: r.id, sponsor: r.sponsor_name, businessId: r.business_id, slot: r.slot, headline: r.headline, body: r.body, targetUrl: r.target_url,
         startsOn: r.s, endsOn: r.e, exclusive: r.exclusive, status: r.status, reviewNote: r.review_note, clicks: r.clicks })) };
     });
   });
@@ -579,6 +579,56 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       return own ? `${target}?ad=${req.params.id}` : target;
     });
     return reply.redirect(url, 302);
+  });
+
+  // RR-127 (S25-0346): placements seen. The website sends the placements that were at least half on screen for one second; each visitor
+  // counts once a day per placement (a one-way daily code, never the address). Bots and placements not running today are skipped.
+  app.post('/ads/impressions', { schema: { tags: ['governance'], body: z.object({ adIds: z.array(uuid).min(1).max(20) }) } }, async (req, reply) => {
+    const ua = String(req.headers['user-agent'] ?? '');
+    if (!ua || /bot|crawl|spider|preview|facebookexternalhit|slackbot|twitterbot|linkedinbot|whatsapp|discordbot|embedly|curl|wget|python-requests/i.test(ua)) return reply.code(204).send();
+    await app.db.tx(req.ctx(), async t => {
+      const day = (await t.query(`select (now() at time zone 'America/Chicago')::date::text d`)).rows[0].d as string;
+      const live = (await t.query(`select id from ad_placements where id = any($1::uuid[]) and status = 'approved' and current_date between starts_on and ends_on`, [[...new Set(req.body.adIds)]])).rows;
+      for (const a of live) {
+        const h = createHash('sha256').update(`${app.cfg.FIELD_ENCRYPTION_KEY}|${day}|${req.ip}|${ua}|${a.id}`).digest('hex').slice(0, 32);
+        await t.query('insert into ad_impressions(ad_id, day, visitor_hash) values ($1,$2,$3) on conflict do nothing', [a.id, day, h]);
+      }
+    });
+    return reply.code(204).send();
+  });
+
+  // RR-127 (S25-0346): results of a business's placements. Seen and clicks are counted once per visitor per day. Questions are the ones
+  // asked through the placement (sponsor page reached from it). Won deals are deals marked won in the business CRM with a person who asked
+  // through the placement, won on or after the day they asked.
+  app.get('/ads/analytics', { schema: { tags: ['governance'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const biz = req.query.businessId;
+      const ok = (await t.query('select app.biz_manage($1) x', [biz])).rows[0].x || await perm(t, 'ads.manage');
+      if (!ok) throw forbidden();
+      const rows = (await t.query(`select a.id, a.headline, a.slot, a.status, to_char(a.starts_on,'YYYY-MM-DD') s, to_char(a.ends_on,'YYYY-MM-DD') e,
+          (select count(*)::int from ad_impressions i where i.ad_id = a.id) seen,
+          (select count(*)::int from ad_clicks c where c.ad_id = a.id) clicks,
+          (select count(*)::int from page_inquiries q where q.ad_id = a.id and q.business_id = a.business_id) asked,
+          (select count(*)::int from crm_opportunities o where o.business_id = a.business_id and o.status = 'won' and exists (select 1 from page_inquiries q
+             where q.ad_id = a.id and q.business_id = a.business_id and q.crm_contact_id = o.contact_id and o.won_at >= q.created_at)) won,
+          (select coalesce(sum(o.value_cents), 0)::bigint from crm_opportunities o where o.business_id = a.business_id and o.status = 'won' and exists (select 1 from page_inquiries q
+             where q.ad_id = a.id and q.business_id = a.business_id and q.crm_contact_id = o.contact_id and o.won_at >= q.created_at)) won_value
+        from ad_placements a where a.business_id = $1 order by a.starts_on desc, a.created_at desc limit 100`, [biz])).rows;
+      const out = rows.map(r => ({ id: r.id, headline: r.headline, slot: r.slot, status: r.status, startsOn: r.s, endsOn: r.e, impressions: r.seen, clicks: r.clicks,
+        clickRatePct: r.seen > 0 ? Math.round((r.clicks / r.seen) * 1000) / 10 : null, inquiries: r.asked, conversions: r.won, conversionValueCents: Number(r.won_value) }));
+      const sum = (k: 'impressions' | 'clicks' | 'inquiries' | 'conversions' | 'conversionValueCents') => out.reduce((n, x) => n + x[k], 0);
+      return {
+        placements: out,
+        totals: { impressions: sum('impressions'), clicks: sum('clicks'), inquiries: sum('inquiries'), conversions: sum('conversions'), conversionValueCents: sum('conversionValueCents') },
+        definitions: {
+          impressions: 'Seen: at least half of the placement was on screen for one second. Each visitor counts once a day. Bots are not counted.',
+          clicks: 'Clicks: each visitor who followed the placement link counts once a day.',
+          inquiries: 'Questions: questions asked on your sponsor page after arriving from the placement.',
+          conversions: 'Won deals: deals marked won in your CRM with a person who asked a question through the placement, won on or after the day they asked.',
+        },
+      };
+    });
   });
 
   // ================================================================ association revenue ledger and statements

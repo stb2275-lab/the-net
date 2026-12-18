@@ -160,5 +160,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-148 | CRM deals tab totals counted only the 500 most recent deals (found by crm-deals.test.mjs in the RR-147 full run) | 1 | ac937f6 | READY FOR VERIFICATION |
 | RR-149 | Verifier notes on RR-141 and RR-143: room task and post pin columns guarded at the database | 1 | 4db9eca | READY FOR VERIFICATION |
 | RR-150 | Mobile thread note: partner answer notice linked an Events tab that does not exist | 1 | 66eb089 | READY FOR VERIFICATION |
+| RR-151 | C21-0128 personalized weekly networking recommendation report; C21-0127 networking dashboard (pending introductions, active relationships, referrals, collaboration history) | 1 | a726f66 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

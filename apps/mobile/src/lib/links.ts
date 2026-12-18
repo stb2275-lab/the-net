@@ -21,7 +21,7 @@ export type Target =
   | { screen: 'appeal'; id: string }
   | { screen: 'conversation'; id: string }
   | { screen: 'numbers' }
-  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms'; pipelineId?: string; segment?: string; q?: string }
+  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing'; pipelineId?: string; segment?: string; q?: string }
   | { screen: 'crmContact'; id: string }
   | { screen: 'referrals' }
   | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
@@ -121,7 +121,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     const contact = sp.get('contact'); if (contact && UUID.test(contact)) return { screen: 'crmContact', id: contact };
     if (tb === 'deals') { const pid = sp.get('pipelineId'); return pid && UUID.test(pid) ? { screen: 'crm', tab: 'deals', pipelineId: pid } : { screen: 'crm', tab: 'deals' }; }
     if (tb === 'reports') return { screen: 'crm', tab: 'reports' };
-    if (tb === 'forms') return { screen: 'crm', tab: 'forms' };
+    if (tb === 'forms' || tb === 'social' || tb === 'marketing') return { screen: 'crm', tab: tb };
     if (tb && tb !== 'contacts') return null;
     const seg = sp.get('segment'); if (seg && UUID.test(seg)) return { screen: 'crm', segment: seg };
     const q = sp.get('q')?.trim().slice(0, 120); if (q) return { screen: 'crm', q };

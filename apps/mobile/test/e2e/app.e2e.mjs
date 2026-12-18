@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -4009,6 +4009,89 @@ test('lead forms: the owner builds a lead form on the phone with the same field 
   // A link to a form that does not exist says so.
   await go('/f/AAAAAAAAAAAAAAAAAAAAAAAA');
   await tid('pf-gone').waitFor();
+});
+
+test('CRM social and marketing on the phone: a manager creates a tracked social campaign link, assigns a contact to it, enters ad figures and reads the same returns the API computes, adds a monthly plan item and changes its status, and downloads the campaign returns CSV', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business; const base = `/v1/crm/${b.id}`;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const social = async () => (await ok('GET', `${base}/campaigns`, { token })).campaigns.filter(c => ['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube', 'x', 'threads', 'pinterest', 'snapchat', 'whatsapp', 'google_business'].includes(c.channel));
+  const name = `Spring roofs ${fx.tag}`;
+
+  await go('/business/crm?tab=social');
+  await tid('crm-social').waitFor();
+  let list = await social();
+  await tid('so-stat-campaigns').filter({ hasText: `Social campaigns: ${list.length}` }).waitFor();
+  await tid('so-name').fill(name);
+  await tid('so-ch-linkedin').click();
+  await tid('so-dest').fill('http://example.org/spring');
+  await tid('so-create').click();
+  await tid('mk-msg').filter({ hasText: 'Enter a link that starts with https://' }).waitFor();
+  await tid('so-dest').fill('https://example.org/spring');
+  await tid('so-create').click();
+  await tid('mk-msg').filter({ hasText: 'Tracked link created.' }).waitFor();
+  list = await social();
+  const camp = list.find(c => c.name === name);
+  assert.equal(camp.channel, 'linkedin');
+  const card = tid('so-campaign').filter({ hasText: `${name}, LinkedIn` });
+  await card.getByTestId('so-link').filter({ hasText: camp.trackedUrl }).waitFor();
+  assert.equal(await tid('so-campaign').count(), list.length);
+  await tid('so-stat-leads').filter({ hasText: `Leads: ${list.reduce((n, c) => n + c.leads, 0)}` }).waitFor();
+  const socialLeads = (await ok('GET', `${base}/contacts?source=social&limit=100`, { token })).contacts;
+  assert.equal(await tid('so-lead').count(), Math.min(20, socialLeads.length));
+
+  // Marketing: assign a contact to the campaign, then enter ad figures.
+  const contact = (await ok('POST', `${base}/contacts`, { token, body: { firstName: 'Marta', lastName: `Campaign ${fx.tag}`, email: `marta-${fx.tag}@example.org`, allowDuplicate: true } })).contact;
+  await go('/business/crm?tab=marketing');
+  await tid('crm-marketing').waitFor();
+  const mrow = tid('mk-campaign').filter({ hasText: `${name}, LinkedIn` });
+  await mrow.getByTestId('mk-spend').filter({ hasText: 'Not entered' }).waitFor();
+  await tid('mk-find').fill(`Campaign ${fx.tag}`);
+  await tid('mk-found').filter({ hasText: `Marta Campaign ${fx.tag}` }).click();
+  await tid('mk-picked').waitFor();
+  await tid('mk-assign-campaign').filter({ hasText: name }).click();
+  await tid('mk-assign-go').click();
+  await tid('mk-msg').filter({ hasText: 'Contact assigned to the campaign.' }).waitFor();
+  await mrow.getByTestId('mk-leads').filter({ hasText: '1' }).waitFor();
+  await mrow.getByTestId('mk-in-spend').fill('120.50');
+  await mrow.getByTestId('mk-in-impressions').fill('1000');
+  await mrow.getByTestId('mk-in-adclicks').fill('2000');
+  await mrow.getByTestId('mk-save-figs').click();
+  await tid('mk-msg').filter({ hasText: 'Ad clicks cannot be more than impressions.' }).waitFor();
+  await mrow.getByTestId('mk-in-adclicks').fill('40');
+  await mrow.getByTestId('mk-save-figs').click();
+  await tid('mk-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const r = (await ok('GET', `${base}/marketing`, { token })).campaigns.find(c => c.id === camp.id);
+  assert.deepEqual([r.leads, r.spentCents, r.impressions, r.adClicks, r.costPerLeadCents], [1, 12050, 1000, 40, 12050]);
+  await mrow.getByTestId('mk-spend').filter({ hasText: '$120.50' }).waitFor();
+  await mrow.getByTestId('mk-cpl').filter({ hasText: '$120.50' }).waitFor();
+  await mrow.getByTestId('mk-adclicks').filter({ hasText: '40' }).waitFor();
+  await mrow.getByTestId('mk-won').filter({ hasText: String(r.won) }).waitFor();
+  const srcCount = (await ok('GET', `${base}/marketing`, { token })).sources.length;
+  assert.equal(await tid('mk-source').count(), srcCount);
+
+  // Monthly plan.
+  const objective = `Fill the spring calendar ${fx.tag}`;
+  await tid('mk-objective').fill(objective);
+  await tid('mk-plan-channel').filter({ hasText: 'Email' }).click();
+  await tid('mk-budget').fill('250');
+  await tid('mk-goal').fill('5');
+  await tid('mk-plan-go').click();
+  await tid('mk-msg').filter({ hasText: 'Added to the plan.' }).waitFor();
+  const item = tid('mk-plan-item').filter({ hasText: objective });
+  await item.filter({ hasText: 'Email, $250 budget, goal 5 leads, Planned' }).waitFor();
+  await item.getByTestId('mk-plan-active').click();
+  await item.filter({ hasText: 'Active' }).waitFor();
+  const p = (await ok('GET', `${base}/marketing`, { token })).plan.find(x => x.objective === objective);
+  assert.deepEqual([p.channel, p.budgetCents, p.leadGoal, p.status], ['Email', 25000, 5, 'active']);
+
+  // The campaign returns CSV holds this campaign's figures.
+  const dl = page.waitForEvent('download');
+  await tid('mk-csv-campaigns').click();
+  const file = await dl;
+  assert.equal(file.suggestedFilename(), 'thenet-marketing-campaigns.csv');
+  const text = readFileSync(await file.path(), 'utf8');
+  assert.ok(text.split(/\r?\n/).some(l => l.startsWith(`${name},linkedin,`) && l.includes(',1,') && l.includes('12050')), text);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

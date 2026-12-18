@@ -84,7 +84,6 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink(`https://thenetdfw.com/portal/crm?segment=${U}`), { screen: 'crm', segment: U });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?q=ana%40example.com'), { screen: 'crm', q: 'ana@example.com' });
   assert.equal(routeFor({ screen: 'crm', q: 'ana@example.com' }), '/business/crm?q=ana%40example.com');
-  assert.equal(parseLink('https://thenetdfw.com/portal/crm?tab=marketing'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?contact=bad'), { screen: 'crm' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/referrals'), { screen: 'referrals' });
   assert.deepEqual(parseLink(`https://thenetdfw.com/portal/appeal/${nid}`), { screen: 'appeal', id: nid });
@@ -124,6 +123,8 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(parseLink('https://thenetdfw.com/f/short'), null);
   assert.equal(routeFor({ screen: 'publicForm', token: 'Ab3_dEf-GhIjKlMnOpQr' }), '/f/Ab3_dEf-GhIjKlMnOpQr');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=forms'), { screen: 'crm', tab: 'forms' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=marketing'), { screen: 'crm', tab: 'marketing' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'social' }), '/business/crm?tab=social');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors?app=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'sponsorship', app: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors'), { screen: 'sponsorship' });
   assert.notDeepEqual(parseLink('https://thenetdfw.com/portal/sponsors?view=office'), { screen: 'sponsorship' });

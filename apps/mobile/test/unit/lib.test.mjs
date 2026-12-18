@@ -100,6 +100,11 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/communities/roofing-and-solar'), { screen: 'community', slug: 'roofing-and-solar' });
   assert.equal(parseLink('https://thenetdfw.com/portal/communities/Bad_Slug'), null);
   assert.equal(routeFor({ screen: 'community', slug: 'roofing-and-solar' }), '/business/community/roofing-and-solar');
+  // Share Scoreboard.
+  assert.deepEqual(parseLink('https://thenetdfw.com/scoreboard'), { screen: 'scoreboard' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/scoreboard'), { screen: 'shares' });
+  assert.equal(routeFor({ screen: 'scoreboard' }), '/scoreboard');
+  assert.equal(routeFor({ screen: 'shares' }), '/business/shares');
   // Share Kit.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/share'), { screen: 'shareKit' });
   assert.equal(routeFor({ screen: 'shareKit' }), '/business/share-kit');

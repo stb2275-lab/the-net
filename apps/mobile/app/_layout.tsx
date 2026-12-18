@@ -40,6 +40,7 @@ function Nav() {
         <Stack.Screen name="sign-in" options={{ title: t.signIn }} />
         <Stack.Screen name="compose" options={{ title: t.composeTitle, presentation: 'modal' }} />
         <Stack.Screen name="spotlight" options={{ title: t.spotlightOfMonth }} />
+        <Stack.Screen name="scoreboard" options={{ title: t.sbTitle }} />
         <Stack.Screen name="spotlight/ask/[id]" options={{ title: t.spotlightOfMonth }} />
         <Stack.Screen name="sponsors/[slug]" options={{ title: t.sponsorProfile }} />
         <Stack.Screen name="c/[token]" options={{ title: t.businessCard }} />

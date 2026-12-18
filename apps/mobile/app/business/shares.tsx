@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { router } from 'expo-router';
 import { Linking } from 'react-native';
 import { Screen, P, H2, Chip, Row, LoadState, Card, Button, Field, Notice, ListItem } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
+import { ShareExplained } from '../../src/components/shareexplained';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
@@ -39,6 +41,8 @@ export default function Shares() {
   return (
     <Screen testID="shares" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.sharesNote}</P>
+      <ShareExplained />
+      <Button small kind="line" title={t.sbLeaders} onPress={() => router.push('/scoreboard')} testID="shares-leaders" />
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data?.mine ? <Card testID="shares-mine">
         <P testID="shares-given">{`${t.sharesGiven}: ${data.mine.given}`}</P>

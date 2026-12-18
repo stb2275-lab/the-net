@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3471,6 +3471,43 @@ test('matchmaking by service territory, capability and qualification on the phon
   m = await api('&capability=Commercial%20services');
   await count(m.length);
   assert.deepEqual(await names(), m.map(x => x.name));
+});
+
+test('Share Scoreboard on the phone: the explanation of a share shows on the member’s Shares screen and on the public scoreboard, the leaders for the Central month match the public API in order, a leader opens its member page, and a visitor without a session can read it and is sent to sign in to record a share', async () => {
+  const pub = (await call('GET', '/v1/spotlight/scoreboard/public', {})).json;
+  assert.ok(pub.leaders.length >= 1, 'the earlier share tests recorded shares this month');
+  const month = new Date(`${pub.month.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const one = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+  await go('/business/shares');
+  await tid('scoreboard-explained').filter({ hasText: 'What a share is and how the ranking works' }).filter({ hasText: 'The ranking starts over on the first of each month.' }).waitFor();
+  await tid('shares-leaders').click();
+  await page.waitForURL(/\/scoreboard$/);
+  await tid('public-scoreboard').filter({ hasText: `Leaders for ${month}` }).waitFor();
+  assert.equal(await tid('leader').count(), pub.leaders.length);
+  for (const [i, l] of pub.leaders.entries()) {
+    await tid('leader').nth(i).filter({ hasText: `${i + 1}. ${l.name}` }).filter({ hasText: `${one(l.membersFeatured, 'member', 'members')} featured · ${one(l.received, 'share', 'shares')} received` }).filter({ hasText: one(l.given, 'share', 'shares') }).waitFor();
+  }
+  assert.equal(await tid('scoreboard-join').count(), 0);
+  await tid('leader').first().getByText(`1. ${pub.leaders[0].name}`).click();
+  await page.waitForURL(new RegExp(`/m/${pub.leaders[0].slug}$`));
+  await go('/discover');
+  await tid('discover-scoreboard').click();
+  await page.waitForURL(/\/scoreboard$/);
+  await tid('scoreboard-record').click();
+  await page.waitForURL(/\/business\/shares$/);
+
+  // A visitor with no session.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  try {
+    await g.goto(`${APP}/scoreboard`); await g.waitForLoadState('networkidle');
+    await g.getByTestId('scoreboard-explained').waitFor();
+    assert.equal(await g.getByTestId('leader').count(), pub.leaders.length);
+    await g.getByTestId('scoreboard-join').filter({ hasText: 'Not a member yet: apply for membership' }).waitFor();
+    await g.getByTestId('scoreboard-record').click();
+    await g.waitForURL(/\/sign-in$/);
+  } finally { await gctx.close(); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

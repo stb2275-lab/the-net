@@ -139,5 +139,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-127 | S25-0346 sponsor analytics: verified impressions, clicks, inquiries and attributable conversions | 1 | 0832aed, ac6e1cc | READY FOR VERIFICATION |
 | RR-128 | Verifier note on RR-124: placement date window used the server (UTC) day | 1 | d3a68d7 | READY FOR VERIFICATION |
 | RR-129 | S25-0393 Bring Three invitation messages (matching member app R-129) | 1 | 5212278, db47170 | READY FOR VERIFICATION |
+| RR-130 | C21-0214 room milestones and C21-0215 room meetings (matching member app R-131) | 1 | 85e4922 | READY FOR VERIFICATION |
+| RR-131 | S25-0581 export rights after a membership ends (matching member app R-133) | 1 | 477ab67 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

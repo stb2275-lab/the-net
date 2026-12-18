@@ -179,5 +179,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-168 | Feature self-explanation audit: N-05 Member Database, N-06 one shared line on the Members pages, N-09 CRM lead line, F-18 How points work | 1 | b7fd7ee | READY FOR VERIFICATION |
 | RR-169 | Feature self-explanation audit: E-09 invite fields, F-23 what to ask each agent, N-08 whiteboards inside rooms; verifier note on RR-165 partner link | 1 | d76eaeb | READY FOR VERIFICATION |
 | RR-170 | Feature self-explanation audit: Part E status words that explain themselves, F-26 status meanings on Payments, Settings and Sponsors | 1 | 40faedc | READY FOR VERIFICATION |
+| RR-171 | Feature self-explanation audit N-09: group the CRM tabs | 1 | 71a882e | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

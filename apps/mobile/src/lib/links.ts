@@ -113,7 +113,13 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 's' && b && REF.test(b) && !c) return { screen: 'sharedLink', token: b };
   // Public website pages that have a phone screen of their own: the social feed, the member directory, events,
   // the Business Exchange (the phone's Products and Services) and its Ask about this form, sign-in, and Find me someone like this.
-  if ((a === 'feed' || a === 'events') && !b) return { screen: 'tab', tab: a };
+  // THE NET Social (/social, website RR-157; older /feed links carry the same query): a post search or hashtag opens Search on posts, else the Social tab.
+  if ((a === 'feed' || a === 'social') && !b) {
+    const sp = new URLSearchParams(query); const tag = sp.get('tag')?.replace(/^#/, '').toLowerCase(); const q = sp.get('q')?.trim().slice(0, 120);
+    if (tag && /^[\p{L}\p{N}_]{1,59}$/u.test(tag)) return { screen: 'search', q: `#${tag}` };
+    return q ? { screen: 'search', q } : { screen: 'tab', tab: 'feed' };
+  }
+  if (a === 'events' && !b) return { screen: 'tab', tab: a };
   if (a === 'members' && !b) return { screen: 'tab', tab: 'discover' };
   // The public Search page (/search?q=&city=&industry=), website RR-147.
   if (a === 'search' && !b) {

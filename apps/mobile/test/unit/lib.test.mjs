@@ -109,6 +109,13 @@ test('website links and QR codes map to the matching app screen', () => {
   // Public website pages with phone screens.
   const lid = '11111111-2222-4333-8444-555555555555';
   assert.deepEqual(parseLink('https://thenetdfw.com/feed'), { screen: 'tab', tab: 'feed' });
+  // THE NET Social (website RR-157): /social and old /feed links with a search or hashtag.
+  assert.deepEqual(parseLink('https://thenetdfw.com/social'), { screen: 'tab', tab: 'feed' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/social?tag=Dallas'), { screen: 'search', q: '#dallas' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/feed?tag=dallas&q=roof'), { screen: 'search', q: '#dallas' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/social?q=roof'), { screen: 'search', q: 'roof' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/social?tag=bad%20tag'), { screen: 'tab', tab: 'feed' });
+  assert.equal(routeFor({ screen: 'search', q: '#dallas' }), '/search?q=%23dallas');
   assert.deepEqual(parseLink('https://thenetdfw.com/events'), { screen: 'tab', tab: 'events' });
   assert.deepEqual(parseLink('https://thenetdfw.com/members'), { screen: 'tab', tab: 'discover' });
   assert.equal(routeFor({ screen: 'tab', tab: 'discover' }), '/discover');

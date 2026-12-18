@@ -33,7 +33,7 @@ test('seen placements and the sponsor results panel', async () => {
     const c = await b.newContext(); await c.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const ap = await c.newPage();
     await ap.goto(WEB + '/portal/governance?tab=ads');
     const panel = ap.getByTestId('sponsor-analytics');
-    assert.match(await panel.innerText(), /Results of your placements/i);
+    assert.match(await panel.innerText(), /Sponsor results/i);
     const row = panel.locator(`[data-testid="sponsor-result"][data-ad="${id}"]`);
     assert.match(await row.innerText(), new RegExp(`${tag}[\\s\\S]*1 seen · 0 clicks \\(0%\\) · 0 questions · 0 won deals`));
     assert.match(await panel.innerText(), /Seen: at least half of the placement was on screen for one second/);

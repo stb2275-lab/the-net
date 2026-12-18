@@ -7,6 +7,7 @@ import { GettingStarted } from '../../src/components/gettingstarted';
 import { GraceNotice } from '../../src/components/membership';
 import { EndedExport } from '../../src/components/endedexport';
 import { SponsorRenewalNotice } from '../../src/components/sponsorrenewal';
+import { WeeklyPromotion } from '../../src/components/weeklypromotion';
 
 // My Business: the member's CRM-side tools on the phone, per the specification's fifth tab.
 export default function BusinessTab() {
@@ -30,6 +31,7 @@ export default function BusinessTab() {
       {business ? <SponsorRenewalNotice key={'sr' + business.id} biz={business.id} /> : null}
       {business ? <GraceNotice key={'g' + business.id} biz={business.id} /> : null}
       {business ? <GettingStarted key={business.id} biz={business.id} /> : null}
+      <WeeklyPromotion key={'wp' + (business?.id ?? '')} />
       {business ? <>
         <ListItem testID="menu-crm" title={t.crm} onPress={() => router.push('/business/crm')} />
         <ListItem testID="menu-store" title={t.storefront} onPress={() => router.push('/business/store')} />
@@ -65,6 +67,7 @@ export default function BusinessTab() {
         <ListItem testID="menu-hosting" title={t.hosting} onPress={() => router.push('/business/hosting')} />
         <ListItem testID="menu-card" title={t.businessCard} onPress={() => router.push('/business/card')} />
         <ListItem testID="menu-brand-kit" title={t.bkTitle} onPress={() => router.push('/business/brand-kit')} />
+        <ListItem testID="menu-promotion" title={t.wpTitle} onPress={() => router.push('/business/promotion')} />
       </> : null}
       <ListItem testID="menu-agents" title={t.aiAssistants} onPress={() => router.push('/business/agents')} />
       <ListItem testID="menu-scan" title={t.scanQr} onPress={() => router.push('/business/scan')} />

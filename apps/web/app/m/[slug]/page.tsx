@@ -25,7 +25,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function MemberPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { slug } = await params; const sp = await searchParams;
   if (!/^[a-z0-9-]{3,80}$/.test(slug)) notFound();
-  const [b, p] = await Promise.all([api<any>(`/v1/businesses/by-slug/${slug}`, { auth: false }), api<any>(`/v1/pages/by-slug/${slug}`, { auth: false })]);
+  // RR-158 (S25-0093): ?preview=1 shows the business team its page as it will look, published or not, including drafts, in English or
+  // Spanish (lang=es). Anyone else gets the public page. The portal shows it at desktop and phone width (Preview my page).
+  const meFirst = sp.preview === '1' ? await currentUser() : null;
+  const pv = meFirst?.businesses.find(x => x.slug === slug);
+  const [b, p] = pv
+    ? await Promise.all([api<any>(`/v1/businesses/by-slug/${slug}`), api<any>(`/v1/pages/${pv.id}/preview?locale=${sp.lang === 'es' ? 'es' : 'en'}`)])
+    : await Promise.all([api<any>(`/v1/businesses/by-slug/${slug}`, { auth: false }), api<any>(`/v1/pages/by-slug/${slug}`, { auth: false })]);
   if (!b.ok && b.status === 404) notFound();
   if (!b.ok) return <section className="section"><div className="wrap"><div className="notice">This member page cannot be loaded right now.</div></div></section>;
   const biz = b.data.business;
@@ -44,7 +50,8 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const videoUrl = video?.ok && video.data.kind === 'video' && video.data.url ? video.data.url as string : null;
   return (
     <section className="section">
-      {mine ? null : <ViewBeacon kind="profile" slug={slug} />}
+      {mine || pv ? null : <ViewBeacon kind="profile" slug={slug} />}
+      {pv ? <div className="wrap"><div className="notice" data-testid="page-preview-banner">Preview of your page{p.ok && p.data.page?.status === 'published' ? '' : '. It is not published yet, so visitors cannot see it'}.</div></div> : null}
       <div className="wrap profile">
         <div>
           {videoUrl ? <StoryVideo src={videoUrl} slug={mine ? undefined : slug} name={biz.name} poster={video?.ok ? video.data.thumbnailUrl : null} /> : null}

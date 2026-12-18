@@ -19,6 +19,11 @@ const config: NextConfig = {
         // Nothing is indexed by search engines until public indexing is approved.
         ...(indexing ? [] : [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]),
       ],
+    }, {
+      // RR-158 (S25-0093): the member's own page preview opens inside the portal (same site only); every other page stays unframeable.
+      source: '/m/:slug',
+      has: [{ type: 'query', key: 'preview', value: '1' }],
+      headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }],
     }];
   },
 };

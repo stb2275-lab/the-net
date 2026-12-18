@@ -138,7 +138,12 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'portal' && b === 'interviews' && !c) return { screen: 'interviews' };
   // Industry communities (/portal/communities and /portal/communities/<slug>).
   if (a === 'portal' && b === 'communities' && !c) return { screen: 'communities' };
-  if (a === 'portal' && b === 'communities' && c && SLUG.test(c) && !parts[3]) return { screen: 'community', slug: c };
+  if (a === 'portal' && b === 'communities' && c && SLUG.test(c) && !parts[3]) {
+    // Website RR-98: forum reply notices link /portal/communities/<id>?topic=<discussion>.
+    const topic = new URLSearchParams(query).get('topic');
+    if (topic) return UUID.test(topic) ? { screen: 'discussion', id: topic } : null;
+    return { screen: 'community', slug: c };
+  }
   // Share Scoreboard: the public page, and the member portal page where shares are recorded.
   if (a === 'scoreboard' && !b) return { screen: 'scoreboard' };
   if (a === 'portal' && b === 'scoreboard' && !c) return { screen: 'shares' };

@@ -3584,6 +3584,114 @@ test('members and map, chapters and the publishing calendar on the phone: the me
   await ok('DELETE', `/v1/social/posts/${mine.id}`, { token });
 });
 
+test('community forum, resources and government opportunities on the phone: a moderator who has not joined sees the join notes, the member starts a topic, replies, and the moderator locks, unlocks and removes; moderators add and remove a resource, post a bid and a grant with the official source and check time, record a new check and close one; members track the bid in their bids and save the grant to their grant leads, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const ind = Number(execFileSync('psql', [DB, '-qtAX', '-c', `select id from industries where slug = 'construction'`]).toString().trim());
+  const cm = await ok('POST', '/v1/communities', { token: fx.admin.token, body: { name: `Forum ${fx.tag}`, description: 'Forum test.', industryIds: [ind] } });
+  await ok('POST', `/v1/communities/${cm.id}/moderators`, { token: fx.admin.token, body: { userId: fx.b.user.id } });
+  const detail = () => ok('GET', `/v1/communities/${cm.slug}`, { token });
+  // Naming a moderator also joins them; Beta leaves so the page shows what a moderator who is not a member sees.
+  await ok('POST', `/v1/communities/${cm.id}/join`, { token, body: { leave: true } });
+  assert.equal((await detail()).community.joined, false);
+
+  await go(`/business/community/${cm.slug}`);
+  await tid('cm-forum').waitFor();
+  await tid('cm-no-topics').waitFor(); await tid('cm-no-resources').waitFor(); await tid('cm-no-bids').waitFor(); await tid('cm-no-grants').waitFor();
+  await tid('cm-topic-join').filter({ hasText: 'Join the community to start a topic or reply.' }).waitFor();
+  assert.equal(await tid('cm-topic-form').count(), 0);
+
+  // Resources (moderator).
+  await tid('cm-res-title').fill('SBA size standards'); await tid('cm-res-kind-official_source').click();
+  await tid('cm-res-url').fill('http://www.sba.gov/size'); await tid('cm-res-source').fill('U.S. Small Business Administration'); await tid('cm-res-review').fill('2027-06-30');
+  await tid('cm-res-send').click();
+  await tid('cm-msg').filter({ hasText: 'Use a web address that starts with https://.' }).waitFor();
+  await tid('cm-res-url').fill('https://www.sba.gov/document/support-table-size-standards'); await tid('cm-res-desc').fill('Size standards by NAICS code.');
+  await tid('cm-res-send').click();
+  await tid('cm-msg').filter({ hasText: 'Resource added.' }).waitFor();
+  const r1 = (await detail()).resources;
+  assert.equal(r1.length, 1); assert.equal(r1[0].kind, 'official_source'); assert.equal(r1[0].reviewOn, '2027-06-30');
+  await tid('cm-resource').filter({ hasText: 'Official source' }).filter({ hasText: 'SBA size standards' }).filter({ hasText: 'U.S. Small Business Administration · review by 2027-06-30' }).filter({ hasText: 'Size standards by NAICS code.' }).waitFor();
+  await tid('cm-resource-remove').click();
+  await tid('cm-msg').filter({ hasText: 'Resource removed.' }).waitFor();
+  assert.equal((await detail()).resources.length, 0);
+
+  // A bid posted on the phone with its due time in Central and an estimate, and a grant.
+  const ct = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const due = ct(new Date(Date.now() + 20 * 864e5));
+  await tid('cm-opp-kind-bid').click(); await tid('cm-opp-title').fill(`Roof repairs ${fx.tag}`); await tid('cm-opp-issuer').fill('City of Dallas'); await tid('cm-opp-level-city').click();
+  await tid('cm-opp-number').fill('CIZ-2027-01'); await tid('cm-opp-url').fill('https://www.dallascityhall.com/procurement'); await tid('cm-opp-date').fill(due); await tid('cm-opp-time').fill('14:00');
+  await tid('cm-opp-est').fill('85,000'); await tid('cm-opp-summary').fill('Roof repairs at two recreation centers.');
+  await tid('cm-opp-send').click();
+  await tid('cm-msg').filter({ hasText: 'Opportunity posted.' }).waitFor();
+  await tid('cm-opp-kind-grant').click(); await tid('cm-opp-title').fill(`Workforce training grant ${fx.tag}`); await tid('cm-opp-issuer').fill('Texas Workforce Commission');
+  await tid('cm-opp-url').fill('https://www.twc.texas.gov/programs/skills-development'); await tid('cm-opp-send').click();
+  await tid('cm-msg').filter({ hasText: 'Opportunity posted.' }).waitFor();
+  let d1 = await detail();
+  const bid = d1.bids[0], grant = d1.grants[0];
+  assert.equal(bid.level, 'city'); assert.equal(bid.estValueCents, 8500000); assert.equal(bid.number, 'CIZ-2027-01');
+  const dueCt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(new Date(bid.dueAt));
+  assert.equal(ct(new Date(bid.dueAt)), due); assert.equal(dueCt, '14:00');
+  const dt = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' });
+  const bidRow = tid('cm-bid').filter({ hasText: bid.title });
+  await bidRow.filter({ hasText: `City of Dallas · CIZ-2027-01 · due ${dt(bid.dueAt)} · estimated $85,000` }).filter({ hasText: 'Roof repairs at two recreation centers.' }).waitFor();
+  await bidRow.getByTestId('cm-checked').filter({ hasText: `Source checked ${dt(bid.sourceCheckedAt)} by ${bid.sourceCheckedBy}` }).waitFor();
+  await tid('cm-grant').filter({ hasText: grant.title }).filter({ hasText: 'Texas Workforce Commission' }).waitFor();
+  assert.equal(await tid('cm-track').count(), 0, 'tracking needs community membership');
+  // A new source check moves the check time.
+  await new Promise(r => setTimeout(r, 1100));
+  await tid('cm-grant').getByTestId('cm-checked-today').click();
+  await tid('cm-msg').filter({ hasText: 'Saved.' }).waitFor();
+  assert.ok(new Date((await detail()).grants[0].sourceCheckedAt) > new Date(grant.sourceCheckedAt));
+
+  // Join, then the forum opens.
+  await tid('cm-join').click();
+  await tid('cm-topic-form').waitFor();
+  await tid('cm-topic-title').fill(`Lien waivers ${fx.tag}`); await tid('cm-topic-body').fill('Which lien waiver forms do you use for subcontractors?');
+  await tid('cm-topic-send').click();
+  await tid('cm-msg').filter({ hasText: 'Topic started.' }).waitFor();
+  const topic = (await detail()).forum[0];
+  await tid('cm-topic').filter({ hasText: `${topic.author} · 0 replies` }).getByText(`Lien waivers ${fx.tag}`).click();
+  await page.waitForURL(new RegExp(`/business/discussion/${topic.id}$`));
+  await tid('disc-community').filter({ hasText: `Back to the forum: Forum ${fx.tag}` }).waitFor();
+  await tid('disc-reply-body').fill('We use the Texas statutory forms.'); await tid('disc-reply-send').click();
+  await tid('disc-reply').filter({ hasText: 'We use the Texas statutory forms.' }).waitFor();
+  await tid('disc-lock').filter({ hasText: 'Lock topic' }).click();
+  await tid('disc-locked').waitFor();
+  assert.equal((await ok('GET', `/v1/network/discussions/${topic.id}`, { token })).discussion.locked, true);
+  await tid('disc-lock').filter({ hasText: 'Unlock topic' }).click();
+  await tid('disc-reply-form').waitFor();
+  await tid('disc-reply-remove').click();
+  await tid('disc-msg').filter({ hasText: 'Reply removed.' }).waitFor();
+  assert.equal((await ok('GET', `/v1/network/discussions/${topic.id}`, { token })).replies.length, 0);
+  await tid('disc-remove').click();
+  await page.waitForURL(new RegExp(`/business/community/${cm.slug}$`));
+  await tid('cm-no-topics').waitFor();
+  assert.equal((await detail()).forum.length, 0);
+
+  // Track the bid and save the grant.
+  await tid('cm-bid').filter({ hasText: bid.title }).getByTestId('cm-track').filter({ hasText: 'Track in my bids' }).click();
+  await page.waitForURL(/\/business\/bids$/);
+  await tid('bids').getByText(bid.title).first().waitFor();
+  await go(`/business/community/${cm.slug}`);
+  await tid('cm-grant').filter({ hasText: grant.title }).getByTestId('cm-track').filter({ hasText: 'Save to my grant leads' }).click();
+  await page.waitForURL(/\/business\/grant-leads$/);
+  await tid('grant-lead').filter({ hasText: grant.title }).waitFor();
+  const row = execFileSync('psql', [DB, '-qtAX', '-c', `select count(*) from gov_bids where business_id = '${fx.b.business.id}' and community_opportunity_id = '${bid.id}' and source_checked_at is not null`]).toString().trim();
+  assert.equal(row, '1');
+  const lead = execFileSync('psql', [DB, '-qtAX', '-c', `select count(*) from grant_leads where business_id = '${fx.b.business.id}' and external_id = 'community-${grant.id}' and source_checked_at is not null`]).toString().trim();
+  assert.equal(lead, '1');
+  // Close the bid: members no longer see a track button on it, the moderator sees it as Closed.
+  await go(`/business/community/${cm.slug}`);
+  await tid('cm-bid').filter({ hasText: bid.title }).getByTestId('cm-mark-closed').click();
+  await tid('cm-msg').filter({ hasText: 'Saved.' }).waitFor();
+  await tid('cm-bid').filter({ hasText: `${bid.title} · Closed` }).waitFor();
+  assert.equal(await tid('cm-bid').filter({ hasText: bid.title }).getByTestId('cm-track').count(), 0);
+  assert.equal((await detail()).bids[0].status, 'closed');
+  await ok('POST', `/v1/communities/${cm.id}/moderators`, { token: fx.admin.token, body: { userId: fx.b.user.id, remove: true } });
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -36,6 +36,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'homepage' && <HomepageSections back={back} />}
+      {tab === 'health' && <SystemHealth />}
       {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
       {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
@@ -698,6 +699,48 @@ async function Incidents({ status, incident }: { status: string; incident?: stri
           <div className="grid g2"><Field label="People affected" name="affectedUsers:n" type="number" min={0} /><Field label="Records affected" name="affectedRecords:n" type="number" min={0} /></div>
           <Pick label="Owner" name="ownerUserId" options={owners} />
           <Btn>Record incident</Btn></Act>
+      </div>
+    </>
+  );
+}
+
+// RR-107 (S25-0608): one read of how the platform is running. Figures only.
+async function SystemHealth() {
+  const r = await api<any>('/v1/admin/system-health');
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const h = r.data;
+  const at = (x: string | null) => x ? `${dateParts(x).full} ${dateParts(x).time}` : 'Never';
+  const mb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
+  return (
+    <>
+      <div className="panel" data-testid="health-summary"><h2>System health</h2>
+        <p><Tag gold={h.status === 'ok'}>{h.status === 'ok' ? 'Everything checked is working' : 'Needs attention'}</Tag> <span className="small muted">Checked {at(h.checkedAt)}. Reload the page to check again.</span></p>
+        {h.attention.length ? <ul data-testid="health-attention">{h.attention.map((a: string) => <li key={a}>{a}</li>)}</ul> : null}
+        <div className="grid g4">
+          <Stat label="Database response" n={`${h.database.responseMs} ms`} />
+          <Stat label="Database size" n={mb(h.database.sizeBytes)} />
+          <Stat label="Migrations applied" n={String(h.migrations.applied)} />
+          <Stat label="Audit log chain" n={h.audit.intact ? 'Intact' : `Broken at entry ${h.audit.firstBadId}`} />
+        </div>
+        <p className="small muted">Latest migration {h.migrations.latest}, applied {at(h.migrations.latestAt)}. PostgreSQL {h.database.version}.</p>
+      </div>
+      <div className="panel" data-testid="health-jobs"><h2>Background jobs</h2>
+        <p className="small muted">Reminders, scheduled posts, monthly reports, expiries and outgoing messages run as background jobs. A queue is behind when a job has waited more than 15 minutes past its start time, which usually means the worker is not running.</p>
+        <table className="table small"><thead><tr><th>Queue</th><th>Waiting</th><th>Running</th><th>Failed, 24 hours</th><th>Completed, 24 hours</th><th>Oldest due</th><th>Last completed</th></tr></thead>
+          <tbody>{h.jobs.map((j: any) => <tr key={j.name} data-testid={`job-${j.name}`}><td>{j.name} {j.behind ? <Tag>Behind</Tag> : null}</td><td>{j.waiting}</td><td>{j.running}</td><td>{j.failed24h}</td><td>{j.completed24h}</td><td>{j.oldestDue ? at(j.oldestDue) : ''}</td><td>{at(j.lastCompleted)}</td></tr>)}</tbody></table>
+      </div>
+      <div className="grid g2">
+        <div className="panel" data-testid="health-messages"><h2>Outgoing email and texts</h2>
+          <p>{h.messages.queued} queued · {h.messages.held} held · {h.messages.failed} failed or bounced · {h.messages.sent24h} sent in the last 24 hours</p>
+          {h.messages.oldestQueued ? <p className="small muted">Oldest queued {at(h.messages.oldestQueued)}.</p> : null}
+          <h2>Emergency controls on</h2>
+          {h.controlsOn.length ? h.controlsOn.map((c: any) => <p key={c.key}><b>{c.key}</b> since {at(c.since)}. {c.reason}</p>) : <p className="muted">None. Controls are on the <a href="/portal/admin?tab=controls">Controls and audit</a> tab.</p>}
+        </div>
+        <div className="panel" data-testid="health-services"><h2>Outside services</h2>
+          {h.services.map((s: any) => <div key={s.key} className="row"><div><b>{s.label}</b><div className="small muted">{s.note}</div></div></div>)}
+          <p className="small muted">These settings change only on the server. Nothing paid or live is turned on from here.</p>
+        </div>
       </div>
     </>
   );

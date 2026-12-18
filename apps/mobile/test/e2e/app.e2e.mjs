@@ -5133,6 +5133,58 @@ test('weekly promotion on the phone: the owner asks for a week, withdraws and as
   }
 });
 
+test('cross-promotion on the phone: Beta asks Gamma to cross-promote a campaign, a repeat is skipped, Gamma accepts on its phone and copies the post with its tagged link, and Beta sees the answer, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business, c = fx.c;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const name = `Winter open house ${fx.tag}`.slice(0, 120);
+  await ok('POST', `/v1/crm/${b.id}/campaigns`, { token, body: { name, channel: 'instagram', destinationUrl: 'https://thenetdfw.com/events' } });
+  await go('/business/crm?tab=social');
+  await tid('crosspromo-send').waitFor();
+  await tid('xp-campaign').filter({ hasText: name }).click();
+  await tid('xp-goal').fill('Bring neighbors to the open house.');
+  assert.equal(await tid('xp-send').isDisabled(), true);
+  await tid('xp-partner').filter({ hasText: c.name }).click();
+  await tid('xp-send').click();
+  await tid('xp-msg').filter({ hasText: 'Sent to 1. Skipped 0.' }).waitFor();
+  const mine = async () => (await ok('GET', `/v1/cross-promotions?businessId=${b.id}`, { token })).outgoing.find(o => o.campaign === name);
+  assert.deepEqual((await mine()).partners.map(p => [p.business, p.status]), [[c.name, 'requested']]);
+  await tid('crosspromo-campaign').filter({ hasText: name }).getByTestId('xp-partner-status').filter({ hasText: `${c.name}: Requested` }).waitFor();
+  // Asking the same partner again is skipped.
+  await tid('xp-campaign').filter({ hasText: name }).click();
+  await tid('xp-partner').filter({ hasText: c.name }).click();
+  await tid('xp-send').click();
+  await tid('xp-msg').filter({ hasText: 'Sent to 0. Skipped 1.' }).waitFor();
+  assert.equal((await mine()).partners.length, 1);
+
+  // Gamma answers on its phone.
+  const theirs = (await ok('GET', `/v1/cross-promotions?businessId=${c.business.id}`, { token: c.user.token })).incoming.find(q => q.campaign === name);
+  assert.deepEqual([theirs.from, theirs.status, theirs.goal, theirs.link], [fx.b.name, 'requested', 'Bring neighbors to the open house.', undefined]);
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), c.user.token);
+  try {
+    await go('/business/crm?tab=social');
+    const req = tid('crosspromo-request').filter({ hasText: `${fx.b.name}: ${name}` });
+    await req.filter({ hasText: 'Requested' }).filter({ hasText: 'Bring neighbors to the open house.' }).waitFor();
+    assert.equal(await req.getByTestId('xp-link').count(), 0);
+    await req.getByTestId('xp-accept').click();
+    await tid('xp-msg').filter({ hasText: 'Accepted. Your link and a ready post are below.' }).waitFor();
+    const acc = (await ok('GET', `/v1/cross-promotions?businessId=${c.business.id}`, { token: c.user.token })).incoming.find(q => q.id === theirs.id);
+    assert.equal(acc.status, 'accepted');
+    assert.ok(new URL(acc.link).searchParams.get('utm_source') === `partner_${c.business.slug}`);
+    await req.filter({ hasText: 'Accepted' }).getByTestId('xp-link').filter({ hasText: acc.link }).waitFor();
+    assert.equal(await req.getByTestId('xp-accept').count(), 0);
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+    await req.getByTestId('xp-copy').click();
+    await tid('xp-msg').filter({ hasText: 'The post was copied.' }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), acc.post);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+
+  // Beta sees the answer.
+  await go('/business/crm?tab=social');
+  await tid('crosspromo-campaign').filter({ hasText: name }).getByTestId('xp-partner-status').filter({ hasText: `${c.name}: Accepted` }).waitFor();
+  assert.equal((await mine()).partners[0].status, 'accepted');
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

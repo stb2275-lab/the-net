@@ -9,6 +9,7 @@ import { errorText } from '../lib/errors';
 import { money, day, monthLabel, todayIso } from '../lib/format';
 import { saveBytes } from '../lib/files';
 import { contactName, type Contact } from '../lib/crm';
+import { CrossPromotions } from './crosspromos';
 
 // The website's CRM Social and Marketing tabs (/v1/crm/:biz/campaigns and /v1/crm/:biz/marketing). Tracked campaign links count clicks and leads;
 // spend, impressions and ad clicks are typed in by hand, and nothing is pulled from ad networks or social platforms.
@@ -114,6 +115,7 @@ export function SocialTab({ biz, manager, type: initialType }: { biz: string; ma
       {leads.data && !leads.data.length ? <P muted>{t.soNoLeads}</P> : null}
       {leads.data?.slice(0, 20).map(c => <ListItem key={c.id} testID="so-lead" title={contactName(c)}
         subtitle={`${c.sourceDetail ?? t.soCh_social}, ${t.soAdded} ${day(c.createdAt.slice(0, 10), locale)}, ${c.emailOk ? t.soEmailOk : t.soNoPermission}`} />)}
+      <CrossPromotions biz={biz} />
     </View>
   );
 }

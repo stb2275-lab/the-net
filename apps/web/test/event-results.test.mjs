@@ -45,6 +45,7 @@ test('event page visits show for the host under Event results', async () => {
     await panel.waitFor();
     assert.match(await panel.locator('[data-fig="visits"]').innerText(), /1/);
     assert.match(await panel.locator('[data-fig="registered"]').innerText(), /0/);
+    await panel.locator('summary', { hasText: 'More detail' }).click();
     assert.match(await p.getByTestId('event-results-detail').innerText(), /1 visits in the last 7 days/);
   } finally {
     await b.close();

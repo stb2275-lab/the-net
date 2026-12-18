@@ -5,6 +5,7 @@ import { Screen, H1, P, Eyebrow, Card, Button, LoadState, Notice } from '../../s
 import { api, url } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
+import { MyTicket, EventSurvey } from '../../src/components/eventafter';
 import { SaveButton } from '../../src/components/save';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
@@ -95,6 +96,8 @@ export default function EventScreen() {
         </Card> : null}
         {data!.myRegistration ? <>
             <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : data!.myRegistration.status === 'confirmed' ? t.registeredDoor : t.registered}</Notice>
+            {data!.myRegistration.status === 'confirmed' && e.status !== 'canceled' ? <MyTicket key={data!.myRegistration.id} eventId={e.id} /> : null}
+            {data!.myRegistration.checked_in_at ? <EventSurvey eventId={e.id} /> : null}
             {e.status !== 'canceled' && !data!.myRegistration.checked_in_at && new Date(e.startsAt).getTime() > Date.now() ? confirming ? <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button small kind="danger" title={t.confirmCancelRegistration} onPress={cancelReg} testID="reg-cancel-confirm" />
               <Button small kind="line" title={t.keepRegistration} onPress={() => setConfirming(false)} testID="reg-cancel-keep" />

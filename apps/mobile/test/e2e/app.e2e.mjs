@@ -6341,6 +6341,91 @@ test('Event details on the phone: the status box, invites closed until published
   } finally { await call('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'End of the phone edit test.' } }); }
 });
 
+test('Door ticket and after the event on the phone: My ticket shows the QR and number the API gives and turns to Checked in after the scan, and once the event has ended the host thanks the guests who came, sends the survey once, and sees the answer the guest gave, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const swap = (tk) => page.evaluate(x => sessionStorage.setItem('thenet.session', x), tk);
+  const OWNER = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const at = fx.a.user.token;
+  const title = `Door and after ${fx.tag}`;
+  const start = new Date(Date.now() + 5 * 864e5);
+  const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title, startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Hall', address: '2 Elm St, Dallas, TX' } });
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token, body: {} });
+
+  // Alpha registers on the phone and sees My ticket, the same number and code every time.
+  await swap(at);
+  try {
+    await go(`/events/${ev.id}`);
+    await tid('rsvp').click();
+    const tk = tid('my-ticket');
+    await tk.getByTestId('ticket-show').filter({ hasText: 'Show this at the door. The host scans it to check you in.' }).waitFor();
+    const mine = await ok('GET', `/v1/events/${ev.id}/my-ticket`, { token: at });
+    assert.equal(mine.status, 'confirmed');
+    assert.equal((await tk.getByTestId('ticket-number').innerText()).trim(), mine.ticket.number);
+    assert.equal((await ok('GET', `/v1/events/${ev.id}/my-ticket`, { token: at })).ticket.code, mine.ticket.code, 'the code is the same every time');
+    assert.ok(await tk.getByTestId('ticket-qr').locator('svg').count() > 0, 'the QR picture shows');
+    await tk.getByText('Ticket number. If the scan does not work, give your name at the door.').waitFor();
+    assert.equal(await tid('event-survey').count(), 0, 'no survey before check-in');
+
+    // The host scans the code at the door; the ticket then says Checked in.
+    await ok('POST', `/v1/events/${ev.id}/check-in`, { token, body: { code: mine.ticket.code } });
+    await page.reload(); await page.waitForLoadState('networkidle');
+    await tid('ticket-checked-in').filter({ hasText: 'Checked in. Enjoy the event.' }).waitFor();
+  } finally { await swap(token); }
+
+  // Before the event ends there is no After the event panel; once it has ended, the three steps show.
+  await go(`/business/host/${ev.id}`);
+  await tid('door-list').waitFor();
+  assert.equal(await tid('after-event').count(), 0);
+  assert.equal((await ok('GET', `/v1/events/${ev.id}/after`, { token })).ended, false);
+  execFileSync('psql', [OWNER, '-qtAX', '-c', `update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = '${ev.id}'`]);
+  await page.reload(); await page.waitForLoadState('networkidle');
+  const box = tid('after-event');
+  await box.waitFor();
+  assert.equal((await box.getByTestId('after-intro').innerText()).trim(), '1 came. 1 Thank your guests. 2 Send the two-question survey. 3 Follow up with the guests who agreed.');
+  assert.equal(await box.getByTestId('after-thanks-note').inputValue(), 'Thank you for coming. It was good to see you, and I hope you met someone worth knowing. See you at the next one.');
+  await box.getByTestId('after-thanks-note').fill(`Thanks for coming to ${title}.`);
+  await box.getByTestId('after-thanks-send').click();
+  await box.getByTestId('after-msg').filter({ hasText: 'Thank-you note sent to 1 guests who came.' }).waitFor();
+  await box.getByTestId('after-thanks-text').filter({ hasText: `Thanks for coming to ${title}.` }).waitFor();
+  let after = await ok('GET', `/v1/events/${ev.id}/after`, { token });
+  assert.deepEqual([after.thanks.count, after.thanks.message], [1, `Thanks for coming to ${title}.`]);
+  await box.getByTestId('after-survey-send').click();
+  await box.getByTestId('after-msg').filter({ hasText: 'Survey sent to 1 guests who came. Answers show here as they come in.' }).waitFor();
+  await box.getByTestId('survey-results').filter({ hasText: '0 answered · 0 would come again · 0 would not' }).waitFor();
+  const notes = (await ok('GET', '/v1/notifications?limit=100', { token: at })).notifications.filter(n => n.event === 'event.followup');
+  assert.ok(notes.some(n => n.title === `Thank you for coming to ${title}`));
+  assert.ok(notes.some(n => n.title === `Two quick questions about ${title}`));
+
+  // Alpha answers the survey once on the phone.
+  await swap(at);
+  try {
+    await go(`/events/${ev.id}`);
+    const sv = tid('event-survey');
+    await sv.waitFor();
+    await sv.getByText('How useful was this event for your business?').waitFor();
+    assert.equal(await tid('survey-send').isDisabled(), true, 'the two questions must be answered');
+    await tid('survey-useful-4').click();
+    await tid('survey-again-Yes').click();
+    await tid('survey-comment').fill(`More time to talk ${fx.tag}`);
+    await tid('survey-send').click();
+    await tid('survey-answered').filter({ hasText: 'Thank you. Your answers went to the host.' }).waitFor();
+    await page.reload(); await page.waitForLoadState('networkidle');
+    await tid('survey-answered').filter({ hasText: "You answered the host's survey. Thank you." }).waitFor();
+    const again = await call('POST', `/v1/events/${ev.id}/survey/responses`, { token: at, body: { answers: { useful: 1, again: 'No' } } });
+    assert.equal(again.status, 409);
+  } finally { await swap(token); }
+
+  await go(`/business/host/${ev.id}`);
+  after = await ok('GET', `/v1/events/${ev.id}/after`, { token });
+  assert.deepEqual([after.results.responses, after.results.averageRating, after.results.wouldComeAgain, after.results.wouldNotComeAgain], [1, 4, 1, 0]);
+  await tid('survey-results').filter({ hasText: '1 answered · average 4 of 5 · 1 would come again · 0 would not' }).waitFor();
+  await tid('survey-comment').filter({ hasText: `More time to talk ${fx.tag}` }).waitFor();
+  assert.equal(await tid('after-thanks-send').count(), 0, 'the thank-you goes once');
+  assert.equal(await tid('after-survey-send').count(), 0, 'the survey goes once');
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

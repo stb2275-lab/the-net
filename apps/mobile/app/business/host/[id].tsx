@@ -12,6 +12,7 @@ import { useSession } from '../../../src/lib/session';
 import { WebsitePartners } from '../../../src/components/eventpartners';
 import { EventResults } from '../../../src/components/eventresults';
 import { HostSteps, DoorList, FollowUp, type HostAttendee } from '../../../src/components/hostguide';
+import { AfterEvent } from '../../../src/components/eventafter';
 import { StatusBox, EditDetails, type EditableEvent } from '../../../src/components/eventedit';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
@@ -99,6 +100,7 @@ export default function HostEvent() {
         </Card>
         <DoorList att={data!.att} onCheckIn={checkIn} busy={checking} />
         <FollowUp att={data!.att} />
+        <AfterEvent eventId={e.id} />
         <EventResults id={e.id} />
         <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} />
         {live ? <Card testID="host-cancel">

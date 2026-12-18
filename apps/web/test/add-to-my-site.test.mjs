@@ -58,7 +58,7 @@ test('a public workshop placed on two partner sites keeps one registration list,
       const c = await b.newContext(); await c.addCookies([{ name: 'thenet_session', value: p.token, url: WEB }]); const pg = await c.newPage();
       await pg.goto(WEB + '/portal/events?tab=partner');
       const card = pg.locator(`.panel:has(h2:text("${title}"))`);
-      await card.getByRole('button', { name: 'Place it on my website' }).click();
+      await card.getByRole('button', { name: 'Accept and partner' }).click();
       await pg.waitForURL(/ok=1/);
       if (origin) {
         await card.locator('textarea[name="origins:a"]').fill(origin + '/');

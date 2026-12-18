@@ -20,14 +20,14 @@ export default async function PortalEvents({ searchParams }: { searchParams: Pro
     <>
       <Title sub="THE NET events and member-hosted events. Any active member can host, send instant invites and collect one-tap RSVPs.">Events</Title>
       <Flash sp={sp} />
-      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Host an event'], ['hosting', 'Events I host'], ['partner', 'On my website']]} />
+      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Host an event'], ['hosting', 'Events I host'], ['partner', 'Partner events']]} />
       {tab === 'calendar' && <nav className="chips" aria-label="Calendar view" style={{ marginTop: 12 }}>{[['list', 'List'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([v, l]) => (
         <Link key={v} className="chip" aria-current={(sp.view ?? 'list') === v ? 'true' : undefined} href={`/portal/events?tab=calendar&view=${v}${sp.date ? `&date=${sp.date}` : ''}`}>{l}</Link>))}</nav>}
       {tab === 'calendar' && (['day', 'week', 'month'].includes(sp.view ?? '') ? <EventCalendar view={sp.view as 'day' | 'week' | 'month'} date={sp.date} mine={sp.mine} /> : <Calendar back={back} />)}
       {tab === 'invites' && <Invites back={back} />}
       {tab === 'host' && (biz ? <Host back={back} bizId={biz.id} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Events are hosted by a member business.</Empty>)}
       {tab === 'hosting' && <Hosting />}
-      {tab === 'partner' && (biz ? <OnMySite bizId={biz.id} back={back} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Partner businesses place events on their own websites.</Empty>)}
+      {tab === 'partner' && (biz ? <OnMySite bizId={biz.id} back={back} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Partner businesses share other members' events with their own customers and followers.</Empty>)}
     </>
   );
 }
@@ -66,7 +66,7 @@ async function Invites({ back }: { back: string }) {
         <div key={i.id} className="row"><div><b>{i.title}</b> {i.response ? <Tag gold>{i.response === 'going' ? 'Going' : i.response === 'maybe' ? 'Maybe' : 'Can’t make it'}</Tag> : <Tag>Waiting for your answer</Tag>}
           <div className="small muted">{d.long} {d.time} · {i.venueName ?? 'Online'} · from {i.invitedBy ?? i.organizer}</div></div>
           {i.status === 'canceled' ? <Tag>Canceled</Tag> : <div className="btns">
-            <Act path={`/v1/events/invites/${i.id}/respond`} back={back}><input type="hidden" name="response" value="going" /><Btn>I’m in</Btn></Act>
+            <Act path={`/v1/events/invites/${i.id}/respond`} back={back}><input type="hidden" name="response" value="going" /><Check label="The host may follow up with me after the event (shares my name and email with the host)." name="followupConsent:b" /><Btn>I’m in</Btn></Act>
             <Act path={`/v1/events/invites/${i.id}/respond`} back={back}><input type="hidden" name="response" value="declined" /><Btn kind="quiet">Can’t make it</Btn></Act></div>}
         </div>);
     })}</div>
@@ -75,7 +75,8 @@ async function Invites({ back }: { back: string }) {
 
 function Host({ back, bizId }: { back: string; bizId: string }) {
   return (
-    <Act path="/v1/events" back={back} next="/portal/events?id={id}" className="panel" bools={['photoPermission']}><h2>Host an event</h2><input type="hidden" name="organizerBusinessId" value={bizId} /><input type="hidden" name="timeZone" value="America/Chicago" />
+    <><HowHosting />
+    <Act path="/v1/events" back={back} next="/portal/events?id={id}" className="panel" bools={['photoPermission']}><h2>Step 1. Create your event</h2><input type="hidden" name="organizerBusinessId" value={bizId} /><input type="hidden" name="timeZone" value="America/Chicago" />
       <div className="grid g2"><Field label="Title" name="title" required /><Pick label="Type" name="kind" options={KINDS.map(k => [k, human(k)] as [string, string])} required /></div>
       <Field label="Description" name="description" type="textarea" rows={4} />
       <div className="grid g3"><Field label="Starts, Central" name="startsAt:dt" type="datetime-local" required /><Field label="Ends, Central" name="endsAt:dt" type="datetime-local" required /><Field label="Capacity" name="capacity:n" type="number" min={1} /></div>
@@ -83,7 +84,69 @@ function Host({ back, bizId }: { back: string; bizId: string }) {
       <div className="grid g2"><Pick label="Who can come" name="guestEligibility" options={[['members_only', 'Members only'], ['members_and_guests', 'Members and guests'], ['public', 'Anyone']]} required defaultValue="members_and_guests" />
         <Pick label="Who can see it" name="visibility" options={[['members', 'Members'], ['public', 'The public site']]} required defaultValue="members" /></div>
       <Field label="Cancellation policy" name="cancellationPolicy" type="textarea" rows={2} /><Field label="Accessibility details" name="accessibility" />
-      <p className="small muted">The event is saved as a draft. Publish it from the next screen, then send invites. Tickets are free; paid tickets stay off until payments are approved.</p><Btn>Save draft</Btn></Act>
+      <p className="small muted">The event is saved as a draft that only you can see. The next screen walks you through publishing, inviting, checking people in and following up. Tickets are free; paid tickets stay off until payments are approved.</p><Btn>Save draft</Btn></Act></>
+  );
+}
+
+// RR-162: how a member-hosted event works, start to finish, in five steps. Shown before the form and, with each step's progress, on the
+// event's own screen.
+const STEPS: [string, string][] = [
+  ['Create', 'Name it, pick the date, the place or online link, and who can come. It saves as a draft only you see.'],
+  ['Publish', 'Members-only events go live at once. Events on the public website go live after an administrator approves them.'],
+  ['Invite', 'Invite all members, one city, one industry, your followers, past attendees or members you pick. They answer I’m in or Can’t make it, and I’m in registers them. Remind the ones who have not answered.'],
+  ['Partner with other members', 'Invite other member businesses to partner on the event. A partner accepts on its Events screen under Partner events, then gets its own links to share with its customers and followers (plus an embed for its website when the event is public). Everyone who signs up through a partner link lands on your one list, you see how many each partner brought, and a member who registers through a partner link can agree to let that partner follow up too.'],
+  ['Check in', 'On the day, open the door list and tap Check in next to each person as they arrive. Phone app hosts can scan tickets instead.'],
+  ['Follow up', 'After the event, everyone who came and agreed to follow-up is in your CRM with Registered and Attended on their record. Open each one from the follow-up list.'],
+];
+function HowHosting() {
+  return (
+    <div className="panel" data-testid="how-hosting"><h2>How hosting works</h2>
+      <ol style={{ margin: 0, paddingLeft: 20 }}>{STEPS.map(([t, d]) => <li key={t} style={{ marginBottom: 6 }}><b>{t}.</b> {d}</li>)}</ol>
+    </div>
+  );
+}
+function HostSteps({ e, sum, att, partners }: { e: any; sum: any; att: any[]; partners: { approved: number; invited: number; regs: number } }) {
+  const now = Date.now(); const started = Date.parse(e.startsAt) <= now; const ended = Date.parse(e.endsAt ?? e.startsAt) <= now;
+  const confirmed = att.filter(a => a.status === 'confirmed'); const inn = confirmed.filter(a => a.checkedInAt);
+  const follow = inn.filter(a => a.followupConsent);
+  const live = e.status === 'published' || e.status === 'completed';
+  const rows: [string, boolean, React.ReactNode][] = [
+    ['Create', true, 'Your event is saved.'],
+    ['Publish', live, e.status === 'draft' ? 'Not published yet. Press Publish below when the details are right.' : e.status === 'pending_approval' ? 'Waiting for an administrator to approve it for the public website.' : e.status === 'canceled' ? 'This event was canceled.' : 'Live. Members can see it and register.'],
+    ['Invite', sum.invited > 0, sum.invited > 0 ? `${sum.invited} invited, ${sum.going} going, ${sum.noResponse} not answered yet. ${confirmed.length} registered in all.` : live ? <><a href="#invite">Send invites</a> to fill the room.</> : 'You can send invites once it is published.'],
+    ['Partner with other members', partners.approved > 0, partners.approved || partners.invited ? <>{partners.approved} partner{partners.approved === 1 ? '' : 's'} on board{partners.invited ? `, ${partners.invited} invited and not answered yet` : ''}, {partners.regs} registered through partner links. <a href="#partners">See partners</a>.</> : <>Optional. <a href="#partners">Invite a member business</a> to share the event with its own customers.</>],
+    ['Check in', inn.length > 0, started ? <>{inn.length} of {confirmed.length} checked in. <a href="#door">Open the door list</a>.</> : <>On the day, open the <a href="#door">door list</a> and tap Check in as people arrive.</>],
+    ['Follow up', ended && follow.length > 0, ended ? (follow.length ? <>{follow.length} who came agreed to follow-up. <a href="#follow-up">Open them in your CRM</a>.</> : 'Nobody who came agreed to follow-up.') : 'After the event, the people who came and agreed to follow-up are listed here with their CRM records.'],
+  ];
+  return (
+    <div className="panel" data-testid="host-steps"><h2>Your event, step by step</h2>
+      <ol style={{ margin: 0, paddingLeft: 20 }}>{rows.map(([t, done, d]) => (
+        <li key={t} data-testid={`step-${t.split(' ')[0].toLowerCase()}-${t.split(' ')[1]?.toLowerCase() ?? ''}`.replace(/-$/, '')} data-done={done ? 'yes' : 'no'} style={{ marginBottom: 6 }}><b>{t}</b> {done ? <Tag gold>Done</Tag> : null} <span className="small">{d}</span></li>))}</ol>
+    </div>
+  );
+}
+function DoorList({ id, att, back }: { id: string; att: any[]; back: string }) {
+  const confirmed = att.filter(a => a.status === 'confirmed');
+  return (
+    <div className="panel" id="door" data-testid="door-list"><h2>Door list</h2>
+      <p className="small muted">Tap Check in as each person arrives. Checking someone in twice changes nothing.</p>
+      {confirmed.length ? confirmed.map(a => (
+        <div key={a.id} className="row small" data-testid="door-row"><span>{a.name ?? 'Guest'}{a.business ? `, ${a.business}` : ''}{a.quantity > 1 ? ` (${a.quantity} seats)` : ''}</span>
+          {a.checkedInAt ? <Tag gold>Checked in {dateParts(a.checkedInAt).time}</Tag>
+            : <Act path={`/v1/events/${id}/attendees/${a.id}/check-in`} back={back} inline><Btn kind="line">Check in</Btn></Act>}</div>))
+        : <p className="muted">Nobody is registered yet.</p>}
+    </div>
+  );
+}
+function FollowUp({ att }: { att: any[] }) {
+  const came = att.filter(a => a.status === 'confirmed' && a.checkedInAt);
+  const yes = came.filter(a => a.followupConsent);
+  return (
+    <div className="panel" id="follow-up" data-testid="follow-up"><h2>Follow up</h2>
+      <p className="small muted">{came.length} came. {yes.length} agreed to follow-up; only they are in your CRM. Each record shows Registered and Attended.</p>
+      {yes.map(a => <div key={a.id} className="row small" data-testid="follow-up-row"><span>{a.name ?? 'Guest'}{a.business ? `, ${a.business}` : ''}</span>
+        {a.crmContactId ? <Link href={`/portal/crm?contact=${a.crmContactId}`}>Open in my CRM</Link> : <span className="muted">Not in your CRM</span>}</div>)}
+    </div>
   );
 }
 
@@ -110,12 +173,14 @@ async function Hosting() {
     : <div className="panel"><p className="muted">You aren’t hosting any upcoming events.</p></div>;
 }
 
-async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: string }; bizId: string | null }) {
+async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: string; pq?: string }; bizId: string | null }) {
   const r = await api<any>(`/v1/events/${id}`);
   if (!r.ok) return (<><Title>Event</Title><ApiNotice error={r} /></>);
   const e = r.data.event;
   const back = `/portal/events?id=${id}`;
-  const [sum, att, ppl, ind] = await Promise.all([api<any>(`/v1/events/${id}/invites/summary`), api<any>(`/v1/events/${id}/attendees`), people(), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
+  const [sum, att, ppl, ind, prt] = await Promise.all([api<any>(`/v1/events/${id}/invites/summary`), api<any>(`/v1/events/${id}/attendees`), people(), api<{ industries: any[] }>('/v1/industries', { auth: false }), api<{ partners: any[] }>(`/v1/event-partners/events/${id}`)]);
+  const pl = prt.ok ? prt.data.partners : [];
+  const partnerSum = { approved: pl.filter(p => p.status === 'approved').length, invited: pl.filter(p => p.status === 'invited').length, regs: pl.reduce((n, p) => n + p.links.reduce((m: number, l: any) => m + l.registrations, 0), 0) };
   const owner = sum.ok;
   const d = dateParts(e.startsAt, e.timeZone);
   return (
@@ -123,23 +188,25 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
       <Title sub={`${d.long} ${d.time} · ${e.venueName ?? 'Online'} · ${human(e.status)}`}>{e.title}</Title>
       <Flash sp={sp} />
       {e.description ? <p>{e.description}</p> : null}
-      {!owner ? (r.data.myInvite && !r.data.myInvite.response ? <div className="btns"><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="going" /><Btn>I’m in</Btn></Act><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="declined" /><Btn kind="quiet">Can’t make it</Btn></Act></div> : null)
+      {!owner ? (r.data.myInvite && !r.data.myInvite.response ? <div className="btns"><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="going" /><Check label="The host may follow up with me after the event (shares my name and email with the host)." name="followupConsent:b" /><Btn>I’m in</Btn></Act><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="declined" /><Btn kind="quiet">Can’t make it</Btn></Act></div> : null)
         : (<>
+          <HostSteps e={e} sum={sum.data} att={att.ok ? att.data.attendees : []} partners={partnerSum} />
           <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={sum.data.invited} label="Invited" /><Stat n={sum.data.going} label="Going" gold /><Stat n={sum.data.declined} label="Can’t make it" /><Stat n={sum.data.noResponse} label="No answer yet" /></div>
           <div className="btns">{e.status === 'draft' ? <Act path={`/v1/events/${id}/publish`} back={back}><Btn>Publish</Btn></Act> : null}
             {att.ok && att.data.attendees.length ? <a className="btn btn-line" href={`/api/events/${id}/attendees`}>Download RSVP list, CSV</a> : null}
             {e.status === 'published' && sum.data.noResponse > 0 ? <Act path={`/v1/ecosystem/events/${id}/remind`} back={back}><Btn kind="line">Remind the {sum.data.noResponse} who have not answered</Btn></Act> : null}</div>
           {e.status === 'published' && sum.data.noResponse > 0 ? <p className="small muted">Reminders go to members' notifications. One a day, three per event at most.</p> : null}
           <div className="grid g2">
-            <Act path={`/v1/events/${id}/invites`} back={back} className="panel"><h2>Send instant invites</h2><Pick label="Invite" name="audience" options={AUD} required />
+            <Act path={`/v1/events/${id}/invites`} back={back} className="panel" id="invite"><h2>Send instant invites</h2><Pick label="Invite" name="audience" options={AUD} required />
               <div className="grid g2"><Field label="City, when inviting one city" name="city" /><Pick label="Industry, when inviting one industry" name="industryId:n" options={ind.ok ? ind.data.industries.filter((x: any) => !x.parentId).map((x: any) => [String(x.id), x.name] as [string, string]) : []} /></div>
               <label className="fld"><span>Members, when choosing members</span><select name="userIds:a" multiple size={6}>{ppl.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
               <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>
             <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>
           </div>
+          {att.ok ? <div className="grid g2"><DoorList id={id} att={att.data.attendees} back={back} /><FollowUp att={att.data.attendees} /></div> : null}
           <EventResults id={id} />
           <EventSponsors id={id} e={e} back={back} />
-          <WebsitePartners id={id} e={e} back={back} bizId={bizId} />
+          <WebsitePartners id={id} e={e} back={back} bizId={bizId} pq={typeof sp.pq === 'string' ? sp.pq.slice(0, 120) : ''} />
           {e.status !== 'canceled' ? <Act path={`/v1/events/${id}/cancel`} back={back} className="panel"><h2>Cancel this event</h2><Field label="Reason, sent to everyone registered" name="reason" required /><Check label="Cancel the whole series" name="wholeSeries:b" /><Btn kind="quiet">Cancel event</Btn></Act> : null}
         </>)}
       <p className="small"><a href="/portal/events">All events</a></p>
@@ -148,20 +215,20 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
 }
 
 // E-09 Add to My Site, host side: invite member businesses to place this public event on their websites and see what each link brought in.
-async function WebsitePartners({ id, e, back, bizId }: { id: string; e: any; back: string; bizId: string | null }) {
-  if (e.visibility !== 'public') return <div className="panel"><h2>Website partners</h2><p className="muted">Only events shown on the public site can be placed on partner websites. This event is for members.</p></div>;
-  const [r, dir] = await Promise.all([api<{ partners: any[]; directRegistrations: number }>(`/v1/event-partners/events/${id}`), directory(bizId)]);
+async function WebsitePartners({ id, e, back, bizId, pq }: { id: string; e: any; back: string; bizId: string | null; pq: string }) {
+  const [r, dir] = await Promise.all([api<{ partners: any[]; directRegistrations: number }>(`/v1/event-partners/events/${id}`), pq ? api<{ businesses: { id: string; name: string }[] }>(`/v1/businesses?limit=50&q=${encodeURIComponent(pq)}`).then(x => (x.ok ? x.data.businesses.filter(b => b.id !== bizId).map(b => [b.id, b.name] as [string, string]) : [])) : directory(bizId)]);
   if (!r.ok) return <ApiNotice error={r} />;
   const taken = new Set(r.data.partners.filter(p => ['invited', 'approved'].includes(p.status)).map(p => p.business.id));
   return (
-    <div className="panel" data-testid="website-partners"><h2>Website partners</h2>
-      <p className="small muted">Approved partners get an embed, a link card and their own referral links. Every link fills this event's one registration list, so capacity, the waitlist and duplicate checks apply once. {r.data.directRegistrations} registered directly on THE NET.</p>
+    <div className="panel" id="partners" data-testid="website-partners"><h2>Partner businesses</h2>
+      <p className="small muted">A partner is another member business that helps fill the room. Invite one below. It accepts on its own Events screen, then shares its own links {e.visibility === 'public' ? 'by email, social posts, print and an embed or link card on its website' : 'by email and social posts (this event is for members, so it is not placed on public websites)'}. Everyone who signs up through a partner link lands on this one list, so capacity, the waitlist and duplicate checks apply once. You see how many each partner brought. A member who signs up through a partner link can agree to let that partner follow up too, and then also lands in the partner's CRM. {r.data.directRegistrations} registered directly on THE NET.</p>
       {r.data.partners.length ? r.data.partners.map(p => (
         <div key={p.id} className="row"><div><b>{p.business.name}</b> <Tag gold={p.status === 'approved'}>{human(p.status)}</Tag>
           <div className="small muted">{p.links.length ? p.links.map((l: any) => `${human(l.channel)}: ${l.clicks} clicks, ${l.registrations} registered`).join(' · ') : 'No links yet'}</div></div>
           {['invited', 'approved'].includes(p.status) ? <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="remove" /><Btn kind="quiet">Remove</Btn></Act> : null}</div>)) : <p className="muted">No partners yet.</p>}
       {['canceled', 'completed'].includes(e.status) ? null : <Act path={`/v1/event-partners/events/${id}`} back={back}>
-        <Pick label="Invite a member business" name="businessId" options={dir.filter(([v]) => !taken.has(v))} required /><Btn kind="line">Invite partner</Btn></Act>}
+        <Pick label={pq ? `Invite a member business matching ${pq}` : 'Invite a member business'} name="businessId" options={dir.filter(([v]) => !taken.has(v))} required /><Btn kind="line">Invite partner</Btn></Act>}
+      {['canceled', 'completed'].includes(e.status) ? null : <form method="get" action="/portal/events#partners" className="row" data-testid="partner-search"><input type="hidden" name="id" value={id} /><label className="fld" style={{ flex: 1 }}><span>Find a business by name</span><input name="pq" defaultValue={pq} maxLength={120} key={pq} /></label><Btn kind="quiet">Find</Btn></form>}
     </div>
   );
 }
@@ -170,7 +237,7 @@ async function WebsitePartners({ id, e, back, bizId }: { id: string; e: any; bac
 async function OnMySite({ bizId, back }: { bizId: string; back: string }) {
   const r = await api<{ partners: any[] }>(`/v1/event-partners/mine?businessId=${bizId}`);
   if (!r.ok) return <ApiNotice error={r} />;
-  if (!r.data.partners.length) return <Empty title="No events to place yet">When a host invites your business, the event appears here with an embed and links for your website.</Empty>;
+  if (!r.data.partners.length) return <Empty title="No partner events yet">When a host invites your business to partner on an event, it appears here with your own links to share.</Empty>;
   const site = process.env.SITE_URL ?? '';
   return (<>{r.data.partners.map(p => {
     const embed = p.links.find((l: any) => l.channel === 'embed');
@@ -179,13 +246,14 @@ async function OnMySite({ bizId, back }: { bizId: string; back: string }) {
     return (
       <div key={p.id} className="panel" data-testid={`partner-${p.id}`}><h2>{p.eventTitle}</h2>
         <p className="small muted">{d.long} · hosted by {p.hostName} · <Tag gold={p.status === 'approved'}>{human(p.status)}</Tag> {p.eventStatus === 'canceled' ? <Tag>Canceled</Tag> : p.embedReady ? null : <Tag>Waiting for THE NET to approve the event</Tag>}</p>
+        {p.status === 'invited' ? <p className="small" data-testid="partner-explain">Accepting makes your business a partner on this event. You get your own links to share with your customers and followers{p.eventVisibility === 'public' ? ' and an embed for your website' : ''}. People who sign up through your links join the host's one list, you both see how many you brought, and members who agree to it are added to your CRM as leads. Nothing is posted for you.</p> : null}
         {p.status === 'invited' ? <div className="btns">
-          <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="approve" /><Btn>Place it on my website</Btn></Act>
+          <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="approve" /><Btn>Accept and partner</Btn></Act>
           <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="decline" /><Btn kind="quiet">Decline</Btn></Act></div> : null}
         {p.status === 'approved' ? (<>
-          <Act path={`/v1/event-partners/${p.id}/origins`} method="PUT" back={back}>
-            <Field label="Websites allowed to show the embed, separated by commas, like https://www.example.com" name="origins:a" type="textarea" rows={2} defaultValue={p.allowedOrigins.join(', ')} /><Btn kind="line">Save websites</Btn></Act>
-          <div className="btns">{['embed', 'link_card', 'website', 'email', 'social', 'print'].filter(c => !p.links.some((l: any) => l.channel === c)).map(c => (
+          {p.eventVisibility === 'public' ? <Act path={`/v1/event-partners/${p.id}/origins`} method="PUT" back={back}>
+            <Field label="Websites allowed to show the embed, separated by commas, like https://www.example.com" name="origins:a" type="textarea" rows={2} defaultValue={p.allowedOrigins.join(', ')} /><Btn kind="line">Save websites</Btn></Act> : null}
+          <div className="btns">{(p.eventVisibility === 'public' ? ['embed', 'link_card', 'website', 'email', 'social', 'print'] : ['email', 'social', 'other']).filter(c => !p.links.some((l: any) => l.channel === c)).map(c => (
             <Act key={c} path={`/v1/event-partners/${p.id}/links`} back={back}><input type="hidden" name="channel" value={c} /><Btn kind="line">{`Get ${human(c)} link`}</Btn></Act>))}</div>
           {p.links.map((l: any) => <div key={l.id} className="row small"><span>{human(l.channel)}: <code>{l.url}</code></span><span>{l.clicks} clicks · {l.registrations} registered</span></div>)}
           {embed ? <Field label="Embed code for your website" name="embedcode" type="textarea" rows={3} defaultValue={`<iframe src="${site}/embed/${embed.token}" title="${p.eventTitle.replace(/"/g, '')}" style="width:100%;min-height:360px;border:0" loading="lazy"></iframe>`} /> : null}

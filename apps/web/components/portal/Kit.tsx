@@ -2,9 +2,9 @@ import Link from 'next/link';
 import { formAction } from '@/lib/act';
 
 // Building blocks for portal pages. Forms post through formAction to the live API.
-export function Act({ path, method = 'POST', back, next, bools, children, className, inline }: { path: string; method?: string; back: string; next?: string; bools?: string[]; children: React.ReactNode; className?: string; inline?: boolean }) {
+export function Act({ path, method = 'POST', back, next, bools, children, className, inline, id }: { path: string; method?: string; back: string; next?: string; bools?: string[]; children: React.ReactNode; className?: string; inline?: boolean; id?: string }) {
   return (
-    <form action={formAction} className={className} style={inline ? { display: 'inline' } : undefined}>
+    <form action={formAction} className={className} id={id} style={inline ? { display: 'inline' } : undefined}>
       <input type="hidden" name="_path" value={path} /><input type="hidden" name="_method" value={method} /><input type="hidden" name="_back" value={back} />
       {next ? <input type="hidden" name="_next" value={next} /> : null}
       {bools?.length ? <input type="hidden" name="_bools" value={bools.join(',')} /> : null}

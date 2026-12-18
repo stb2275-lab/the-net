@@ -260,5 +260,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M97 | CRM deal totals from the API on the phone | 1 | d2351b7 | READY FOR VERIFICATION |
 | RR-M98 | Networking dashboard and weekly plan on the phone | 1 | e404288 | READY FOR VERIFICATION |
 | RR-M99 | Grant deadline notice rule on the phone | 1 | e404288 | READY FOR VERIFICATION |
+| RR-M100 | Account panel and AI permission in Settings | 1 | 76c650a | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

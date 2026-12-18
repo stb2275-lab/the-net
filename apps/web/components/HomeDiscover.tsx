@@ -46,7 +46,7 @@ export async function HomePosts({ heading }: { heading: string }) {
   return (
     <section className="section" data-testid="home-posts">
       <div className="wrap">
-        <div className="head"><div><div className="eyebrow">Social Feed</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/feed">The full feed</Link></div>
+        <div className="head"><div><div className="eyebrow">THE NET Social</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/social">The full feed</Link></div>
         <div className="grid g3">{ps.map(p => (
           <Link key={p.id} className="card" href={`/social/p/${p.id}`}><p className="small muted" style={{ margin: 0 }}>{p.business?.name ?? p.author.name} · {dateParts(p.publishedAt).full}</p>
             <p className="small">{p.body.length > 180 ? `${p.body.slice(0, 180)}…` : p.body}</p></Link>))}
@@ -64,7 +64,7 @@ export async function HomeStories({ heading }: { heading: string }) {
   return (
     <section className="section ivory" data-testid="home-stories">
       <div className="wrap">
-        <div className="head"><div><div className="eyebrow">Success stories</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/feed">The full feed</Link></div>
+        <div className="head"><div><div className="eyebrow">Success stories</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/social">The full feed</Link></div>
         <div className="grid g3">{ps.map(p => (
           <Link key={p.id} className="card" href={`/social/p/${p.id}`} data-testid="home-story"><p className="small muted" style={{ margin: 0 }}>{p.business?.name ?? p.author.name} · {dateParts(p.publishedAt).full}</p>
             <p className="small">{p.body.length > 240 ? `${p.body.slice(0, 240)}…` : p.body}</p></Link>))}

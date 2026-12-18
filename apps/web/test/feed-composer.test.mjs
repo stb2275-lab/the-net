@@ -14,7 +14,9 @@ const centralAhead = (d) => { const x = new Date(Date.now() + d * 864e5); const 
 test('post types, audience, link, poll and schedule from the feed composer', async () => {
   const { h, cookie } = await adminSession();
   const stamp = Date.now();
-  const mine = async () => (await (await fetch(API + '/v1/social/posts/mine?limit=50', { headers: h })).json()).posts;
+  const mine = async (status = 'all') => (await (await fetch(API + `/v1/social/posts/mine?limit=50&status=${status}`, { headers: h })).json()).posts;
+  // Earlier runs could leave scheduled test notes behind (their clean-up call sent no body and got 400); take them down first.
+  for (const x of (await mine('scheduled')).filter(x => /^Scheduled note \d+$/.test(x.body))) await fetch(API + `/v1/social/posts/${x.id}`, { method: 'DELETE', headers: h, body: '{}' });
   const b = await chromium.launch();
   try {
     const ctx = await b.newContext(); await ctx.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await ctx.newPage();
@@ -29,7 +31,7 @@ test('post types, audience, link, poll and schedule from the feed composer', asy
     await c().getByLabel('Article or video link (https)').fill('https://example.org/story');
     await c().getByRole('button', { name: 'Post', exact: true }).click();
     await p.getByText(`Historia de exito ${stamp}`).first().waitFor();
-    const story = (await mine()).find(x => x.body === `Historia de exito ${stamp}`);
+    const story = (await mine('published')).find(x => x.body === `Historia de exito ${stamp}`);
     assert.equal(story.kind, 'success_story'); assert.equal(story.visibility, 'public'); assert.equal(story.locale, 'es'); assert.equal(story.linkUrl, 'https://example.org/story'); assert.equal(story.status, 'published');
     // A poll with two choices.
     await p.goto(WEB + `/portal/feed?v=${stamp}p`);
@@ -39,7 +41,7 @@ test('post types, audience, link, poll and schedule from the feed composer', asy
     await c().getByLabel('Poll choice 1').fill('Tuesday'); await c().getByLabel('Poll choice 2').fill('Thursday');
     await c().getByRole('button', { name: 'Post', exact: true }).click();
     await p.locator('article', { hasText: `Best meeting day ${stamp}` }).or(p.locator('.flash.bad')).first().waitFor();
-    const poll = (await mine()).find(x => x.body === `Best meeting day ${stamp}`);
+    const poll = (await mine('published')).find(x => x.body === `Best meeting day ${stamp}`);
     assert.deepEqual(poll.poll.options.map(o => o.label), ['Tuesday', 'Thursday']);
     // A poll with one choice is refused with a reason.
     await p.goto(WEB + `/portal/feed?v=${stamp}q`);
@@ -59,12 +61,13 @@ test('post types, audience, link, poll and schedule from the feed composer', asy
     await c().getByLabel('Publish at, Central time (for Schedule)').fill(centralAhead(3));
     await c().getByRole('button', { name: 'Schedule' }).click();
     await p.waitForURL(/\/portal\/feed\/manage\?status=scheduled&ok=1/);
-    const sch = (await mine()).find(x => x.body === `Scheduled note ${stamp}`);
+    const sch = (await mine('scheduled')).find(x => x.body === `Scheduled note ${stamp}`);
     assert.equal(sch.status, 'scheduled');
     const local = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(sch.scheduledAt)).replace(', ', 'T');
     assert.equal(local, centralAhead(3));
     await p.getByTestId('my-post').filter({ hasText: `Scheduled note ${stamp}` }).waitFor();
     // Clean up the scheduled post so it never publishes into the shared feed.
-    await fetch(API + `/v1/social/posts/${sch.id}`, { method: 'DELETE', headers: h });
+    const del = await fetch(API + `/v1/social/posts/${sch.id}`, { method: 'DELETE', headers: h, body: '{}' });
+    assert.ok(del.status < 300, await del.text());
   } finally { await b.close(); }
 });

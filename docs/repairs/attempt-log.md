@@ -254,5 +254,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M92 | Mobile monthly sponsor report | 1 | 3e13173 | READY FOR VERIFICATION |
 | RR-M93 | Events on partner websites on the phone | 1 | ac858c4 | READY FOR VERIFICATION |
 | RR-M94 | Remaining notice links on the phone | 1 | ac858c4 | READY FOR VERIFICATION |
+| RR-M95 | Event calendar, host Manage button and shared links on the phone | 1 | d2351b7 | READY FOR VERIFICATION |
+| RR-M96 | Search on the phone | 1 | d2351b7 | READY FOR VERIFICATION |
+| RR-M97 | CRM deal totals from the API on the phone | 1 | d2351b7 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

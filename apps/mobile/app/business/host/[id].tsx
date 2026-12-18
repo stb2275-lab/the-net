@@ -11,9 +11,11 @@ import type { EventRow } from '../../../src/lib/types';
 import { useSession } from '../../../src/lib/session';
 import { WebsitePartners } from '../../../src/components/eventpartners';
 import { EventResults } from '../../../src/components/eventresults';
+import { HostSteps, DoorList, FollowUp, type HostAttendee } from '../../../src/components/hostguide';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
-type Attendee = { id: string; name: string | null; business: string | null; status: string; quantity: number; waitlistPosition: number | null; checkedInAt: string | null };
+type Attendee = HostAttendee & { waitlistPosition: number | null };
+type PartnerRow = { status: string; links: { registrations: number }[] };
 type Industry = { id: number; name: string; parentId: number | null };
 const AUD = ['network', 'industry', 'city', 'followers', 'attendees_of_past'] as const;
 
@@ -28,9 +30,12 @@ export default function HostEvent() {
   const [city, setCity] = useState(''); const [industryId, setIndustryId] = useState<number | null>(null); const [note, setNote] = useState('');
   const [reason, setReason] = useState(''); const [series, setSeries] = useState(false);
   const { data, error, loading, offline, reload } = useLoad(async () => {
-    const [ev, sum, att] = await Promise.all([api<{ event: EventRow & { seriesId: string | null; visibility: string } }>(`/v1/events/${id}`),
-      api<Summary>(`/v1/events/${id}/invites/summary`), api<{ attendees: Attendee[] }>(`/v1/events/${id}/attendees`)]);
-    return { e: ev.event, sum, att: att.attendees };
+    const [ev, sum, att, prt] = await Promise.all([api<{ event: EventRow & { seriesId: string | null; visibility: string; endsAt?: string | null } }>(`/v1/events/${id}`),
+      api<Summary>(`/v1/events/${id}/invites/summary`), api<{ attendees: Attendee[] }>(`/v1/events/${id}/attendees`),
+      api<{ partners: PartnerRow[] }>(`/v1/event-partners/events/${id}`).then(r => r.partners).catch(() => [] as PartnerRow[])]);
+    const partners = { approved: prt.filter(p => p.status === 'approved').length, invited: prt.filter(p => p.status === 'invited').length,
+      regs: prt.reduce((n, p) => n + p.links.reduce((m, l) => m + l.registrations, 0), 0) };
+    return { e: ev.event, sum, att: att.attendees, partners };
   }, [id], `host-${id}`);
   const ind = useLoad(() => api<{ industries: Industry[] }>(`/v1/industries?locale=${locale}`).then(r => r.industries.filter(x => !x.parentId)), [locale], `industries-${locale}`);
   const act = (f: () => Promise<string>) => async () => { setMsg(null); try { setMsg({ tone: 'ok', text: await f() }); reload(); } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); } };
@@ -41,6 +46,9 @@ export default function HostEvent() {
     setNote('');
     return `${t.invitesSent} ${r.sent}. ${t.invitesSkipped} ${r.alreadyInvitedOrOptedOut}.`;
   });
+  // Door check-in by name (website RR-162, POST /v1/events/:id/attendees/:regId/check-in): no ticket scan needed.
+  const [checking, setChecking] = useState<string | null>(null);
+  const checkIn = async (a: HostAttendee) => { setChecking(a.id); setMsg(null); try { await api(`/v1/events/${id}/attendees/${a.id}/check-in`, { body: {} }); reload(); } catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); } finally { setChecking(null); } };
   const remind = act(async () => { await api(`/v1/ecosystem/events/${id}/remind`, { body: {} }); return t.reminderSent; });
   const cancel = act(async () => { await api(`/v1/events/${id}/cancel`, { body: { reason: reason.trim(), wholeSeries: series } }); setReason(''); return t.eventCanceledOk; });
   const e = data?.e;
@@ -53,6 +61,7 @@ export default function HostEvent() {
         <H1>{e.title}</H1>
         <P muted testID="host-status">{`${dateTime(e.startsAt, locale, e.timeZone)} · ${e.venueName ?? t.virtual} · ${statusLabel(t, e.status)}`}</P>
         {msg ? <Notice tone={msg.tone} testID="host-msg">{msg.text}</Notice> : null}
+        <HostSteps e={e} sum={data!.sum} att={data!.att} partners={data!.partners} />
         <Row style={{ marginBottom: 12 }}>
           <Chip label={`${t.invited} ${data!.sum.invited}`} onPress={() => {}} testID="sum-invited" />
           <Chip label={`${t.going} ${data!.sum.going}`} active onPress={() => {}} testID="sum-going" />
@@ -82,6 +91,8 @@ export default function HostEvent() {
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}
             subtitle={`${rsvpLabel(t, a.status)}${a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}${a.quantity > 1 ? ` · ${a.quantity}` : ''}`} />) : <P muted testID="rsvp-empty">{t.noRegistrations}</P>}
         </Card>
+        <DoorList att={data!.att} onCheckIn={checkIn} busy={checking} />
+        <FollowUp att={data!.att} />
         <EventResults id={e.id} />
         <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} />
         {live ? <Card testID="host-cancel">

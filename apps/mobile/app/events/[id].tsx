@@ -23,6 +23,11 @@ export default function EventScreen() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const [accept, setAccept] = useState(false);
+  // Website RR-162: the member chooses whether the host (and, through a partner link, that partner) may follow up.
+  const [followup, setFollowup] = useState(false);
+  const [partnerFollowup, setPartnerFollowup] = useState(false);
+  const via = useLoad(() => partnerRef ? api<{ partner: { name: string; slug: string }; consentText: string }>(`/v1/event-partners/link/${partnerRef}/partner?eventId=${id}`, { auth: false }).catch(() => null) : Promise.resolve(null), [partnerRef, id]);
+  const partner = via.data ?? null;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null);
@@ -36,14 +41,14 @@ export default function EventScreen() {
   const rsvp = async () => {
     setBusy(true); setMsg(null);
     try {
-      const r = await api<{ status: string; paymentRequired: boolean }>(`/v1/events/${id}/register`, { body: { ticketTypeId: free[0]?.id, quantity: 1, policyAccepted: true, idempotencyKey: `m-${id}-${me!.user.id}`.slice(0, 80), ...(partnerRef ? { ref: partnerRef } : {}) } });
+      const r = await api<{ status: string; paymentRequired: boolean }>(`/v1/events/${id}/register`, { body: { ticketTypeId: free[0]?.id, quantity: 1, policyAccepted: true, followupConsent: followup, idempotencyKey: `m-${id}-${me!.user.id}`.slice(0, 80), ...(partnerRef ? { ref: partnerRef } : {}), ...(partnerRef && partner && partnerFollowup ? { partnerFollowupConsent: true } : {}) } });
       setMsg(r.paymentRequired ? { tone: 'info', text: t.paymentWebsite } : { tone: 'ok', text: r.status === 'waitlisted' ? t.waitlisted : t.registered });
       reload();
     } catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); } finally { setBusy(false); }
   };
   const answer = (response: 'going' | 'declined') => async () => {
     setMsg(null);
-    try { await api(`/v1/events/invites/${data!.myInvite!.id}/respond`, { body: { response } }); setMsg({ tone: 'ok', text: t.answerSaved }); reload(); }
+    try { await api(`/v1/events/invites/${data!.myInvite!.id}/respond`, { body: { response, ...(response === 'going' ? { followupConsent: followup } : {}) } }); setMsg({ tone: 'ok', text: t.answerSaved }); reload(); }
     catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); }
   };
   // A member cancels their own registration (POST /v1/events/registrations/:id/cancel); the API frees the seat for the waitlist and requests any refund.
@@ -52,6 +57,10 @@ export default function EventScreen() {
     try { const r = await api<{ refundRequested: boolean }>(`/v1/events/registrations/${data!.myRegistration!.id}/cancel`, { body: {} }); setMsg({ tone: 'ok', text: r.refundRequested ? t.refundRequested : t.registrationCanceled }); reload(); }
     catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); }
   };
+  const consentRow = (value: boolean, set: (v: boolean) => void, label: string, testID: string) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 6 }}>
+    <Switch testID={testID} value={value} onValueChange={set} trackColor={{ true: color.gold500 }} accessibilityLabel={label} />
+    <Text style={{ flex: 1, color: color.ink }}>{label}</Text>
+  </View>;
   return (
     <Screen testID="event" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <Stack.Screen options={{ title: e?.title ?? t.events }} />
@@ -71,11 +80,13 @@ export default function EventScreen() {
           {e.virtualUrl?.startsWith('https://') ? <Button kind="line" small title={t.virtual} onPress={() => Linking.openURL(e.virtualUrl!)} /> : null}
         </Card>
         {e.description ? <P>{e.description}</P> : null}
+        {partner ? <P style={{ fontSize: 14 }} testID="shared-by" accessibilityRole="link" onPress={() => router.push(`/m/${partner.partner.slug}`)}>{t.sharedBy.replace('{name}', partner.partner.name)}</P> : null}
         {data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id}>{x.name} · {x.priceCents ? money(x.priceCents, locale) : '0'}{x.membersOnly ? ` · ${t.membersOnly}` : ''}</P>)}</Card> : null}
         {data!.policies.cancellation || data!.policies.refund ? <P muted style={{ fontSize: 13 }}>{[data!.policies.cancellation, data!.policies.refund].filter(Boolean).join('\n')}</P> : null}
         {msg ? <Notice tone={msg.tone} testID="rsvp-result">{msg.text}</Notice> : null}
         {data!.myInvite && !data!.myInvite.response && e.status === 'published' ? <Card testID="event-invite">
           <P>{t.youWereInvited}</P>
+          {consentRow(followup, setFollowup, t.fuConsent, 'invite-followup')}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button small title={t.imIn} onPress={answer('going')} testID="event-invite-going" />
             <Button small kind="line" title={t.cantMakeIt} onPress={answer('declined')} testID="event-invite-decline" />
@@ -96,6 +107,8 @@ export default function EventScreen() {
               <Switch testID="policy-accept" value={accept} onValueChange={setAccept} trackColor={{ true: color.gold500 }} accessibilityLabel={t.policyAccept} />
               <Text style={{ flex: 1, color: color.ink }}>{t.policyAccept}</Text>
             </View>
+            {consentRow(followup, setFollowup, t.fuConsent, 'followup-consent')}
+            {partner ? consentRow(partnerFollowup, setPartnerFollowup, t.partnerConsent.replace('{name}', partner.partner.name).replace('{text}', partner.consentText), 'partner-followup-consent') : null}
             <Button testID="rsvp" title={t.register} disabled={!accept} busy={busy} onPress={rsvp} />
           </>) : !me ? <Button title={t.signIn} onPress={() => router.push('/sign-in')} /> : null}
         <Button kind="line" title={t.addCalendar} onPress={() => Linking.openURL(url(`/v1/events/${e.id}/calendar.ics`))} />

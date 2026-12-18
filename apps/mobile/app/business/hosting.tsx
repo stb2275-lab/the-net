@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { Screen, P, Chip, Row, ListItem, LoadState, Card, Button, Field, Notice, H2 } from '../../src/components/ui';
+import { HowHosting } from '../../src/components/hostguide';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
@@ -45,8 +46,9 @@ export default function Hosting() {
   return (
     <Screen testID="hosting" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       {msg ? <Notice tone={msg.tone} testID="host-result">{msg.text}</Notice> : null}
+      {open ? <HowHosting /> : null}
       {open ? <Card testID="host-form">
-        <H2>{t.hostEvent}</H2>
+        <H2>{t.hgCreateHead}</H2>
         <Field label={t.eventTitle} value={f.title} onChangeText={set('title')} maxLength={160} testID="host-title" />
         <P muted style={{ fontSize: 13 }}>{t.eventType}</P>
         <Row style={{ marginBottom: 8 }}>{EVENT_KINDS.map(k => <Chip key={k} label={kindLabel(t, k)} active={f.kind === k} onPress={() => set('kind')(k)} testID={`host-kind-${k}`} />)}</Row>

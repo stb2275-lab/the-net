@@ -601,8 +601,7 @@ test('find me someone like this: matches with reasons from a member page, refine
   assert.ok(await tid('like-match').filter({ hasText: api.matches[0].name }).count());
   assert.ok((await tid('like-reason').count()) >= api.matches.length, 'every match shows why');
   const local = (await call('GET', `/v1/matchmaker/like-this?kind=business&id=${fx.a.business.id}&refine=local`, { token })).json;
-  await tid('refine-local').click();
-  await page.waitForResponse(r => r.url().includes('refine=local'));
+  await Promise.all([page.waitForResponse(r => r.url().includes('refine=local')), tid('refine-local').click()]);
   await page.waitForTimeout(300);
   assert.equal(await tid('like-match').count(), local.matches.length);
   const first = tid('like-match').first();
@@ -5620,9 +5619,9 @@ test('Events on partner websites on the phone: the host invites a member busines
   let embed, card;
   await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), c.user.token);
   try {
-    // The invitation notice opens Events on my website.
+    // The invitation notice opens Partner events.
     await go('/business/notifications');
-    await tid('notification-row').filter({ hasText: `You're invited to add "${title}" to your website` }).first().click();
+    await tid('notification-row').filter({ hasText: `You're invited to partner on "${title}"` }).first().click();
     await page.waitForURL(/\/business\/on-my-site/);
     const mine = tid('ep-mine').filter({ hasText: title });
     const hostName = (await ok('GET', `/v1/event-partners/mine?businessId=${c.business.id}`, { token: c.user.token })).partners.find(x => x.id === p.id).hostName;
@@ -5671,7 +5670,7 @@ test('Events on partner websites on the phone: the host invites a member busines
 
   // The host's notice of the approval links the event (website RR-150); its page offers Manage, which opens the partner panel.
   await go('/business/notifications');
-  await tid('notification-row').filter({ hasText: `A partner approved placing "${title}" on its website` }).first().click();
+  await tid('notification-row').filter({ hasText: `A partner accepted your invitation to partner on "${title}"` }).first().click();
   await page.waitForURL(new RegExp(`/events/${ev.id}$`));
   await tid('event-manage').click();
   await page.waitForURL(new RegExp(`/business/host/${ev.id}$`));
@@ -5704,7 +5703,7 @@ test('Events on partner websites on the phone: the host invites a member busines
   await tid('ep-partner').filter({ hasText: `${c.name} · Removed` }).waitFor();
   assert.equal((await hostApi()).partners.find(x => x.id === p.id).status, 'removed');
   const notes = (await ok('GET', '/v1/notifications', { token: c.user.token })).notifications ?? [];
-  assert.ok(notes.some(n => n.title === `"${title}" was removed from your website partners` && n.link === '/portal/events?tab=partner'));
+  assert.ok(notes.some(n => n.title === `Your business is no longer a partner on "${title}"` && n.link === '/portal/events?tab=partner'));
   await ok('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'End of the partner test.' } });
 });
 
@@ -6098,6 +6097,110 @@ test('Featured by on the phone: a member page lists the people of other member b
   else assert.equal(await box.getByTestId('featured-by-more').count(), 0);
   await box.getByTestId('featured-by-pill').first().click();
   await page.waitForURL(new RegExp(`/m/${fb.people[0].business.slug}$`));
+});
+
+test('Hosting an event on the phone: the six-step guide, a members event with a partner that shares by email, registration through the partner link with both follow-up choices, I am in with follow-up, door check-in by name and the follow-up list into the CRM, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const a = fx.a, c = fx.c;
+  const swap = (tk) => page.evaluate(x => sessionStorage.setItem('thenet.session', x), tk);
+
+  // The Host an event form opens with How hosting works: six steps in the website's words.
+  await go('/business/hosting');
+  await tid('host-open').click();
+  await tid('how-hosting').waitFor();
+  const how = await tid('how-hosting-step').allInnerTexts();
+  assert.equal(how.length, 6);
+  assert.deepEqual(how.map(x => x.split('. ')[1]), ['Create', 'Publish', 'Invite', 'Partner with other members', 'Check in', 'Follow up']);
+  assert.match(how[4], /open the door list and tap Check in next to each person as they arrive/);
+  await page.getByText('Step 1. Create your event').waitFor();
+
+  const title = `Members door night ${fx.tag}`;
+  const start = new Date(Date.now() + 8 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
+  const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title, description: 'Members meet and trade referrals.',
+    startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'members',
+    cancellationPolicy: 'Cancel any time before the event.' } });
+  try {
+    await go(`/business/host/${ev.id}`);
+    await tid('step-publish-detail').filter({ hasText: 'Not published yet. Press Publish below when the details are right.' }).waitFor();
+    await ok('POST', `/v1/events/${ev.id}/publish`, { token });
+    await go(`/business/host/${ev.id}`);
+    await tid('step-publish-detail').filter({ hasText: 'Live. Members can see it and register.' }).waitFor();
+    assert.equal((await tid('step-invite-detail').innerText()).trim(), 'Send invites to fill the room.');
+    assert.equal((await tid('step-partner-detail').innerText()).trim(), 'Optional. Invite a member business to share the event with its own customers.');
+    assert.equal((await tid('step-checkin-detail').innerText()).trim(), 'On the day, open the door list and tap Check in as people arrive.');
+    // Partners now work on a members event; the host's note says they share by email and social posts.
+    await tid('website-partners').getByTestId('ep-direct').filter({ hasText: 'this event is for members, so it is not placed on public websites' }).waitFor();
+    await ok('POST', `/v1/event-partners/events/${ev.id}`, { token, body: { businessId: c.business.id } });
+    const pid = (await ok('GET', `/v1/event-partners/events/${ev.id}`, { token })).partners.find(x => x.business.id === c.business.id).id;
+    await ok('POST', `/v1/events/${ev.id}/invites`, { token, body: { audience: 'selected', userIds: [c.user.id] } });
+
+    let ref;
+    await swap(c.user.token);
+    try {
+      await go('/business/on-my-site');
+      const mine = tid('ep-mine').filter({ hasText: title });
+      await mine.getByTestId('partner-explain').filter({ hasText: 'Accepting makes your business a partner on this event. You get your own links to share with your customers and followers. People who sign up' }).waitFor();
+      assert.equal((await mine.getByTestId('ep-approve').innerText()).trim(), 'Accept and partner');
+      await mine.getByTestId('ep-approve').click();
+      await tid('ep-msg').filter({ hasText: 'Approved. Get your links below.' }).waitFor();
+      assert.equal(await mine.getByTestId('ep-origins').count(), 0);
+      assert.equal(await mine.getByTestId('ep-get-embed').count(), 0);
+      await mine.getByTestId('ep-get-other').waitFor();
+      await mine.getByTestId('ep-get-email').click();
+      await mine.getByTestId('ep-link').first().waitFor();
+      const emb = await call('POST', `/v1/event-partners/${pid}/links`, { token: c.user.token, body: { channel: 'embed' } });
+      assert.equal(emb.status, 400);
+      assert.match(JSON.stringify(emb.json), /members_event_channel/);
+      ref = (await ok('GET', `/v1/event-partners/mine?businessId=${c.business.id}`, { token: c.user.token })).partners.find(x => x.id === pid).links.find(l => l.channel === 'email').token;
+      // Gamma answers the invite with I'm in and a yes to the host following up.
+      await go('/events?tab=invites');
+      const row = tid('invite-row').filter({ hasText: title });
+      await row.getByTestId('invite-followup').click();
+      await row.getByTestId('invite-going').click();
+      await tid('invite-row').filter({ hasText: title }).getByTestId('invite-answer').filter({ hasText: 'Going' }).waitFor();
+    } finally { await swap(token); }
+
+    // Alpha registers through Gamma's link and lets both the host and Gamma follow up.
+    const via = await ok('GET', `/v1/event-partners/link/${ref}/partner?eventId=${ev.id}`, {});
+    await swap(a.user.token);
+    try {
+      await go(`/events/${ev.id}?ref=${ref}`);
+      await tid('shared-by').filter({ hasText: `Shared with you by ${via.partner.name}, a partner business on this event.` }).waitFor();
+      await tid('policy-accept').click();
+      await tid('followup-consent').click();
+      await tid('partner-followup-consent').click();
+      await page.getByText(`${via.partner.name} may also follow up with me. ${via.consentText}`).waitFor();
+      await tid('rsvp').click();
+      await tid('rsvp-status').waitFor();
+    } finally { await swap(token); }
+
+    let att = (await ok('GET', `/v1/events/${ev.id}/attendees`, { token })).attendees;
+    assert.equal(att.filter(x => x.status === 'confirmed').length, 2);
+    assert.ok(att.every(x => x.status !== 'confirmed' || x.followupConsent), 'both said yes to follow-up');
+    const OWNER = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+    const lead = execFileSync('psql', [OWNER, '-qtAX', '-c', `select count(*) from crm_contacts where business_id = '${c.business.id}' and linked_user_id = '${a.user.id}'`], { encoding: 'utf8' }).trim();
+    assert.equal(lead, '1', "Alpha is a lead in Gamma's CRM");
+
+    // The host checks Alpha in by name at the door; the follow-up list opens the CRM record.
+    await go(`/business/host/${ev.id}`);
+    assert.equal(await tid('door-row').count(), 2);
+    const target = att.find(x => x.status === 'confirmed');
+    const doorRow = tid('door-row').filter({ hasText: target.name });
+    await Promise.all([page.waitForResponse(r => r.url().includes(`/attendees/${target.id}/check-in`)), doorRow.getByTestId('door-check-in').click()]);
+    await doorRow.getByTestId('door-checked').waitFor();
+    att = (await ok('GET', `/v1/events/${ev.id}/attendees`, { token })).attendees;
+    const t2 = att.find(x => x.id === target.id);
+    assert.ok(t2.checkedInAt);
+    assert.equal((await ok('POST', `/v1/events/${ev.id}/attendees/${target.id}/check-in`, { token })).alreadyCheckedIn, true);
+    assert.equal((await call('POST', `/v1/events/${ev.id}/attendees/${target.id}/check-in`, { token: c.user.token })).status, 403);
+    assert.equal((await tid('step-checkin-detail').innerText()).trim(), 'On the day, open the door list and tap Check in as people arrive.');
+    await tid('follow-up-note').filter({ hasText: '1 came. 1 agreed to follow-up; only they are in your CRM.' }).waitFor();
+    assert.ok(t2.crmContactId);
+    await tid('follow-up-row').filter({ hasText: target.name }).getByTestId('follow-up-open').click();
+    await page.waitForURL(new RegExp(`/business/contact/${t2.crmContactId}$`));
+    await tid('contact').waitFor();
+  } finally { await call('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'Test finished', wholeSeries: false } }); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

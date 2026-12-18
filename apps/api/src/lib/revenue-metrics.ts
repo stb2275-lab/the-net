@@ -46,7 +46,16 @@ export const DEFINITIONS: Record<string, string> = {
   crm_leads: 'Contacts added to your CRM inside the period, from any source.',
   qualified_opportunities: 'CRM opportunities opened inside the period that are won or sit at a stage of 40 percent or higher (Qualified or later in the Sales pipeline).',
   post_engagement: 'Reactions and comments, inside the period, on posts by your business.',
+  story_video_views: 'Times visitors started the story video on your public member page inside the period. Each visitor counts once a day. Search engines, link previews and people in your own business are not counted.',
+  video_completion: 'Story video plays inside the period that were watched to the end, divided by all plays inside the period. Not available when there are no plays.',
+  post_impressions: 'Times your business\'s posts were shown on screen to other people in the public feed, the member feed or a post page on THE NET inside the period. Each viewer counts once a day per post; your own people are not counted. Impressions on outside social media sites are not included, because THE NET is not connected to them.',
+  membership_activity: 'Things people on your business did in THE NET inside the period: posts published, comments written, discussions started, discussion replies, event sign-ups, introductions requested and Classroom lessons completed.',
 };
+const ACTIVITY_LABEL: Record<string, string> = { post_published: 'Post published', comment_written: 'Comment written', discussion_started: 'Discussion started', discussion_reply: 'Discussion reply',
+  event_signup: 'Event sign-up', intro_requested: 'Introduction requested', lesson_completed: 'Lesson completed' };
+const ACTIVITY_COUNT: Record<string, [string, string]> = { post_published: ['post published', 'posts published'], comment_written: ['comment written', 'comments written'],
+  discussion_started: ['discussion started', 'discussions started'], discussion_reply: ['discussion reply', 'discussion replies'], event_signup: ['event sign-up', 'event sign-ups'],
+  intro_requested: ['introduction requested', 'introductions requested'], lesson_completed: ['lesson completed', 'lessons completed'] };
 export const METRIC_KEYS = Object.keys(DEFINITIONS);
 
 export async function resolvePeriod(t: Tx, period: Period, from?: string, to?: string) {
@@ -150,6 +159,15 @@ export async function metricRecords(t: Tx, biz: string, key: string, from: strin
       return { columns: ['Opened', 'Opportunity', 'Stage', 'Status', 'Value'], rows: (await q(`select ${day('o.created_at')}::text d, o.name, o.stage_key, o.status, o.value_cents v from crm_opportunities o
         where o.business_id = $1 and ${day('o.created_at')} between $2 and $3 and (o.status = 'won' or (o.status = 'open' and coalesce(o.probability, 0) >= 40)) order by o.created_at desc`, [biz, from, to]))
         .map(r => [r.d, r.name, r.stage_key, r.status, r.v == null ? '' : Number(r.v)]) };
+    case 'story_video_views': case 'video_completion':
+      return { columns: ['Date', 'Plays', 'Watched to the end'], rows: (await q(`select day::text d, count(*) filter (where kind = 'story_video')::int p, count(*) filter (where kind = 'story_video_complete')::int c from page_views
+        where business_id = $1 and kind in ('story_video', 'story_video_complete') and day between $2 and $3 group by day order by day desc`, [biz, from, to])).map(r => [r.d, r.p, r.c]) };
+    case 'post_impressions':
+      return { columns: ['Date', 'Post', 'Impressions'], rows: (await q(`select v.day::text d, left(p.body, 80) b, count(*)::int n from page_views v join posts p on p.id = v.ref_id
+        where v.business_id = $1 and v.kind = 'post' and v.day between $2 and $3 group by 1, 2, p.id order by 1 desc, 3 desc`, [biz, from, to])).map(r => [r.d, r.b, r.n]) };
+    case 'membership_activity':
+      return { columns: ['Date', 'Activity', 'Person', 'Detail'], rows: (await q(`select d::text d, kind, coalesce(person, '') person, coalesce(detail, '') detail from app.membership_activity($1, $2, $3) order by d desc, kind, person`,
+        [biz, from, to])).map(r => [r.d, ACTIVITY_LABEL[r.kind] ?? r.kind, r.person, r.detail]) };
     case 'post_engagement':
       return { columns: ['Date', 'Post', 'Reactions', 'Comments'], rows: (await q(`select d::text d, left(p.body, 80) b, sum(r)::int r, sum(c)::int c from (
         select ${day('x.created_at')} d, x.post_id, 1 r, 0 c from reactions x union all select ${day('y.created_at')}, y.post_id, 0, 1 from comments y where y.status = 'published') e
@@ -177,7 +195,12 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
   const src = (await t.query(`select ${opSource} s, count(*)::int n from crm_opportunities o left join crm_contacts c on c.id = o.contact_id
     where o.business_id = $1 and ${day('o.created_at')} between $2 and $3 and ${opSource} = any($4) group by 1`, [biz, from, to, SOURCED.map(s => s[0])])).rows;
   const pv = await one(`select count(*) filter (where kind = 'profile')::int p, count(*) filter (where kind = 'listing')::int l from page_views where business_id = $1 and day between $2 and $3`, [biz, from, to]);
-  const uv = await one(`select coalesce(sum(n), 0)::int n from (select count(distinct visitor_day_hash) n from page_views where business_id = $1 and day between $2 and $3 group by day) x`, [biz, from, to]);
+  const uv = await one(`select coalesce(sum(n), 0)::int n from (select count(distinct visitor_day_hash) n from page_views where business_id = $1 and kind in ('profile', 'listing') and day between $2 and $3 group by day) x`, [biz, from, to]);
+  const media = await one(`select count(*) filter (where kind = 'story_video')::int p, count(*) filter (where kind = 'story_video_complete')::int c, count(*) filter (where kind = 'post')::int i
+    from page_views where business_id = $1 and day between $2 and $3`, [biz, from, to]);
+  const act = (await t.query(`select kind, count(*)::int n from app.membership_activity($1, $2, $3) group by kind`, [biz, from, to])).rows as { kind: string; n: number }[];
+  const actTotal = act.reduce((s2, r) => s2 + r.n, 0);
+  const actDetail = Object.entries(ACTIVITY_COUNT).map(([k, w]) => [w, act.find(r => r.kind === k)?.n ?? 0] as const).filter(x => x[1] > 0).map(([w, n]) => `${n} ${n === 1 ? w[0] : w[1]}`).join(', ');
   const inq = await one(`select (select count(*) from listing_inquiries where business_id = $1 and ${day('created_at')} between $2 and $3)::int m,
     (select count(*) from showcase_guest_inquiries where business_id = $1 and ${day('created_at')} between $2 and $3)::int g,
     (select count(*) from page_inquiries where business_id = $1 and ${day('created_at')} between $2 and $3)::int p`, [biz, from, to]);
@@ -219,6 +242,10 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
     m('crm_leads', 'activity', 'CRM leads', leads.n, 'count'),
     m('qualified_opportunities', 'activity', 'Qualified opportunities', qopp.n, 'count'),
     m('post_engagement', 'activity', 'Social media engagement', eng.r + eng.c, 'count', `${eng.r} reactions, ${eng.c} comments`),
+    m('story_video_views', 'activity', 'Story video views', media.p, 'count'),
+    m('video_completion', 'activity', 'Video completion rate', pct(media.c, media.p), 'percent', `${media.c} of ${media.p} plays watched to the end`),
+    m('post_impressions', 'activity', 'Post impressions', media.i, 'count'),
+    m('membership_activity', 'activity', 'Membership activity', actTotal, 'count', actDetail || 'Nothing recorded in this period'),
   ];
   // Twelve months ending with the month the period ends in.
   const months = (await t.query(`select to_char(g, 'YYYY-MM') m, g::date s, (g + interval '1 month' - interval '1 day')::date e
@@ -229,7 +256,7 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
   const refM = (await t.query(`select to_char(${day('created_at')}, 'YYYY-MM') m, count(*)::int n from referrals where receiving_business_id = $1 and ${day('created_at')} between $2 and $3 group by 1`, [biz, f0, e0])).rows;
   const chart = months.map((x: any) => ({ month: x.m, receivedCents: Number(recM.find((r: any) => r.m === x.m)?.a ?? 0), givenCents: Number(givM.find((r: any) => r.m === x.m)?.a ?? 0), referralsReceived: refM.find((r: any) => r.m === x.m)?.n ?? 0 }));
   return { period: range, metrics, chart, periods: PERIODS.map(p => ({ key: p, label: PERIOD_LABEL[p] })),
-    method: 'Dates use Central time. Weeks start on Monday. Revenue is what members reported, added up as entered; it is information only and is not matched, confirmed or audited. Contracts, retainers, invoices and refunds are not tracked. Views and visitors count each visitor once a day and leave out search engines, link previews and your own people. Figures show zero when there are no records and Not available when a figure cannot be worked out.' };
+    method: 'Dates use Central time. Weeks start on Monday. Revenue is what members reported, added up as entered; it is information only and is not matched, confirmed or audited. Contracts, retainers, invoices and refunds are not tracked. Views, visitors, video plays and post impressions count each visitor once a day and leave out search engines, link previews and your own people. Figures show zero when there are no records and Not available when a figure cannot be worked out.' };
 }
 
 // RR-95 (S25-0501): leads added inside the period grouped by their original source, with what they became since. A lead counts as converted

@@ -11,24 +11,27 @@ const closeDay = (v: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UT
 /** RR-74: a business's deals by pipeline stage. Add a deal, move it between stages (a lost deal needs a reason), and set the expected close date. */
 export async function DealsTab({ bizId, pipelineId }: { bizId: string; pipelineId?: string }) {
   const base = `/v1/crm/${bizId}`;
-  const [pipes, opps, contacts] = await Promise.all([api<{ pipelines: any[] }>(`${base}/pipelines`), api<{ opportunities: any[] }>(`${base}/opportunities`), api<{ contacts: any[] }>(`${base}/contacts?limit=200`)]);
+  const pipes = await api<{ pipelines: any[] }>(`${base}/pipelines`);
+  const pid = pipes.ok ? (pipes.data.pipelines.find(p => p.id === pipelineId) ?? pipes.data.pipelines[0])?.id : undefined;
+  // RR-148: deals of the chosen pipeline only, with open totals counted by the API over every deal.
+  const [opps, contacts] = await Promise.all([api<{ opportunities: any[]; openSummary: { deals: number; valueCents: number; weightedCents: number } }>(`${base}/opportunities${pid ? `?pipelineId=${pid}` : ''}`), api<{ contacts: any[] }>(`${base}/contacts?limit=200`)]);
   if (!pipes.ok) return <ApiNotice error={pipes} />;
   if (!opps.ok) return <ApiNotice error={opps} />;
   const pipe = pipes.data.pipelines.find(p => p.id === pipelineId) ?? pipes.data.pipelines[0];
   if (!pipe) return <div className="panel"><p>No deal pipeline yet. The business owner or a manager opens this tab once to set up the sales pipeline.</p></div>;
   const back = `/portal/crm?tab=deals&pipelineId=${pipe.id}`;
   const deals = opps.data.opportunities.filter(o => o.pipelineId === pipe.id);
-  const open = deals.filter(o => o.status === 'open');
-  const value = open.reduce((s, o) => s + (o.valueCents ?? 0), 0);
-  // Each deal is cut to whole cents the same way as the API forecast (value x chance, fraction of a cent dropped).
-  const weighted = open.reduce((s, o) => s + Math.trunc((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0);
+  // Each deal is cut to whole cents the same way as the API forecast (value x chance, fraction of a cent dropped); totals come from the API.
+  const sum = opps.data.openSummary;
+  const value = sum.valueCents;
+  const weighted = sum.weightedCents;
   const people = new Map<string, string>((contacts.ok ? contacts.data.contacts : []).map(c => [c.id, [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone || 'Contact']));
   const stages: any[] = pipe.stages;
   return (
     <div data-testid="deals-tab">
       {pipes.data.pipelines.length > 1 ? <nav className="chips" aria-label="Pipelines" style={{ marginBottom: 10 }}>{pipes.data.pipelines.map(p => <Link key={p.id} className="chip" aria-current={p.id === pipe.id ? 'true' : undefined} href={`/portal/crm?tab=deals&pipelineId=${p.id}`}>{p.name}</Link>)}</nav> : null}
       <div className="grid g3" style={{ marginBottom: 16 }}>
-        <Stat n={open.length} label="Open deals" gold />
+        <Stat n={sum.deals} label="Open deals" gold />
         <Stat n={money(value)} label="Open deal value (estimate)" />
         <span data-testid="deals-weighted" data-cents={weighted} style={{ display: 'contents' }}><Stat n={money(weighted)} label="Weighted by each stage's chance (estimate)" /></span>
       </div>

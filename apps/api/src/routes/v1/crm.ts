@@ -497,7 +497,11 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       await role(t, req.params.businessId);
       const r = await t.query(`select * from crm_opportunities where business_id = $1 and ($2::uuid is null or pipeline_id = $2) and ($3::text is null or status = $3) order by updated_at desc limit 500`,
         [req.params.businessId, req.query.pipelineId ?? null, req.query.status ?? null]);
-      return { opportunities: r.rows.map(oppView) };
+      // RR-148: the open totals cover every matching deal, not only the 500 listed (value x stage chance, fraction of a cent dropped per deal).
+      const s = (await t.query(`select count(*)::int n, coalesce(sum(value_cents), 0)::bigint v, coalesce(sum(trunc(coalesce(value_cents, 0) * coalesce(probability, 0) / 100.0)), 0)::bigint w
+        from crm_opportunities where business_id = $1 and ($2::uuid is null or pipeline_id = $2) and status = 'open' and ($3::text is null or $3 = 'open')`,
+        [req.params.businessId, req.query.pipelineId ?? null, req.query.status ?? null])).rows[0];
+      return { opportunities: r.rows.map(oppView), openSummary: { deals: s.n, valueCents: Number(s.v), weightedCents: Number(s.w) }, listLimit: 500 };
     });
   });
 

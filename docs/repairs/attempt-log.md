@@ -151,5 +151,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-139 | C21-0154 and C21-0156 cross-promotion requests partners accept or decline (matching member app R-139) | 1 | 5570268 | READY FOR VERIFICATION |
 | RR-140 | Verifier observation on RR-129: invitation text message limit after filling | 1 | 3283373 | READY FOR VERIFICATION |
 | RR-141 | C21-0211 task assignments in collaboration rooms | 1 | b844b49 | READY FOR VERIFICATION |
+| RR-142 | C21-0029 questions and answers in the feed (matching member app R-140) | 1 | 4b597d8 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -9,19 +9,30 @@ const CATS = ['general', 'referrals', 'marketing', 'finance', 'operations', 'hir
 const JOB_KINDS: [string, string][] = [['full_time', 'Full time'], ['part_time', 'Part time'], ['contract', 'Contract'], ['internship', 'Internship'], ['apprenticeship', 'Apprenticeship']];
 const RES_KINDS = ['guide', 'template', 'checklist', 'video', 'tool', 'article', 'official_source'];
 const RIGHTS: [string, string][] = [['member_use', 'Members may use'], ['internal_only', 'Internal use only'], ['public_domain', 'Public domain'], ['licensed', 'Licensed'], ['permission_on_file', 'Permission on file']];
+// RR-167 (audit F-12): one line under the tabs saying what the open tab is for.
+const TAB_LINE: Record<string, string> = {
+  meetings: 'Book a one-to-one with another member to learn what each of you does.',
+  quotes: 'Ask several members to price a job and compare.',
+  jobs: 'Post work you need done or find work members need done.',
+  discussions: 'Ask questions and talk shop with other members.',
+  resources: 'Templates, guides and links members share.',
+  wanted: 'Say what your business is looking for so members can offer it.',
+  barter: 'Trade goods or services with another member instead of paying.',
+};
 const TABS: [string, string][] = [['meetings', 'One-to-ones'], ['quotes', 'Quotes'], ['jobs', 'Jobs'], ['discussions', 'Discussions'], ['resources', 'Resources'], ['wanted', 'Business Wanted'], ['barter', 'Bartering']];
 
 export default async function Network({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams; const tab = sp.tab ?? 'meetings';
   const { biz } = await portalContext('/portal/network');
-  if (!biz) return (<><Title>Member network</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>One-to-ones, quotes, jobs and the exchange belong to member businesses.</Empty></>);
+  if (!biz) return (<><Title>Business Exchange</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>One-to-ones, quotes, jobs and the exchange belong to member businesses.</Empty></>);
   const back = `/portal/network?tab=${tab}${sp.id ? `&id=${sp.id}` : ''}`;
   const dir = await directory(biz.id);
   return (
     <>
-      <Title sub="Meet members, ask for quotes, post jobs, talk shop, share resources and trade.">Member network</Title>
+      <Title sub="Meet members, ask for quotes, post jobs, talk shop, share resources and trade.">Business Exchange</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/network" current={tab} tabs={TABS} />
+      {TAB_LINE[tab] ? <p className="small muted" data-testid="tab-line">{TAB_LINE[tab]}</p> : null}
       {tab === 'meetings' && <Meetings bizId={biz.id} back={back} dir={dir} to={sp.to} />}
       {tab === 'quotes' && <Quotes bizId={biz.id} back={back} dir={dir} id={sp.id} to={sp.to} />}
       {tab === 'jobs' && <Jobs bizId={biz.id} back={back} />}

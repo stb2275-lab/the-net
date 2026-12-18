@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const API = process.env.API_URL ?? 'http://localhost:4000';
-const KEYS = ['tally', 'spotlight', 'members', 'find', 'products', 'posts', 'communities', 'events', 'how', 'features', 'join'];
+const KEYS = ['tally', 'spotlight', 'members', 'find', 'products', 'posts', 'stories', 'communities', 'events', 'how', 'features', 'join'];
 
 test('an administrator hides, reorders and renames homepage sections and the homepage follows', async () => {
   const { h, cookie } = await adminSession();

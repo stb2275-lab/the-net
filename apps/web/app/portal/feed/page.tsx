@@ -47,7 +47,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
     api<{ categories: { id: string; key: string; name: string; posts: number }[] }>('/v1/social/categories'),
   ]);
   const categories = cats.ok ? cats.data.categories : [];
-  const filters = [['all', 'All'], ['following', 'Following'], ['opportunities', 'Opportunities'], ['events', 'Events'], ['products', 'Products'], ['spotlights', 'Spotlights'], ['trending', 'Trending']];
+  const filters = [['all', 'All'], ['following', 'Following'], ['opportunities', 'Opportunities'], ['events', 'Events'], ['products', 'Products'], ['spotlights', 'Spotlights'], ['stories', 'Success stories'], ['trending', 'Trending']];
   return (
     <>
       <Title sub="Posts from members of THE NET.">THE NET Feed</Title>

@@ -56,6 +56,24 @@ export async function HomePosts({ heading }: { heading: string }) {
   );
 }
 
+// RR-122 (PROMPT 23 S25-0778): the newest public success story posts members published. Hidden when there are none.
+export async function HomeStories({ heading }: { heading: string }) {
+  const r = await api<{ posts: { id: string; body: string; publishedAt: string; author: { name: string }; business: { name: string; slug: string } | null }[] }>('/v1/social/feed?filter=stories&limit=3', { auth: false });
+  const ps = r.ok ? r.data.posts : [];
+  if (!ps.length) return null;
+  return (
+    <section className="section ivory" data-testid="home-stories">
+      <div className="wrap">
+        <div className="head"><div><div className="eyebrow">Success stories</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/feed">The full feed</Link></div>
+        <div className="grid g3">{ps.map(p => (
+          <Link key={p.id} className="card" href={`/social/p/${p.id}`} data-testid="home-story"><p className="small muted" style={{ margin: 0 }}>{p.business?.name ?? p.author.name} · {dateParts(p.publishedAt).full}</p>
+            <p className="small">{p.body.length > 240 ? `${p.body.slice(0, 240)}…` : p.body}</p></Link>))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export async function HomeCommunities({ heading }: { heading: string }) {
   const r = await api<{ communities: { slug: string; name: string; industries: string[]; members: number }[] }>('/v1/communities/public', { auth: false });
   const cs = r.ok ? r.data.communities.slice(0, 6) : [];

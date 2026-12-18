@@ -12,7 +12,7 @@ import { screenText, holdForReview } from '../../lib/prohibited.js';
 const uuid = z.string().uuid();
 export const POST_KINDS = ['announcement', 'text', 'photo', 'video', 'product_demo', 'success_story', 'promotion', 'education', 'opportunity', 'collaboration',
   'referral_request', 'job', 'community', 'poll', 'event', 'intro_video'] as const;
-const FILTERS = ['all', 'following', 'local', 'industry', 'opportunities', 'events', 'products', 'spotlights', 'trending', 'newest'] as const;
+const FILTERS = ['all', 'following', 'local', 'industry', 'opportunities', 'events', 'products', 'spotlights', 'stories', 'trending', 'newest'] as const;
 
 export function parseHashtags(body: string) {
   return [...new Set([...body.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{1,60})/gu)].map(m => m[1]!.toLowerCase()))].filter(t => /^[a-z0-9_áéíóúñü]{1,60}$/.test(t)).slice(0, 20);
@@ -225,6 +225,7 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
         case 'events': kinds(['event']); break;
         case 'products': kinds(['product_demo', 'promotion']); break;
         case 'spotlights': kinds(['spotlight']); break;
+        case 'stories': kinds(['success_story']); break; // RR-122 (S25-0778): members' success story posts, for the homepage.
         case 'trending': w.push(`p.published_at > now() - interval '72 hours'`); break;
       }
       if (q.hashtag) { v.push(q.hashtag.toLowerCase().replace(/^#/, '')); w.push(`exists (select 1 from post_hashtags h where h.post_id = p.id and h.tag = $${v.length})`); }

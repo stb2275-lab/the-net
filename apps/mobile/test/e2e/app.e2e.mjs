@@ -223,7 +223,7 @@ test('CRM: contacts load a page at a time, a contact opens, a note and a task ar
   await tid('crm-contact').first().waitFor();
   assert.equal(await tid('crm-contact').count(), 25, 'first page holds 25 contacts');
   await tid('crm-pipeline').waitFor();
-  await tid('crm-more-tabs').click();
+  await tid('crm-more').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="crm-contact"]').length > 25);
   const total = (await call('GET', `/v1/crm/${biz}/contacts?limit=200`, { token })).json.contacts.length;
   assert.equal(await tid('crm-contact').count(), Math.min(total, 50));

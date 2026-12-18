@@ -3,10 +3,10 @@ import { portalContext, directory, type SP } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
-import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { Act, Btn, Field, Pick, Check, Flash, Hidden, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['promotion', 'Weekly promotion'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -36,6 +36,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'homepage' && <HomepageSections back={back} />}
+      {tab === 'promotion' && <WeeklyPromotionAdmin />}
       {tab === 'calendar' && <NetworkCalendar month={sp.month} />}
       {tab === 'referrals' && <ReferralActivity month={sp.month} />}
       {tab === 'onboarding' && <Onboarding />}
@@ -1000,6 +1001,48 @@ async function ChaptersAdmin({ back }: { back: string }) {
           <div className="checks">{SCOPE.map(([k, l]) => <label key={k} className="small chk"><input type="checkbox" name="scope:a" value={k} /> {l}</label>)}</div>
           <Field label="Message" name="message" type="textarea" rows={3} /><Btn>Send proposal</Btn></Act>
       </div>
+    </>
+  );
+}
+
+// RR-138 (C21-0163): weekly business promotion. One week per Monday (Central time), up to 5 businesses that asked for that week and are in
+// good standing, published with at least one. Every change is audited.
+type PReq = { id: string; businessId: string; business: string | null; slug: string | null; weekStart: string; note: string | null; status: string; inStanding: boolean };
+type PWeek = { id: string; weekStart: string; weekEnd: string; theme: string; note: string | null; status: string; featured: { businessId: string; business: string | null; slug: string | null; inStanding: boolean }[]; requests: PReq[] };
+async function WeeklyPromotionAdmin() {
+  const r = await api<{ thisWeek: string; max: number; weeks: PWeek[]; unscheduled: PReq[] }>('/v1/promotions/admin');
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const back = '/portal/admin?tab=promotion';
+  const lbl = (s: string) => dateParts(s + 'T12:00:00').long;
+  const end = (d: string) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 6); return x.toISOString().slice(0, 10); };
+  const taken = new Set(r.data.weeks.map(w => w.weekStart));
+  const mondays = Array.from({ length: 12 }, (_, i) => { const x = new Date(r.data.thisWeek + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 7 * i); return x.toISOString().slice(0, 10); }).filter(d => !taken.has(d));
+  const asked = (u: PReq[]) => u.length ? <ul className="small">{u.map(q => <li key={q.id}>{q.business ?? 'Business'} asked for {lbl(q.weekStart)}{q.note ? `: ${q.note}` : ''}{q.inStanding ? '' : ' (not in good standing)'}</li>)}</ul> : <p className="small muted">No requests.</p>;
+  return (
+    <>
+      <Act path="/v1/promotions/admin/weeks" back={back} className="panel"><h2>New promotion week</h2>
+        <p className="small muted">Weeks run Monday to Sunday, Central time. Members ask to be featured from Weekly Promotion; feature up to {r.data.max} businesses that asked for that week and are in good standing, then publish. Home shows the week while it runs.</p>
+        <div className="grid g2"><label className="fld"><span>Week</span><select name="weekStart" required>{mondays.map(d => <option key={d} value={d}>{lbl(d)} to {lbl(end(d))}</option>)}</select></label>
+          <Field label="Theme (up to 80 characters)" name="theme" required /></div>
+        <Field label="Note (up to 300 characters)" name="note" type="textarea" rows={2} />
+        <Btn>Create week</Btn></Act>
+      {r.data.weeks.map(w => <div key={w.id} className="panel" data-testid="promo-week" data-week={w.weekStart}>
+        <h2>{lbl(w.weekStart)} to {lbl(w.weekEnd)} <Tag gold={w.status === 'published'}>{w.status === 'published' ? 'Published' : 'Not published'}</Tag></h2>
+        <Act path={`/v1/promotions/admin/weeks/${w.id}`} method="PUT" back={back}><div className="grid g2"><Field label="Theme" name="theme" defaultValue={w.theme} required /><Field label="Note" name="note" defaultValue={w.note ?? ''} /></div><Btn kind="line">Save theme and note</Btn></Act>
+        <h3>Featured ({w.featured.length} of {r.data.max})</h3>
+        {w.featured.length ? w.featured.map(f => <div key={f.businessId} className="row" data-testid="promo-featured" style={{ gap: 10, alignItems: 'center' }}><span>{f.business}{f.inStanding ? '' : ' (no longer in good standing, hidden on Home)'}</span>
+          <Act path={`/v1/promotions/admin/weeks/${w.id}/remove`} back={back} inline><Hidden name="businessId" value={f.businessId} /><Btn kind="quiet">Remove</Btn></Act></div>) : <p className="small muted">No businesses featured yet.</p>}
+        <h3>Asked for this week</h3>
+        {w.requests.filter(q => q.status === 'requested').length ? w.requests.filter(q => q.status === 'requested').map(q => <div key={q.id} className="row" data-testid="promo-request" style={{ gap: 10, alignItems: 'center' }}>
+          <span>{q.business}{q.note ? <span className="small muted"> {q.note}</span> : null}{q.inStanding ? '' : <span className="small muted"> (not in good standing)</span>}</span>
+          {q.inStanding && w.featured.length < r.data.max ? <Act path={`/v1/promotions/admin/weeks/${w.id}/feature`} back={back} inline><Hidden name="businessId" value={q.businessId} /><Btn kind="line">Feature</Btn></Act> : null}</div>)
+          : <p className="small muted">No open requests for this week.</p>}
+        <div className="btns">{w.status === 'published'
+          ? <Act path={`/v1/promotions/admin/weeks/${w.id}/unpublish`} back={back} inline><Btn kind="quiet">Unpublish</Btn></Act>
+          : <Act path={`/v1/promotions/admin/weeks/${w.id}/publish`} back={back} inline><Btn>Publish</Btn></Act>}</div>
+      </div>)}
+      <div className="panel"><h2>Requests for weeks not created yet</h2>{asked(r.data.unscheduled)}</div>
     </>
   );
 }

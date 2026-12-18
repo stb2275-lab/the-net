@@ -7,7 +7,8 @@ export type Target =
   | { screen: 'card'; token: string }
   | { screen: 'publicForm'; token: string }
   | { screen: 'member'; slug: string; qr?: true }
-  | { screen: 'event'; id: string }
+  | { screen: 'event'; id: string; ref?: string }
+  | { screen: 'partnerLink'; token: string }
   | { screen: 'post'; id: string }
   | { screen: 'spotlight' }
   | { screen: 'sponsor'; slug: string; ad?: string }
@@ -52,7 +53,12 @@ export type Target =
   | { screen: 'profile' }
   | { screen: 'room'; id: string }
   | { screen: 'industryReports' }
-  | { screen: 'tab'; tab: 'feed' | 'discover' | 'events' }
+  | { screen: 'tab'; tab: 'feed' | 'discover' | 'events'; invites?: true }
+  | { screen: 'onMySite' }
+  | { screen: 'hosting' }
+  | { screen: 'grants' }
+  | { screen: 'myCard' }
+  | { screen: 'monthlyReport'; id: string }
   | { screen: 'listingAsk'; id: string }
   | { screen: 'signIn'; forgot?: true }
   | { screen: 'likeThis'; kind: 'post' | 'business' | 'listing' | 'spotlight' | 'event'; id: string }
@@ -65,6 +71,7 @@ const NET_TABS: NetTab[] = ['meetings', 'quotes', 'jobs', 'discussions', 'resour
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{24}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const REF = /^[A-Za-z0-9_-]{16}$/;
 const EMAIL_TOKEN = /^[A-Za-z0-9_-]{20,100}$/;
 
 export function parseLink(raw: string, extraHosts: string[] = []): Target | null {
@@ -94,7 +101,9 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'f' && b && /^[A-Za-z0-9_-]{16,40}$/.test(b) && !c) return { screen: 'publicForm', token: b };
   // The member page QR code carries ?src=qr, so a question asked after a scan is marked as from the QR code (website RR-86).
   if (a === 'm' && b && SLUG.test(b)) return { screen: 'member', slug: b, ...(new URLSearchParams(query).get('src') === 'qr' ? { qr: true as const } : {}) };
-  if (a === 'events' && b && UUID.test(b)) return { screen: 'event', id: b };
+  // A partner's referral link (/r/<token>) and the event page it lands on (?ref=<token>) carry the link into registration (website E-09).
+  if (a === 'events' && b && UUID.test(b)) { const ref = new URLSearchParams(query).get('ref'); return ref && REF.test(ref) ? { screen: 'event', id: b, ref } : { screen: 'event', id: b }; }
+  if (a === 'r' && b && REF.test(b) && !c) return { screen: 'partnerLink', token: b };
   // Public website pages that have a phone screen of their own: the social feed, the member directory, events,
   // the Business Exchange (the phone's Products and Services) and its Ask about this form, sign-in, and Find me someone like this.
   if ((a === 'feed' || a === 'events') && !b) return { screen: 'tab', tab: a };
@@ -168,6 +177,19 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   }
   if (a === 'portal' && b === 'library' && !c) return { screen: 'library' };
   if (a === 'portal' && b === 'reports' && !c) return { screen: 'industryReports' };
+  // Portal notice links (events, grants, card exchanges, revenue confirmations, monthly reports) open the matching phone screens.
+  if (a === 'portal' && b === 'events' && !c) {
+    const sp = new URLSearchParams(query); const id = sp.get('id'); const tb = sp.get('tab');
+    if (id) return UUID.test(id) ? { screen: 'event', id } : null;
+    if (tb === 'partner') return { screen: 'onMySite' };
+    if (tb === 'partners' || tb === 'host' || tb === 'hosting') return { screen: 'hosting' };
+    if (tb === 'invites') return { screen: 'tab', tab: 'events', invites: true };
+    return { screen: 'tab', tab: 'events' };
+  }
+  if (a === 'portal' && b === 'grants' && !c) return { screen: 'grants' };
+  if (a === 'portal' && b === 'card' && !c) return { screen: 'myCard' };
+  if (a === 'portal' && b === 'impact' && !c) return { screen: 'numbers' };
+  if (a === 'portal' && b === 'monthly-reports' && !c) { const id = new URLSearchParams(query).get('id'); return id ? (UUID.test(id) ? { screen: 'monthlyReport', id } : null) : { screen: 'numbers' }; }
   if (a === 'portal' && b === 'profile' && !c) return { screen: 'profile' };
   // Governance notices open the matching tab of the phone's Governance screen.
   if (a === 'portal' && b === 'governance' && !c) {
@@ -247,7 +269,8 @@ export function routeFor(t: Target): string {
     case 'card': return `/c/${t.token}`;
     case 'publicForm': return `/f/${t.token}`;
     case 'member': return `/m/${t.slug}${t.qr ? '?src=qr' : ''}`;
-    case 'event': return `/events/${t.id}`;
+    case 'event': return t.ref ? `/events/${t.id}?ref=${t.ref}` : `/events/${t.id}`;
+    case 'partnerLink': return `/r/${t.token}`;
     case 'post': return `/social/p/${t.id}`;
     case 'spotlight': return '/spotlight';
     case 'sponsor': return t.ad ? `/sponsors/${t.slug}?ad=${t.ad}` : `/sponsors/${t.slug}`;
@@ -295,7 +318,12 @@ export function routeFor(t: Target): string {
     case 'discussion': return `/business/discussion/${t.id}`;
     case 'exchange': return `/business/exchange/${t.id}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
-    case 'tab': return `/${t.tab}`;
+    case 'tab': return t.invites ? '/events?tab=invites' : `/${t.tab}`;
+    case 'onMySite': return '/business/on-my-site';
+    case 'hosting': return '/business/hosting';
+    case 'grants': return '/business/grants';
+    case 'myCard': return '/business/card';
+    case 'monthlyReport': return `/business/report/${t.id}`;
     case 'listingAsk': return `/exchange/ask/${t.id}`;
     case 'signIn': return t.forgot ? '/sign-in?mode=forgot' : '/sign-in';
     case 'likeThis': return `/like-this?kind=${t.kind}&id=${t.id}`;

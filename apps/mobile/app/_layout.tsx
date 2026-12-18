@@ -39,6 +39,7 @@ function Nav() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="sign-in" options={{ title: t.signIn }} />
         <Stack.Screen name="exchange/ask/[id]" options={{ title: t.xaTitle }} />
+        <Stack.Screen name="r/[token]" options={{ title: t.events }} />
         <Stack.Screen name="reset-password" options={{ title: t.pwTitle }} />
         <Stack.Screen name="verify-email" options={{ title: t.veTitle }} />
         <Stack.Screen name="compose" options={{ title: t.composeTitle, presentation: 'modal' }} />
@@ -103,6 +104,7 @@ function Nav() {
         <Stack.Screen name="business/bring-three" options={{ title: t.bringThree }} />
         <Stack.Screen name="business/hosting" options={{ title: t.hosting }} />
         <Stack.Screen name="business/host/[id]" options={{ title: t.hosting }} />
+        <Stack.Screen name="business/on-my-site" options={{ title: t.menuOnMySite }} />
         <Stack.Screen name="business/crm" options={{ title: t.crm }} />
         <Stack.Screen name="business/contact/[id]" options={{ title: t.contacts }} />
         <Stack.Screen name="business/store" options={{ title: t.storefront }} />

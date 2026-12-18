@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, LoadState, Chip, Row, Card, Button, Notice, Eyebrow } from '../../src/components/ui';
 import { EventCard } from '../../src/components/blocks';
 import { api } from '../../src/lib/api';
@@ -16,7 +16,8 @@ type Invite = { id: string; response: 'going' | 'maybe' | 'declined' | null; eve
 export default function Events() {
   const { t, locale } = useI18n();
   const { me } = useSession();
-  const [tab, setTab] = useState<'all' | 'invites'>('all');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<'all' | 'invites'>(params.tab === 'invites' ? 'invites' : 'all');
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const { data, error, loading, offline, reload } = useLoad(() => api<{ events: EventRow[] }>('/v1/events?limit=60').then(r => r.events), [], 'events');
   const inv = useLoad(() => me ? api<{ invites: Invite[] }>('/v1/events/invites/mine').then(r => r.invites) : Promise.resolve([] as Invite[]), [me?.user.id, tab], `invites-${me?.user.id}`);

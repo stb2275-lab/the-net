@@ -17,7 +17,9 @@ import { color } from '../../src/theme';
 type Detail = { event: EventRow; myRegistration: { id: string; status: string; checked_in_at?: string | null } | null; myInvite: { id: string; response: string | null } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
 
 export default function EventScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ref } = useLocalSearchParams<{ id: string; ref?: string }>();
+  // A partner website's referral link attaches to this registration, so the partner's link counts it (website E-09).
+  const partnerRef = typeof ref === 'string' && /^[A-Za-z0-9_-]{16}$/.test(ref) ? ref : undefined;
   const { t, locale } = useI18n();
   const { me } = useSession();
   const [accept, setAccept] = useState(false);
@@ -31,7 +33,7 @@ export default function EventScreen() {
   const rsvp = async () => {
     setBusy(true); setMsg(null);
     try {
-      const r = await api<{ status: string; paymentRequired: boolean }>(`/v1/events/${id}/register`, { body: { ticketTypeId: free[0]?.id, quantity: 1, policyAccepted: true, idempotencyKey: `m-${id}-${me!.user.id}`.slice(0, 80) } });
+      const r = await api<{ status: string; paymentRequired: boolean }>(`/v1/events/${id}/register`, { body: { ticketTypeId: free[0]?.id, quantity: 1, policyAccepted: true, idempotencyKey: `m-${id}-${me!.user.id}`.slice(0, 80), ...(partnerRef ? { ref: partnerRef } : {}) } });
       setMsg(r.paymentRequired ? { tone: 'info', text: t.paymentWebsite } : { tone: 'ok', text: r.status === 'waitlisted' ? t.waitlisted : t.registered });
       reload();
     } catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); } finally { setBusy(false); }

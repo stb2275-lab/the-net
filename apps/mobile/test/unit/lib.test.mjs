@@ -124,6 +124,29 @@ test('website links and QR codes map to the matching app screen', () => {
   // Industry reports.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/reports'), { screen: 'industryReports' });
   assert.equal(routeFor({ screen: 'industryReports' }), '/business/industry-reports');
+  // Portal notice links for events, grants, card exchanges, revenue confirmations and monthly reports.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=partner'), { screen: 'onMySite' });
+  assert.equal(routeFor({ screen: 'onMySite' }), '/business/on-my-site');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=partners'), { screen: 'hosting' });
+  assert.equal(routeFor({ screen: 'hosting' }), '/business/hosting');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=invites'), { screen: 'tab', tab: 'events', invites: true });
+  assert.equal(routeFor({ screen: 'tab', tab: 'events', invites: true }), '/events?tab=invites');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events'), { screen: 'tab', tab: 'events' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?id=11111111-2222-4333-8444-555555555555'), { screen: 'event', id: '11111111-2222-4333-8444-555555555555' });
+  assert.equal(parseLink('https://thenetdfw.com/portal/events?id=bad'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/grants'), { screen: 'grants' });
+  assert.equal(routeFor({ screen: 'grants' }), '/business/grants');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/card#exchanges'), { screen: 'myCard' });
+  assert.equal(routeFor({ screen: 'myCard' }), '/business/card');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/impact?tab=confirm'), { screen: 'numbers' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/monthly-reports?id=11111111-2222-4333-8444-555555555555'), { screen: 'monthlyReport', id: '11111111-2222-4333-8444-555555555555' });
+  assert.equal(routeFor({ screen: 'monthlyReport', id: '11111111-2222-4333-8444-555555555555' }), '/business/report/11111111-2222-4333-8444-555555555555');
+  assert.deepEqual(parseLink('https://thenetdfw.com/r/AbCdEfGhIjKlMnOp'), { screen: 'partnerLink', token: 'AbCdEfGhIjKlMnOp' });
+  assert.equal(routeFor({ screen: 'partnerLink', token: 'AbCdEfGhIjKlMnOp' }), '/r/AbCdEfGhIjKlMnOp');
+  assert.equal(parseLink('https://thenetdfw.com/r/short'), null);
+  assert.deepEqual(parseLink('https://thenetdfw.com/events/11111111-2222-4333-8444-555555555555?ref=AbCdEfGhIjKlMnOp'), { screen: 'event', id: '11111111-2222-4333-8444-555555555555', ref: 'AbCdEfGhIjKlMnOp' });
+  assert.equal(routeFor({ screen: 'event', id: '11111111-2222-4333-8444-555555555555', ref: 'AbCdEfGhIjKlMnOp' }), '/events/11111111-2222-4333-8444-555555555555?ref=AbCdEfGhIjKlMnOp');
+  assert.deepEqual(parseLink('https://thenetdfw.com/events/11111111-2222-4333-8444-555555555555?ref=bad'), { screen: 'event', id: '11111111-2222-4333-8444-555555555555' });
   // Password reset and email confirmation links.
   const etk = 'Abc_def-0123456789xyzABCDEFGHIJKLMNOPQRSTU';
   assert.deepEqual(parseLink(`https://thenetdfw.com/reset-password?token=${etk}`), { screen: 'resetPassword', token: etk });

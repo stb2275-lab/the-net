@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -5578,6 +5578,121 @@ test('Business Exchange ask link on the phone: the website link for one product 
     await page.waitForURL(new RegExp(`/like-this\\?.*id=${lst.id}`));
   } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
   await ok('POST', `/v1/listings/${lst.id}/publish`, { token, body: { publish: false } });
+});
+
+test('Events on partner websites on the phone: the host invites a member business, the partner opens the notice, places the event on its website, lists its websites and copies the embed and link card, a referral link opened in the app credits the registration to the partner link, and the host sees the results and removes the partner, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const b = fx.b, c = fx.c;
+  const title = `Partner mixer ${fx.tag}`;
+  const start = new Date(Date.now() + 11 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
+  const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: b.business.id, kind: 'networking', title, description: 'Members meet and trade referrals.',
+    startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public',
+    cancellationPolicy: 'Cancel any time before the event.' } });
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token });
+  await ok('POST', `/v1/events/${ev.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
+  const hostApi = async () => ok('GET', `/v1/event-partners/events/${ev.id}`, { token });
+
+  // The host invites Gamma from the event's manage screen.
+  await go(`/business/host/${ev.id}`);
+  const wp = tid('website-partners');
+  await wp.getByTestId('ep-none').waitFor();
+  await wp.getByTestId('ep-direct').filter({ hasText: '0 registered directly on THE NET.' }).waitFor();
+  await tid('ep-biz-search').fill(c.name);
+  await tid('ep-biz-search-go').click();
+  await tid('ep-biz-pick').filter({ hasText: c.name }).first().click();
+  await tid('ep-invite').click();
+  await tid('ep-msg').filter({ hasText: 'Invitation sent.' }).waitFor();
+  await tid('ep-partner').filter({ hasText: `${c.name} · Invited` }).getByTestId('ep-partner-links').filter({ hasText: 'No links yet' }).waitFor();
+  let p = (await hostApi()).partners.find(x => x.business.id === c.business.id);
+  assert.equal(p.status, 'invited');
+
+  let embed, card;
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), c.user.token);
+  try {
+    // The invitation notice opens Events on my website.
+    await go('/business/notifications');
+    await tid('notification-row').filter({ hasText: `You're invited to add "${title}" to your website` }).first().click();
+    await page.waitForURL(/\/business\/on-my-site/);
+    const mine = tid('ep-mine').filter({ hasText: title });
+    const hostName = (await ok('GET', `/v1/event-partners/mine?businessId=${c.business.id}`, { token: c.user.token })).partners.find(x => x.id === p.id).hostName;
+    assert.ok(hostName);
+    await mine.getByTestId('ep-mine-meta').filter({ hasText: `hosted by ${hostName}` }).waitFor();
+    assert.equal(await mine.getByTestId('ep-get-embed').count(), 0);
+    await mine.getByTestId('ep-approve').click();
+    await tid('ep-msg').filter({ hasText: 'Approved. Get your links below.' }).waitFor();
+
+    // A website with a path is refused with the API's words; a proper origin is saved scheme and host only.
+    await mine.getByTestId('ep-origins').fill('https://www.gamma-example.com/events');
+    await mine.getByTestId('ep-origins-save').click();
+    await tid('ep-msg').filter({ hasText: 'https://www.gamma-example.com/events is not a website origin. Use the form https://www.example.com with no path.' }).waitFor();
+    await mine.getByTestId('ep-origins').fill('https://WWW.Gamma-Example.com, https://shop.gamma-example.com');
+    await mine.getByTestId('ep-origins-save').click();
+    await tid('ep-msg').filter({ hasText: 'Websites saved.' }).waitFor();
+
+    // An embed and a link card, each made once.
+    await mine.getByTestId('ep-get-embed').click();
+    await tid('ep-msg').filter({ hasText: 'Link ready.' }).waitFor();
+    await mine.getByTestId('ep-get-link_card').click();
+    await mine.getByTestId('ep-link').nth(1).waitFor();
+    assert.equal(await mine.getByTestId('ep-get-embed').count(), 0);
+    assert.equal(await mine.getByTestId('ep-get-link_card').count(), 0);
+    assert.equal(await mine.getByTestId('ep-get-website').count(), 1);
+    const me = (await ok('GET', `/v1/event-partners/mine?businessId=${c.business.id}`, { token: c.user.token })).partners.find(x => x.id === p.id);
+    assert.equal(me.status, 'approved');
+    assert.deepEqual(me.allowedOrigins, ['https://www.gamma-example.com', 'https://shop.gamma-example.com']);
+    embed = me.links.find(l => l.channel === 'embed'); card = me.links.find(l => l.channel === 'link_card');
+    assert.equal(me.links.length, 2);
+    await mine.getByTestId('ep-link').filter({ hasText: `Embed: ${embed.url}` }).waitFor();
+    await mine.getByTestId('ep-link').filter({ hasText: `Link card: ${card.url}` }).filter({ hasText: 'Link card: 0 clicks, 0 registered' }).waitFor();
+
+    // Copying puts the link, the embed code and the link card code on the clipboard, the same code the website shows.
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+    await mine.getByTestId('ep-copy-link_card').click();
+    await tid('ep-msg').filter({ hasText: 'Copied.' }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), card.url);
+    await mine.getByTestId('ep-copy-embed-code').click();
+    const code = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(code, new RegExp(`^<iframe src="[^"]+/embed/${embed.token}" title="${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" style="width:100%;min-height:360px;border:0" loading="lazy"></iframe>$`));
+    await mine.getByTestId('ep-copy-card-code').click();
+    const cc = await page.evaluate(() => navigator.clipboard.readText());
+    assert.ok(cc.startsWith(`<a href="${card.url}" style=`) && cc.includes(`<b>${title}</b>`) && cc.endsWith('<br>Register on THE NET</a>'), cc);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+
+  // The host's notice of the approval opens Hosting.
+  await go('/business/notifications');
+  await tid('notification-row').filter({ hasText: `A partner approved placing "${title}" on its website` }).first().click();
+  await page.waitForURL(/\/business\/hosting/);
+
+  // Alpha opens the link card's referral link in the app: the click is counted and the registration is credited to Gamma's link.
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), fx.a.user.token);
+  try {
+    await go(`/r/${card.token}`);
+    await page.waitForURL(new RegExp(`/events/${ev.id}\\?ref=${card.token}`));
+    await tid('policy-accept').click();
+    await tid('rsvp').click();
+    await tid('rsvp-status').waitFor();
+    await go('/r/AAAAAAAAAAAAAAAA');
+    await tid('partner-link-dead').filter({ hasText: 'This event link is no longer active.' }).waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+  const reg = (await ok('GET', `/v1/events/${ev.id}`, { token: fx.a.user.token })).myRegistration;
+  assert.equal(reg.status, 'confirmed');
+  p = (await hostApi()).partners.find(x => x.id === p.id);
+  const cl = p.links.find(l => l.channel === 'link_card');
+  assert.deepEqual([cl.clicks, cl.registrations], [1, 1]);
+  assert.equal((await hostApi()).directRegistrations, 0);
+
+  // The host sees the partner's results and removes the partner, who is told.
+  await go(`/business/host/${ev.id}`);
+  const row = tid('ep-partner').filter({ hasText: `${c.name} · Approved` });
+  await row.getByTestId('ep-partner-links').filter({ hasText: 'Embed: 0 clicks, 0 registered · Link card: 1 clicks, 1 registered' }).waitFor();
+  await row.getByTestId('ep-remove').click();
+  await tid('ep-msg').filter({ hasText: 'Partner removed.' }).waitFor();
+  await tid('ep-partner').filter({ hasText: `${c.name} · Removed` }).waitFor();
+  assert.equal((await hostApi()).partners.find(x => x.id === p.id).status, 'removed');
+  const notes = (await ok('GET', '/v1/notifications', { token: c.user.token })).notifications ?? [];
+  assert.ok(notes.some(n => n.title === `"${title}" was removed from your website partners` && n.link === '/portal/events?tab=partner'));
+  await ok('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'End of the partner test.' } });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

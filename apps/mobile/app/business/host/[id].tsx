@@ -8,6 +8,8 @@ import { errorText } from '../../../src/lib/errors';
 import { dateTime } from '../../../src/lib/format';
 import { kindLabel, statusLabel, rsvpLabel } from '../../../src/lib/events';
 import type { EventRow } from '../../../src/lib/types';
+import { useSession } from '../../../src/lib/session';
+import { WebsitePartners } from '../../../src/components/eventpartners';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
 type Attendee = { id: string; name: string | null; business: string | null; status: string; quantity: number; waitlistPosition: number | null; checkedInAt: string | null };
@@ -19,6 +21,7 @@ const AUD = ['network', 'industry', 'city', 'followers', 'attendees_of_past'] as
 export default function HostEvent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
+  const { business } = useSession();
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [aud, setAud] = useState<(typeof AUD)[number]>('network');
   const [city, setCity] = useState(''); const [industryId, setIndustryId] = useState<number | null>(null); const [note, setNote] = useState('');
@@ -78,6 +81,7 @@ export default function HostEvent() {
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}
             subtitle={`${rsvpLabel(t, a.status)}${a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}${a.quantity > 1 ? ` · ${a.quantity}` : ''}`} />) : <P muted testID="rsvp-empty">{t.noRegistrations}</P>}
         </Card>
+        <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} />
         {live ? <Card testID="host-cancel">
           <H2>{t.cancelEvent}</H2>
           <Field label={t.cancelReason} value={reason} onChangeText={setReason} maxLength={1000} testID="host-cancel-reason" />

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { okText } from '@/lib/okmsg';
+import { statusMeaning } from '@/lib/status-meaning';
 import { formAction } from '@/lib/act';
 
 // Building blocks for portal pages. Forms post through formAction to the live API.
@@ -45,6 +46,10 @@ export function Flash({ sp }: { sp: { err?: string; ok?: string; okm?: string; o
   return null;
 }
 export function Tag({ children, gold }: { children: React.ReactNode; gold?: boolean }) { return <span className={`tag${gold ? ' gold' : ''}`}>{children}</span>; }
+export function StatusTag({ kind, status, label, gold }: { kind: string; status: string; label?: string; gold?: boolean }) {
+  const m = statusMeaning(kind, status);
+  return <span className="status-tag"><Tag gold={gold}>{label ?? human(status)}</Tag>{m ? <span className="small muted" data-testid="status-meaning"> {m}</span> : null}</span>;
+}
 export function Tabs({ base, current, tabs }: { base: string; current: string; tabs: [string, string][] }) {
   return <nav className="chips" aria-label="Sections">{tabs.map(([k, l]) => <Link key={k} className="chip" aria-current={current === k ? 'true' : undefined} href={`${base}${base.includes('?') ? '&' : '?'}tab=${k}`}>{l}</Link>)}</nav>;
 }

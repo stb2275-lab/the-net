@@ -6,7 +6,7 @@ import { portalContext, type SP } from '@/lib/portal';
 import { money, dateParts } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
-import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
+import { Act, Btn, Field, Pick, Flash, Tag, StatusTag, human } from '@/components/portal/Kit';
 import { PayButton } from '../payments/PayButton';
 
 // Sponsorship join steps (Steven, 16 December 2026): clear steps to join inside the portal; the 501(c)(3) documents are provided once the contract
@@ -120,7 +120,7 @@ async function OfficeView({ app: pick }: { app?: string }) {
     <>
       <div className="grid g2">
         <div className="panel"><h2>Sponsor applications</h2>{list.length ? list.map(x => (
-          <div key={x.id} className="row"><span><b>{x.business}</b> <Tag gold>{x.tier}</Tag></span><span><Tag>{human(x.status)}</Tag> <a href={`${OFFICE}&app=${x.id}`}>Open</a></span></div>))
+          <div key={x.id} className="row"><span><b>{x.business}</b> <Tag gold>{x.tier}</Tag></span><span><StatusTag kind="sponsor" status={x.status} /> <a href={`${OFFICE}&app=${x.id}`}>Open</a></span></div>))
           : <p className="muted">No sponsor applications.</p>}</div>
         <div className="panel"><h2>501(c)(3) documents</h2>
           <p className="small muted">Released only to sponsors with a signed agreement and an approved sponsorship.</p>
@@ -136,7 +136,7 @@ async function OfficeView({ app: pick }: { app?: string }) {
       </div>
       {a ? (
         <div className="panel" id="application">
-          <div className="row"><h2 style={{ margin: 0 }}>{a.business} · {a.tier}</h2><Tag gold>{human(a.status)}</Tag></div>
+          <div className="row"><h2 style={{ margin: 0 }}>{a.business} · {a.tier}</h2><StatusTag kind="sponsor" status={a.status} gold /></div>
           {a.message ? <p>{a.message}</p> : null}
           <Steps at={STEP_OF[a.status] ?? 0} />
           {a.agreement ? <><h3>Agreement sent</h3><Doc d={a.agreement} /></> : null}
@@ -201,7 +201,7 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
           {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorAgreements businessId={biz.id} canAccept={biz.role === 'owner'} back={HERE} /> : null}
           <div className="grid g2">
             <div className="panel"><h2>Your applications</h2>{mine.length ? mine.map(a => (
-              <div key={a.id} className="row"><span><b>{a.tier}</b><span className="small muted"> · {dateParts(a.createdAt).long}</span></span><span><Tag gold>{human(a.status)}</Tag> <a href={`${HERE}?app=${a.id}#application`}>Open</a></span></div>)) : <p className="muted">No applications.</p>}</div>
+              <div key={a.id} className="row"><span><b>{a.tier}</b><span className="small muted"> · {dateParts(a.createdAt).long}</span></span><span><StatusTag kind="sponsor" status={a.status} gold /> <a href={`${HERE}?app=${a.id}#application`}>Open</a></span></div>)) : <p className="muted">No applications.</p>}</div>
             <div className="panel"><h2>Current sponsors</h2>{!current.ok ? <ApiNotice error={current} /> : current.data.sponsors.length ? current.data.sponsors.map(s => (
               <div key={s.slug} className="row"><b>{s.name}</b><Tag gold>{s.tier}</Tag></div>)) : <p className="muted">No active sponsors yet.</p>}</div>
           </div>

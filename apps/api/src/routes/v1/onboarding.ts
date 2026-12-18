@@ -21,6 +21,16 @@ export const STANDARD_INVITES = {
   social: '{business} is a member of {network}, where Dallas–Fort Worth businesses put each other in front of their audiences. Business owners can apply through my invitation link here: {link}',
 };
 const fill = (tpl: string, v: Record<string, string>) => tpl.replace(/\{(business|person|network|link)\}/g, (_, k: string) => v[k] ?? '');
+// RR-140 (verifier note on RR-129): the text message must stay within 320 characters after the names and link are filled in. When it runs
+// over, the wording before the link is shortened (ending in an ellipsis) so the link itself stays whole.
+export function capText(s: string, link: string, max = 320) {
+  if (s.length <= max) return s;
+  const i = s.indexOf(link);
+  if (i < 0) return s.slice(0, max);
+  const after = s.slice(i + link.length); const room = max - link.length - after.length - 2;
+  if (room < 1) return s.slice(0, max);
+  return `${s.slice(0, i).slice(0, room).trimEnd()}… ${link}${after}`;
+}
 
 export const onboardingRoutes: FastifyPluginAsyncZod = async (app) => {
   const linkFor = (slug: string) => `${app.cfg.PUBLIC_WEB_URL}/join?ref=${encodeURIComponent(slug)}`;
@@ -107,7 +117,7 @@ export const onboardingRoutes: FastifyPluginAsyncZod = async (app) => {
       const v = { business: b.display_name, person, network, link: linkFor(b.slug) };
       const tp = await templates(t);
       const pick = (k: keyof typeof STANDARD_INVITES) => fill(tp[k] ?? STANDARD_INVITES[k], v);
-      return { link: v.link, email: { subject: pick('emailSubject'), body: pick('emailBody') }, text: pick('text'), social: pick('social'), textLimit: 320,
+      return { link: v.link, email: { subject: pick('emailSubject'), body: pick('emailBody') }, text: capText(pick('text'), v.link), social: pick('social'), textLimit: 320,
         note: 'These open in your own email or messages app, or copy to paste in a post. THE NET sends nothing.' };
     });
   });

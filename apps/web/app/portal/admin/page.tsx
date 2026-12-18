@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -35,6 +35,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'spotlight' && <Spotlight back={back} business={(sp as any).business} />}
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
+      {tab === 'homepage' && <HomepageSections back={back} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
       {tab === 'deletions' && <Deletions back={back} status={sp.status ?? 'requested'} />}
       {tab === 'privacy' && <PrivacyReview back={back} />}
@@ -577,6 +578,25 @@ async function MembershipAdmin({ back }: { back: string }) {
           </div>)) : <p className="muted">No members yet.</p>}
       </div>
     </>
+  );
+}
+
+// RR-102 (S25-0802, S25-0604): show, hide, order and rename the homepage sections. The hero always shows first.
+async function HomepageSections({ back }: { back: string }) {
+  const r = await api<{ sections: { key: string; label: string; heading: string; defaultHeading: string; visible: boolean; position: number; updatedAt: string | null }[] }>('/v1/site/homepage');
+  if (!r.ok) return <ApiNotice error={r} />;
+  const secs = r.data.sections;
+  return (
+    <Act path="/v1/site/homepage" method="PUT" back={back} className="panel" bools={secs.map(x => `show_${x.key}`)}><h2>Homepage sections</h2>
+      <p className="small muted">The welcome area with the application form always shows first. Below it, sections show in the order of their numbers. A blank heading uses the standard one. Each save is recorded in the audit log.</p>
+      {secs.map(x => (
+        <div key={x.key} className="grid g3" data-testid={`homepage-section-${x.key}`} style={{ alignItems: 'end', padding: '6px 0' }}>
+          <label className="small chk"><input type="checkbox" name={`show_${x.key}:b`} value="true" defaultChecked={x.visible} /> Show {x.label}</label>
+          <Field label={`Order for ${x.label}`} name={`pos_${x.key}:n`} type="number" min={1} max={50} defaultValue={String(x.position)} required />
+          <Field label={`Heading for ${x.label}`} name={`head_${x.key}`} defaultValue={x.heading === x.defaultHeading ? '' : x.heading} placeholder={x.defaultHeading} />
+        </div>))}
+      <Btn>Save homepage sections</Btn>
+    </Act>
   );
 }
 

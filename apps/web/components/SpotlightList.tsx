@@ -26,13 +26,13 @@ function Feature({ x, home }: { x: Story; home: boolean }) {
   );
 }
 
-export async function SpotlightList({ home = false }: { home?: boolean }) {
+export async function SpotlightList({ home = false, heading = 'Spotlight of the Month' }: { home?: boolean; heading?: string }) {
   const [cur, hist] = await Promise.all([api<{ features: Story[] }>('/v1/spotlight/features?limit=' + (home ? 1 : 6), { auth: false }), home ? Promise.resolve(null) : api<{ features: Story[] }>('/v1/spotlight/features/history?limit=60', { auth: false })]);
   const rows = cur.ok ? cur.data.features : [];
   if (home && !rows.length) return null;
   const past = hist && hist.ok ? hist.data.features.filter(h => !rows.some(r => r.id === h.id)) : [];
   return <section className="section"><div className="wrap">
-    {home && <h2>Spotlight of the Month</h2>}
+    {home && <h2>{heading}</h2>}
     {!cur.ok ? <p>Spotlights are temporarily unavailable.</p> : !rows.length ? <p>No spotlight is running right now.</p> : rows.map(x => <Feature key={x.id} x={x} home={home} />)}
     {!home ? <div data-testid="spotlight-history" style={{ marginTop: 32 }}><h2>Spotlight History</h2>
       {past.length ? past.map(x => <div key={x.id} className="row" data-testid="history-row"><span><b>{monthName(x.month)}</b> · {x.business.name} · {x.headline}</span><Link href={'/m/' + encodeURIComponent(x.business.slug)}>Meet {x.business.name}</Link></div>) : <p className="muted">Past spotlights will be listed here.</p>}

@@ -47,6 +47,10 @@ describe('Add to My Site', () => {
     expect((await ep(pb.user, 'POST', `/${partB}`, { action: 'approve' })).json().status).toBe('approved');
     const n = (await t.db.system(s => s.query(`select count(*)::int n from notifications where event_key = 'event.partner' and user_id = $1`, [pa.user.id]))).rows[0].n;
     expect(n).toBeGreaterThanOrEqual(1);
+    // RR-150: the host's notice opens the event's manage view, where the partner panel is.
+    const hostLinks = (await t.db.system(s => s.query(`select link from notifications where event_key = 'event.partner' and user_id = $1 and title like 'A partner approved%'`, [host.user.id]))).rows.map(r => r.link);
+    expect(hostLinks.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(hostLinks)).toEqual(new Set([`/portal/events?id=${ev}`]));
   });
 
   it('gives each partner and channel a distinct link to the same event, and stores only https origins', async () => {

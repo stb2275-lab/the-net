@@ -137,6 +137,9 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(parseLink('https://thenetdfw.com/portal/events?id=bad'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/grants'), { screen: 'grants' });
   assert.equal(routeFor({ screen: 'grants' }), '/business/grants');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/grants?id=11111111-2222-4333-8444-555555555555'), { screen: 'grantProject', id: '11111111-2222-4333-8444-555555555555' });
+  assert.equal(routeFor({ screen: 'grantProject', id: '11111111-2222-4333-8444-555555555555' }), '/business/grant/11111111-2222-4333-8444-555555555555');
+  assert.equal(parseLink('https://thenetdfw.com/portal/grants?id=bad'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/card#exchanges'), { screen: 'myCard' });
   assert.equal(routeFor({ screen: 'myCard' }), '/business/card');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/impact?tab=confirm'), { screen: 'numbers' });
@@ -148,6 +151,9 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/search?q=%23roofing&city=Dallas&industry=12'), { screen: 'search', q: '#roofing', city: 'Dallas', industry: '12' });
   assert.equal(routeFor({ screen: 'search', q: '#roofing', city: 'Dallas', industry: '12' }), '/search?q=%23roofing&city=Dallas&industry=12');
   assert.deepEqual(parseLink('https://thenetdfw.com/search'), { screen: 'search' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/networking?tab=weekly&biz=11111111-2222-4333-8444-555555555555'), { screen: 'networking', tab: 'weekly', biz: '11111111-2222-4333-8444-555555555555' });
+  assert.equal(routeFor({ screen: 'networking', tab: 'weekly', biz: '11111111-2222-4333-8444-555555555555' }), '/business/networking?tab=weekly&biz=11111111-2222-4333-8444-555555555555');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/networking'), { screen: 'networking', tab: 'overview' });
   assert.equal(routeFor({ screen: 'search' }), '/search');
   assert.deepEqual(parseLink('https://thenetdfw.com/s/AbCdEfGhIjKlMnOp'), { screen: 'sharedLink', token: 'AbCdEfGhIjKlMnOp' });
   assert.equal(routeFor({ screen: 'sharedLink', token: 'AbCdEfGhIjKlMnOp' }), '/s/AbCdEfGhIjKlMnOp');

@@ -10,6 +10,7 @@ export type Target =
   | { screen: 'event'; id: string; ref?: string }
   | { screen: 'partnerLink'; token: string }
   | { screen: 'sharedLink'; token: string }
+  | { screen: 'networking'; tab: 'overview' | 'weekly'; biz?: string }
   | { screen: 'search'; q?: string; city?: string; industry?: string }
   | { screen: 'calendar'; view: 'day' | 'week' | 'month'; date?: string; mine?: true }
   | { screen: 'post'; id: string }
@@ -60,6 +61,7 @@ export type Target =
   | { screen: 'onMySite' }
   | { screen: 'hosting' }
   | { screen: 'grants' }
+  | { screen: 'grantProject'; id: string }
   | { screen: 'myCard' }
   | { screen: 'monthlyReport'; id: string }
   | { screen: 'listingAsk'; id: string }
@@ -200,7 +202,10 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     }
     return { screen: 'tab', tab: 'events' };
   }
-  if (a === 'portal' && b === 'grants' && !c) return { screen: 'grants' };
+  // Grant deadline notices (website RR-152) link /portal/grants?id=<project>.
+  if (a === 'portal' && b === 'grants' && !c) { const id = new URLSearchParams(query).get('id'); return id ? (UUID.test(id) ? { screen: 'grantProject', id } : null) : { screen: 'grants' }; }
+  // Website RR-151: the networking dashboard and the weekly plan notice (/portal/networking?tab=weekly&biz=<business>).
+  if (a === 'portal' && b === 'networking' && !c) { const sp = new URLSearchParams(query); const bz = sp.get('biz'); return { screen: 'networking', tab: sp.get('tab') === 'weekly' ? 'weekly' : 'overview', ...(bz && UUID.test(bz) ? { biz: bz } : {}) }; }
   if (a === 'portal' && b === 'card' && !c) return { screen: 'myCard' };
   if (a === 'portal' && b === 'impact' && !c) return { screen: 'numbers' };
   if (a === 'portal' && b === 'monthly-reports' && !c) { const id = new URLSearchParams(query).get('id'); return id ? (UUID.test(id) ? { screen: 'monthlyReport', id } : null) : { screen: 'numbers' }; }
@@ -286,6 +291,7 @@ export function routeFor(t: Target): string {
     case 'event': return t.ref ? `/events/${t.id}?ref=${t.ref}` : `/events/${t.id}`;
     case 'partnerLink': return `/r/${t.token}`;
     case 'sharedLink': return `/s/${t.token}`;
+    case 'networking': return `/business/networking?tab=${t.tab}${t.biz ? `&biz=${t.biz}` : ''}`;
     case 'search': { const qs = new URLSearchParams(); if (t.q) qs.set('q', t.q); if (t.city) qs.set('city', t.city); if (t.industry) qs.set('industry', t.industry); const s = qs.toString(); return s ? `/search?${s}` : '/search'; }
     case 'calendar': return `/events?view=${t.view}${t.date ? `&date=${t.date}` : ''}${t.mine ? '&mine=yes' : ''}`;
     case 'post': return `/social/p/${t.id}`;
@@ -339,6 +345,7 @@ export function routeFor(t: Target): string {
     case 'onMySite': return '/business/on-my-site';
     case 'hosting': return '/business/hosting';
     case 'grants': return '/business/grants';
+    case 'grantProject': return `/business/grant/${t.id}`;
     case 'myCard': return '/business/card';
     case 'monthlyReport': return `/business/report/${t.id}`;
     case 'listingAsk': return `/exchange/ask/${t.id}`;

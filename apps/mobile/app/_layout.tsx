@@ -106,6 +106,7 @@ function Nav() {
         <Stack.Screen name="business/hosting" options={{ title: t.hosting }} />
         <Stack.Screen name="business/host/[id]" options={{ title: t.hosting }} />
         <Stack.Screen name="business/on-my-site" options={{ title: t.menuOnMySite }} />
+        <Stack.Screen name="business/networking" options={{ title: t.nkTitle }} />
         <Stack.Screen name="business/crm" options={{ title: t.crm }} />
         <Stack.Screen name="business/contact/[id]" options={{ title: t.contacts }} />
         <Stack.Screen name="business/store" options={{ title: t.storefront }} />

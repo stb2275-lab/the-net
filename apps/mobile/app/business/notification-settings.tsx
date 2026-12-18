@@ -8,7 +8,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { color } from '../../src/theme';
 import type { Strings } from '../../src/lib/strings';
-import { BidDeadlineRule } from '../../src/components/biddeadlines';
+import { BidDeadlineRule, GrantDeadlineRule } from '../../src/components/biddeadlines';
 
 type Mode = 'immediate' | 'daily' | 'weekly' | 'off';
 type Channel = 'in_app' | 'push' | 'email' | 'sms';
@@ -71,6 +71,7 @@ export default function NotificationSettings() {
         <P muted style={{ fontSize: 12 }}>{t.textsTestOnly}</P>
       </Card> : null}
       {me ? <BidDeadlineRule key={me.user.id} /> : null}
+      {me ? <GrantDeadlineRule key={'g' + me.user.id} /> : null}
       <LoadState loading={prefs.loading} error={prefs.error} onRetry={prefs.reload} hasData={!!prefs.data} />
       {prefs.data ? <>
         <H2>{t.quietHours}</H2>

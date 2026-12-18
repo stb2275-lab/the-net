@@ -504,7 +504,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/business/networking', '/business/networking?tab=weekly', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -5855,6 +5855,72 @@ test('Search on the phone: one search across member businesses, products and ser
   await go(`/search?q=${q}`);
   await tid('sr-business').filter({ hasText: a.name }).first().click();
   await page.waitForURL(new RegExp(`/m/${a.business.slug}$`));
+});
+
+test('Networking on the phone: the dashboard and this week plan show what the API returns for the business, suggestions open the introduction and referral forms, and the member sets the grant deadline notice rule', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const biz = fx.b.business.id;
+  const o = await ok('GET', `/v1/networking/overview?businessId=${biz}`, { token });
+  const longDay = (d) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(d + 'T12:00:00Z'));
+
+  await go('/business');
+  await tid('menu-networking').click();
+  await page.waitForURL(/\/business\/networking$/);
+  await tid('net-referrals').waitFor();
+  const f = o.referrals;
+  await tid('net-ref-given').filter({ hasText: `Given: ${f.sentTotal} in all, ${f.sentOpen} open, ${f.sentWon} won` }).waitFor();
+  await tid('net-ref-received').filter({ hasText: `Received: ${f.receivedTotal} in all, ${f.receivedOpen} open, ${f.receivedWon} won` }).waitFor();
+  assert.equal(await tid('net-waiting-you').getByTestId('net-pending').count(), o.introductions.waitingOnYou.length);
+  assert.equal(await tid('net-waiting-others').getByTestId('net-pending').count(), o.introductions.waitingOnOthers.length);
+  // Each pending line says what the API says.
+  for (const r of [...o.introductions.waitingOnYou, ...o.introductions.waitingOnOthers]) await tid('net-pending').filter({ hasText: r.what }).first().waitFor();
+  assert.equal(await tid('net-relationship').count(), o.relationships.length);
+  for (const x of o.relationships.slice(0, 5)) await tid('net-relationship').filter({ hasText: x.name }).first().waitFor();
+  if (!o.relationships.length) await tid('net-no-relationships').waitFor();
+  assert.equal(await tid('net-room').count(), o.collaboration.rooms.length);
+  assert.equal(await tid('net-meeting').count(), o.collaboration.meetingsHeld.length);
+
+  // This week: the week, suggestions with their reasons, and the other lists, as the API gives them.
+  const w = await ok('GET', `/v1/networking/weekly?businessId=${biz}`, { token });
+  await tid('nk-tab-weekly').click();
+  await tid('net-week').filter({ hasText: `Week of ${longDay(w.weekStart)} to ${longDay(w.weekEnd)}` }).waitFor();
+  assert.equal(await tid('net-suggestion').count(), w.suggestions.length);
+  for (const s of w.suggestions) for (const r of s.reasons) await tid('net-suggestion').filter({ hasText: s.name }).getByTestId('net-reason').filter({ hasText: r }).first().waitFor();
+  assert.equal(await tid('net-to-answer').getByTestId('net-pending').count(), w.introductionsToAnswer.length);
+  assert.equal(await tid('net-followup').count(), w.referralFollowUps.length);
+  for (const x of w.referralFollowUps) await tid('net-followup').filter({ hasText: x.what }).first().waitFor();
+  assert.equal(await tid('net-event').count(), w.events.length);
+  assert.equal(await tid('net-reconnect-row').count(), w.reconnect.length);
+  if (w.suggestions.length) {
+    const s = w.suggestions[0];
+    await tid('net-suggestion').filter({ hasText: s.name }).getByTestId('net-ask-intro').click();
+    await page.waitForURL(new RegExp(`/business/introductions\\?.*to=${s.businessId}`));
+    await tid('intro-target-picked').filter({ hasText: s.name }).waitFor();
+    await go('/business/networking?tab=weekly');
+    await tid('net-suggestion').filter({ hasText: s.name }).getByTestId('net-refer').click();
+    await page.waitForURL(new RegExp(`/business/referrals\\?.*to=${s.businessId}`));
+  } else await tid('net-no-suggestions').waitFor();
+
+  // Grant deadline notices: on by default 7 days before the close date; the member changes and restores the rule.
+  const rule = async () => (await call('GET', '/v1/notifications/grant-deadlines', { token })).json;
+  assert.deepEqual(await rule(), { enabled: true, daysBefore: 7 });
+  await go('/business/notification-settings');
+  await tid('grant-deadline-summary').filter({ hasText: "On. You get a notice 7 days before the close date of each grant project your business has not yet submitted. Owners, managers and each project's owner get these notices." }).waitFor();
+  try {
+    await tid('grant-deadline-days').fill('61');
+    await tid('grant-deadline-save').click();
+    await tid('grant-deadline-msg').filter({ hasText: 'Enter a whole number of days from 0 to 60.' }).waitFor();
+    await tid('grant-deadline-days').fill('1');
+    await tid('grant-deadline-save').click();
+    await tid('grant-deadline-msg').filter({ hasText: 'Grant deadline notices saved.' }).waitFor();
+    await tid('grant-deadline-summary').filter({ hasText: 'On. You get a notice 1 day before the close date' }).waitFor();
+    assert.deepEqual(await rule(), { enabled: true, daysBefore: 1 });
+    await tid('grant-deadline-enabled').locator('input').click();
+    await tid('grant-deadline-save').click();
+    await tid('grant-deadline-summary').filter({ hasText: 'Off. You get no grant deadline notices.' }).waitFor();
+    assert.deepEqual(await rule(), { enabled: false, daysBefore: 1 });
+  } finally { await ok('PUT', '/v1/notifications/grant-deadlines', { token, body: { enabled: true, daysBefore: 7 } }); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

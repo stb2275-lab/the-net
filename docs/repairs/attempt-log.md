@@ -174,5 +174,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-163 | LP-0042 My Profile: name, business, industry, city, story; four social handle fields so members tag the right account; Save and View my public page; saving updates public page at once | 1 | fee622c | READY FOR VERIFICATION |
 | RR-164 | Feature self-explanation audit, events: E-03, E-04, E-05, E-06, E-07, E-08, E-11, E-12, E-15, E-16, E-18, E-23, E-24 | 1 | f02a409, ad75f6f | READY FOR VERIFICATION |
 | RR-165 | Feature self-explanation audit, events: E-19 My ticket, E-22 after the event; verifier note on RR-159 and RR-162 (host could change a guest's follow-up consent at the database) | 1 | 1c526f4 | READY FOR VERIFICATION |
+| RR-166 | Feature self-explanation audit, part F (website wording): F-01, F-02, F-03, F-05, F-07, F-09, F-10, F-11, F-14, F-15, F-16, F-19, F-20, F-22, F-23, F-24, F-25 | 1 | f92bdfd | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

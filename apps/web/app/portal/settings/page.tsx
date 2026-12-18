@@ -38,7 +38,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
       <Flash sp={sp} />
       <Tabs base="/portal/settings" current={tab} tabs={[['membership', 'Membership'], ['notifications', 'Notifications'], ['texts', 'Member texts'], ['account', 'Account']]} />
       {tab === 'membership' && (biz ? <Membership bizId={biz.id} bizName={biz.name} back={back} isOwner={biz.role === 'owner'} canPay={biz.role === 'owner' || biz.role === 'manager'} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Membership belongs to a business.</Empty>)}
-      {tab === 'notifications' && <><Notifications /><BidDeadlineRule /></>}
+      {tab === 'notifications' && <><Notifications /><BidDeadlineRule /><GrantDeadlineRule /></>}
       {tab === 'texts' && <MemberTexts />}
       {tab === 'account' && (
         <div className="panel"><h2>Account</h2>
@@ -145,6 +145,21 @@ async function BidDeadlineRule() {
       <Check label="Tell me about bid deadlines" name="enabled:b" checked={r.data.enabled} />
       <Field label="Days before the due date (0 to 60)" name="daysBefore:n" type="number" min={0} max={60} defaultValue={r.data.daysBefore} required />
       <Btn>Save bid deadline notices</Btn>
+    </Act></div>
+  );
+}
+
+// RR-152 (S25-0635): the member's own rule for grant deadline notices.
+async function GrantDeadlineRule() {
+  const r = await api<{ enabled: boolean; daysBefore: number }>('/v1/notifications/grant-deadlines');
+  if (!r.ok) return <ApiNotice error={r} />;
+  return (
+    <div data-testid="grant-deadline-rule"><Act path="/v1/notifications/grant-deadlines" method="PUT" back="/portal/settings?tab=notifications" bools={['enabled']} className="panel">
+      <h2>Grant deadlines</h2>
+      <p className="small muted" data-testid="grant-deadline-summary">{r.data.enabled ? `On. You get a notice ${r.data.daysBefore === 0 ? 'on the close date' : `${r.data.daysBefore} day${r.data.daysBefore === 1 ? '' : 's'} before the close date`} of each grant project your business has not yet submitted.` : 'Off. You get no grant deadline notices.'} Owners, managers and each project's owner get these notices.</p>
+      <Check label="Tell me about grant deadlines" name="enabled:b" checked={r.data.enabled} />
+      <Field label="Days before the close date (0 to 60)" name="daysBefore:n" type="number" min={0} max={60} defaultValue={r.data.daysBefore} required />
+      <Btn>Save grant deadline notices</Btn>
     </Act></div>
   );
 }

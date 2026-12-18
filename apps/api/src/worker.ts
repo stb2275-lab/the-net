@@ -15,6 +15,7 @@ import { spotlightSync } from './routes/v1/spotlight.js';
 import { endExpiredSponsorships, sponsorRenewalNotices } from './routes/v1/sponsor-agreements.js';
 import { bidDeadlineNotices } from './lib/bid-deadlines.js';
 import { networkingWeeklyNotices } from './lib/networking-weekly.js';
+import { grantDeadlineNotices } from './lib/grant-deadlines.js';
 
 const cfg = loadConfig();
 const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER);
@@ -37,6 +38,7 @@ await boss.work('spotlight.sync', async () => { await db.system(t => spotlightSy
 await boss.work('sponsors.expire', async () => { await db.system(t => endExpiredSponsorships(t)); });
 await boss.work('sponsors.renewal_notices', async () => { await db.system(t => sponsorRenewalNotices(t)); });
 await boss.work('bids.deadline_notices', async () => { await db.system(t => bidDeadlineNotices(t)); });
+await boss.work('grants.deadline_notices', async () => { await db.system(t => grantDeadlineNotices(t)); });
 await boss.work('networking.weekly', async () => { await db.system(t => networkingWeeklyNotices(t)); });
 // RR-63: account data copies are kept only for their 72 hour window.
 await boss.work('privacy.expire_copies', async () => { await db.system(t => t.query('update privacy_requests set export_enc = null, export_expires_at = null where export_expires_at <= now() and export_enc is not null')); });
@@ -58,6 +60,7 @@ await boss.schedule('spotlight.sync', '*/5 * * * *');
 await boss.schedule('sponsors.expire', '17 * * * *');
 await boss.schedule('sponsors.renewal_notices', '19 * * * *');
 await boss.schedule('bids.deadline_notices', '29 * * * *');
+await boss.schedule('grants.deadline_notices', '33 * * * *');
 // RR-151: weekly networking recommendations notice, Mondays from 8 AM Central.
 await boss.schedule('networking.weekly', '41 * * * *');
 await boss.schedule('privacy.expire_copies', '23 * * * *');

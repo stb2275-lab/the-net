@@ -1062,7 +1062,7 @@ test('shares of members: a member records a post that features another member wi
   assert.equal(await tid('share-pick').count(), 0);
 });
 
-test('sponsor profile: the home sponsor strip opens the sponsor page with the same tier, offers, sponsored event and contact as the API', async () => {
+test('sponsor profile: the home sponsor strip opens the sponsor page with the same tier, offers, sponsored event and contact as the API, and a question asked there (also from a sponsor campaign) reaches the sponsor as a CRM lead', async () => {
   const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
   const c = fx.c; const admin = fx.admin.token;
   const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
@@ -1100,6 +1100,43 @@ test('sponsor profile: the home sponsor strip opens the sponsor page with the sa
   // Guests see the count of member offers, never the offers themselves.
   const guest = (await call('GET', `/v1/spotlight/sponsors/profile/${slug}`)).json;
   assert.equal(guest.offers, null); assert.equal(guest.offerCount, 1);
+  // Ask a question (website RR-91): Beta asks from the sponsor page, and again from the page opened through an approved sponsor campaign (?ad=).
+  // Both reach Gamma as sponsor leads in its CRM, the campaign one naming the campaign. Gamma's own people see no question form.
+  const gq = async () => (await ok('GET', `/v1/pages/${c.business.id}/inquiries`, { token: c.user.token })).inquiries;
+  const askIt = async (who, email, msg) => {
+    const ask = tid('ask-business'); await ask.waitFor();
+    await ask.getByTestId('ask-name').fill(who); await ask.getByTestId('ask-email').fill(email); await ask.getByTestId('ask-message').fill(msg);
+    assert.equal(await ask.getByTestId('ask-send').isDisabled(), true);
+    await ask.getByTestId('ask-consent').click(); await ask.getByTestId('ask-send').click();
+    await tid('ask-sent').filter({ hasText: 'They may contact you about this question only.' }).waitFor();
+  };
+  await go(`/sponsors/${slug}`);
+  await askIt(`Sponsor asker ${fx.tag}`, `sp-ask-${fx.tag}@example.org`, `Do you sponsor youth events ${fx.tag}`);
+  let sq = (await gq()).find(x => x.message === `Do you sponsor youth events ${fx.tag}`);
+  assert.deepEqual([sq.page, sq.campaign, sq.adId, sq.signedIn, !!sq.crmContactId], ['sponsor', null, null, true, true]);
+  const lead = (await ok('GET', `/v1/crm/${c.business.id}/contacts/${sq.crmContactId}`, { token: c.user.token }));
+  assert.equal(JSON.stringify(lead).includes(`sp-ask-${fx.tag}@example.org`), true);
+  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const ad = await ok('POST', '/v1/governance/ads', { token: admin, body: { sponsorName: c.name, businessId: c.business.id, slot: 'feed', headline: `Gamma spring ${fx.tag.slice(0, 20)}`, targetUrl: 'https://example.org/spring', startsOn: today, endsOn: later } });
+  await ok('POST', `/v1/governance/ads/${ad.id}/review`, { token: admin, body: { decision: 'approved' } });
+  await go(`/sponsors/${slug}?ad=${ad.id}`);
+  await askIt(`Campaign asker ${fx.tag}`, `cp-ask-${fx.tag}@example.org`, `I saw your spring campaign ${fx.tag}`);
+  sq = (await gq()).find(x => x.message === `I saw your spring campaign ${fx.tag}`);
+  assert.deepEqual([sq.page, sq.adId, sq.campaign], ['sponsor', ad.id, `Gamma spring ${fx.tag.slice(0, 20)}`]);
+  const owner = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const src = execFileSync('psql', [owner, '-Atc', `select source || '|' || source_detail from crm_contacts where id = '${sq.crmContactId}'`]).toString().trim();
+  assert.equal(src, `sponsor|Sponsor campaign: Gamma spring ${fx.tag.slice(0, 20)}`);
+  await ok('POST', `/v1/governance/ads/${ad.id}/review`, { token: admin, body: { decision: 'ended' } });
+  // Gamma's owner signed in on the phone sees the sponsor page without the form, and reads both questions under From my pages.
+  const back = token;
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), c.user.token);
+  await go(`/sponsors/${slug}`);
+  await tid('sponsor').getByText(/Gold/).first().waitFor();
+  assert.equal(await tid('ask-business').count(), 0);
+  await go('/business/inquiries?tab=pages');
+  await tid('page-inquiry').filter({ hasText: `Do you sponsor youth events ${fx.tag}` }).filter({ hasText: 'Sponsor page' }).waitFor();
+  await tid('page-inquiry').filter({ hasText: `I saw your spring campaign ${fx.tag}` }).filter({ hasText: `Sponsor campaign: Gamma spring ${fx.tag.slice(0, 20)}` }).waitFor();
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), back);
   // When the sponsorship ends the strip drops the sponsor and the page is gone.
   await ok('POST', `/v1/sponsorship/applications/${ap.id}/decision`, { token: admin, body: { decision: 'ended', note: 'Term over' } });
   assert.equal((await call('GET', `/v1/spotlight/sponsors/profile/${slug}`)).status, 404);

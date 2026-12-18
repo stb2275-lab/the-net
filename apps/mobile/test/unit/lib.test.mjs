@@ -118,6 +118,10 @@ test('website links and QR codes map to the matching app screen', () => {
   // Community forum reply notices open the topic.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/communities/0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f?topic=1b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'discussion', id: '1b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.equal(parseLink('https://thenetdfw.com/portal/communities/roofing?topic=nope'), null);
+  // Sponsored placement links name the placement.
+  assert.deepEqual(parseLink('https://thenetdfw.com/sponsors/alpha-roofing?ad=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'sponsor', slug: 'alpha-roofing', ad: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/sponsors/alpha-roofing?ad=x'), { screen: 'sponsor', slug: 'alpha-roofing' });
+  assert.equal(routeFor({ screen: 'sponsor', slug: 'alpha-roofing', ad: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' }), '/sponsors/alpha-roofing?ad=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f');
   // Public communities, government bids and grant opportunities.
   for (const x of ['/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about']) {
     assert.deepEqual(parseLink(`https://thenetdfw.com${x}`), { screen: 'publicPage', path: x });

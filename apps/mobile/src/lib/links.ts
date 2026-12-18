@@ -9,7 +9,7 @@ export type Target =
   | { screen: 'event'; id: string }
   | { screen: 'post'; id: string }
   | { screen: 'spotlight' }
-  | { screen: 'sponsor'; slug: string }
+  | { screen: 'sponsor'; slug: string; ad?: string }
   | { screen: 'offers'; tab: 'browse' | 'passes' | 'mine'; redeem?: string }
   | { screen: 'privacy' }
   | { screen: 'inquiries'; tab?: 'pages' }
@@ -79,7 +79,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'social' && b === 'p' && c && UUID.test(c)) return { screen: 'post', id: c };
   if (a === 'spotlight' && b === 'ask' && c && UUID.test(c)) return { screen: 'spotlightAsk', id: c };
   if (a === 'spotlight') return { screen: 'spotlight' };
-  if (a === 'sponsors' && b && SLUG.test(b)) return { screen: 'sponsor', slug: b };
+  if (a === 'sponsors' && b && SLUG.test(b)) {
+    // Website RR-91: a sponsored placement that points to the sponsor's own page carries ?ad=<placement>.
+    const ad = new URLSearchParams(query).get('ad');
+    return ad && UUID.test(ad) ? { screen: 'sponsor', slug: b, ad } : { screen: 'sponsor', slug: b };
+  }
   // Member Offers: notices link /portal/offers?tab=..., and a QR pass carries ?tab=mine&redeem=<code> for the offering business.
   if (a === 'portal' && b === 'offers' && !c) {
     const q = new URLSearchParams(query); const tab = q.get('tab'); const code = (q.get('redeem') ?? '').toUpperCase();
@@ -200,7 +204,7 @@ export function routeFor(t: Target): string {
     case 'event': return `/events/${t.id}`;
     case 'post': return `/social/p/${t.id}`;
     case 'spotlight': return '/spotlight';
-    case 'sponsor': return `/sponsors/${t.slug}`;
+    case 'sponsor': return t.ad ? `/sponsors/${t.slug}?ad=${t.ad}` : `/sponsors/${t.slug}`;
     case 'privacy': return '/business/privacy';
     case 'inquiries': return `/business/inquiries${t.tab ? `?tab=${t.tab}` : ''}`;
     case 'spotlightAsk': return `/spotlight/ask/${t.id}`;

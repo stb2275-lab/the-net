@@ -4,8 +4,9 @@ import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { errorText } from '../lib/errors';
 
-/** Ask a member business a question from its story page, its Spotlight page or after a scan of its page QR code (website RR-86, POST /v1/pages/inquiries). It becomes a lead in the business's CRM. */
-export function AskBusiness({ name, slug, featureId, qr }: { name: string; slug?: string; featureId?: string; qr?: boolean }) {
+/** Ask a member business a question from its story page, its Spotlight page or after a scan of its page QR code (website RR-86, POST /v1/pages/inquiries). It becomes a lead in the business's CRM.
+ *  On a sponsor's page (website RR-91, POST /v1/pages/sponsor-inquiries) it becomes a sponsor lead, naming the sponsored placement (adId) the visitor came from. */
+export function AskBusiness({ name, slug, featureId, qr, sponsor, adId }: { name: string; slug?: string; featureId?: string; qr?: boolean; sponsor?: boolean; adId?: string }) {
   const { t } = useI18n();
   const [f, setF] = useState({ name: '', email: '', message: '' });
   const [consent, setConsent] = useState(false);
@@ -16,7 +17,9 @@ export function AskBusiness({ name, slug, featureId, qr }: { name: string; slug?
   const send = async () => {
     setBusy(true); setErr(null);
     try {
-      await api('/v1/pages/inquiries', { body: { ...(slug ? { slug } : { featureId }), via: qr ? 'qr' : 'page', name: f.name.trim(), email: f.email.trim(), message: f.message.trim(), consent: true } });
+      const who = { name: f.name.trim(), email: f.email.trim(), message: f.message.trim(), consent: true };
+      if (sponsor) await api('/v1/pages/sponsor-inquiries', { body: { slug, ...(adId ? { adId } : {}), ...who } });
+      else await api('/v1/pages/inquiries', { body: { ...(slug ? { slug } : { featureId }), via: qr ? 'qr' : 'page', ...who } });
       setSent(true);
     } catch (e) { setErr(errorText(e, t)); }
     finally { setBusy(false); }

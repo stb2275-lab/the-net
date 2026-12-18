@@ -8,6 +8,7 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { dateTime, day } from '../../src/lib/format';
+import { AskBusiness } from '../../src/components/askbusiness';
 
 type Profile = {
   sponsor: { name: string; slug: string; tier: string };
@@ -19,8 +20,10 @@ type Profile = {
 };
 
 // A current sponsor's profile, the same record as the website's /sponsors/[slug] (website RR-59, GET /v1/spotlight/sponsors/profile/:slug).
+// Visitors and other members ask the sponsor a question there (website RR-91); a sponsored placement link carries ?ad=<placement>.
 export default function SponsorScreen() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, ad } = useLocalSearchParams<{ slug: string; ad?: string }>();
+  const adId = ad && /^[0-9a-f-]{36}$/.test(ad) ? ad : undefined;
   const { t, locale } = useI18n();
   const { me } = useSession();
   const { data, error, loading, offline, reload } = useLoad(() => api<Profile>(`/v1/spotlight/sponsors/profile/${encodeURIComponent(slug)}`), [slug, me?.user.id], 'sponsor-' + slug);
@@ -52,6 +55,7 @@ export default function SponsorScreen() {
         {data.buttons.bookingUrl?.startsWith('https://') ? <Button title={t.bookOnline} onPress={() => Linking.openURL(data.buttons.bookingUrl!)} testID="sponsor-book" /> : null}
         {b.website?.startsWith('https://') ? <Button kind="line" title={t.website} onPress={() => Linking.openURL(b.website!)} /> : null}
         {data.memberPage ? <Button kind="line" title={t.openMemberPage} onPress={() => router.push(`/m/${data.sponsor.slug}`)} testID="sponsor-member-page" /> : null}
+        {me?.businesses.some(x => x.id === b.id) ? null : <AskBusiness name={b.name} slug={data.sponsor.slug} sponsor adId={adId} />}
       </> : null}
     </Screen>
   );

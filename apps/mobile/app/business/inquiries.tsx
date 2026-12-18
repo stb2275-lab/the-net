@@ -12,7 +12,7 @@ import { color } from '../../src/theme';
 import type { Strings } from '../../src/lib/strings';
 
 type Guest = { id: string; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; listing: { id: string; name: string } };
-type PageQ = { id: string; page: string; via: string; spotlight: string | null; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; signedIn: boolean };
+type PageQ = { id: string; page: string; via: string; spotlight: string | null; campaign?: string | null; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; signedIn: boolean };
 type Inq = { id: string; kind: string; status: string; message: string; sellerReply: string | null; preferredAt: string | null; quantity: number | null; createdAt: string; listing: { name: string }; seller: { name: string }; from: { name: string | null; business: string | null } };
 
 // Storefront inquiries from GET /v1/ecosystem/inquiries: what the business received (reply, decline, close) and what the member sent (withdraw).
@@ -28,7 +28,7 @@ export default function Inquiries() {
   const guests = useLoad(() => box === 'guests' && business ? api<{ inquiries: Guest[] }>(`/v1/ecosystem/guest-inquiries?businessId=${business.id}`).then(r => r.inquiries) : Promise.resolve(null), [box, business?.id]);
   // Questions from my story page, my Spotlight page or a scan of my page QR code (website RR-86, GET /v1/pages/:biz/inquiries).
   const pages = useLoad(() => box === 'pages' && business ? api<{ inquiries: PageQ[] }>(`/v1/pages/${business.id}/inquiries`).then(r => r.inquiries) : Promise.resolve(null), [box, business?.id]);
-  const pageLabel = (q: PageQ) => q.page === 'spotlight' ? `${t.pqSpotlight}${q.spotlight ? `: ${q.spotlight}` : ''}` : q.via === 'qr' ? t.pqQr : t.pqStory;
+  const pageLabel = (q: PageQ) => q.page === 'sponsor' ? (q.campaign ? `${t.pqCampaign}: ${q.campaign}` : t.pqSponsor) : q.page === 'spotlight' ? `${t.pqSpotlight}${q.spotlight ? `: ${q.spotlight}` : ''}` : q.via === 'qr' ? t.pqQr : t.pqStory;
   const act = (id: string, action: string, body: Record<string, string> = {}) => async () => {
     setMsg(null);
     try { await api(`/v1/ecosystem/inquiries/${id}`, { body: { action, ...body } }); setMsg({ tone: 'ok', text: t.inquiryUpdated }); setReply(r => ({ ...r, [id]: '' })); reload(); }

@@ -6080,6 +6080,26 @@ test('Directory by industry on the phone: picking an industry lists its members 
   await tid('share-sort-hint').waitFor();
 });
 
+test('Featured by on the phone: a member page lists the people of other member businesses who posted about it, as the API reports, and each opens that business', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a.business;
+  const r0 = await call('POST', '/v1/spotlight/shares', { token, body: { businessId: fx.b.business.id, featuredBusinessId: a.id, platform: 'facebook', url: `https://www.facebook.com/thenet-featured-${fx.tag}` } });
+  assert.ok(r0.status < 300, JSON.stringify(r0.json));
+  const fb = (await call('GET', `/v1/businesses/${a.id}/featured-by`, {})).json;
+  assert.ok(fb.total >= 1);
+  assert.equal(fb.people[0].business.slug, fx.b.business.slug, 'the newest share is listed first');
+  await go(`/m/${a.slug}`);
+  const box = tid('featured-by');
+  await box.waitFor();
+  await box.getByText(`Members who posted about ${(await call('GET', `/v1/businesses/by-slug/${a.slug}`, {})).json.business.name}.`).waitFor();
+  const pills = await box.getByTestId('featured-by-pill').allInnerTexts();
+  assert.deepEqual(pills.map(x => x.trim()), fb.people.map(x => `${x.firstName} · ${x.business.name}`));
+  if (fb.total > fb.people.length) assert.equal((await box.getByTestId('featured-by-more').innerText()).trim(), `+ ${fb.total - fb.people.length} more`);
+  else assert.equal(await box.getByTestId('featured-by-more').count(), 0);
+  await box.getByTestId('featured-by-pill').first().click();
+  await page.waitForURL(new RegExp(`/m/${fb.people[0].business.slug}$`));
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -3,7 +3,7 @@ import { Linking, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { WEB_URL } from '../../src/lib/config';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Screen, H1, H2, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
+import { Screen, H1, H2, P, Eyebrow, Card, Button, LoadState, Notice, Chip, Row } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
@@ -30,6 +30,8 @@ export default function MemberScreen() {
   // Follow a member business (website RR-58: GET /v1/social/following reads the state and the follower count; POST /v1/social/follow changes it).
   const fol = useLoad(() => b ? api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${b.id}`) : Promise.resolve(null), [b?.id, me?.user.id]);
   const own = !!me?.businesses.some(x => x.id === b?.id);
+  // Website RR-161 (LP-0028): people of other member businesses who posted about this one, first name and business, newest first.
+  const fby = useLoad(() => b ? api<{ total: number; people: { firstName: string; business: { name: string; slug: string } }[] }>(`/v1/businesses/${b.id}/featured-by`, { auth: false }).catch(() => null) : Promise.resolve(null), [b?.id]);
   // The story page (sections, portfolio, testimonials, booking), as on the website's /m page. With ?preview=1 the business team sees its own page
   // as it will look, published or not, drafts included, in English or Spanish (?lang=es), from GET /v1/pages/:id/preview (website RR-158).
   const pv = preview === '1' ? me?.businesses.find(x => x.slug === slug) ?? null : null;
@@ -79,6 +81,14 @@ export default function MemberScreen() {
         {b.serviceArea ? <P muted>{t.serviceArea}: {b.serviceArea}</P> : null}
         {b.socialLinks?.length ? <P style={{ fontSize: 14 }} testID="social-links">{b.socialLinks.map((u, i) => <React.Fragment key={u}>{i ? ', ' : ''}<P accessibilityRole="link" testID="social-link" style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(u)}>{hostOf(u)}</P></React.Fragment>)}</P> : null}
         {story.data ? <StoryPage p={story.data} /> : null}
+        {fby.data && fby.data.total > 0 ? <Card testID="featured-by">
+          <H2>{t.fbyTitle}</H2>
+          <P muted style={{ fontSize: 13 }}>{t.fbyNote.replace('{name}', b.name)}</P>
+          <Row>
+            {fby.data.people.map((x, i) => <Chip key={i} label={`${x.firstName} · ${x.business.name}`} onPress={() => router.push(`/m/${x.business.slug}`)} testID="featured-by-pill" />)}
+            {fby.data.total > fby.data.people.length ? <P muted testID="featured-by-more">{t.fbyMore.replace('{n}', String(fby.data.total - fby.data.people.length))}</P> : null}
+          </Row>
+        </Card> : null}
         {listings.data?.length ? <><H2>{t.productsTitle}</H2>{listings.data.map(l => <ListingCard key={l.id} l={l} own={!!me?.businesses.some(x => x.id === b.id)} />)}</> : null}
         {err ? <Notice tone="error">{err}</Notice> : null}
         {own ? null : <AskBusiness name={b.name} slug={b.slug} qr={src === 'qr'} />}

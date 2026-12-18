@@ -1267,6 +1267,9 @@ export const en = {
   dirPickIndustry: "Pick an industry to see the members who gave the most shares this month first.",
   dirSharesOne: "1 share given this month",
   dirSharesMany: "{n} shares given this month",
+  fbyTitle: "Featured by",
+  fbyNote: "Members who posted about {name}.",
+  fbyMore: "+ {n} more",
 };
 
 export type Strings = typeof en;
@@ -2538,6 +2541,9 @@ export const es: Strings = {
   dirPickIndustry: "Elija una industria para ver primero a los miembros que hicieron más publicaciones sobre otros miembros este mes.",
   dirSharesOne: "1 publicación hecha este mes",
   dirSharesMany: "{n} publicaciones hechas este mes",
+  fbyTitle: "Destacado por",
+  fbyNote: "Miembros que publicaron sobre {name}.",
+  fbyMore: "+ {n} más",
 };
 
 export const dictionaries = { en, es };

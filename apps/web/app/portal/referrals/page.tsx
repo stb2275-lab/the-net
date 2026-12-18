@@ -20,7 +20,7 @@ export default async function Referrals({ searchParams }: { searchParams: SP }) 
   const shown = refs.filter(r => tab === 'sent' ? r.party === 'referrer' : r.party === 'receiver');
   return (
     <>
-      <Title sub="Introductions between member businesses. Contact details reach the receiver only after acceptance and only with the prospect's permission.">Referrals</Title>
+      <Title sub="Send business to another member, and see business sent to you. Contact details reach the receiver only after acceptance and only with the prospect's permission.">Referrals</Title>
       <Flash sp={sp} />
       <div className="grid g4" style={{ marginBottom: 20 }}>
         <Stat n={list.ok ? list.data.counts.received : '—'} label="Received" gold /><Stat n={list.ok ? list.data.counts.sent : '—'} label="Sent" />
@@ -81,7 +81,7 @@ export default async function Referrals({ searchParams }: { searchParams: SP }) 
       {tab === 'three' && (
         <div className="grid g2">
           <div className="panel">
-            <h2>Your Bring Three list</h2>
+            <h2>Your Bring Three list</h2><p className="small" data-testid="bring-three-what">Invite three businesses you know to join THE NET. You get credit when they are approved.</p>
             <p className="small muted">Credit comes only from the membership records when an invited business joins. You record interest by hand.</p>
             {!b3.ok ? <ApiNotice error={b3} /> : b3.data.invites.length ? b3.data.invites.map(i => (
               <div key={i.id} className="row"><div><b>{i.businessName}</b> <Tag gold={i.credited}>{i.credited ? 'Credited' : human(i.status)}</Tag>

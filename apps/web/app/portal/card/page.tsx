@@ -28,7 +28,7 @@ export default async function CardPage({ searchParams }: { searchParams: SP }) {
   const lv = (k: string) => (c ? c[k === 'personName' ? 'nameLevel' : k + 'Level'] : k === 'personName' || k === 'website' ? 'public' : 'hidden');
   return (
     <>
-      <Title sub="A card people open from your QR code. You choose which details everyone, members, or only businesses you exchanged contacts with can see.">Business Card</Title>
+      <Title sub="A card people open from your QR code. You choose which details everyone, members, or only businesses you exchanged contacts with can see." steps={['Choose what each kind of viewer sees.', 'Download or show your QR code.', 'When someone scans it, they get your card and can swap contacts with you.']}>Business Card</Title>
       <Flash sp={sp} />
       {c ? <div className="panel"><h2>Your card link</h2>
         {c.active ? <>{m.data.listed ? <p><Link href={`/c/${c.token}`}>{c.link}</Link></p> : <p className="small">Your card opens once your membership is in good standing.</p>}

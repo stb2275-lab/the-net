@@ -10,7 +10,8 @@ export default async function Library({ searchParams }: { searchParams: SP }) {
   const r = await api<{ items: any[] }>(`/v1/spotlight/library${biz ? `?businessId=${biz.id}` : ''}`);
   return (
     <>
-      <Title sub="Clips, photos, stories and graphics about member businesses. Clips go into the Event Gallery as soon as they are posted. Photos, stories and graphics the network team adds wait for the business to approve them. Administrators can take a clip down or stop a business from posting clips, and the reason is shown here.">Content Library</Title>
+      <Title sub="Photos, clips and stories about your business. Approve anything the network team adds before it is used.">Content Library</Title>
+      <details className="small" data-testid="library-more" style={{ marginBottom: 12 }}><summary>More detail</summary><p className="muted">Clips go into the Event Gallery as soon as they are posted. Administrators can take a clip down or stop a business from posting clips, and the reason is shown here.</p></details>
       <Flash sp={sp} />
       <div className="grid g2">
         <div className="panel"><h2>Library</h2>{!r.ok ? <ApiNotice error={r} /> : (r.data.items ?? []).length ? r.data.items.map(i => (

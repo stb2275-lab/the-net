@@ -95,7 +95,7 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
   const hosted = rooms.ok ? rooms.data.rooms.filter(r => r.host) : [];
   return (
     <>
-      <Title sub="Industry rooms and project rooms for members working together, plus your monthly pairings.">Collaboration Rooms</Title>
+      <Title sub="Industry rooms and project rooms for members working together, plus your monthly pairings." steps={['Join your industry room or start a project room.', 'Invite the members you are working with.', 'Share posts, tasks and documents inside the room.']}>Collaboration Rooms</Title>
       <Flash sp={sp} />
       {invited ? (!invited.ok ? <ApiNotice error={invited} /> : <div className="panel" data-testid="room-invite-panel"><h2>Invite {invited.data.business.name} to collaborate</h2>
         <p className="small muted">They get a notice and join the room when someone on their team accepts.</p>

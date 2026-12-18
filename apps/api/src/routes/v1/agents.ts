@@ -179,7 +179,7 @@ export const agentRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t).catch(async () => { await requirePerm(req, t, 'agents.manage'); });
       const a = await loadAgent(t, req.params.key);
-      if (a.key === 'validator' && kind === 'task') throw bad('validator_has_no_tasks', 'The Supervisory Validator only checks other agents\' work.');
+      if (a.key === 'validator' && kind === 'task') throw bad('validator_has_no_tasks', 'The second check only reviews other agents\' work.');
       if (b.businessId && !(await t.query('select app.in_biz($1) x', [b.businessId])).rows[0].x) throw forbidden();
       const ask = kind === 'task' ? a.tasks[b.taskIndex ?? 0]?.prompt : b.message;
       if (!ask) throw bad(kind === 'task' ? 'no_such_task' : 'message_required');

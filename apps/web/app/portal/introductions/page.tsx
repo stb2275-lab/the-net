@@ -17,7 +17,7 @@ export default async function Introductions({ searchParams }: { searchParams: Pr
   const back = `/portal/introductions?tab=${tab}`;
   return (
     <>
-      <Title sub="Find the right member and ask for a warm introduction, through a member who knows them or through the membership office.">Introductions</Title>
+      <Title sub="Find the right member and ask for a warm introduction, through a member who knows them or through the membership office." steps={['Pick a suggested member or search for one.', 'Say why you want to meet.', 'The person introducing you passes it on; you get a notification when the other side accepts.']}>Introductions</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/introductions" current={tab} tabs={[['matches', 'Suggested members'], ['ask', 'Ask for an introduction'], ['mine', 'My requests'], ['make', 'Introductions to make']]} />
       {tab === 'matches' && <Matches bizId={biz.id} />}

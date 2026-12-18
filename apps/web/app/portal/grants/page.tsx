@@ -26,7 +26,7 @@ export default async function Grants({ searchParams }: { searchParams: SP }) {
   const isAdmin = !!(dir.ok && dir.data.canManageFeeds);
   return (
     <>
-      <Title sub="Your private grant workspace. Each opportunity gets its own folder with the notice, evidence, budget and every section of the application.">Grant agent</Title>
+      <Title sub="Your private grant workspace. Each opportunity gets its own folder with the notice, evidence, budget and every section of the application." steps={['Find a grant.', 'Check eligibility.', 'Build the application section by section.', 'Submit through the funder.']}>Grant agent</Title>
       <Flash sp={sp} />
       {ref.ok && !ref.data.agent.available ? <p className="flash ok">{ref.data.agent.note}</p> : null}
       <Advisory adv={adv.ok ? adv.data : null} back="/portal/grants" />

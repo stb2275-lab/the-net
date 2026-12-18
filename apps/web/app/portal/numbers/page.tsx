@@ -142,7 +142,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
     api<any>(`/v1/revenue-reports/lead-sources?${mq}`)]);
   return (
     <>
-      <Title sub="Revenue members report generating from relationships with members they met in THE NET, added up as reported.">Member-to-Member Revenue</Title>
+      <Title sub="Revenue members report generating from relationships with members they met in THE NET, added up as reported." steps={['When a deal comes from a member you met here, press Add revenue under Report revenue.', 'Enter the amount and the member.', 'It adds to your total and to the network total on the home page.']}>Member-to-Member Revenue</Title>
       <Flash sp={sp} />
       {!r.ok ? <ApiNotice error={r} /> : (<>
         <div className="grid g3" style={{ marginBottom: 20 }}>

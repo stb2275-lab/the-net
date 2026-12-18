@@ -20,7 +20,7 @@ export default async function Agents({ searchParams }: { searchParams: Promise<A
   const a = agents.find(x => x.key === sp.key);
   return (
     <>
-      <Title sub="Each assistant has its own chat and task list. Every answer is a draft that a person reviews, and the Supervisory Validator checks drafts before approval.">AI agents</Title>
+      <Title sub="Each assistant has its own chat and task list. Every answer is a draft that a person reviews, and a second check reviews drafts before approval.">AI agents</Title>
       <Flash sp={sp} />
       {!live ? <p className="flash ok">{provider.note}</p> : null}
       <AiPermission back="/portal/agents" />
@@ -72,7 +72,7 @@ async function Runs() {
       {x.output ? <div className="pre" style={{ marginTop: 10 }}>{x.output}</div> : null}
       {x.validation ? <p className="small"><b>Validator: {human(x.validation.result)}.</b> {x.validation.notes}</p> : null}
       {x.status === 'draft' ? <div className="btns">
-        {!x.validation && x.agent !== 'validator' ? <Act path={`/v1/agents/runs/${x.id}/validate`} back="/portal/agents?tab=runs"><Btn kind="line">Send to the Supervisory Validator</Btn></Act> : null}
+        {!x.validation && x.agent !== 'validator' ? <Act path={`/v1/agents/runs/${x.id}/validate`} back="/portal/agents?tab=runs"><Btn kind="line">Send for a second check</Btn></Act> : null}
         <Act path={`/v1/agents/runs/${x.id}/review`} back="/portal/agents?tab=runs"><input type="hidden" name="decision" value="approved" /><Btn>Approve</Btn></Act>
         <Act path={`/v1/agents/runs/${x.id}/review`} back="/portal/agents?tab=runs"><input type="hidden" name="decision" value="rejected" /><Btn kind="quiet">Reject</Btn></Act></div> : null}
     </div>))}</>);

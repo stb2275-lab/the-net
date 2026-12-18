@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -38,6 +38,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'homepage' && <HomepageSections back={back} />}
       {tab === 'calendar' && <NetworkCalendar month={sp.month} />}
       {tab === 'referrals' && <ReferralActivity month={sp.month} />}
+      {tab === 'onboarding' && <Onboarding />}
+      {tab === 'crmperms' && <CrmPermissions q={sp.q} />}
+      {tab === 'approvals' && <ApprovalWorkflows />}
       {tab === 'health' && <SystemHealth />}
       {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
       {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
@@ -50,7 +53,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
 }
 
 async function Applications({ back, status }: { back: string; status: string }) {
-  const r = await api<{ applications: any[] }>(`/v1/admin/applications?status=${status}`);
+  const r = await api<{ applications: any[]; approvalsRequired: number }>(`/v1/admin/applications?status=${status}`);
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   const here = `${back}&status=${status}`;
@@ -60,6 +63,8 @@ async function Applications({ back, status }: { back: string; status: string }) 
       {r.data.applications.length ? r.data.applications.map(a => (
         <div key={a.id} className="panel"><h3>{a.business.name} <Tag gold>{human(a.status)}</Tag></h3>
           <div className="small muted">{a.business.legalName ?? ''}{a.business.city ? ` · ${a.business.city}, ${a.business.region ?? ''}` : ''} · applied {dateParts(a.submittedAt).long} by {a.applicant.name}</div>
+          {a.approvedBy?.length ? <p className="small" data-testid="first-approval"><b>Approved by {a.approvedBy.join(', ')}.</b> Waiting for a second administrator ({a.approvedBy.length} of {r.data.approvalsRequired}).</p> : null}
+          {a.invitedBy ? <p className="small" data-testid="invited-by"><b>Invited by {a.invitedBy.name}</b>{a.invitedBy.source === 'link' ? ' (invitation link)' : a.invitedBy.source === 'bring_three' ? ' (Bring Three invitation)' : a.invitedBy.source === 'chosen' ? ' (named on the application)' : ''}</p> : null}
           {a.business.services ? <p className="small">{a.business.services}</p> : null}{a.business.website ? <a className="small" href={a.business.website} target="_blank" rel="noopener noreferrer">{a.business.website}</a> : null}
           {a.possibleDuplicates?.length ? <div className="flash err" role="note" data-testid="possible-duplicates"><b>Check before approving: this may be a business or person already in THE NET.</b>
             <ul className="small">{a.possibleDuplicates.map((d: any) => <li key={d.businessId}>{d.name} ({human(d.status)}): {d.reasons.join('; ')}</li>)}</ul>
@@ -792,6 +797,91 @@ async function NetworkCalendar({ month: m }: { month?: string }) {
 
 const REF_SOURCE: Record<string, string> = { direct: 'Direct', directory: 'Directory', request: 'Request board', event: 'Event', matchmaker: 'Matchmaker', social: 'Social feed', spotlight: 'Spotlight',
   storefront: 'Storefront', qr: 'QR code', email_campaign: 'Email campaign', introduction: 'Introduction', bid: 'Government bid', grant: 'Grant', website: 'Website', sponsor: 'Sponsor' };
+// RR-117 (C21-0139; matching member app R-122): active members and how far each has got, from the five steps anyone can see. Event
+// sign-ups, CRM contacts and invitations are private to the member and are left out.
+async function Onboarding() {
+  const r = await api<{ total: number; members: any[] }>('/v1/onboarding/admin');
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const yn = (v: boolean) => (v ? 'Yes' : 'No');
+  return (
+    <div className="panel" data-testid="onboarding-admin"><h2>Onboarding</h2>
+      <p className="small muted">Active members, least complete first. Only the steps anyone on THE NET can see are shown: profile, logo or photo, social links, first post and community. Event sign-ups, CRM contacts and invitations stay private.</p>
+      {r.data.members.length ? <table className="table small"><thead><tr><th>Member</th><th>Approved</th><th>Profile</th><th>Logo or photo</th><th>Social links</th><th>First post</th><th>Community</th><th>Steps done</th><th>Invited by</th></tr></thead>
+        <tbody>{r.data.members.map(m => <tr key={m.businessId} data-testid="onboarding-row"><td>{m.slug ? <a href={`/m/${m.slug}`}>{m.name}</a> : m.name}</td><td>{m.approvedAt ? dateParts(m.approvedAt).full : 'Not recorded'}</td>
+          <td>{yn(m.steps.profile)}</td><td>{yn(m.steps.logo)}</td><td>{yn(m.steps.social)}</td><td>{yn(m.steps.firstPost)}</td><td>{yn(m.steps.community)}</td>
+          <td>{m.stepsDone} of {r.data.total}</td><td>{m.invitedBy ?? 'No one recorded'}</td></tr>)}</tbody></table> : <Empty title="No active members yet" />}
+    </div>
+  );
+}
+
+// RR-118 (S25-0598): central management of CRM permissions: what each role can do, every business team, role changes and removals with a
+// reason, and break-glass access grants.
+const CRM_ROLE_LABEL: Record<string, string> = { owner: 'Owner', manager: 'Manager', sales_rep: 'Sales representative', assistant: 'Assistant', finance: 'Finance' };
+async function CrmPermissions({ q }: { q?: string }) {
+  const back = `/portal/admin?tab=crmperms${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+  const r = await api<any>(`/v1/admin/crm-permissions${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const d = r.data;
+  const when = (iso: string) => { const x = dateParts(iso); return `${x.full} at ${x.time}`; };
+  return (<>
+    <div className="panel" data-testid="crm-roles"><h2>What each CRM role can do</h2>
+      <table className="table small"><thead><tr><th>Role</th><th>Reads</th><th>Adds and changes</th><th>Also</th>{d.canSeeTeams ? <th>People with this role</th> : null}</tr></thead>
+        <tbody>{d.roles.map((x: any) => <tr key={x.role}><td>{x.label}</td><td>{x.read}</td><td>{x.write}</td><td>{x.other}</td>{d.canSeeTeams ? <td>{d.counts[x.role]}</td> : null}</tr>)}</tbody></table>
+      <p className="small muted">Each business owner manages their own team on My Profile. The office can change a person's role or remove their access here with a written reason, kept in the audit log. The owner is never changed here.</p></div>
+    {d.canSeeTeams ? <div className="panel" data-testid="crm-teams"><h2>Business teams</h2>
+      <form className="row" style={{ borderBottom: 0, gap: 8 }} action="/portal/admin"><input type="hidden" name="tab" value="crmperms" />
+        <input name="q" defaultValue={q ?? ''} aria-label="Search businesses or people" placeholder="Business or person" /><button className="btn btn-line">Search</button></form>
+      {d.teams.length ? d.teams.map((b: any) => <div key={b.businessId} className="row" data-testid="crm-team" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}>
+        <b>{b.slug ? <a href={`/m/${b.slug}`}>{b.name}</a> : b.name}</b>
+        {b.people.map((p: any) => <div key={p.userId} className="row" data-testid="crm-team-person" data-role={p.role} style={{ alignItems: 'center' }}><span>{p.name} <Tag>{CRM_ROLE_LABEL[p.role] ?? p.role}</Tag></span>
+          {d.canChange && p.role !== 'owner' ? <Act path="/v1/admin/crm-permissions/members" back={back} inline><input type="hidden" name="businessId" value={b.businessId} /><input type="hidden" name="userId" value={p.userId} />
+            <select name="role" aria-label={`New CRM role for ${p.name}`} defaultValue={p.role} required>{['manager', 'sales_rep', 'assistant', 'finance'].map(k => <option key={k} value={k}>{CRM_ROLE_LABEL[k]}</option>)}<option value="remove">Remove access</option></select>
+            <input name="reason" aria-label={`Reason for ${p.name}`} placeholder="Reason (kept in the audit log)" required minLength={10} /><Btn kind="line">Save</Btn></Act> : null}</div>)}
+      </div></div>) : <Empty title="No teams match" />}</div> : null}
+    <div className="panel" data-testid="access-grants"><h2>Break-glass access to member CRMs</h2>
+      <p className="small muted">Time-limited access an administrator took to a member's private CRM, with the reason given. {d.canRevokeGrants ? 'A security administrator can end active access early.' : 'You see the access you took yourself.'}</p>
+      {d.grants.length ? <table className="table small"><thead><tr><th>Business</th><th>Administrator</th><th>Reason</th><th>Started</th><th>Ends</th><th>Status</th></tr></thead>
+        <tbody>{d.grants.map((g: any) => <tr key={g.id} data-testid="access-grant"><td>{g.business}</td><td>{g.admin}</td><td>{g.reason}</td><td>{when(g.createdAt)}</td><td>{when(g.expiresAt)}</td>
+          <td>{g.active ? <>Active{d.canRevokeGrants ? <Act path={`/v1/admin/crm-permissions/grants/${g.id}/revoke`} back={back}><input name="reason" aria-label="Reason to end access" placeholder="Reason" required minLength={10} /><Btn kind="quiet">End access now</Btn></Act> : null}</>
+            : g.revokedAt ? `Ended early ${when(g.revokedAt)}` : 'Expired'}</td></tr>)}</tbody></table> : <p className="muted">No access grants.</p>}
+    </div>
+  </>);
+}
+
+// RR-119 (S25-0611): how many different administrators must approve each kind of item, and items waiting for a second approval.
+const KIND_LINK: Record<string, string> = { membership_application: '/portal/admin?tab=applications', course: '/portal/admin?tab=courses', event: '/portal/admin?tab=approvals' };
+async function ApprovalWorkflows() {
+  const r = await api<any>('/v1/admin/approval-workflows');
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const d = r.data; const back = '/portal/admin?tab=approvals';
+  const evq = await api<{ approvalsRequired: number; events: any[] }>('/v1/events/review-queue');
+  return (<>
+    <div className="panel" data-testid="approval-policies"><h2>Approval workflows</h2>
+      <p className="small muted">For each kind of item, choose whether one administrator's approval is enough or two different administrators must approve. With two, the first approval is recorded and the item waits; the same administrator approving twice counts once. Turning down or sending back an item clears its recorded approvals. {d.canChange ? '' : 'Only an association owner can change these settings.'}</p>
+      <table className="table small"><thead><tr><th>Item</th><th>Approved by people with</th><th>Approvals needed</th><th>Last changed</th></tr></thead>
+        <tbody>{d.policies.map((p: any) => <tr key={p.kind} data-testid="approval-policy" data-kind={p.kind} data-needed={p.approvalsRequired}><td>{p.label}</td><td><code>{p.permission}</code></td>
+          <td>{d.canChange ? <Act path={`/v1/admin/approval-workflows/${p.kind}`} method="PUT" back={back} inline>
+            <select name="approvalsRequired:n" aria-label={`Approvals needed for ${p.label}`} defaultValue={String(p.approvalsRequired)}><option value="1">One administrator</option><option value="2">Two different administrators</option></select>
+            <Btn kind="line">Save</Btn></Act> : p.approvalsRequired === 2 ? 'Two different administrators' : 'One administrator'}</td>
+          <td>{p.updatedAt ? `${dateParts(p.updatedAt).full} by ${p.updatedBy}` : 'Not changed'}</td></tr>)}</tbody></table></div>
+    <div className="panel" data-testid="approval-waiting"><h2>Waiting for a second approval</h2>
+      {d.waiting.length ? <table className="table small"><thead><tr><th>Item</th><th>Kind</th><th>Approved so far by</th><th>Since</th></tr></thead>
+        <tbody>{d.waiting.map((w: any) => <tr key={`${w.kind}:${w.targetId}`}><td><a href={KIND_LINK[w.kind]}>{w.title}</a></td><td>{d.policies.find((p: any) => p.kind === w.kind)?.label}</td>
+          <td>{w.approvedBy.join(', ')} ({w.approvedBy.length} of {w.needed})</td><td>{dateParts(w.since).full}</td></tr>)}</tbody></table> : <p className="muted">Nothing is waiting for a second approval.</p>}</div>
+    {evq.ok ? <div className="panel" data-testid="event-approvals"><h2>Public events waiting for approval</h2>
+      {evq.data.events.length ? evq.data.events.map(e => { const when = dateParts(e.startsAt, e.timeZone); return (
+        <div key={e.id} className="row" data-testid="event-approval" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}><b>{e.title}</b>
+          <div className="small muted">{e.host} · {when.full} at {when.time}{e.venue ? ` · ${e.venue}` : ''}</div>
+          {e.approvedBy.length ? <div className="small">Approved by {e.approvedBy.join(', ')} ({e.approvedBy.length} of {evq.data.approvalsRequired})</div> : null}</div>
+          <div className="btns">{([['approve', 'Approve'], ['return_to_draft', 'Send back to draft']] as const).map(([k, l]) =>
+            <Act key={k} path={`/v1/events/${e.id}/review`} back={back} inline><input type="hidden" name="decision" value={k} /><input name="reason" aria-label={`Reason to ${l.toLowerCase()} ${e.title}`} placeholder="Reason" required minLength={3} /><Btn kind={k === 'approve' ? 'gold' : 'quiet'}>{l}</Btn></Act>)}</div>
+        </div>); }) : <p className="muted">No public events are waiting for approval.</p>}</div> : null}
+  </>);
+}
+
 async function ReferralActivity({ month: m }: { month?: string }) {
   const now = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m ?? '') ? m! : now;

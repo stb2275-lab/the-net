@@ -41,6 +41,9 @@ import { incidentRoutes } from './v1/incidents.js';
 import { systemHealthRoutes } from './v1/system-health.js';
 import { networkCalendarRoutes } from './v1/network-calendar.js';
 import { referralActivityRoutes } from './v1/referral-activity.js';
+import { onboardingRoutes } from './v1/onboarding.js';
+import { crmPermissionRoutes } from './v1/crm-permissions.js';
+import { approvalWorkflowRoutes } from './v1/approval-workflows.js';
 import { voiceRoutes } from './v1/voice.js';
 import { membershipProgramRoutes } from './v1/membership-program.js';
 import { productFor } from '../lib/access.js';
@@ -56,6 +59,7 @@ import { streamRoutes } from './v1/stream.js';
 import { notificationRoutes } from './v1/notifications.js';
 import { crmRoutes, linkRoutes } from './v1/crm.js';
 import { crmAppointmentRoutes } from './v1/crm-appointments.js';
+import { crmTicketRoutes } from './v1/crm-tickets.js';
 import { crmTexasRoutes } from './v1/crm-texas.js';
 import { crmPublicRoutes, platformWebhookRoutes, workflowRoutes } from './v1/workflows.js';
 
@@ -104,6 +108,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(platformRoutes, { prefix: '/platform' });
     await v1.register(crmRoutes, { prefix: '/crm' });
     await v1.register(crmAppointmentRoutes, { prefix: '/crm' });
+    await v1.register(crmTicketRoutes, { prefix: '/crm' });
     await v1.register(crmTexasRoutes, { prefix: '/crm' });
     await v1.register(linkRoutes, { prefix: '/l' });
     await v1.register(workflowRoutes, { prefix: '/crm' });
@@ -130,6 +135,9 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(systemHealthRoutes, { prefix: '/admin/system-health' });
     await v1.register(networkCalendarRoutes, { prefix: '/admin/publishing-calendar' });
     await v1.register(referralActivityRoutes, { prefix: '/admin/referral-activity' });
+    await v1.register(onboardingRoutes, { prefix: '/onboarding' });
+    await v1.register(crmPermissionRoutes, { prefix: '/admin/crm-permissions' });
+    await v1.register(approvalWorkflowRoutes, { prefix: '/admin/approval-workflows' });
     await v1.register(voiceRoutes, { prefix: '/voice' });
     await v1.register(membershipProgramRoutes);
   }, { prefix: '/v1' });

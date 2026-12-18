@@ -11,6 +11,7 @@ import { enqueue } from '../../lib/outbox.js';
 import { newToken, hashToken } from '../../security/tokens.js';
 import { eventIcs, expandRecurrence } from '../../lib/ics.js';
 import type { Tx } from '../../db.js';
+import { approvalStep, clearApprovals } from '../../lib/approvals.js';
 
 import { award } from './classroom.js';
 const uuid = z.string().uuid();
@@ -169,10 +170,33 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-119: public events waiting for approval, with any first approval already recorded.
+  app.get('/review-queue', { schema: { tags: ['admin'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'events.approve');
+      const rows = (await t.query(`select e.id, e.title, e.starts_at, e.time_zone, e.venue_name, b.display_name host, e.created_at,
+          (select coalesce(array_agg(coalesce(p.display_name, 'Administrator') order by v.created_at), '{}') from approval_votes v left join public_people p on p.id = v.approver_user_id
+            where v.kind = 'event' and v.target_id = e.id) approved_by
+        from events e join businesses b on b.id = e.organizer_business_id where e.status = 'pending_approval' order by e.starts_at limit 200`)).rows;
+      const need = (await t.query(`select coalesce((select approvals_required from approval_policies where association_id = app.cur_assoc() and kind = 'event'), 1) n`)).rows[0].n;
+      return { approvalsRequired: need, events: rows.map(e => ({ id: e.id, title: e.title, startsAt: new Date(e.starts_at).toISOString(), timeZone: e.time_zone, venue: e.venue_name, host: e.host, approvedBy: e.approved_by })) };
+    });
+  });
+
   app.post('/:id/review', { schema: { tags: ['admin'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['approve', 'suspend', 'cancel', 'return_to_draft']), reason: z.string().min(3).max(1000) }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'events.approve');
+      // RR-119: a second administrator's approval when the office requires two.
+      if (req.body.decision === 'approve') {
+        const step = await approvalStep(t, 'event', req.params.id, a.userId);
+        if (!step.done) {
+          if (!(await t.query('select 1 from events where id = $1', [req.params.id])).rowCount) throw notFound('event');
+          await audit(t, { actor: a.userId, action: 'event.first_approval', targetType: 'event', targetId: req.params.id, detail: { reason: req.body.reason, approvals: step.have, needed: step.need } });
+          return { ok: true, status: 'awaiting_second_approval', approvals: step.have, needed: step.need };
+        }
+      } else await clearApprovals(t, 'event', req.params.id);
       const st = { approve: 'published', suspend: 'suspended', cancel: 'canceled', return_to_draft: 'draft' }[req.body.decision];
       const e = (await t.query(`update events set status = $2, approved_by = case when $2 = 'published' then $3::uuid else approved_by end, approved_at = case when $2 = 'published' then now() else approved_at end,
         canceled_reason = case when $2 = 'canceled' then $4 else canceled_reason end where id = $1 returning *`, [req.params.id, st, a.userId, req.body.reason])).rows[0];

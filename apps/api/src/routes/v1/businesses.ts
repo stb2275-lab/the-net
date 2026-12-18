@@ -23,6 +23,8 @@ const bizBody = z.object({
   businessSize: z.enum(['solo', '2_10', '11_50', '51_200', '201_plus']).optional(),
   targetCustomers: z.string().max(1000).optional(), partnershipPreferences: z.string().max(1000).optional(),
   referralPreferences: z.string().max(1000).optional(), availability: z.string().max(500).optional(), availabilityStatus: z.enum(['open', 'limited', 'closed']).optional(), qualifications: z.string().max(2000).optional(),
+  // RR-117: up to 8 https links to the business's social pages.
+  socialLinks: z.array(z.string().trim().regex(/^https:\/\/\S+$/).max(300)).max(8).optional(),
 });
 
 // A change sends only the fields being changed: no defaults, so a save never resets country or service scope (found in RR-87).
@@ -31,12 +33,12 @@ const bizPatch = bizBody.extend({ country: z.string().length(2).optional(), serv
 const COLS: Record<string, string> = { legalName: 'legal_name', displayName: 'display_name', primaryIndustryId: 'primary_industry_id', summary: 'summary',
   servicesText: 'services_text', offersToMembers: 'offers_to_members', seeksFromMembers: 'seeks_from_members', website: 'website', city: 'city', region: 'region',
   country: 'country', postalCode: 'postal_code', serviceArea: 'service_area', serviceScope: 'service_scope', businessSize: 'business_size',
-  targetCustomers: 'target_customers', partnershipPreferences: 'partnership_preferences', referralPreferences: 'referral_preferences', availability: 'availability', availabilityStatus: 'availability_status', qualifications: 'qualifications' };
+  targetCustomers: 'target_customers', partnershipPreferences: 'partnership_preferences', referralPreferences: 'referral_preferences', availability: 'availability', availabilityStatus: 'availability_status', qualifications: 'qualifications', socialLinks: 'social_links' };
 
 export const publicBusiness = (b: Record<string, any>) => ({
   id: b.id, slug: b.slug, name: b.display_name, primaryIndustryId: b.primary_industry_id, summary: b.summary, services: b.services_text,
   offersToMembers: b.offers_to_members, seeksFromMembers: b.seeks_from_members, website: b.website, city: b.city, region: b.region, country: b.country,
-  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, qualifications: b.qualifications ?? null, verified: b.verification_status === 'verified',
+  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, qualifications: b.qualifications ?? null, socialLinks: b.social_links ?? [], verified: b.verification_status === 'verified',
   logoAssetId: b.logo_asset_id,
 });
 

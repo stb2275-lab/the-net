@@ -122,6 +122,11 @@ export const crmAppointmentRoutes: FastifyPluginAsyncZod = async (app) => {
         where cm.user_id = $1 and c.status = 'active' order by c.name`, [m])).rows;
       const inquiries = (await t.query(`select i.id, i.kind, i.status, i.created_at, l.name listing from listing_inquiries i left join listings l on l.id = i.listing_id
         where i.business_id = $1 and i.from_user_id = $2 order by i.created_at desc limit 20`, [biz, m])).rows;
+      // Classroom: certificates of completion are open to anyone holding the number; lesson completions come from the points record, which
+      // members in good standing can read. Course titles come back only for courses the viewer can see.
+      const courses = (await t.query(`select ce.certificate_no, ce.issued_at, co.title from certificates ce left join courses co on co.id = ce.course_id
+        where ce.user_id = $1 order by ce.issued_at desc limit 20`, [m])).rows;
+      const lessons = (await t.query(`select count(*)::int n from point_ledger where user_id = $1 and event_key = 'lesson_completed'`, [m])).rows[0].n;
       return {
         linked: true, membership: standing ? 'in_good_standing' : 'not_in_good_standing',
         events: events.map(e => ({ id: e.id, title: e.title, startsAt: new Date(e.starts_at).toISOString(), status: e.status, checkedInAt: e.checked_in_at ? new Date(e.checked_in_at).toISOString() : null })),
@@ -130,6 +135,7 @@ export const crmAppointmentRoutes: FastifyPluginAsyncZod = async (app) => {
           replies, recent: discussions.map(d => ({ id: d.id, title: d.title, createdAt: new Date(d.created_at).toISOString() })) },
         communities: communities.map(x => ({ id: x.id, name: x.name, slug: x.slug })),
         inquiries: inquiries.map(i => ({ id: i.id, kind: i.kind, status: i.status, listing: i.listing, createdAt: new Date(i.created_at).toISOString() })),
+        classroom: { lessonsCompleted: lessons, courses: courses.map(x => ({ certificateNo: x.certificate_no, title: x.title ?? null, completedAt: new Date(x.issued_at).toISOString() })) },
       };
     });
   });

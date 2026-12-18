@@ -5,6 +5,7 @@ import { enqueue } from '../../lib/outbox.js';
 import { bad, notFound, conflict } from '../../lib/errors.js';
 import { requirePerm } from '../../lib/guard.js';
 import { creditReferral } from './referral-leaders.js';
+import { approvalStep, clearApprovals } from '../../lib/approvals.js';
 
 const uuid = z.string().uuid();
 
@@ -13,12 +14,20 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/applications', { schema: { tags: ['admin'], querystring: z.object({ status: z.enum(['submitted', 'under_review', 'approved', 'rejected', 'withdrawn']).default('submitted') }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'members.approve');
-      const r = await t.query(`select a.*, b.display_name, b.legal_name, b.slug, b.city, b.region, b.website, b.services_text, u.display_name as applicant, u.email
-        from membership_applications a join businesses b on b.id = a.business_id join users u on u.id = a.applicant_user_id where a.status = $1 order by a.submitted_at`, [req.query.status]);
+      // RR-117: the member business whose invitation link, Bring Three invitation or name brought this applicant.
+      const r = await t.query(`select a.*, b.display_name, b.legal_name, b.slug, b.city, b.region, b.website, b.services_text, u.display_name as applicant, u.email,
+          coalesce(rb.display_name, (select sb.display_name from bring_three_invites i join businesses sb on sb.id = i.sponsor_business_id where i.id = a.bring_three_invite_id)) as invited_by
+        from membership_applications a join businesses b on b.id = a.business_id join users u on u.id = a.applicant_user_id left join businesses rb on rb.id = a.referred_by_business_id
+        where a.status = $1 order by a.submitted_at`, [req.query.status]);
       // RR-90 (S25-0400): other member businesses that look like the same business or the same people, for the reviewer to check.
       const dups = new Map<string, any[]>();
       for (const x of r.rows) dups.set(x.id, (await t.query('select * from app.possible_duplicates($1)', [x.business_id])).rows.map(d => ({ businessId: d.business_id, name: d.name, status: d.status, reasons: d.reasons })));
-      return { applications: r.rows.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, answers: x.answers, possibleDuplicates: dups.get(x.id) ?? [],
+      const votes = (await t.query(`select v.target_id, coalesce(p.display_name, 'Administrator') name from approval_votes v left join public_people p on p.id = v.approver_user_id
+        where v.kind = 'membership_application' and v.target_id = any($1::uuid[]) order by v.created_at`, [r.rows.map(x => x.id)])).rows;
+      const need = (await t.query(`select coalesce((select approvals_required from approval_policies where association_id = app.cur_assoc() and kind = 'membership_application'), 1) n`)).rows[0].n;
+      return { approvalsRequired: need, applications: r.rows.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, answers: x.answers, possibleDuplicates: dups.get(x.id) ?? [],
+        approvedBy: votes.filter(v => v.target_id === x.id).map(v => v.name),
+        invitedBy: x.invited_by ? { name: x.invited_by, source: x.referral_source ?? (x.bring_three_invite_id ? 'bring_three' : null) } : null,
         business: { id: x.business_id, name: x.display_name, legalName: x.legal_name, slug: x.slug, city: x.city, region: x.region, website: x.website, services: x.services_text },
         applicant: { id: x.applicant_user_id, name: x.applicant, email: x.email } })) };
     });
@@ -32,6 +41,14 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       const x = (await t.query(`select * from membership_applications where id = $1 for update`, [req.params.id])).rows[0];
       if (!x) throw notFound('application');
       if (!['submitted', 'under_review'].includes(x.status)) throw conflict('already_decided');
+      // RR-119: when the office requires two approvals, the first administrator's approval is recorded and the application waits for a second.
+      if (req.body.decision === 'approve') {
+        const step = await approvalStep(t, 'membership_application', x.id, a.userId);
+        if (!step.done) {
+          await audit(t, { actor: a.userId, action: 'membership.application_first_approval', targetType: 'application', targetId: x.id, businessId: x.business_id, detail: { note: req.body.note ?? null, approvals: step.have, needed: step.need } });
+          return { ok: true, status: 'awaiting_second_approval', approvals: step.have, needed: step.need };
+        }
+      } else await clearApprovals(t, 'membership_application', x.id);
       const status = req.body.decision === 'approve' ? 'approved' : req.body.decision === 'reject' ? 'rejected' : 'under_review';
       await t.query(`update membership_applications set status = $2, reviewed_by = $3, reviewed_at = now(), decision_note = $4 where id = $1`, [x.id, status, a.userId, req.body.note ?? null]);
       if (status === 'approved') {

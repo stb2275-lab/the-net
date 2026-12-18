@@ -4,6 +4,7 @@ import { dateParts, money } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Tag, human } from '@/components/portal/Kit';
 import { AppointmentRow, NewAppointment, MemberRecord } from './appointments';
+import { TicketRow, NewTicket } from './tickets';
 
 const KINDS: [string, string][] = [['note', 'Note'], ['call', 'Call'], ['meeting', 'Meeting'], ['email', 'Email'], ['sms', 'Text'], ['social', 'Social'], ['event', 'Event'], ['quote', 'Quote'], ['reply', 'Reply']];
 
@@ -18,6 +19,8 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
   const docs = await api<{ documents: any[] }>(`${base}/documents?contactId=${id}`);
   // RR-114: this contact's appointments, newest first.
   const appts = await api<{ appointments: any[] }>(`${base}/appointments?when=all&contactId=${id}`);
+  // RR-116: this contact's support tickets, urgent first.
+  const tix = await api<{ tickets: any[] }>(`${base}/tickets?view=all&contactId=${id}`);
   const kb = (n: number) => n < 1024 ? `${n} bytes` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email || c.phone || 'Contact';
   return (
@@ -57,6 +60,13 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
         <div className="panel" data-testid="contact-appointments"><h3>Appointments</h3>
           {!appts.ok ? <ApiNotice error={appts} /> : appts.data.appointments.length ? appts.data.appointments.map((a: any) => <AppointmentRow key={a.id} a={a} bizId={bizId} back={back} />)
             : <p className="muted">No appointments with this contact.</p>}
+        </div>
+      </div>
+      <div className="grid g2">
+        <NewTicket bizId={bizId} contactId={id} back={back} />
+        <div className="panel" data-testid="contact-tickets"><h3>Support tickets</h3>
+          {!tix.ok ? <ApiNotice error={tix} /> : tix.data.tickets.length ? tix.data.tickets.map((x: any) => <TicketRow key={x.id} x={x} bizId={bizId} back={back} />)
+            : <p className="muted">No support tickets for this contact.</p>}
         </div>
       </div>
       <div className="grid g2">

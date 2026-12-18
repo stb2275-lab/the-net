@@ -125,5 +125,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-113 | Verifier finding W-05 (18 December 2026 03:05 UTC): the crawl test reached "404 /m/null from /feed"; apps/web/app/feed/page.tsx linked p.business.slug without checking it exists | 1 | 10e5395 | READY FOR VERIFICATION |
 | RR-114 | C21-0286, C21-0292, C21-0299, C21-0301, C21-0302 CRM appointments and the member record on a contact linked to a member, matching member app repair R-119 | 1 | d205f80, dd33621 | READY FOR VERIFICATION |
 | RR-115 | Full-run failure in apps/api/test/grants-complete.test.ts "fails closed when a scanner is required and missing" (seen in full runs since RR-46; passed alone) | 1 | debeef5 | READY FOR VERIFICATION |
+| RR-116 | C21-0296 customer support tickets on CRM contacts, and Classroom completions on the member record, matching member app repair R-121 | 1 | b035aac | READY FOR VERIFICATION |
+| RR-117 | C21-0134 invitation link and QR code with getting started checklist, C21-0139 office onboarding view, matching member app repair R-122 | 1 | 576daf6 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

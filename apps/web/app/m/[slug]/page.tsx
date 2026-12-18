@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { handleUrl, tagList } from '@/lib/handles';
 import { notFound } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
 import { Act, Btn, Flash } from '@/components/portal/Kit';
@@ -100,6 +101,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               {mine ? null : <Link className="btn btn-line btn-block" data-testid="refer-business" href={signIn(`/portal/referrals?tab=new&to=${biz.id}`)}><Icon name="arrow" size={16} />Refer My Business</Link>}
               <ShareBusiness url={`${BASE}/m/${biz.slug}`} name={biz.name} />
             </div>
+            {tagList(biz.socialHandles).length ? <p className="small" data-testid="social-handles">Tag us: {tagList(biz.socialHandles).map((x, i) => <span key={x.platform}>{i ? ' · ' : ''}<a href={handleUrl(x.platform, biz.socialHandles[x.platform])} rel="noopener noreferrer nofollow" target="_blank">{x.label} {x.tag}</a></span>)}</p> : null}
             {biz.socialLinks?.length ? <p className="small" data-testid="social-links">{biz.socialLinks.map((u: string, i: number) => <span key={u}>{i ? ' · ' : ''}<a href={u} rel="noopener noreferrer nofollow" target="_blank">{new URL(u).hostname.replace(/^www\./, '')}</a></span>)}</p> : null}
           </div>
           {fb.ok && fb.data.total > 0 ? (

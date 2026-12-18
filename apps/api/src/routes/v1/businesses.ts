@@ -35,11 +35,24 @@ const COLS: Record<string, string> = { legalName: 'legal_name', displayName: 'di
   country: 'country', postalCode: 'postal_code', serviceArea: 'service_area', serviceScope: 'service_scope', businessSize: 'business_size',
   targetCustomers: 'target_customers', partnershipPreferences: 'partnership_preferences', referralPreferences: 'referral_preferences', availability: 'availability', availabilityStatus: 'availability_status', qualifications: 'qualifications', socialLinks: 'social_links' };
 
+// RR-163 (LP-0042): the four handles members tag when they share about this business. Only the ones set; stored without @.
+export const HANDLE_RULES = {
+  instagram: /^[A-Za-z0-9._]{1,30}$/, facebook: /^[A-Za-z0-9.]{1,50}$/, linkedin: /^(company\/|in\/)?[A-Za-z0-9-]{2,100}$/, tiktok: /^[A-Za-z0-9._]{2,24}$/,
+} as const;
+export function socialHandles(b: Record<string, any>) {
+  const out: Record<string, string> = {};
+  for (const k of Object.keys(HANDLE_RULES)) if (b[`${k}_handle`]) out[k] = b[`${k}_handle`];
+  return out;
+}
+const handle = (re: RegExp, label: string) => z.string().trim().transform(v => v.replace(/^@/, '').replace(/^https?:\/\/(www\.)?[a-z.]+\.com\//i, '').replace(/\/$/, ''))
+  .refine(v => re.test(v), { message: `${label} handle can use letters, numbers and the usual symbols for that platform, without spaces.` }).optional();
+
 export const publicBusiness = (b: Record<string, any>) => ({
   id: b.id, slug: b.slug, name: b.display_name, primaryIndustryId: b.primary_industry_id, summary: b.summary, services: b.services_text,
   offersToMembers: b.offers_to_members, seeksFromMembers: b.seeks_from_members, website: b.website, city: b.city, region: b.region, country: b.country,
   serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, qualifications: b.qualifications ?? null, socialLinks: b.social_links ?? [], verified: b.verification_status === 'verified',
   logoAssetId: b.logo_asset_id,
+  socialHandles: socialHandles(b),
 });
 
 export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -170,6 +183,20 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
       const b = (await t.query(`select b.* from businesses b where b.id = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.id])).rows[0];
       if (!b) throw notFound('business');
       return { business: publicBusiness(b) };
+    });
+  });
+
+  // RR-163 (LP-0042): owners and managers set the four social handles in one save. A handle left out is cleared.
+  app.put('/:id/social-handles', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }), body: z.object({
+    instagram: handle(HANDLE_RULES.instagram, 'Instagram'), facebook: handle(HANDLE_RULES.facebook, 'Facebook'),
+    linkedin: handle(HANDLE_RULES.linkedin, 'LinkedIn'), tiktok: handle(HANDLE_RULES.tiktok, 'TikTok') }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.id, ['owner', 'manager']);
+      const b = req.body;
+      const r = (await t.query(`update businesses set instagram_handle = $2, facebook_handle = $3, linkedin_handle = $4, tiktok_handle = $5 where id = $1 returning *`,
+        [req.params.id, b.instagram || null, b.facebook || null, b.linkedin || null, b.tiktok || null])).rows[0];
+      return { socialHandles: socialHandles(r) };
     });
   });
 

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { socialHandles } from './businesses.js';
 import { audit } from '../../lib/audit.js';
 import { bad, forbidden, notFound } from '../../lib/errors.js';
 import { requireBizRole } from '../../lib/guard.js';
@@ -19,13 +20,13 @@ export const shareKitRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.query.businessId, ANY_ROLE);
-      const rows = (await t.query(`select i.id, i.kind, i.title, i.url, i.caption, i.business_id, b.display_name, b.slug, l.token,
+      const rows = (await t.query(`select i.id, i.kind, i.title, i.url, i.caption, i.business_id, b.display_name, b.slug, b.instagram_handle, b.facebook_handle, b.linkedin_handle, b.tiktok_handle, l.token,
           (select count(*)::int from share_intents s where s.item_id = i.id and (s.business_id = $1 or i.business_id = $1)) intents,
           (select count(*)::int from shares s where s.item_id = i.id and (s.business_id = $1 or i.business_id = $1)) posts,
           (select coalesce(sum(k.clicks), 0)::int from share_links k where k.item_id = i.id and (k.business_id = $1 or i.business_id = $1)) clicks
         from library_items i join businesses b on b.id = i.business_id left join share_links l on l.item_id = i.id and l.business_id = $1
         where app.item_shareable(i.id) order by i.approved_at desc limit 200`, [req.query.businessId])).rows;
-      return { items: rows.map(r => ({ id: r.id, kind: r.kind, title: r.title, assetUrl: r.url, caption: r.caption, business: { id: r.business_id, name: r.display_name, slug: r.slug },
+      return { items: rows.map(r => ({ id: r.id, kind: r.kind, title: r.title, assetUrl: r.url, caption: r.caption, business: { id: r.business_id, name: r.display_name, slug: r.slug, socialHandles: socialHandles(r) },
         own: r.business_id === req.query.businessId, trackedLink: r.token ? `${web}/s/${r.token}` : null, counts: { intents: r.intents, confirmedPosts: r.posts, trackedClicks: r.clicks } })) };
     });
   });

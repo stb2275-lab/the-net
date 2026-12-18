@@ -7,6 +7,7 @@ import { Icon } from '@/components/Icon';
 import { AskBusiness, AskSent } from '@/components/AskBusiness';
 import { ViewBeacon } from '@/components/ViewBeacon';
 import { StoryVideo } from '@/components/StoryVideo';
+import { ShareBusiness } from '@/components/ShareBusiness';
 
 export const dynamic = 'force-dynamic';
 const BASE = process.env.SITE_URL ?? 'https://thenetdfw.com';
@@ -31,6 +32,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const fs = await api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${biz.id}`, { auth: !!me });
   const following = fs.ok && fs.data.following; const followers = fs.ok ? fs.data.followers : null;
   const back = `/m/${slug}`;
+  const signIn = (to: string) => (me ? to : `/login?next=${encodeURIComponent(to)}`);
   const qr = sp.src === 'qr'; const mine = !!me?.businesses.some(x => x.id === biz.id);
   // RR-121: the story video uploaded in the Storytelling Studio, when the page has one. No stand-in is shown without one.
   const videoId = page?.page?.introVideoAssetId as string | undefined;
@@ -80,6 +82,10 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/database"><Icon name="mail" size={16} />Message</Link>
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/interviews"><Icon name="mic" size={16} />Book me on a podcast</Link>
               <Link className="btn btn-line btn-block" href={`/like-this?kind=business&id=${biz.id}`}><Icon name="members" size={16} />Find me someone like this</Link>
+              {/* RR-123 (S25-0100, S25-0101, S25-0211): refer, share and connect. Signed-out visitors sign in first and land on the filled-in form. */}
+              {mine ? null : <Link className="btn btn-gold btn-block" data-testid="connect-business" href={signIn(`/portal/introductions?tab=ask&to=${biz.id}`)}><Icon name="members" size={16} />Connect With This Business</Link>}
+              {mine ? null : <Link className="btn btn-line btn-block" data-testid="refer-business" href={signIn(`/portal/referrals?tab=new&to=${biz.id}`)}><Icon name="arrow" size={16} />Refer My Business</Link>}
+              <ShareBusiness url={`${BASE}/m/${biz.slug}`} name={biz.name} />
             </div>
             {biz.socialLinks?.length ? <p className="small" data-testid="social-links">{biz.socialLinks.map((u: string, i: number) => <span key={u}>{i ? ' · ' : ''}<a href={u} rel="noopener noreferrer nofollow" target="_blank">{new URL(u).hostname.replace(/^www\./, '')}</a></span>)}</p> : null}
           </div>

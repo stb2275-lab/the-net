@@ -75,7 +75,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
                 <p style={{ whiteSpace: 'pre-line' }}>{p.body.length > 400 ? `${p.body.slice(0, 400)}…` : p.body}</p>
               </article>))
               : <p className="muted">No public post matches.</p>}
-            {posts.ok && posts.data.posts.length === 10 ? <p><Link href={tag ? `/feed?tag=${encodeURIComponent(tag)}` : `/feed?q=${encodeURIComponent(q)}`}>See more posts</Link></p> : null}
+            {posts.ok && posts.data.posts.length === 10 ? <p><Link href={tag ? `/social?tag=${encodeURIComponent(tag)}` : `/social?q=${encodeURIComponent(q)}`}>See more posts</Link></p> : null}
           </div> : null}
         </div>
       </section>

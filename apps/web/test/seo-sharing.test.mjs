@@ -30,7 +30,7 @@ function full(m, path, label) {
 
 test('public pages carry their own sharing tags', async () => {
   const titles = new Set(); const descs = new Set();
-  const paths = ['/', '/about', '/members', '/events', '/spotlight', '/media', '/sponsors', '/scoreboard', '/community', '/communities', '/feed',
+  const paths = ['/', '/about', '/members', '/events', '/spotlight', '/media', '/sponsors', '/scoreboard', '/community', '/communities', '/social',
     '/government-bids', '/grant-opportunities', '/academy', '/exchange', '/products', '/impact', '/join', '/contact', '/like-this'];
   for (const p of paths) {
     const m = await page(p);

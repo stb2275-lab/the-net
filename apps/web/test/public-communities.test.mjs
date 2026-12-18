@@ -31,7 +31,7 @@ test('visitors find communities, government bids, grants, the social feed and di
     const comms = p.getByTestId('home-communities');
     assert.match(await comms.innerText(), /Visitor Builders \d+|All communities/i);
     assert.equal(await comms.getByRole('link', { name: 'Open government bids' }).getAttribute('href'), '/government-bids');
-    if (await p.getByTestId('home-posts').count()) assert.equal(await p.getByTestId('home-posts').getByRole('link', { name: 'The full feed' }).getAttribute('href'), '/feed');
+    if (await p.getByTestId('home-posts').count()) assert.equal(await p.getByTestId('home-posts').getByRole('link', { name: 'The full feed' }).getAttribute('href'), '/social');
 
     await p.goto(WEB + '/communities');
     const card = p.getByTestId('public-community').filter({ hasText: `Visitor Builders ${stamp}` });
@@ -49,11 +49,11 @@ test('visitors find communities, government bids, grants, the social feed and di
 
     await p.goto(WEB + '/feed');
     const posts = p.getByTestId('public-post');
-    if (await posts.count()) assert.match(await posts.first().getByRole('link').last().getAttribute('href'), /^\/social\/p\/[0-9a-f-]{36}$/);
+    if (await posts.count()) assert.match(await posts.first().locator('a[href^="/social/p/"]').getAttribute('href'), /^\/social\/p\/[0-9a-f-]{36}$/);
     else await p.getByText('No public posts yet').waitFor();
 
     const footer = p.locator('footer');
-    for (const [name, href] of [['Industry Communities', '/communities'], ['Social Feed', '/feed'], ['Government Bidding', '/government-bids'], ['Grant Opportunities', '/grant-opportunities']])
+    for (const [name, href] of [['Industry Communities', '/communities'], ['THE NET Social', '/social'], ['Government Bidding', '/government-bids'], ['Grant Opportunities', '/grant-opportunities']])
       assert.equal(await footer.getByRole('link', { name, exact: true }).getAttribute('href'), href);
   } finally {
     await b.close();

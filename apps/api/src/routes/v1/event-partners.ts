@@ -104,7 +104,7 @@ export const eventPartnerRoutes: FastifyPluginAsyncZod = async (app) => {
       const st = act === 'approve' ? 'approved' : act === 'decline' ? 'declined' : 'removed';
       await t.query('update event_partners set status = $2, decided_by = $3, decided_at = now() where id = $1', [p.id, st, a.userId]);
       const notifyBiz = act === 'remove' ? p.business_id : p.organizer_business_id;
-      for (const u of await leadsOf(t, notifyBiz)) await notify(t, { userId: u, event: 'event.partner', title: act === 'remove' ? `"${p.title}" was removed from your website partners` : `A partner ${st} placing "${p.title}" on its website`, link: act === 'remove' ? '/portal/events?tab=partner' : '/portal/events?tab=partners', dedupeKey: `ep-${st}:${p.id}:${Date.now()}` });
+      for (const u of await leadsOf(t, notifyBiz)) await notify(t, { userId: u, event: 'event.partner', title: act === 'remove' ? `"${p.title}" was removed from your website partners` : `A partner ${st} placing "${p.title}" on its website`, link: act === 'remove' ? '/portal/events?tab=partner' : `/portal/events?id=${p.event_id}`, dedupeKey: `ep-${st}:${p.id}:${Date.now()}` });
       await audit(t, { actor: a.userId, action: 'event.partner_' + act, targetType: 'event', targetId: p.event_id, businessId: act === 'remove' ? p.organizer_business_id : p.business_id, detail: { partner: p.business_id } });
       return { ok: true, status: st };
     });

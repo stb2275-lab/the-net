@@ -156,6 +156,10 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-144 | C21-0212 shared documents in collaboration rooms | 1 | 3888bcd | READY FOR VERIFICATION |
 | RR-145 | EIE-0467, EIE-0469, EIE-0475, EIE-0478, EIE-0481, EIE-0482 monthly sponsor performance report | 1 | 3a8da05 | READY FOR VERIFICATION |
 | RR-146 | Verifier note on RR-139: cross-promotion partner can change only the answer | 1 | bff2e3d | READY FOR VERIFICATION |
+| RR-147 | S25-0204 public search by business name, industry, location, hashtag, product and service | 1 | ea59cda, 0a2c453 | READY FOR VERIFICATION |
+| RR-148 | CRM deals tab totals counted only the 500 most recent deals (found by crm-deals.test.mjs in the RR-147 full run) | 1 | ac937f6 | READY FOR VERIFICATION |
+| RR-149 | Verifier notes on RR-141 and RR-143: room task and post pin columns guarded at the database | 1 | 4db9eca | READY FOR VERIFICATION |
+| RR-150 | Mobile thread note: partner answer notice linked an Events tab that does not exist | 1 | 66eb089 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

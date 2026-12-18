@@ -9,17 +9,20 @@ import { pageMeta } from '@/lib/seo';
 export const dynamic = 'force-dynamic';
 export const metadata = pageMeta('Social Feed', 'Posts member businesses published for everyone to see.', '/feed');
 
-type Post = { id: string; body: string; publishedAt: string; author: { name: string }; business: { name: string; slug: string } | null };
+type Post = { id: string; body: string; hashtags?: string[]; publishedAt: string; author: { name: string }; business: { name: string; slug: string } | null };
 
 // RR-100 (S25-0785): the public social feed. Posts members published for everyone, newest first; members-only posts stay in the portal.
-export default async function Feed({ searchParams }: { searchParams: Promise<{ q?: string; before?: string }> }) {
+export default async function Feed({ searchParams }: { searchParams: Promise<{ q?: string; tag?: string; before?: string }> }) {
   const sp = await searchParams;
   const qs = new URLSearchParams({ limit: '30' });
   if (sp.q) qs.set('q', sp.q.slice(0, 120));
+  // RR-147 (S25-0204): posts by hashtag.
+  const tag = sp.tag && /^#?[\p{L}\p{N}_]{1,59}$/u.test(sp.tag) ? sp.tag.replace(/^#/, '').toLowerCase() : '';
+  if (tag) qs.set('hashtag', tag);
   if (sp.before && !Number.isNaN(Date.parse(sp.before))) qs.set('before', new Date(sp.before).toISOString());
   const r = await api<{ posts: Post[] }>(`/v1/social/feed?${qs}`, { auth: false });
   const posts = r.ok ? r.data.posts : [];
-  const more = posts.length === 30 ? `/feed?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), before: posts[posts.length - 1].publishedAt })}` : null;
+  const more = posts.length === 30 ? `/feed?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(tag ? { tag } : {}), before: posts[posts.length - 1].publishedAt })}` : null;
   return (
     <>
       <PageHead eyebrow="Social Feed" title="What members are sharing" lede="Posts member businesses published for everyone to see." />
@@ -29,12 +32,14 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ q
             <input name="q" defaultValue={sp.q ?? ''} placeholder="Search posts" aria-label="Search posts" />
             <button className="btn btn-dark" type="submit">Search</button>
           </form>
+          {tag ? <p data-testid="feed-tag">Posts tagged <b>#{tag}</b> · <Link href="/feed">All posts</Link></p> : null}
           {!r.ok ? <ApiNotice error={r} /> : posts.length ? posts.map(p => (
             <article key={p.id} className="card" style={{ marginBottom: 16 }} data-testid="public-post" data-post-impression={p.id}>
               <p className="small muted" style={{ margin: 0 }}>{p.business ? (p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name) : p.author.name} · <Link href={`/social/p/${p.id}`}>{dateParts(p.publishedAt).full}</Link></p>
               <p style={{ whiteSpace: 'pre-line' }}>{p.body.length > 600 ? `${p.body.slice(0, 600)}…` : p.body}</p>
+              {p.hashtags?.length ? <p className="small" style={{ margin: 0 }}>{p.hashtags.map(h => <Link key={h} href={`/feed?tag=${encodeURIComponent(h)}`} style={{ marginRight: 8 }} data-testid="post-tag">#{h}</Link>)}</p> : null}
             </article>
-          )) : <Empty title={sp.q ? 'No posts match that search' : 'No public posts yet'}>Members publish posts from the member portal.</Empty>}
+          )) : <Empty title={sp.q || tag ? 'No posts match that search' : 'No public posts yet'}>Members publish posts from the member portal.</Empty>}
           {more ? <Link className="btn btn-line" href={more}>Older posts</Link> : null}
           <PostImpressions />
         </div>

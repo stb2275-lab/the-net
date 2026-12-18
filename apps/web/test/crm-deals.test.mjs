@@ -72,9 +72,11 @@ test('the weighted estimate drops each deal\'s fraction of a cent, the same as t
     const ctx = await b.newContext(); await ctx.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await ctx.newPage();
     await p.goto(WEB + `/portal/crm?tab=deals&pipelineId=${pipe.id}&v=${stamp}`);
     const shown = Number(await p.getByTestId('deals-weighted').getAttribute('data-cents'));
-    const open = (await (await fetch(crm + `/opportunities?pipelineId=${pipe.id}&status=open`, { headers: h })).json()).opportunities.filter(o => o.pipelineId === pipe.id && o.status === 'open');
-    assert.ok(open.some(o => o.name === `Cent deal ${stamp}`));
-    assert.equal(shown, open.reduce((s, o) => s + Math.trunc((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0));
+    // RR-148: the page shows the API's open totals, which cover every open deal of the pipeline (the list stops at 500).
+    const res = await (await fetch(crm + `/opportunities?pipelineId=${pipe.id}&status=open`, { headers: h })).json();
+    assert.ok(res.opportunities.some(o => o.name === `Cent deal ${stamp}`));
+    assert.equal(shown, res.openSummary.weightedCents);
+    if (res.opportunities.length < res.listLimit) assert.equal(shown, res.opportunities.reduce((s, o) => s + Math.trunc((o.valueCents ?? 0) * (o.probability ?? 0) / 100), 0));
   } finally {
     await b.close();
     await fetch(crm + `/opportunities/${made.opportunity.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ stage: pipe.stages.find(s => s.terminal === 'lost').key, lossReason: 'Test deal' }) });

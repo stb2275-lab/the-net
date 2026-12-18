@@ -9,15 +9,16 @@ import { pageMeta } from '@/lib/seo';
 export const metadata = pageMeta('Member directory', 'Search the services, stories and industries of every active THE NET member business in Dallas–Fort Worth.', '/members');
 export const dynamic = 'force-dynamic';
 
-export default async function Members({ searchParams }: { searchParams: Promise<{ q?: string; industry?: string }> }) {
+export default async function Members({ searchParams }: { searchParams: Promise<{ q?: string; industry?: string; city?: string }> }) {
   const sp = await searchParams;
   const qs = new URLSearchParams({ limit: '48' });
   if (sp.q) qs.set('q', sp.q.slice(0, 120));
   if (sp.industry && /^\d+$/.test(sp.industry)) qs.set('industryId', sp.industry);
+  if (sp.city) qs.set('city', sp.city.slice(0, 80)); // RR-147 (S25-0204): search by location (city or service area).
   const [list, inds] = await Promise.all([api<{ businesses: any[] }>(`/v1/businesses?${qs}`, { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
   const top = inds.ok ? inds.data.industries.filter(i => !i.parentId) : [];
   const indName = (id: number) => inds.ok ? inds.data.industries.find(i => i.id === id)?.name : undefined;
-  const chip = (id?: string) => { const p = new URLSearchParams(); if (sp.q) p.set('q', sp.q); if (id) p.set('industry', id); const s = p.toString(); return `/members${s ? `?${s}` : ''}`; };
+  const chip = (id?: string) => { const p = new URLSearchParams(); if (sp.q) p.set('q', sp.q); if (sp.city) p.set('city', sp.city); if (id) p.set('industry', id); const s = p.toString(); return `/members${s ? `?${s}` : ''}`; };
   return (
     <>
       <PageHead eyebrow="Member directory" title="Find a member by what you need" lede="Not by name. Search the services, stories and industries of every active member business." />
@@ -25,6 +26,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
         <div className="wrap">
           <form className="search" action="/members" role="search">
             <input name="q" defaultValue={sp.q ?? ''} placeholder="What do you need? Try roof, insurance, catering" aria-label="What do you need" />
+            <input name="city" defaultValue={sp.city ?? ''} placeholder="City or area" aria-label="Location" style={{ maxWidth: 220 }} />
             {sp.industry ? <input type="hidden" name="industry" value={sp.industry} /> : null}
             <button className="btn btn-dark" type="submit"><Icon name="search" size={16} />Search</button>
           </form>
@@ -33,7 +35,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
             {top.map(i => <Link key={i.id} className="chip" href={chip(String(i.id))} aria-current={sp.industry === String(i.id) ? 'true' : undefined}>{i.name}</Link>)}
           </div>
           {!list.ok ? <ApiNotice error={list} /> : list.data.businesses.length === 0 ? (
-            <Empty title={sp.q || sp.industry ? 'No member matches that yet' : 'The directory opens with the founding members'} action={{ href: '/join', label: 'Apply for membership' }}>
+            <Empty title={sp.q || sp.industry || sp.city ? 'No member matches that yet' : 'The directory opens with the founding members'} action={{ href: '/join', label: 'Apply for membership' }}>
               Only approved, active members are listed. Try a broader word or another industry.
             </Empty>
           ) : (

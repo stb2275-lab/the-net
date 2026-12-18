@@ -12,7 +12,8 @@ import { endExpiredComplimentary, applyDuesGrace } from './routes/v1/membership-
 import { bringThreeFollowups } from './routes/v1/referrals.js';
 import { generateMonthly, previousPeriod } from './lib/monthly-reports.js';
 import { spotlightSync } from './routes/v1/spotlight.js';
-import { endExpiredSponsorships } from './routes/v1/sponsor-agreements.js';
+import { endExpiredSponsorships, sponsorRenewalNotices } from './routes/v1/sponsor-agreements.js';
+import { bidDeadlineNotices } from './lib/bid-deadlines.js';
 
 const cfg = loadConfig();
 const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER);
@@ -33,6 +34,8 @@ await boss.work('reports.monthly', async () => {
 });
 await boss.work('spotlight.sync', async () => { await db.system(t => spotlightSync(t)); });
 await boss.work('sponsors.expire', async () => { await db.system(t => endExpiredSponsorships(t)); });
+await boss.work('sponsors.renewal_notices', async () => { await db.system(t => sponsorRenewalNotices(t)); });
+await boss.work('bids.deadline_notices', async () => { await db.system(t => bidDeadlineNotices(t)); });
 // RR-63: account data copies are kept only for their 72 hour window.
 await boss.work('privacy.expire_copies', async () => { await db.system(t => t.query('update privacy_requests set export_enc = null, export_expires_at = null where export_expires_at <= now() and export_enc is not null')); });
 await boss.work('membership.comp_end', async () => { await db.system(t => endExpiredComplimentary(t)); });
@@ -51,6 +54,8 @@ await boss.schedule('reports.monthly', '0 6 1 * *');
 await boss.schedule('spotlight.sync', '*/5 * * * *');
 // Sponsorship agreements end after their last day (Central time).
 await boss.schedule('sponsors.expire', '17 * * * *');
+await boss.schedule('sponsors.renewal_notices', '19 * * * *');
+await boss.schedule('bids.deadline_notices', '29 * * * *');
 await boss.schedule('privacy.expire_copies', '23 * * * *');
 // Complimentary memberships end after their last day.
 await boss.schedule('membership.comp_end', '7 * * * *');

@@ -4,7 +4,7 @@ import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Check, Field, Pick, Tag, human } from './Kit';
 
 type Agreement = {id:string;applicationId:string;businessId:string;business:string;tier:string;startsOn:string;endsOn:string;amountCents:number;currency:string;slot:string;exclusive:boolean;terms:string;status:string;acceptedAt:string|null;paidAt:string|null;paidReference:string|null;activatedAt:string|null;endedAt:string|null;endReason:string|null;renewalDue:boolean;applicationStatus:string;deliverables:{id:string;label:string;completedAt:string|null;evidence:string|null}[]};
-type AgreementList = {agreements:Agreement[];nextOffset:number|null};
+type AgreementList = {agreements:Agreement[];nextOffset:number|null;renewalDays?:number};
 const base='/v1/spotlight/sponsors/agreements';
 const slots:[string,string][]=[['network','Network-wide recognition'],['home','Home page'],['feed','Community feed'],['events','Events'],['directory_footer','Directory footer'],['newsletter','Newsletter'],['spotlight','Spotlight pages'],['communities','Industry community pages'],['products','Products and services page']];
 
@@ -30,7 +30,7 @@ export async function SponsorAgreements({businessId,canAccept=false,offset=0,bac
   <div className="grid g2" style={{marginTop:12,alignItems:'start'}}>
   {agreements.map(g=><article key={g.id} className="panel">
    <div className="row"><h3>{admin?g.business+' · ':''}{g.tier}</h3><Tag gold={g.status==='active'}>{human(g.status)}</Tag></div>
-   {g.renewalDue&&<p className="flash ok" role="status">Renewal due within 30 days. {admin?'Offer new dates above.':'Contact the office for renewal terms.'}</p>}
+   {g.renewalDue&&<p className="flash ok" role="status">Renewal due within {result.data.renewalDays??60} days. {admin?'Offer new dates above.':'Contact the office for renewal terms.'}</p>}
    <div className="grid g2"><div><div className="small muted">Total term amount</div><b>{money(g.amountCents)}</b></div><div><div className="small muted">Term</div><b>{g.startsOn} to {g.endsOn}</b></div><div><div className="small muted">Placement</div>{slots.find(s=>s[0]===g.slot)?.[1]??human(g.slot)}{g.exclusive?' · Exclusive':''}</div><div><div className="small muted">Payment record</div>{g.amountCents===0?'No payment due':g.paidAt?'External receipt recorded':'Not recorded'}</div></div>
    <h4>Agreed offer</h4><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{g.terms}</p>
    {g.acceptedAt&&<p className="small muted">Accepted {new Date(g.acceptedAt).toLocaleDateString('en-US')}</p>}
@@ -55,14 +55,37 @@ export async function SponsorAgreements({businessId,canAccept=false,offset=0,bac
  </section>;
 }
 
-const STAGE_NAMES:Record<string,string>={prospecting:'Applied',agreement:'Agreement and signature',offer:'Terms offered',accepted:'Accepted, awaiting activation',active:'Active',renewal:'Renewal due in 30 days',ended:'Ended',declined:'Declined'};
-type Pipeline={stages:{key:string;items:{applicationId:string;business:string;tier:string;agreementStatus:string|null;amountCents:number|null;paid:boolean;endsOn:string|null}[]}[]};
+const STAGE_NAMES:Record<string,string>={prospecting:'Applied',agreement:'Agreement and signature',offer:'Terms offered',accepted:'Accepted, awaiting activation',active:'Active',renewal:'Renewal due',ended:'Ended',declined:'Declined'};
+type Pipeline={renewalDays?:number;stages:{key:string;items:{applicationId:string;business:string;tier:string;agreementStatus:string|null;amountCents:number|null;paid:boolean;endsOn:string|null}[]}[]};
 /** Staff pipeline: every sponsor application in exactly one stage. */
 export async function SponsorPipeline({office}:{office:string}) {
  const r=await api<Pipeline>('/v1/spotlight/sponsors/pipeline');
  if(!r.ok)return <ApiNotice error={r}/>;
  return <section className="panel" style={{marginTop:20}} aria-label="Sponsor pipeline"><h2>Sponsor pipeline</h2>
-  <div className="grid g4">{r.data.stages.map(s=><div key={s.key} data-stage={s.key}><h3 className="small">{STAGE_NAMES[s.key]??human(s.key)} <Tag>{String(s.items.length)}</Tag></h3>
+  <div className="grid g4">{r.data.stages.map(s=><div key={s.key} data-stage={s.key}><h3 className="small">{s.key==='renewal'?`Renewal due in ${r.data.renewalDays??60} days`:STAGE_NAMES[s.key]??human(s.key)} <Tag>{String(s.items.length)}</Tag></h3>
    {s.items.length?s.items.map(i=><div key={i.applicationId} className="small"><a href={office+'&app='+i.applicationId}>{i.business}</a> · {i.tier}{i.amountCents!=null?' · '+money(i.amountCents):''}{i.endsOn?' · ends '+i.endsOn:''}</div>):<p className="small muted">None</p>}</div>)}</div>
  </section>;
+}
+
+// RR-132 (S25-0631; matching member app R-134): the office's renewal notice settings. Notices are in-app only.
+type RS={enabled:boolean;firstDays:number;secondDays:number;notifySponsor:boolean};
+export async function SponsorRenewalSettings({back}:{back:string}) {
+ const r=await api<RS>('/v1/spotlight/sponsors/renewal-settings');
+ if(!r.ok)return <ApiNotice error={r}/>;
+ const s=r.data;
+ return <div data-testid="sponsor-renewal-settings"><Act path="/v1/spotlight/sponsors/renewal-settings" method="PUT" back={back} className="panel" bools={['enabled','notifySponsor']}>
+  <h2>Renewal notices</h2>
+  <p className="small muted" data-testid="sponsor-renewal-summary">{s.enabled?`On. First notice ${s.firstDays} days before the end date${s.secondDays?`, second notice ${s.secondDays} days before`:', no second notice'}. ${s.notifySponsor?'The sponsor business is told too.':'Only the office is told.'}`:'Off. No renewal notices are sent.'} Notices appear in THE NET only; no email or text is sent. The pipeline's renewal list uses the first notice window.</p>
+  <Check label="Send renewal notices" name="enabled:b" checked={s.enabled}/>
+  <div className="grid g2"><Field label="First notice, days before the end date (1 to 180)" name="firstDays:n" type="number" min={1} max={180} defaultValue={s.firstDays} required/>
+   <Field label="Second notice, days before the end date (0 for none)" name="secondDays:n" type="number" min={0} max={179} defaultValue={s.secondDays} required/></div>
+  <Check label="Also tell the sponsor's business" name="notifySponsor:b" checked={s.notifySponsor}/>
+  <Btn>Save renewal notices</Btn>
+ </Act></div>;
+}
+// The sponsor business's own renewal notices, for Home.
+export async function SponsorRenewalNotice({businessId}:{businessId:string}) {
+ const r=await api<{notices:{agreementId:string;text:string;daysLeft:number}[]}>(`/v1/spotlight/sponsors/renewal-notices?businessId=${businessId}`);
+ if(!r.ok||!r.data.notices.length)return null;
+ return <>{r.data.notices.map(n=><div key={n.agreementId} className="notice" data-testid="sponsor-renewal-notice" style={{marginBottom:20}}>{n.text} {n.daysLeft===0?'Today is the last day.':`${n.daysLeft} day${n.daysLeft===1?'':'s'} left.`} <a href="/portal/sponsors">Sponsorship</a></div>)}</>;
 }

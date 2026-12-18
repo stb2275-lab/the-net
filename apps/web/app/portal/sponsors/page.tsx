@@ -1,4 +1,4 @@
-import { SponsorAgreements, SponsorPipeline } from '@/components/portal/SponsorAgreements';
+import { SponsorAgreements, SponsorPipeline, SponsorRenewalSettings } from '@/components/portal/SponsorAgreements';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
@@ -162,6 +162,7 @@ async function OfficeView({ app: pick }: { app?: string }) {
             </Act>) : null}
         </div>) : null}
       <SponsorPipeline office={OFFICE} />
+      <SponsorRenewalSettings back={back} />
       <SponsorAgreements back={back} />
     </>
   );

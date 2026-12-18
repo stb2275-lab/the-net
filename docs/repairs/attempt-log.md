@@ -290,5 +290,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M111 | Purpose lines and numbered steps on the phone | 1 | a648598 | READY FOR VERIFICATION |
 | RR-M112 | Business tab grouped like the website member menu | 1 | 36edda4 | READY FOR VERIFICATION |
 | RR-M113 | Member Database, shared Members line, CRM list line and how points work | 1 | 3660d81 | READY FOR VERIFICATION |
+| RR-M114 | Members I choose invites, what to ask each assistant, room whiteboards | 1 | 1d6fdb1 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

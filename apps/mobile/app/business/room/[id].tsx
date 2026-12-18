@@ -6,6 +6,7 @@ import { useLoad } from '../../../src/lib/useLoad';
 import { useI18n } from '../../../src/lib/i18n';
 import { errorText } from '../../../src/lib/errors';
 import { dateTime } from '../../../src/lib/format';
+import { RoomPlans } from '../../../src/components/roomplans';
 
 type Detail = { room: { id: string; name: string; kind: string; description: string | null };
   members: { name: string; business: string | null; slug: string | null; role: string }[]; posts: { id: string; author: string; body: string | null; createdAt: string }[] };
@@ -47,6 +48,7 @@ export default function RoomScreen() {
           <Field label={t.rmPostLbl} value={body} onChangeText={setBody} multiline maxLength={4000} testID="room-post-body" />
           <Button title={t.rmPost} disabled={!body.trim()} onPress={post} testID="room-post-send" />
         </Card>
+        <RoomPlans key={id} room={id} />
         <H2>{t.rmMembersH}</H2>
         {data!.members.map((m, i) => <Card key={i} testID="room-member">
           <P style={{ fontWeight: '700', fontSize: 14 }}>{m.name}</P>

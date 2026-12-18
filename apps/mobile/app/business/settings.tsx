@@ -12,6 +12,7 @@ import { dateTime, day } from '../../src/lib/format';
 import { APP_VERSION } from '../../src/lib/config';
 import { color } from '../../src/theme';
 import { MembershipCard } from '../../src/components/membership';
+import { EndedExport } from '../../src/components/endedexport';
 
 type Del = { request: { id: string; status: 'requested' | 'cancelled' | 'completed'; requestedAt: string } | null; soleOwnerOf: { id: string; name: string }[] };
 type Sess = { id: string; client: string; userAgent: string | null; lastSeenAt: string | null; current: boolean };
@@ -57,6 +58,7 @@ export default function Settings() {
   return (
     <Screen testID="settings" edges={['bottom']}>
       {business ? <MembershipCard key={business.id} biz={business.id} name={business.name} /> : null}
+      <EndedExport />
       <H2>{t.language}</H2>
       <Row style={{ marginBottom: 16 }}>
         <Chip testID="lang-en" label={t.english} active={locale === 'en'} onPress={() => changeLocale('en')} />

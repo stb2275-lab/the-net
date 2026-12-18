@@ -4779,6 +4779,84 @@ test('invitation messages on the phone: the Referral tab shows the email, text a
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), m.social);
 });
 
+test('room milestones and meetings on the phone: in a collaboration room a milestone is added and marked reached, a meeting is scheduled in Central time with a place, answered, downloaded as the same calendar file the API serves and canceled, and the room history lists each step, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const central = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  const room = (await ok('POST', '/v1/spotlight/rooms', { token, body: { name: `Plan room ${fx.tag}`.slice(0, 120), kind: 'project', openToJoin: false, businessId: fx.b.business.id } })).id;
+  const plans = () => ok('GET', `/v1/spotlight/rooms/${room}/plans`, { token });
+  await go(`/business/room/${room}`);
+  await tid('milestone-summary').filter({ hasText: 'No milestones yet' }).waitFor();
+  // A milestone, added and marked reached.
+  await tid('milestone-title').fill('Pricing sheet');
+  await tid('milestone-target').fill(central(Date.now() + 9 * 864e5));
+  await tid('milestone-add').click();
+  await tid('milestone-summary').filter({ hasText: '0 of 1 milestones reached' }).waitFor();
+  await tid('room-milestone').filter({ hasText: 'Pricing sheet · Planned' }).getByTestId('milestone-toggle').click();
+  await tid('milestone-summary').filter({ hasText: '1 of 1 milestones reached' }).waitFor();
+  assert.equal((await plans()).milestones[0].status, 'reached');
+  // A meeting needs a place or a link.
+  const day = central(Date.now() + 2 * 864e5);
+  await tid('meeting-title').fill('Kickoff');
+  await tid('meeting-date').fill(day); await tid('meeting-time').fill('14:30');
+  await tid('meeting-add').click();
+  await tid('plans-msg').filter({ hasText: 'Give a place or an https meeting link.' }).waitFor();
+  await tid('meeting-place').fill('Main office');
+  await tid('meeting-add').click();
+  const card = tid('room-meeting').filter({ hasText: 'Kickoff' }); await card.waitFor();
+  let mt = (await plans()).meetings.find(m => m.title === 'Kickoff');
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(mt.startsAt)).map(x => [x.type, x.value]));
+  assert.equal(`${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`, `${day} 14:30`);
+  assert.deepEqual([mt.durationMin, mt.place, mt.myAnswer], [60, 'Main office', 'going']);
+  await card.getByTestId('meeting-my-answer').filter({ hasText: 'Your answer: Going' }).waitFor();
+  await card.getByTestId('meeting-not-going').click();
+  await tid('room-meeting').filter({ hasText: 'Kickoff' }).getByTestId('meeting-my-answer').filter({ hasText: 'Your answer: Not going' }).waitFor();
+  // The calendar file is the one the API serves (DTSTAMP is the moment each file was made).
+  const dl = page.waitForEvent('download');
+  await tid('room-meeting').filter({ hasText: 'Kickoff' }).getByTestId('meeting-ics').click();
+  const got = readFileSync(await (await dl).path()).toString();
+  const want = await (await fetch(`${API}/v1/spotlight/rooms/${room}/meetings/${mt.id}/ics`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } })).text();
+  const noStamp = (x) => x.replace(/^DTSTAMP:.*$/m, 'DTSTAMP:');
+  assert.equal(noStamp(got), noStamp(want));
+  assert.ok(got.includes('SUMMARY:Kickoff'));
+  await tid('room-meeting').filter({ hasText: 'Kickoff' }).getByTestId('meeting-cancel').click();
+  await tid('room-meeting').filter({ hasText: 'Kickoff · Canceled' }).waitFor();
+  assert.equal((await plans()).meetings.find(m => m.id === mt.id).status, 'canceled');
+  const hist = (await plans()).history;
+  assert.equal(await tid('room-history-row').count(), hist.length);
+  for (const w of ['added milestone: Pricing sheet', 'marked reached: Pricing sheet', 'scheduled meeting: Kickoff', 'canceled meeting: Kickoff']) await tid('room-history-row').filter({ hasText: w }).first().waitFor();
+});
+
+test('download my data after a membership ends: an owner whose membership is suspended sees the download on My Business and in Settings and gets the same file the API serves, and an active member sees nothing', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business;
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sql = (q) => execFileSync('psql', [DB, '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  await go('/business');
+  await tid('business-name').waitFor();
+  await page.waitForTimeout(800);
+  assert.equal(await tid('ended-export').count(), 0);
+  const was = sql(`select status from memberships where business_id = '${b.id}' order by updated_at desc limit 1`);
+  try {
+    sql(`update memberships set status = 'suspended' where business_id = '${b.id}'`);
+    const list = (await call('GET', '/v1/privacy/ended-export', { token })).json.businesses;
+    assert.deepEqual(list.map(x => [x.businessId, x.state]), [[b.id, 'suspended']]);
+    await go('/business');
+    await tid('ended-export-row').filter({ hasText: fx.b.name }).filter({ hasText: 'Membership suspended' }).waitFor();
+    await go('/business/settings');
+    const row = tid('ended-export-row').filter({ hasText: fx.b.name }); await row.waitFor();
+    const dl = page.waitForEvent('download');
+    await row.getByTestId('ended-export-download').click();
+    const file = await dl;
+    const got = JSON.parse(readFileSync(await file.path()).toString());
+    const want = await (await fetch(`${API}/v1/privacy/ended-export/${b.id}`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } })).json();
+    const strip = (o) => JSON.stringify(o, (k, v) => /^(generatedAt|exportedAt|createdAt_export)$/.test(k) ? undefined : v);
+    assert.equal(strip(got), strip(want));
+    assert.ok(JSON.stringify(got).includes(fx.b.name));
+    await tid('ended-export-msg').filter({ hasText: 'Your data file was saved.' }).waitFor();
+  } finally { sql(`update memberships set status = '${was}' where business_id = '${b.id}'`); }
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

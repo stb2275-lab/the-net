@@ -33,6 +33,7 @@ export type Target =
   | { screen: 'leadership'; thread?: string }
   | { screen: 'payments'; paid?: string }
   | { screen: 'whiteboard'; id?: string }
+  | { screen: 'sponsorship'; app?: string }
   | { screen: 'interviews' }
   | { screen: 'workflows'; id?: string }
   | { screen: 'shareKit' }
@@ -168,6 +169,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     const id = new URLSearchParams(query).get('id');
     return id && UUID.test(id) ? { screen: 'workflows', id } : { screen: 'workflows' };
   }
+  // Sponsorship steps (/portal/sponsors?app=<application>), also Stripe's return page after a sponsorship payment. The office view stays on the website.
+  if (a === 'portal' && b === 'sponsors' && !c && new URLSearchParams(query).get('view') !== 'office') {
+    const ap = new URLSearchParams(query).get('app');
+    return ap && UUID.test(ap) ? { screen: 'sponsorship', app: ap } : { screen: 'sponsorship' };
+  }
   // Whiteboards (/portal/whiteboard?id=<board>).
   if (a === 'portal' && b === 'whiteboard' && !c) {
     const id = new URLSearchParams(query).get('id');
@@ -235,6 +241,7 @@ export function routeFor(t: Target): string {
     case 'members': return `/business/members?tab=${t.tab}`;
     case 'publishing': return '/business/publishing';
     case 'workflows': return t.id ? `/business/workflows?id=${t.id}` : '/business/workflows';
+    case 'sponsorship': return t.app ? `/business/sponsorship?app=${t.app}` : '/business/sponsorship';
     case 'whiteboard': return t.id ? `/business/whiteboard?id=${t.id}` : '/business/whiteboard';
     case 'payments': return t.paid ? `/business/payments?paid=${t.paid}` : '/business/payments';
     case 'leadership': return t.thread ? `/business/leadership?thread=${t.thread}` : '/business/leadership';

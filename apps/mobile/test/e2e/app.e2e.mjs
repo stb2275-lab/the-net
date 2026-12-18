@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3849,6 +3849,95 @@ test('Event Gallery, About THE NET and the membership office form on the phone: 
     await g.getByTestId('ct-messages').click();
     await g.waitForURL(/\/sign-in$/);
   } finally { await gctx.close(); }
+});
+
+test('sponsorship steps: a business applies for a sponsor tier, opens and signs the agreement the office uploads, downloads its 501(c)(3) document after approval and accepts the offered terms, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b; const admin = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const pdf = (s) => Buffer.from('%PDF-1.4\n% ' + s + '\n%%EOF').toString('base64');
+  const tierName = `Silver ${fx.tag}`.slice(0, 60);
+  const tier = await ok('POST', '/v1/spotlight/sponsors/tiers', { token: admin, body: { key: 'mobsx' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20), name: tierName, priceCents: 50000, interval: 'year', benefits: ['Logo on the home page'] } });
+  const appsApi = async () => (await ok('GET', `/v1/spotlight/sponsors/applications?businessId=${b.business.id}`, { token })).applications;
+  const status = () => tid('sx-status').textContent();
+
+  // Step 1 from the phone: the menu opens the steps, the tier shows its price, and the application goes in.
+  await go('/business');
+  await tid('menu-sponsorship').click();
+  await tid('sx-how').waitFor();
+  assert.equal(await tid('sx-how').getByTestId('sx-step-now').count(), 1);
+  await tid('sx-tier').filter({ hasText: tierName }).filter({ hasText: '$500 per year' }).filter({ hasText: 'Logo on the home page' }).waitFor();
+  assert.equal(await tid('sx-apply-send').isDisabled(), true);
+  await tid('sx-tier-pick').filter({ hasText: tierName }).click();
+  await tid('sx-message').fill(`We would like to sponsor ${fx.tag}`);
+  await tid('sx-apply-send').click();
+  await tid('sx-msg').filter({ hasText: 'Your application was sent to the network office.' }).waitFor();
+  const ap = (await appsApi()).find(a => a.tier === tierName);
+  assert.deepEqual([ap.status, ap.message], ['pending', `We would like to sponsor ${fx.tag}`]);
+  await tid('sx-application').waitFor();
+  assert.equal(await status(), 'Pending');
+  assert.equal(await tid('sx-apply').count(), 0);
+
+  // Step 2 and 3: the office uploads the agreement; the notice link opens it, the PDF downloads, and the owner signs.
+  const ag = await ok('POST', `/v1/sponsorship/applications/${ap.id}/agreement`, { token: admin, body: { title: 'Sponsorship agreement 2027', fileName: 'agreement.pdf', contentBase64: pdf(ap.id) } });
+  await go(`/business/sponsorship?app=${ap.id}`);
+  await tid('sx-status').filter({ hasText: 'Agreement sent' }).waitFor();
+  await tid('sx-agreement').filter({ hasText: 'Sponsorship agreement 2027' }).waitFor();
+  const dl = page.waitForEvent('download');
+  await tid('sx-agreement-open').click();
+  const file = await dl;
+  assert.equal(file.suggestedFilename(), 'agreement.pdf');
+  assert.equal(readFileSync(await file.path()).toString('base64'), pdf(ap.id));
+  assert.equal(await tid('sx-fullname').inputValue(), b.user.name);
+  await tid('sx-title').fill('Owner');
+  assert.equal(await tid('sx-sign-send').isDisabled(), true);
+  await tid('sx-agree').click();
+  await tid('sx-sign-send').click();
+  await tid('sx-msg').filter({ hasText: 'Signed. The network office was notified.' }).waitFor();
+  await tid('sx-status').filter({ hasText: 'Signed' }).waitFor();
+  let one = (await ok('GET', `/v1/sponsorship/applications/${ap.id}`, { token })).application;
+  assert.deepEqual([one.status, one.signedName, one.signedTitle, one.signedAgreementSha256], ['signed', b.user.name, 'Owner', ag.sha256]);
+  await tid('sx-signed-by').filter({ hasText: `Signed by ${b.user.name}, Owner` }).waitFor();
+
+  // Steps 4 and 5: approval releases the 501(c)(3) document, which downloads from the phone.
+  const np = await ok('POST', '/v1/sponsorship/nonprofit-documents', { token: admin, body: { title: `Determination letter ${fx.tag}`, fileName: 'determination.pdf', contentBase64: pdf('np' + fx.tag) } });
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/decision`, { token: admin, body: { decision: 'approved', note: 'Welcome aboard' } });
+  await go(`/business/sponsorship?app=${ap.id}`);
+  await tid('sx-status').filter({ hasText: 'Approved' }).waitFor();
+  await tid('sx-decision-note').filter({ hasText: 'Welcome aboard' }).waitFor();
+  one = (await ok('GET', `/v1/sponsorship/applications/${ap.id}`, { token })).application;
+  assert.equal(await tid('sx-npdoc').count(), one.nonprofitDocuments.length);
+  const dl2 = page.waitForEvent('download');
+  await tid('sx-npdoc').filter({ hasText: `Determination letter ${fx.tag}` }).getByTestId('sx-npdoc-open').click();
+  assert.equal((await dl2).suggestedFilename(), 'determination.pdf');
+  assert.equal(await tid('sx-application').getByTestId('sx-step-now').count(), 0);
+
+  // The office offers term agreement; the owner accepts it on the phone after the attestation.
+  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 200 * 864e5).toISOString().slice(0, 10);
+  const offer = await ok('POST', '/v1/spotlight/sponsors/agreements', { token: admin, body: { applicationId: ap.id, startsOn: today, endsOn: later, amountCents: 50000, slot: 'home', exclusive: false, terms: `Home page recognition for the term ${fx.tag}.`, deliverables: ['Logo on the home page', 'Thank you post'] } });
+  await go(`/business/sponsorship?app=${ap.id}`);
+  const term = tid('sx-term').filter({ hasText: `Home page recognition for the term ${fx.tag}.` });
+  await term.filter({ hasText: 'Offered' }).filter({ hasText: '$500' }).filter({ hasText: 'Home page' }).filter({ hasText: 'Not recorded' }).waitFor();
+  assert.equal(await term.getByTestId('sx-deliverable').count(), 2);
+  assert.equal(await term.getByTestId('sx-accept').isDisabled(), true);
+  await term.getByTestId('sx-attest').click();
+  await term.getByTestId('sx-accept').click();
+  await tid('sx-msg').filter({ hasText: 'Agreement accepted.' }).waitFor();
+  await term.filter({ hasText: 'Accepted' }).waitFor();
+  const terms = (await ok('GET', `/v1/spotlight/sponsors/agreements?businessId=${b.business.id}`, { token })).agreements;
+  assert.equal(terms.find(g => g.id === offer.id).status, 'accepted');
+  assert.equal(await tid('sx-term').count(), terms.length);
+  await tid('sx-app-row').filter({ hasText: tierName }).filter({ hasText: 'Approved' }).waitFor();
+
+  // Clean up: close the terms, end the sponsorship, remove the document.
+  await ok('POST', `/v1/spotlight/sponsors/agreements/${offer.id}/end`, { token: admin, body: { reason: 'End of the phone test' } });
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/decision`, { token: admin, body: { decision: 'ended', note: 'Term over' } });
+  await ok('DELETE', `/v1/sponsorship/nonprofit-documents/${np.documentId}`, { token: admin });
+  await go(`/business/sponsorship?app=${ap.id}`);
+  await tid('sx-status').filter({ hasText: 'Ended' }).waitFor();
+  await tid('sx-npdoc-none').filter({ hasText: 'Access to the documents closed' }).waitFor();
+  await tid('sx-contact').click();
+  await page.waitForURL('**/contact');
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

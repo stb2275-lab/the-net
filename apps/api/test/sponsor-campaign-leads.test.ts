@@ -1,7 +1,7 @@
 // RR-91 (S25-0415): a question sent from a sponsor's profile page becomes a sponsor lead in the sponsor's CRM. When the visitor came through one of
 // the sponsor's own sponsored placements, the lead, note and task name that campaign. Contact is about this question only.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, register, uniq, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, register, uniq, type TestApp, type User, TEST_ENV } from './helpers.js';
 
 let t: TestApp; let admin: User; let s: Awaited<ReturnType<typeof makeActiveMember>>; let slug: string;
 const pdf = (x: string) => Buffer.from('%PDF-1.4\n% ' + x + '\n%%EOF').toString('base64');
@@ -40,7 +40,7 @@ describe('Sponsor campaign leads', () => {
     expect(await contact('gina.guest@example.org')).toMatchObject({ source: 'sponsor', source_detail: 'Sponsor page', tags: ['sponsor page', 'unverified guest'], email_ok: false, sms_ok: false });
 
     // The sponsor's own placement points at its sponsor page; the click carries the campaign there.
-    const target = `https://${new URL(process.env.PUBLIC_WEB_URL!).host}/sponsors/${slug}`;
+    const target = `https://${new URL(process.env.PUBLIC_WEB_URL ?? TEST_ENV.PUBLIC_WEB_URL).host}/sponsors/${slug}`;
     const ad = (await sys(`insert into ad_placements (association_id, sponsor_name, business_id, slot, headline, target_url, starts_on, ends_on, status, created_by)
       select association_id, 'Campaign Sponsor Roofing', id, 'home', 'Spring roof checkups', $2, current_date - 1, current_date + 30, 'approved', $3 from businesses where id = $1 returning id`, [s.business.id, target, s.user.id])).rows[0].id;
     const click = await t.app.inject({ method: 'GET', url: `/v1/governance/ads/${ad}/click`, headers: { 'user-agent': 'Mozilla/5.0 Campaign-Test' } });

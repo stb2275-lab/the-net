@@ -26,7 +26,10 @@ test('administrators read industry intelligence by period and download it', asyn
     assert.ok(shown.length >= 1, 'dev data has at least one industry with members');
     assert.equal(await p.getByTestId('industry-row').count(), shown.length);
     const first = p.getByTestId('industry-row').first();
-    assert.match(await first.innerText(), new RegExp(`^${shown[0].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+${shown[0].active}\\b`));
+    // Other web test files add members while this one runs, so the page may count more active businesses than the API read a moment before.
+    const m = (await first.innerText()).match(new RegExp(`^${shown[0].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(\\d+)\\b`));
+    assert.ok(m, 'first row starts with the first industry and its active count');
+    assert.ok(Number(m[1]) >= shown[0].active);
     assert.match(await p.getByTestId('industry-recommendations').innerText(), /Underrepresented industries/i);
     assert.match(await sec.innerText(), /Not tracked: Confirmed contracts by industry, Collected revenue by industry/);
     await sec.locator('input[name="from"]').fill('2001-01-01');

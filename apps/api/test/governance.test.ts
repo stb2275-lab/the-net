@@ -123,14 +123,17 @@ describe('group buying', () => {
 describe('ads', () => {
   it('need review, carry a Sponsored label and count clicks only', async () => {
     const ad = (await inj(a.user, 'POST', '/ads', { sponsorName: 'Alpha Board', businessId: a.business.id, slot: 'home', headline: 'Roof inspections this month', targetUrl: 'https://example.com/alpha', startsOn: '2026-01-01', endsOn: '2030-01-01' })).json().id;
-    expect((await inj(null, 'GET', '/ads?slot=home')).json().ads).toHaveLength(0);
+    // Other test files place approved home ads at the same time, so look only at this test's own ad (RR-109, same race as RR-105).
+    const mine = (x: any) => x.id === ad;
+    expect((await inj(null, 'GET', '/ads?slot=home')).json().ads.filter(mine)).toHaveLength(0);
     expect((await inj(a.user, 'POST', `/ads/${ad}/review`, { decision: 'approved' })).statusCode).toBe(403);
     await inj(admin, 'POST', `/ads/${ad}/review`, { decision: 'approved' });
     const live = (await inj(null, 'GET', '/ads?slot=home')).json();
     expect(live.label).toBe('Sponsored');
-    const click = await t.app.inject({ method: 'GET', url: live.ads[0].clickUrl });
+    const own = live.ads.filter(mine); expect(own).toHaveLength(1);
+    const click = await t.app.inject({ method: 'GET', url: own[0].clickUrl });
     expect(click.statusCode).toBe(302);
-    await t.app.inject({ method: 'GET', url: live.ads[0].clickUrl });
+    await t.app.inject({ method: 'GET', url: own[0].clickUrl });
     expect((await inj(a.user, 'GET', '/ads')).json().ads.find((x: any) => x.id === ad).clicks).toBe(1);
   });
 });

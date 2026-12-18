@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -36,6 +36,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'homepage' && <HomepageSections back={back} />}
+      {tab === 'calendar' && <NetworkCalendar month={sp.month} />}
       {tab === 'health' && <SystemHealth />}
       {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
       {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
@@ -743,6 +744,48 @@ async function SystemHealth() {
         </div>
       </div>
     </>
+  );
+}
+
+// RR-110 (S25-0609): every business's spotlights, events, sponsor campaigns and promotions on one month view, Central time.
+const CAL_TYPE: Record<string, string> = { spotlight: 'Spotlight', event: 'Event', campaign: 'Sponsor campaign', post: 'Promotion' };
+async function NetworkCalendar({ month: m }: { month?: string }) {
+  const dk = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m ?? '') ? m! : dk(new Date().toISOString()).slice(0, 7);
+  const r = await api<{ counts: Record<string, number>; items: any[] }>(`/v1/admin/publishing-calendar?month=${month}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const [y, mo] = month.split('-').map(Number) as [number, number];
+  const first = new Date(Date.UTC(y, mo - 1, 1)), days = new Date(Date.UTC(y, mo, 0)).getUTCDate(), lead = first.getUTCDay();
+  const shift = (d: number) => { const x = new Date(Date.UTC(y, mo - 1 + d, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
+  const label = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
+  const byDay = new Map<string, any[]>();
+  for (const i of r.data.items) { const k = dk(i.at); byDay.set(k, [...(byDay.get(k) ?? []), i]); }
+  const what = (i: any) => `${CAL_TYPE[i.type]}${i.marker === 'end' ? ' ends' : ''}`;
+  return (
+    <div className="panel" data-testid="network-calendar"><h2>Publishing calendar</h2>
+      <p className="small muted">Spotlight of the Month, events, sponsor ad campaigns, and scheduled or published promotions and public announcements from every business, by day in Central time. This month: {r.data.counts.spotlight} spotlights, {r.data.counts.event} events, {r.data.counts.campaign} campaigns starting, {r.data.counts.post} promotions.</p>
+      <div className="btns" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <a className="btn btn-quiet" href={`/portal/admin?tab=calendar&month=${shift(-1)}`}>Previous month</a>
+        <h3 style={{ margin: 0 }} data-testid="calendar-month">{label}</h3>
+        <a className="btn btn-quiet" href={`/portal/admin?tab=calendar&month=${shift(1)}`}>Next month</a>
+      </div>
+      <div className="cal" role="grid" aria-label={label}>
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="cal-h" role="columnheader">{d}</div>)}
+        {Array.from({ length: lead }, (_, i) => <div key={'x' + i} className="cal-d off" />)}
+        {Array.from({ length: days }, (_, i) => {
+          const k = `${month}-${String(i + 1).padStart(2, '0')}`;
+          return (
+            <div key={k} className="cal-d" role="gridcell"><span className="cal-n">{i + 1}</span>
+              {(byDay.get(k) ?? []).map(it => {
+                const body = <>{what(it)} · {human(it.status)}<br />{String(it.title).slice(0, 48)}</>;
+                return <div key={it.type + it.id + it.marker} className={`cal-i ${it.type === 'event' ? 'event' : 'post'} ${it.status}`} title={`${it.title} · ${it.business}`} data-testid="calendar-item">
+                  {it.link ? <a href={it.link}>{body}</a> : body}</div>;
+              })}
+            </div>);
+        })}
+      </div>
+    </div>
   );
 }
 

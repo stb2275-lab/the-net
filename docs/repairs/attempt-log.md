@@ -116,6 +116,10 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-104 | Found in the full web run at 5e56ebd: the admin Membership tab could not reach members past the first 300 (supports S25-0612 administration and the complimentary membership ask of 15 December 2026) | 1 | d14dc12 | READY FOR VERIFICATION |
 | RR-105 | Verifier notes on RR-100 and RR-101 (01:07 UTC 18 December 2026): the "public" community slug was reserved in the API only; spotlight.test.ts expected zero current sponsors across the association and raced the community sponsor approval test | 1 | d71cd9c | READY FOR VERIFICATION |
 | RR-106 | PROMPT 18 S25-0607 "Provide centralized management of: Security incidents" (Not built) | 1 | 8cb6044 | READY FOR VERIFICATION |
+| RR-107 | PROMPT 18 S25-0608 "Provide centralized management of: System health" (Partly built: health endpoint built; system health view not built) | 1 | f4af2b5 | READY FOR VERIFICATION |
+| RR-108 | Found in the full web runs at f4af2b5 and 70facd3: how-it-works.test.mjs, public-communities.test.mjs and industry-intelligence.test.mjs failed | 1 | 70facd3, 72ab7e2 | READY FOR VERIFICATION |
+| RR-109 | Mobile thread note (02:13 UTC 18 December 2026): the PR 3 CI test job at 8c1ce8d fails sponsor-campaign-leads.test.ts:43 (Invalid URL) and worker-queues.test.ts:20 (password authentication failed for user runner) because the workflow sets no PUBLIC_WEB_URL or DATABASE_URL_OWNER; and the full API run at 9f10d85, where governance.test.ts:126 found 2 home ads where it expected none | 1 | 9f10d85, c5b3a79 | READY FOR VERIFICATION |
+| RR-110 | PROMPT 18 S25-0609 "Provide a visual publishing calendar for upcoming spotlights, events, sponsor campaigns and promotional content." (Partly built: publishing calendar for posts built; spotlights, events and sponsor campaigns not combined) | 1 | 6d1df69 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

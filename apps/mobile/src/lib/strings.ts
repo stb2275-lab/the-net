@@ -266,7 +266,7 @@ export const en = {
   gvDecline: 'Decline',
   gvNoGroupBuys: 'No group purchases yet.',
   gvMyPlacements: 'My placements',
-  gvClicksNote: 'Clicks are counted when someone follows the link. Impressions are not measured.',
+  gvClicksNote: 'Clicks are counted when someone follows the link. Seen is counted when at least half of a placement is on screen for one second. Each visitor counts once a day.',
   gvNoPlacements: 'No placements yet.',
   gvAdSt_pending: 'Waiting for review',
   gvAdSt_approved: 'Approved',
@@ -846,6 +846,14 @@ export const en = {
   mbsSt_canceled: "Canceled",
   mbsSt_approved_unpaid: "Approved, dues not yet paid",
   mbsSt_past_due: "Past due",
+  saTitle: "Results of your placements",
+  saSeen: "Seen",
+  saClicks: "Clicks",
+  saQuestions: "Questions",
+  saWon: "Won deals",
+  saSeenL: "seen",
+  saQuestionsL: "questions",
+  saWonL: "won deals",
 };
 
 export type Strings = typeof en;
@@ -1116,7 +1124,7 @@ export const es: Strings = {
   gvDecline: 'Rechazar',
   gvNoGroupBuys: 'Todavía no hay compras en grupo.',
   gvMyPlacements: 'Mis anuncios',
-  gvClicksNote: 'Los clics se cuentan cuando alguien sigue el enlace. Las impresiones no se miden.',
+  gvClicksNote: 'Los clics se cuentan cuando alguien sigue el enlace. Una vista se cuenta cuando al menos la mitad de un anuncio está en pantalla durante un segundo. Cada visitante cuenta una vez al día.',
   gvNoPlacements: 'Todavía no hay anuncios.',
   gvAdSt_pending: 'En espera de revisión',
   gvAdSt_approved: 'Aprobado',
@@ -1696,6 +1704,14 @@ export const es: Strings = {
   mbsSt_canceled: "Cancelada",
   mbsSt_approved_unpaid: "Aprobada, cuotas sin pagar",
   mbsSt_past_due: "Vencida por pago",
+  saTitle: "Resultados de sus anuncios",
+  saSeen: "Vistas",
+  saClicks: "Clics",
+  saQuestions: "Preguntas",
+  saWon: "Negocios ganados",
+  saSeenL: "vistas",
+  saQuestionsL: "preguntas",
+  saWonL: "negocios ganados",
 };
 
 export const dictionaries = { en, es };

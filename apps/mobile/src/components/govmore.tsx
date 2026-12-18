@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, View } from 'react-native';
 import { P, H2, Chip, Row, LoadState, Card, Button, Field, Eyebrow } from './ui';
 import { api } from '../lib/api';
 import { useLoad } from '../lib/useLoad';
@@ -146,6 +146,28 @@ export function GroupBuyTab({ setMsg }: { setMsg: SetMsg }) {
 const SLOTS = ['home', 'feed', 'events', 'directory_footer', 'newsletter', 'spotlight', 'communities', 'products'] as const;
 type Ad = { id: string; sponsor: string; businessId: string | null; slot: string; headline: string; body: string | null; targetUrl: string; startsOn: string; endsOn: string; exclusive: boolean; status: string; reviewNote: string | null; clicks: number };
 
+type Results = { placements: { id: string; headline: string; slot: string; status: string; startsOn: string; endsOn: string; impressions: number; clicks: number; clickRatePct: number | null; inquiries: number; conversions: number; conversionValueCents: number }[];
+  totals: { impressions: number; clicks: number; inquiries: number; conversions: number; conversionValueCents: number }; definitions: Record<string, string> };
+
+// Website RR-127 (S25-0346): results of the business's placements: seen, clicks, questions asked through them and won CRM deals.
+function AdResults({ biz }: { biz: string }) {
+  const { t, locale } = useI18n();
+  const tx = t as unknown as Record<string, string>;
+  const { data } = useLoad(() => api<Results>(`/v1/governance/ads/analytics?businessId=${biz}`).catch(() => null), [biz]);
+  if (!data?.placements.length) return null;
+  const T = data.totals;
+  return <Card testID="sponsor-analytics">
+    <H2>{t.saTitle}</H2>
+    <P testID="sponsor-totals">{`${t.saSeen} ${T.impressions} · ${t.saClicks} ${T.clicks} · ${t.saQuestions} ${T.inquiries} · ${t.saWon} ${T.conversions} · ${money(T.conversionValueCents, locale)}`}</P>
+    {data.placements.map(p => <View key={p.id} testID="sponsor-result" style={{ marginTop: 8 }}>
+      <P style={{ fontWeight: '700' }}>{`${p.headline} · ${tx[`gvSlot_${p.slot}`] ?? p.slot}`}</P>
+      <P muted style={{ fontSize: 13 }}>{`${p.startsOn} ${t.gvTo} ${p.endsOn} · ${tx[`gvAdSt_${p.status}`] ?? p.status}`}</P>
+      <P style={{ fontSize: 13 }}>{`${p.impressions} ${t.saSeenL} · ${p.clicks} ${t.gvClicks}${p.clickRatePct != null ? ` (${p.clickRatePct}%)` : ''} · ${p.inquiries} ${t.saQuestionsL} · ${p.conversions} ${t.saWonL}${p.conversionValueCents ? `, ${money(p.conversionValueCents, locale)}` : ''}`}</P>
+    </View>)}
+    {Object.values(data.definitions).map(d => <P key={d} muted style={{ fontSize: 12, marginTop: 4 }}>{d}</P>)}
+  </Card>;
+}
+
 export function AdsTab({ setMsg }: { setMsg: SetMsg }) {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
@@ -162,6 +184,7 @@ export function AdsTab({ setMsg }: { setMsg: SetMsg }) {
   const send = () => run('/v1/governance/ads', { body: { sponsorName: sponsor.trim(), businessId: business.id, slot: f.slot, headline: f.headline.trim(), body: f.body.trim() || undefined, targetUrl: f.targetUrl.trim(), startsOn: f.startsOn, endsOn: f.endsOn, exclusive: f.exclusive } }, () => setF(blank));
   return (
     <>
+      <AdResults key={business.id} biz={business.id} />
       <H2>{t.gvMyPlacements}</H2>
       <P muted style={{ fontSize: 13 }}>{t.gvClicksNote}</P>
       {mine.length ? mine.map(a => <Card key={a.id} testID="placement">

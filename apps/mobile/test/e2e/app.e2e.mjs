@@ -4183,7 +4183,10 @@ test('CRM appointments on the phone: the owner adds an appointment with a contac
   const file = await dl;
   const got = readFileSync(await file.path()).toString();
   const want = await (await fetch(`${API}${base}/appointments/${a.id}/ics`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } })).text();
-  assert.equal(got, want);
+  // DTSTAMP is the moment each file was made, so it can differ by a second between the two downloads.
+  const noStamp = (x) => x.replace(/^DTSTAMP:.*$/m, 'DTSTAMP:');
+  assert.match(got, /^DTSTAMP:\d{8}T\d{6}Z/m);
+  assert.equal(noStamp(got), noStamp(want));
   assert.ok(got.includes('BEGIN:VEVENT'));
 
   // The Upcoming tab lists what the API returns; marking it held moves it to Past.
@@ -4646,6 +4649,10 @@ test('products page and sponsored placements: the public Products and Services p
     const ad = tid('sponsored-ad').filter({ hasText: `Gamma products ad ${fx.tag.slice(0, 20)}` });
     await ad.getByText('Sponsored').waitFor();
     assert.equal(sql(`select count(*) from ad_clicks where ad_id = '${pAd.id}'`), '0');
+    // Seen once it has been at least half on screen for one second (website RR-127), once a day per visitor.
+    await ad.scrollIntoViewIfNeeded();
+    for (let i = 0; i < 50 && sql(`select count(*) from ad_impressions where ad_id = '${pAd.id}'`) !== '1'; i++) await page.waitForTimeout(100);
+    assert.equal(sql(`select count(*) from ad_impressions where ad_id = '${pAd.id}'`), '1');
     const [pop] = await Promise.all([ctx.waitForEvent('page'), ad.click()]);
     for (let i = 0; i < 50 && sql(`select count(*) from ad_clicks where ad_id = '${pAd.id}'`) !== '1'; i++) await page.waitForTimeout(100);
     assert.equal(sql(`select count(*) from ad_clicks where ad_id = '${pAd.id}'`), '1');
@@ -4658,6 +4665,18 @@ test('products page and sponsored placements: the public Products and Services p
     await go('/business/governance?tab=ads');
     for (const s of ['spotlight', 'communities', 'products']) await tid(`ad-slot-${s}`).waitFor();
     await tid('ad-slot-products').filter({ hasText: 'Products and services page' }).waitFor();
+    // Gamma reads the results of its placements, the same figures the API gives.
+    const an = await ok('GET', `/v1/governance/ads/analytics?businessId=${c.business.id}`, { token: c.user.token });
+    const pr = an.placements.find(x => x.id === pAd.id);
+    assert.deepEqual([pr.impressions, pr.clicks, pr.clickRatePct], [1, 1, 100]);
+    const back = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+    await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), c.user.token);
+    try {
+      await go('/business/governance?tab=ads');
+      await tid('sponsor-totals').filter({ hasText: `Seen ${an.totals.impressions} · Clicks ${an.totals.clicks}` }).waitFor();
+      assert.equal(await tid('sponsor-result').count(), an.placements.length);
+      await tid('sponsor-result').filter({ hasText: `Gamma products ad ${fx.tag.slice(0, 20)}` }).filter({ hasText: '1 seen · 1 clicks (100%) · 0 questions · 0 won deals' }).waitFor();
+    } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), back); }
   } finally {
     for (const a of [pAd, sAd]) await call('POST', `/v1/governance/ads/${a.id}/review`, { token: admin, body: { decision: 'ended' } });
   }

@@ -57,6 +57,7 @@ export default function Profile() {
     return { business: b.business, edit: e };
   }, [biz], `profile-${biz}`);
   const [basics, setBasics] = useState({ name: '', city: '', summary: '', services: '' });
+  const [social, setSocial] = useState('');
   const [pageF, setPageF] = useState({ tagline: '', booking: '', buttons: [] as string[], lang: 'en' as 'en' | 'es' });
   const [lang, setLang] = useState<'en' | 'es'>(locale);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -65,6 +66,7 @@ export default function Profile() {
     if (!data) return;
     const b = data.business as Business & { city?: string | null };
     setBasics({ name: b.name ?? '', city: b.city ?? '', summary: b.summary ?? '', services: b.services ?? '' });
+    setSocial((b.socialLinks ?? []).join(', '));
     const p = data.edit.page;
     setPageF({ tagline: p?.tagline ?? '', booking: p?.booking_url ?? '', buttons: p?.buttons ?? [], lang: p?.default_locale ?? 'en' });
   }, [data]);
@@ -78,6 +80,13 @@ export default function Profile() {
     await api(`/v1/businesses/${biz}`, { method: 'PATCH', body: { displayName: basics.name.trim().slice(0, 160), city: basics.city.trim().slice(0, 80), summary: basics.summary.slice(0, 2000), servicesText: basics.services.slice(0, 4000) } });
     await refresh();
   });
+  // Social links, the same as the website's My Profile (website RR-117): https links separated by commas, up to 8.
+  const saveSocial = async () => {
+    const links = social.split(',').map(x => x.trim()).filter(Boolean);
+    if (links.some(x => !/^https:\/\/\S+$/.test(x) || x.length > 300)) { setMsg({ tone: 'error', text: t.pfSocialHttps }); return; }
+    if (links.length > 8) { setMsg({ tone: 'error', text: t.pfSocialMax }); return; }
+    await run('social', () => api(`/v1/businesses/${biz}`, { method: 'PATCH', body: { socialLinks: links } }));
+  };
   const savePage = async () => {
     if (pageF.booking.trim() && !/^https:\/\//.test(pageF.booking.trim())) { setMsg({ tone: 'error', text: t.pfHttps }); return; }
     await run('page', () => api(`/v1/pages/${biz}`, { method: 'PUT', body: { tagline: pageF.tagline.trim() || null, bookingUrl: pageF.booking.trim() || null, buttons: pageF.buttons, defaultLocale: pageF.lang } }));
@@ -105,6 +114,12 @@ export default function Profile() {
           </Row>
         </Card>
         <MatchProfile biz={biz} b={data.business as Business & { businessSize?: string | null; availabilityStatus?: string | null; referralPreferences?: string | null; serviceArea?: string | null; serviceScope?: string | null; qualifications?: string | null }} onSaved={reload} />
+        <Card testID="pf-social">
+          <H2>{t.pfSocialTitle}</H2>
+          <P muted style={{ fontSize: 13 }}>{t.pfSocialNote}</P>
+          <Field label={t.pfSocialTitle} value={social} onChangeText={setSocial} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={2500} testID="pf-social-links" />
+          <Button kind="line" title={t.pfSocialSave} busy={busy === 'social'} onPress={saveSocial} testID="pf-social-save" />
+        </Card>
         <Card testID="pf-page">
           <H2>{t.pfPageSettings}</H2>
           <Field label={t.pfTagline} value={pageF.tagline} onChangeText={v => setPageF({ ...pageF, tagline: v })} maxLength={200} testID="pf-tagline" />

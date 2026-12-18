@@ -84,7 +84,7 @@ export default function Offers() {
           <P style={{ fontWeight: '700' }}>{c.offer}</P>
           <P muted style={{ fontSize: 13 }} testID="pass-status">{`${t.ofFrom} ${c.offeredBy} · ${t.ofClaimedOn} ${d(c.claimedAt)} · ${pass[c.status] ?? c.status}`}</P>
           {c.status === 'claimed' ? <>
-            {headers ? <Image testID="pass-qr" accessibilityLabel={`${t.ofCode} ${c.offer}`} source={{ uri: url(`/v1/offers/claims/${c.id}/qr.png`), headers }} style={{ width: 180, height: 180, alignSelf: 'center' }} /> : null}
+            {headers ? <Image testID="pass-qr" accessibilityRole="image" accessibilityLabel={`${t.ofCode} ${c.offer}`} source={{ uri: url(`/v1/offers/claims/${c.id}/qr.png`), headers }} style={{ width: 180, height: 180, alignSelf: 'center' }} /> : null}
             <P muted style={{ fontSize: 13 }}>{t.ofCode}</P>
             <P selectable testID="pass-code" style={{ fontSize: 26, fontWeight: '700', letterSpacing: 3 }}>{c.code}</P>
             <P muted style={{ fontSize: 13 }}>{`${t.ofShow} ${c.offeredBy}.`}</P>

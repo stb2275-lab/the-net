@@ -155,7 +155,8 @@ export function AppointmentsTab({ biz, when: initial, canEdit }: { biz: string; 
 
 type Record_ = { linked: false } | { linked: true; membership: string; events: { id: string; title: string; startsAt: string; status: string; checkedInAt: string | null }[];
   posts: { count: number; recent: { excerpt: string }[] }; discussions: { count: number; replies: number; recent: { title: string }[] }; communities: { name: string }[];
-  inquiries: { listing: string | null; kind: string; status: string; createdAt: string }[] };
+  inquiries: { listing: string | null; kind: string; status: string; createdAt: string }[];
+  classroom?: { lessonsCompleted: number; courses: { certificateNo: string; title: string | null; completedAt: string }[] } };
 
 /** What the signed-in member can already see about a contact who is a member (read under their own row security). */
 export function MemberRecord({ biz, contactId }: { biz: string; contactId: string }) {
@@ -175,6 +176,7 @@ export function MemberRecord({ biz, contactId }: { biz: string; contactId: strin
       <P style={{ fontSize: 13 }} testID="mr-discussions">{`${t.cmrDiscussions} ${t.cmrTopics.replace('{n}', String(m.discussions.count)).replace('{r}', String(m.discussions.replies))}${m.discussions.recent.length ? `. ${t.cmrLatest} ${m.discussions.recent[0]!.title}` : ''}`}</P>
       <P style={{ fontSize: 13 }} testID="mr-communities">{`${t.cmrCommunities} ${m.communities.length ? m.communities.map(c => c.name).join(', ') : t.cmrNone}`}</P>
       <P style={{ fontSize: 13 }} testID="mr-inquiries">{`${t.cmrInquiries} ${m.inquiries.length ? m.inquiries.map(i => `${i.listing ?? t.cmrListing} (${human(i.kind)}, ${human(i.status)}, ${day(i.createdAt.slice(0, 10), locale)})`).join('; ') : t.cmrNone}`}</P>
+      {m.classroom ? <P style={{ fontSize: 13 }} testID="mr-classroom">{`${t.cmrClassroom} ${t.cmrLessons.replace('{n}', String(m.classroom.lessonsCompleted))}, ${m.classroom.courses.length ? `${t.cmrCourses} ${m.classroom.courses.map(c => `${c.title ?? t.cmrCourse} (${day(c.completedAt.slice(0, 10), locale)}, ${t.cmrCertificate} ${c.certificateNo})`).join('; ')}` : t.cmrNoCourses}`}</P> : null}
     </Card>
   );
 }

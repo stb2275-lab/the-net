@@ -9,7 +9,7 @@ export type Item = { id: string; name: string; priceCents: number | null; pricin
 export type Spotlight = { id: string; month: string; headline: string; story: string; videoUrl: string | null; coverUrl: string | null; status: string; products: Item[]; services: Item[]; business: { name: string; slug: string } };
 export type EventRow = { id: string; title: string; description: string | null; kind: string; startsAt: string; endsAt: string; timeZone: string; venueName: string | null; address: string | null;
   hasVirtualLink: boolean; virtualUrl: string | null; capacity: number | null; spotsLeft: number | null; organizerName: string; organizerSlug: string | null; status: string; cancellationPolicy: string | null; refundPolicy: string | null; canceledReason?: string | null };
-export type Business = { id: string; slug: string; name: string; summary: string | null; services: string | null; offersToMembers: string | null; seeksFromMembers: string | null; website: string | null;
+export type Business = { id: string; slug: string; name: string; summary: string | null; services: string | null; offersToMembers: string | null; seeksFromMembers: string | null; website: string | null; socialLinks?: string[];
   city: string | null; region: string | null; serviceArea: string | null; verified: boolean };
 export type Post = { id: string; kind: string; body: string; visibility: 'public' | 'members'; status: string; publishedAt: string | null; author: { id: string; name: string; headline: string | null };
   business: { id: string; name: string; slug: string | null } | null; sponsored: { label: string } | null; counts: { reactions: number; comments: number; reposts: number }; hashtags: string[];

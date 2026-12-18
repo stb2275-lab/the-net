@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Screen, H1, P, ListItem, Button, Chip, Row, Notice, Eyebrow } from '../../src/components/ui';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
+import { GettingStarted } from '../../src/components/gettingstarted';
 
 // My Business: the member's CRM-side tools on the phone, per the specification's fifth tab.
 export default function BusinessTab() {
@@ -22,6 +23,7 @@ export default function BusinessTab() {
       <Eyebrow>{me.user.displayName}</Eyebrow>
       {me.businesses.length > 1 ? <Row style={{ marginBottom: 12 }}>{me.businesses.map(b => <Chip key={b.id} label={b.name} active={business?.id === b.id} onPress={() => setBusinessId(b.id)} />)}</Row> : null}
       {business ? <P testID="business-name" style={{ fontWeight: '700' }}>{business.name}</P> : <Notice testID="no-business">{t.noBusiness}</Notice>}
+      {business ? <GettingStarted key={business.id} biz={business.id} /> : null}
       {business ? <>
         <ListItem testID="menu-crm" title={t.crm} onPress={() => router.push('/business/crm')} />
         <ListItem testID="menu-store" title={t.storefront} onPress={() => router.push('/business/store')} />

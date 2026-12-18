@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Image } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { P, H2, Card, Button, Notice, Row, LoadState, ListItem } from './ui';
-import { api } from '../lib/api';
+import { api, authHeaders, url, ApiError } from '../lib/api';
+import { errorText } from '../lib/errors';
+import { saveBytes } from '../lib/files';
 import { useLoad } from '../lib/useLoad';
 import { useI18n } from '../lib/i18n';
 import { day, monthLabel } from '../lib/format';
@@ -25,7 +27,20 @@ export function ReferralTab({ biz, slug, month: initial }: { biz: string; slug: 
   const [msg, setMsg] = useState<string | null>(null);
   const leaders = useLoad(() => api<Leaders>(`/v1/referral-leaders/leaders${month ? `?month=${month}` : ''}`), [month]);
   const credits = useLoad(() => api<{ credits: Credit[] }>(`/v1/referral-leaders/credits?businessId=${biz}`).then(r => r.credits.filter(c => !c.revoked)), [biz]);
-  const link = slug ? `${WEB_URL}/join?ref=${slug}` : null;
+  // Website RR-117: the invitation link and how many applications came in through it, with its QR code as an SVG file.
+  const invite = useLoad(() => api<{ url: string; applications: number; approved: number }>(`/v1/onboarding/invite-link?businessId=${biz}`), [biz]);
+  const link = invite.data?.url ?? (slug ? `${WEB_URL}/join?ref=${slug}` : null);
+  const [err, setErr] = useState<string | null>(null);
+  const [headers, setHeaders] = useState<Record<string, string> | null>(null);
+  useEffect(() => { authHeaders().then(setHeaders); }, []);
+  const saveQr = async () => {
+    setErr(null); setMsg(null);
+    try {
+      const r = await fetch(url(`/v1/onboarding/invite-link.svg?businessId=${biz}`), { headers: await authHeaders() });
+      if (!r.ok) throw new ApiError(r.status, 'download_failed', '');
+      await saveBytes('invitation-qr.svg', new Uint8Array(await r.arrayBuffer()), 'image/svg+xml');
+    } catch (e) { setErr(errorText(e, t)); }
+  };
   const d = leaders.data;
   const mine = credits.data ?? [];
   const copy = async () => { if (!link) return; await Clipboard.setStringAsync(link); setMsg(t.rtCopied); };
@@ -34,9 +49,15 @@ export function ReferralTab({ biz, slug, month: initial }: { biz: string; slug: 
       {link ? <Card testID="rf-link-card">
         <H2>{t.rtLinkTitle}</H2>
         <P muted style={{ fontSize: 13 }}>{t.rtLinkNote}</P>
+        {headers && invite.data ? <Image testID="rf-qr-image" accessibilityRole="image" accessibilityLabel={t.rtQrAlt} source={{ uri: url(`/v1/onboarding/invite-link.png?businessId=${biz}`), headers }} style={{ width: 180, height: 180, alignSelf: 'center', marginBottom: 8 }} /> : null}
         <P selectable testID="rf-link">{link}</P>
         {msg ? <Notice tone="ok" testID="rf-msg">{msg}</Notice> : null}
-        <Button small kind="line" title={t.rtCopy} onPress={copy} testID="rf-copy" />
+        {invite.data ? <P style={{ fontSize: 13 }} testID="rf-link-counts">{(invite.data.applications === 1 ? t.rtAppsOne : t.rtAppsMany).replace('{n}', String(invite.data.applications)).replace('{a}', String(invite.data.approved))}</P> : null}
+        {err ? <Notice tone="error" testID="rf-qr-error">{err}</Notice> : null}
+        <Row style={{ gap: 8 }}>
+          <Button small kind="line" title={t.rtCopy} onPress={copy} testID="rf-copy" />
+          <Button small kind="line" title={t.rtQr} onPress={saveQr} testID="rf-qr" />
+        </Row>
       </Card> : null}
       <LoadState loading={leaders.loading || credits.loading} error={leaders.error ?? credits.error} onRetry={() => { leaders.reload(); credits.reload(); }} hasData={!!d && !!credits.data} />
       {d && credits.data ? <>

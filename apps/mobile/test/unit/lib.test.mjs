@@ -135,6 +135,9 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'crm', tab: 'referral', month: '2026-11' }), '/business/crm?tab=referral&month=2026-11');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=texas'), { screen: 'crm', tab: 'texas' });
   assert.equal(routeFor({ screen: 'crm', tab: 'texas' }), '/business/crm?tab=texas');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=tickets&view=closed'), { screen: 'crm', tab: 'tickets', view: 'closed' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=tickets&view=x'), { screen: 'crm', tab: 'tickets' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'tickets', view: 'all' }), '/business/crm?tab=tickets&view=all');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors?app=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'sponsorship', app: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors'), { screen: 'sponsorship' });
   assert.notDeepEqual(parseLink('https://thenetdfw.com/portal/sponsors?view=office'), { screen: 'sponsorship' });
@@ -235,7 +238,7 @@ test('English and Spanish carry the same words, none empty, and THE NET is never
     assert.ok(String(v).trim(), `empty string ${k}`);
     assert.doesNotMatch(String(v), /\bclub\b/i, k);
   }
-  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal', 'ldCc', 'wbColor', 'wbLane_ideas', 'leadSrc_spotlight', 'leadSrc_bring_three'].includes(k));
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal', 'ldCc', 'wbColor', 'wbLane_ideas', 'leadSrc_spotlight', 'leadSrc_bring_three', 'tkP_normal'].includes(k));
   assert.deepEqual(same, [], 'every visible phrase is translated');
 });
 

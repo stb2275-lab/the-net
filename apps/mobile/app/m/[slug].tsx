@@ -12,6 +12,8 @@ import { ListingCard, type PublicListing } from '../../src/components/listings';
 import { SaveButton } from '../../src/components/save';
 import { AskBusiness } from '../../src/components/askbusiness';
 
+const hostOf = (u: string) => u.replace(/^https?:\/\//i, '').split(/[/?#:]/)[0]!.replace(/^www\./i, '').toLowerCase();
+
 type Ind = { id: number; nameEn: string; nameEs: string };
 
 export default function MemberScreen() {
@@ -55,6 +57,7 @@ export default function MemberScreen() {
         {b.offersToMembers ? <Card><Eyebrow>{t.offersToMembers}</Eyebrow><P>{b.offersToMembers}</P></Card> : null}
         {b.seeksFromMembers ? <Card><Eyebrow>{t.seeksFromMembers}</Eyebrow><P>{b.seeksFromMembers}</P></Card> : null}
         {b.serviceArea ? <P muted>{t.serviceArea}: {b.serviceArea}</P> : null}
+        {b.socialLinks?.length ? <P style={{ fontSize: 14 }} testID="social-links">{b.socialLinks.map((u, i) => <React.Fragment key={u}>{i ? ', ' : ''}<P accessibilityRole="link" testID="social-link" style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(u)}>{hostOf(u)}</P></React.Fragment>)}</P> : null}
         {listings.data?.length ? <><H2>{t.productsTitle}</H2>{listings.data.map(l => <ListingCard key={l.id} l={l} own={!!me?.businesses.some(x => x.id === b.id)} />)}</> : null}
         {err ? <Notice tone="error">{err}</Notice> : null}
         {own ? null : <AskBusiness name={b.name} slug={b.slug} qr={src === 'qr'} />}

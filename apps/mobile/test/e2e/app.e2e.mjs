@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -4221,6 +4221,22 @@ test('CRM referral tracking on the phone: the business sees its referral link, a
   await tid('rf-link').filter({ hasText: `/join?ref=${b.slug}` }).waitFor();
   await tid('rf-copy').click();
   await tid('rf-msg').filter({ hasText: 'Link copied.' }).waitFor();
+  // Website RR-117: the link comes from the API with its application counts, and the QR code downloads as the API's SVG.
+  const inv = await ok('GET', `/v1/onboarding/invite-link?businessId=${b.id}`, { token });
+  await tid('rf-link').filter({ hasText: inv.url }).waitFor();
+  await tid('rf-link-counts').filter({ hasText: `from your link, ${inv.approved} approved` }).filter({ hasText: `${inv.applications} application` }).waitFor();
+  const qrDl = page.waitForEvent('download');
+  await tid('rf-qr').click();
+  const qr = await qrDl;
+  assert.equal(qr.suggestedFilename(), 'invitation-qr.svg');
+  const qrWant = await fetch(`${API}/v1/onboarding/invite-link.svg?businessId=${b.id}`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } }).then(r => r.text());
+  assert.equal(readFileSync(await qr.path()).toString(), qrWant);
+  assert.ok(qrWant.includes('<svg'));
+  // The QR picture is the API's PNG (website RR-120), shown on the phone.
+  await tid('rf-qr-image').waitFor();
+  const png = await fetch(`${API}/v1/onboarding/invite-link.png?businessId=${b.id}`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } });
+  assert.equal(png.headers.get('content-type'), 'image/png');
+  assert.equal(png.status, 200);
   const rule = (await ok('GET', '/v1/referral-leaders/leaders', { token })).rule;
   await tid('rf-rule').filter({ hasText: rule }).waitFor();
   const before = (await credits()).length;
@@ -4377,6 +4393,134 @@ test('Texas businesses in the CRM on the phone: the owner loads a business list 
   await tid('bl-msg').filter({ hasText: 'Region deleted.' }).waitFor();
   assert.equal((await ok('GET', `${base}/regions`, { token })).regions.some(r => r.id === region.id), false);
   await tid('bl-stat-matching').filter({ hasText: `Matching the filter: ${(await listed()).total}` }).waitFor();
+});
+
+test('getting started and social links on the phone: My Business shows the eight-step checklist the API works out, Do this opens My Profile, social links are checked and saved there, the step turns done, and the member page lists the links', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const check = async () => ok('GET', `/v1/onboarding/checklist?businessId=${b.id}`, { token });
+  await ok('PATCH', `/v1/businesses/${b.id}`, { token, body: { socialLinks: [] } });
+  let c = await check();
+  assert.equal(c.total, 8);
+  assert.equal(c.steps.find(x => x.key === 'social').done, false);
+  await go('/business');
+  await tid('getting-started').waitFor();
+  await tid('gs-count').filter({ hasText: `${c.done} of 8 done (${c.percent}%)` }).waitFor();
+  for (const st of c.steps) {
+    const row = tid(`gs-${st.key}`);
+    if (st.done) await row.getByTestId('gs-done').waitFor(); else await row.getByTestId('gs-do').waitFor();
+  }
+  await tid('gs-social').getByTestId('gs-do').click();
+  await page.waitForURL(/\/business\/profile$/);
+  await tid('pf-social').waitFor();
+  await tid('pf-social-links').fill('http://linkedin.com/company/beta');
+  await tid('pf-social-save').click();
+  await tid('pf-msg').filter({ hasText: 'Each social link must start with https://' }).waitFor();
+  await tid('pf-social-links').fill(Array.from({ length: 9 }, (_, i) => `https://example.org/${i}`).join(', '));
+  await tid('pf-social-save').click();
+  await tid('pf-msg').filter({ hasText: 'Add up to 8 social links.' }).waitFor();
+  await tid('pf-social-links').fill('https://www.linkedin.com/company/beta-bakery, https://instagram.com/betabakery');
+  await tid('pf-social-save').click();
+  await tid('pf-msg').filter({ hasText: 'Saved' }).waitFor();
+  const pub = (await ok('GET', `/v1/businesses/by-slug/${b.slug}`, { token })).business;
+  assert.deepEqual(pub.socialLinks, ['https://www.linkedin.com/company/beta-bakery', 'https://instagram.com/betabakery']);
+  c = await check();
+  assert.equal(c.steps.find(x => x.key === 'social').done, true);
+  await go('/business');
+  await tid('gs-social').getByTestId('gs-done').waitFor();
+  await tid('gs-count').filter({ hasText: `${c.done} of 8 done (${c.percent}%)` }).waitFor();
+  await go(`/m/${b.slug}`);
+  await tid('social-links').waitFor();
+  assert.deepEqual(await tid('social-link').allInnerTexts(), ['linkedin.com', 'instagram.com']);
+});
+
+test('CRM support tickets on the phone: a ticket is opened on a contact with its priority and channel, edited, given a note, moved only along the allowed steps, the Tickets tab views and counts match the API, and the member record shows Classroom completions', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business; const base = `/v1/crm/${b.id}`;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const contact = (await ok('GET', `${base}/contacts?limit=200`, { token })).contacts.find(c => c.linkedUserId === fx.a.user.id);
+  assert.ok(contact, 'linked contact from the appointments test');
+  const mine = async () => (await ok('GET', `${base}/tickets?view=all&contactId=${contact.id}`, { token })).tickets;
+  const subject = `Leak after install ${fx.tag}`;
+
+  await go(`/business/contact/${contact.id}`);
+  await tid('contact-tickets').waitFor();
+  // The member record now has the Classroom line the API gives.
+  const rec = await ok('GET', `${base}/contacts/${contact.id}/member-record`, { token });
+  await tid('mr-classroom').filter({ hasText: `${rec.classroom.lessonsCompleted} lessons completed` }).waitFor();
+  if (!rec.classroom.courses.length) await tid('mr-classroom').filter({ hasText: 'no courses completed yet' }).waitFor();
+  else await tid('mr-classroom').filter({ hasText: `certificate ${rec.classroom.courses[0].certificateNo}` }).waitFor();
+
+  const before = (await mine()).length;
+  assert.equal(await tid('contact-tickets').getByTestId('ticket').count(), before);
+  await tid('tkn-add').click();
+  await tid('tk-new-msg').filter({ hasText: 'Say what the customer needs.' }).waitFor();
+  await tid('tkn-subject').fill(subject);
+  await tid('tkn-p-high').click(); await tid('tkn-c-phone').click();
+  await tid('tkn-details').fill('Water under the sink since Monday.');
+  await tid('tkn-add').click();
+  await tid('tk-new-msg').filter({ hasText: 'Ticket opened.' }).waitFor();
+  let x = (await mine()).find(y => y.subject === subject);
+  assert.deepEqual([x.priority, x.channel, x.status, x.description], ['high', 'phone', 'open', 'Water under the sink since Monday.']);
+  const row = tid('contact-tickets').getByTestId('ticket').filter({ hasText: subject });
+  await row.getByTestId('tk-tags').filter({ hasText: 'Open, High priority' }).waitFor();
+  await row.getByTestId('tk-when').filter({ hasText: 'by Phone' }).waitFor();
+
+  // Edit to urgent by email, then a note.
+  await row.getByTestId('tk-edit-open').click();
+  await row.getByTestId('tke-p-urgent').click(); await row.getByTestId('tke-c-email').click();
+  await row.getByTestId('tke-save').click();
+  await row.getByTestId('tk-tags').filter({ hasText: 'Urgent priority' }).waitFor();
+  x = (await mine()).find(y => y.id === x.id);
+  assert.deepEqual([x.priority, x.channel], ['urgent', 'email']);
+  await row.getByTestId('tk-note-open').click();
+  await row.getByTestId('tk-note-save').click();
+  await row.getByTestId('tk-error').filter({ hasText: 'Write the note first.' }).waitFor();
+  await row.getByTestId('tk-note-body').fill('Plumber booked for Thursday.');
+  await row.getByTestId('tk-note-save').click();
+  await row.getByTestId('tk-note').filter({ hasText: 'Plumber booked for Thursday.' }).waitFor();
+  const one = await ok('GET', `${base}/tickets/${x.id}`, { token });
+  assert.deepEqual(one.notes.map(n => n.body), ['Plumber booked for Thursday.']);
+  assert.deepEqual(one.allowedMoves, ['waiting', 'resolved']);
+
+  // Only the allowed moves show: Open to Waiting, Waiting to Resolved, Resolved to Closed, Closed back to Open.
+  assert.equal(await row.getByTestId('tk-move-closed').count(), 0);
+  await row.getByTestId('tk-move-waiting').click();
+  await row.getByTestId('tk-tags').filter({ hasText: 'Waiting on customer' }).waitFor();
+  await row.getByTestId('tk-move-resolved').click();
+  await row.getByTestId('tk-tags').filter({ hasText: 'Resolved' }).waitFor();
+  await row.getByTestId('tk-when').filter({ hasText: 'resolved' }).waitFor();
+  x = (await mine()).find(y => y.id === x.id);
+  assert.equal(x.status, 'resolved'); assert.ok(x.resolvedAt);
+  await row.getByTestId('tk-move-closed').click();
+  await row.getByTestId('tk-tags').filter({ hasText: 'Closed' }).waitFor();
+  assert.deepEqual(await row.getByTestId('tk-move-open').count(), 1);
+  assert.equal(await row.getByTestId('tk-move-resolved').count(), 0);
+
+  // The Tickets tab: each view and count matches the API, and the contact link opens the contact.
+  await go('/business/crm?tab=tickets');
+  await tid('crm-tickets').waitFor();
+  const all = await ok('GET', `${base}/tickets?view=all`, { token });
+  for (const v of ['active', 'resolved', 'closed', 'all']) {
+    await tid(`tk-view-${v}`).filter({ hasText: `(${all.counts[v]})` }).waitFor();
+    await tid(`tk-view-${v}`).click();
+    const want = (await ok('GET', `${base}/tickets?view=${v}`, { token })).tickets;
+    if (!want.length) await tid('tk-none').waitFor();
+    for (let i = 0; i < 50 && (await tid('ticket').count()) !== want.length; i++) await page.waitForTimeout(100);
+    assert.equal(await tid('ticket').count(), want.length);
+    if (want.length) await tid('ticket').filter({ hasText: want[want.length - 1].subject }).first().waitFor();
+  }
+  await tid('tk-view-closed').click();
+  const closedRow = tid('ticket').filter({ hasText: subject });
+  await closedRow.getByTestId('tk-move-open').click();
+  await tid('ticket').filter({ hasText: subject }).waitFor({ state: 'detached' });
+  assert.equal((await mine()).find(y => y.id === x.id).status, 'open');
+  await tid('tk-view-active').click();
+  await tid('ticket').filter({ hasText: subject }).getByTestId('tk-contact').click();
+  await page.waitForURL(new RegExp(`/business/contact/${contact.id}`));
+  await go('/business/crm?tab=tickets&view=all');
+  await tid('tk-view-all').filter({ hasText: `(${(await ok('GET', `${base}/tickets?view=all`, { token })).counts.all})` }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

@@ -23,7 +23,7 @@ export default function MyCard() {
         <H1>{c.preview.member.business}</H1>
         {c.preview.member.personName ? <P>{c.preview.member.personName}{c.preview.member.personTitle ? ` · ${c.preview.member.personTitle}` : ''}</P> : null}
         <Card style={{ alignItems: 'center' }}>
-          {headers ? <Image testID="card-qr" accessibilityLabel={t.businessCard} source={{ uri: url(`/v1/cards/mine/qr.png?businessId=${business!.id}`), headers }} style={{ width: 240, height: 240 }} /> : null}
+          {headers ? <Image testID="card-qr" accessibilityRole="image" accessibilityLabel={t.businessCard} source={{ uri: url(`/v1/cards/mine/qr.png?businessId=${business!.id}`), headers }} style={{ width: 240, height: 240 }} /> : null}
           <P muted style={{ marginTop: 8 }}>{c.scans} {t.scans}</P>
         </Card>
         <P muted selectable>{c.link}</P>

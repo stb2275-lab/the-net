@@ -21,7 +21,7 @@ export type Target =
   | { screen: 'appeal'; id: string }
   | { screen: 'conversation'; id: string }
   | { screen: 'numbers' }
-  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas'; type?: string; when?: 'past'; month?: string; pipelineId?: string; segment?: string; q?: string }
+  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas' | 'tickets'; type?: string; when?: 'past'; month?: string; view?: 'resolved' | 'closed' | 'all'; pipelineId?: string; segment?: string; q?: string }
   | { screen: 'crmContact'; id: string }
   | { screen: 'referrals' }
   | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
@@ -123,6 +123,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     if (tb === 'reports') return { screen: 'crm', tab: 'reports' };
     if (tb === 'social') { const ty = sp.get('type'); return ty && /^(none|product_launch|grand_opening|business_introduction|educational_video|event_promotion|business_anniversary|community_initiative|special_offer|new_service_announcement)$/.test(ty) ? { screen: 'crm', tab: 'social', type: ty } : { screen: 'crm', tab: 'social' }; }
     if (tb === 'forms' || tb === 'marketing' || tb === 'texas') return { screen: 'crm', tab: tb };
+    if (tb === 'tickets') { const v = sp.get('view'); return v === 'resolved' || v === 'closed' || v === 'all' ? { screen: 'crm', tab: 'tickets', view: v } : { screen: 'crm', tab: 'tickets' }; }
     if (tb === 'referral') { const m = sp.get('month'); return m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? { screen: 'crm', tab: 'referral', month: m } : { screen: 'crm', tab: 'referral' }; }
     if (tb === 'appointments') return sp.get('when') === 'past' ? { screen: 'crm', tab: 'appointments', when: 'past' } : { screen: 'crm', tab: 'appointments' };
     if (tb && tb !== 'contacts') return null;
@@ -230,7 +231,7 @@ export function routeFor(t: Target): string {
     case 'numbers': return '/business/numbers';
     case 'crm': {
       const u = new URLSearchParams();
-      if (t.tab) u.set('tab', t.tab); if (t.type) u.set('type', t.type); if (t.when) u.set('when', t.when); if (t.month) u.set('month', t.month); if (t.pipelineId) u.set('pipelineId', t.pipelineId); if (t.segment) u.set('segment', t.segment); if (t.q) u.set('q', t.q);
+      if (t.tab) u.set('tab', t.tab); if (t.type) u.set('type', t.type); if (t.when) u.set('when', t.when); if (t.month) u.set('month', t.month); if (t.view) u.set('view', t.view); if (t.pipelineId) u.set('pipelineId', t.pipelineId); if (t.segment) u.set('segment', t.segment); if (t.q) u.set('q', t.q);
       return u.size ? `/business/crm?${u}` : '/business/crm';
     }
     case 'crmContact': return `/business/contact/${t.id}`;

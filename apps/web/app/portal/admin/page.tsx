@@ -802,7 +802,8 @@ async function ReferralActivity({ month: m }: { month?: string }) {
   const [y, mo] = month.split('-').map(Number) as [number, number];
   const shift = (k: number) => { const x = new Date(Date.UTC(y, mo - 1 + k, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
   const label = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 1)));
-  const who = (x: any) => x.confidential ? <span className="muted">Confidential</span> : <><a href={`/m/${x.from.slug}`}>{x.from.name}</a> to <a href={`/m/${x.to.slug}`}>{x.to.name}</a></>;
+  const page = (b: any) => b.slug ? <a href={`/m/${b.slug}`}>{b.name}</a> : b.name;
+  const who = (x: any) => x.confidential ? <span className="muted">Confidential</span> : <>{page(x.from)} to {page(x.to)}</>;
   const day = (iso: string) => dateParts(iso).full;
   const list = (rows: any[], testid: string, stale = false) => (
     <table className="table small" data-testid={testid}><thead><tr><th>Referral</th><th>Businesses</th><th>Source</th><th>Stage</th><th>{stale ? 'Last moved' : 'Made'}</th><th>Estimated value</th></tr></thead>

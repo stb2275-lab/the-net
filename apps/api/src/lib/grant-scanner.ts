@@ -41,7 +41,8 @@ export function commandScanner(executable: string | undefined) {
     let settled = false; const c = spawn(executable, [], { shell: false, windowsHide: true, stdio: ['pipe', 'ignore', 'ignore'] });
     const finish = (e: Error | null, v?: boolean) => { if (settled) return; settled = true; clearTimeout(timer); e ? reject(e) : resolve(!!v); };
     const timer = setTimeout(() => { c.kill(); finish(new Error('scan timed out')); }, 15000);
-    c.on('error', e => finish(e)); c.on('close', code => finish(null, code === 0)); c.stdin.on('error', e => finish(e)); c.stdin.end(bytes);
+    c.on('error', e => finish(e)); c.on('close', code => finish(null, code === 0)); // A scanner may exit before reading all of the file; its exit code decides, so a closed pipe (EPIPE) is not an error.
+    c.stdin.on('error', (e: NodeJS.ErrnoException) => { if (e.code !== 'EPIPE') finish(e); }); c.stdin.end(bytes);
   });
 }
 export async function scanAttachment(bytes: Buffer, env: NodeJS.ProcessEnv = process.env) {

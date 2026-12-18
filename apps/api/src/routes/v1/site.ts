@@ -13,6 +13,7 @@ export const HOMEPAGE_SECTIONS: { key: string; label: string; heading: string }[
   { key: 'find', label: 'Directory search and Find Me Someone Like This', heading: 'Search the member directory' },
   { key: 'products', label: 'Products and services', heading: 'Products and services from members' },
   { key: 'posts', label: 'Recent public posts', heading: 'Recent posts' },
+  { key: 'stories', label: 'Business success stories', heading: 'Business success stories' }, // RR-122 (S25-0778)
   { key: 'communities', label: 'Industry communities', heading: 'Members in the same industries' },
   { key: 'events', label: 'Upcoming events', heading: 'On the calendar' },
   { key: 'how', label: 'How it works', heading: 'Membership, by design' },

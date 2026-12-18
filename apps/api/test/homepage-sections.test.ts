@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
 
 let t: TestApp; let admin: User; let m: Awaited<ReturnType<typeof makeActiveMember>>;
-const KEYS = ['tally', 'spotlight', 'members', 'find', 'products', 'posts', 'communities', 'events', 'how', 'features', 'join'];
+const KEYS = ['tally', 'spotlight', 'members', 'find', 'products', 'posts', 'stories', 'communities', 'events', 'how', 'features', 'join'];
 const anon = () => t.app.inject({ method: 'GET', url: '/v1/site/homepage', headers: { 'x-thenet-association': 'the-net' } });
 const put = (u: User, payload: object) => t.app.inject({ method: 'PUT', url: '/v1/site/homepage', headers: u.auth, payload });
 const body = (over: Record<string, unknown> = {}) => ({ ...Object.fromEntries(KEYS.flatMap((k, i) => [[`show_${k}`, true], [`pos_${k}`, i + 1]])), ...over });
@@ -39,7 +39,7 @@ describe('Homepage sections', () => {
     expect(v.find((s: any) => s.key === 'events').heading).toBe('Coming up at THE NET');
     expect(v.find((s: any) => s.key === 'members').heading).toBe('Our members');
     const a = (await sys(`select detail from audit_log where action = 'homepage.sections_update' and actor_user_id = $1 order by at desc, id desc limit 1`, [admin.id])).rows[0];
-    expect(a.detail.sections.find((s: any) => s.key === 'how')).toEqual({ key: 'how', visible: false, position: 9, heading: 'Membership, by design' });
+    expect(a.detail.sections.find((s: any) => s.key === 'how')).toEqual({ key: 'how', visible: false, position: 10, heading: 'Membership, by design' });
   });
 
   it('members cannot change the homepage, and every section must be given', async () => {

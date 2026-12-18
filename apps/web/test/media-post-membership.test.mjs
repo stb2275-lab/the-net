@@ -51,6 +51,6 @@ test('post impressions from the public feed and the new My Numbers figures', asy
     assert.match(await p.locator('body').innerText(), /Post published/);
   } finally {
     await b.close();
-    if (postId) await fetch(API + `/v1/social/posts/${postId}`, { method: 'DELETE', headers: h });
+    if (postId) await fetch(API + `/v1/social/posts/${postId}`, { method: 'DELETE', headers: h, body: '{}' });
   }
 });

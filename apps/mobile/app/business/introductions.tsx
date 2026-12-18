@@ -9,6 +9,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import { BizPicker, type Pick } from '../../src/components/bizpicker';
+import { MembersLine } from '../../src/components/membersline';
 
 type Party = { businessId: string; name: string; slug?: string | null };
 type Intro = { id: string; status: string; reason: string; connectorNote: string | null; targetNote: string | null; createdAt: string; requester: Party; target: Party; connector: Party | null };
@@ -69,6 +70,7 @@ export default function Introductions() {
     <Screen testID="introductions" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.inNote}</P>
       <PageIntro k="introductions" />
+      <MembersLine />
       <Row style={{ marginBottom: 8 }}>
         {([['matches', t.inTabMatches], ['ask', t.inTabAsk], ['mine', t.inTabMine], ['make', t.inTabMake]] as [Tab, string][]).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => { setMsg(null); setTab(k); }} testID={`intros-tab-${k}`} />)}
       </Row>

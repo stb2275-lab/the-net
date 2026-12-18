@@ -9,6 +9,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import type { Business } from '../../src/lib/types';
+import { MembersLine } from '../../src/components/membersline';
 
 type Ref = { id: string; number: string | number; party: 'referrer' | 'receiver'; stage: string; createdAt: string; from: { name: string; slug: string | null }; to: { name: string; slug: string | null }; prospectLabel: string | null; summary: string | null };
 
@@ -39,6 +40,7 @@ export default function Referrals() {
   return (
     <Screen testID="referrals" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <PageIntro k="referrals" />
+      <MembersLine />
       <Row style={{ marginBottom: 12 }}>
         <Chip label={t.feedAll} active={box === 'all'} onPress={() => setBox('all')} />
         <Chip label={`${t.sent}${data ? ' ' + data.counts.sent : ''}`} active={box === 'sent'} onPress={() => setBox('sent')} />

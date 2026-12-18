@@ -96,6 +96,7 @@ export default function Crm() {
   const pipe = reports.data?.forecast?.[0];
   return (
     <Screen testID="crm" refreshing={list.loading} onRefresh={() => { list.reload(); tasks.reload(); reports.reload(); segs.reload(); }} edges={['bottom']}>
+      <P muted style={{ fontSize: 13 }} testID="crm-line">{tab === 'referral' ? t.crmReferralLine : `${t.crmLine.replace('{name}', business!.name)} ${tx[`crmSub_${tab}`] ?? ''}`.trim()}</P>
       {reports.data ? <Card testID="crm-pipeline">
         <Eyebrow>{t.pipeline}</Eyebrow>
         <P>{`${pipe?.openDeals ?? 0} ${t.openDeals} · ${money(pipe?.openValueCents ?? 0, locale)} · ${t.weighted} ${money(pipe?.weightedCents ?? 0, locale)}`}</P>

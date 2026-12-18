@@ -5,6 +5,7 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
+import { PointsLine } from '../../src/components/membersline';
 
 type Me = { points: number; level: number; levelName: string; next: { level: number; name: string; pointsNeeded: number } | null };
 type Course = { id: string; title: string; summary: string; category: string; instructor: string; minLevel: number; status: string; lessons: number; completedLessons: number };
@@ -27,6 +28,7 @@ export default function Classroom() {
   const [mp, setMp] = useState({ topics: '', capacity: '2', accepting: true });
   const [ms, setMs] = useState<Record<string, string>>({});
   const me = useLoad(() => api<Me>('/v1/classroom/points/me'), [], 'classroom-me');
+  const lv = useLoad(() => api<{ levels: { level: number; minPoints: number }[] }>('/v1/classroom/levels'), [], 'classroom-levels-line');
   const { data, error, loading, offline, reload } = useLoad(async () => {
     if (tab === 'courses' || tab === 'mine') return { courses: (await api<{ courses: Course[] }>(`/v1/classroom/courses${tab === 'mine' ? '?mine=true' : ''}`)).courses };
     if (tab === 'levels') return { levels: await api<{ levels: { level: number; name: string; minPoints: number }[]; rules: { event: string; points: number; dailyCap: number }[] }>('/v1/classroom/levels') };
@@ -58,6 +60,7 @@ export default function Classroom() {
         <P style={{ fontWeight: '700' }} testID="classroom-level">{`${t.crPoints}: ${me.data.points} · ${t.crLevel} ${me.data.level} · ${me.data.levelName}`}</P>
         <P muted style={{ fontSize: 13 }}>{me.data.next ? `${t.crToNext} ${me.data.next.name}: ${me.data.next.pointsNeeded}` : t.crTop}</P>
       </Card> : null}
+      {lv.data && tab !== 'levels' ? <PointsLine levels={lv.data.levels} onRules={() => { setMsg(null); setTab('levels'); }} /> : null}
       <Row style={{ marginBottom: 8 }}>
         {([['courses', t.crTabCourses], ['mine', t.crTabMine], ['levels', t.crTabLevels], ['mentors', t.crTabMentors]] as [Tab, string][]).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => { setMsg(null); setTab(k); }} testID={`classroom-tab-${k}`} />)}
       </Row>

@@ -100,6 +100,7 @@ function Nav() {
         <Stack.Screen name="business/industry-reports" options={{ title: t.irTitle }} />
         <Stack.Screen name="business/promotion" options={{ title: t.wpTitle }} />
         <Stack.Screen name="business/members" options={{ title: t.mbTitle }} />
+        <Stack.Screen name="business/database" options={{ title: t.dbTitle }} />
         <Stack.Screen name="business/publishing" options={{ title: t.pcTitle }} />
         <Stack.Screen name="business/shares" options={{ title: t.sharesTitle }} />
         <Stack.Screen name="business/bring-three" options={{ title: t.bringThree }} />

@@ -10,6 +10,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { dateTime, day, money, parseDollars, zonedIso } from '../../src/lib/format';
+import { MembersLine } from '../../src/components/membersline';
 
 type Party = { businessId: string; name: string; slug: string | null };
 type O2o = { id: string; viewer: 'requester' | 'partner'; status: string; proposedTimes: string[]; scheduledAt: string | null; location: string | null; agenda: string | null; createdAt: string; requester: Party; partner: Party };
@@ -112,6 +113,7 @@ export default function Network() {
   return (
     <Screen testID="network" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.nwNote}</P>
+      <MembersLine />
       <Row style={{ marginBottom: 8 }}>
         {([['meetings', t.nwTabMeetings], ['quotes', t.nwTabQuotes], ['jobs', t.nwTabJobs], ['discussions', t.nwTabDiscussions], ['resources', t.nwTabResources], ['wanted', t.nwTabWanted], ['barter', t.nwTabBarter]] as [Tab, string][]).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => { setMsg(null); setTab(k); }} testID={`network-tab-${k}`} />)}
       </Row>

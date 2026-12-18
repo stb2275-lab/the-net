@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { day, dateTime } from '../../src/lib/format';
 import type { Strings } from '../../src/lib/strings';
+import { MembersLine } from '../../src/components/membersline';
 
 // Website RR-151 (C21-0127, C21-0128): the networking dashboard and this week's networking plan for one business,
 // on GET /v1/networking/overview and /v1/networking/weekly. Buttons open the phone's own introduction, referral and one-to-one screens.
@@ -68,6 +69,7 @@ export default function Networking() {
     <Screen testID="networking" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P muted>{t.nkLede}</P>
       <PageIntro k="networking" />
+      <MembersLine />
       <Row style={{ marginVertical: 8 }}>
         <Chip label={t.nkTabOverview} active={tab === 'overview'} onPress={() => setTab('overview')} testID="nk-tab-overview" />
         <Chip label={t.nkTabWeekly} active={tab === 'weekly'} onPress={() => setTab('weekly')} testID="nk-tab-weekly" />

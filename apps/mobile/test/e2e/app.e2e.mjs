@@ -511,7 +511,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/business/networking', '/business/networking?tab=weekly', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', `/m/${fx.b.business.slug}?preview=1`, `/m/${fx.b.business.slug}?preview=1&lang=es`, '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/database', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/business/networking', '/business/networking?tab=weekly', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', `/m/${fx.b.business.slug}?preview=1`, `/m/${fx.b.business.slug}?preview=1&lang=es`, '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -6516,6 +6516,57 @@ test('Business tab menu on the phone: the website member menu groups in the same
     await go(`/business/network?tab=${tab}`);
     assert.equal((await tid('tab-line').innerText()).trim(), line, tab);
   }
+});
+
+test('Member Database and shared Members line on the phone: members to support this month with View page and share and Message, the shared line on the five Members screens, the CRM private list line on each tab, and how points work in the Classroom (website RR-168)', async () => {
+  const line = 'Members finds anyone. Introductions asks for a warm connection. Referrals sends business. Networking shows your results and who to meet this week. Business Exchange is for quotes, jobs and trades.';
+  await go('/business');
+  await tid('business').waitFor();
+  const item = tid('menu-database');
+  assert.equal((await item.innerText()).split('\n').map(x => x.trim()).filter(x => x && x !== '›').join(' | '), 'Member Database | Members to support this month');
+  const tk = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  await item.click();
+  await tid('database').waitFor();
+  assert.equal((await tid('page-purpose').innerText()).trim(), 'Find members to support this month and feature them in your posts.');
+  assert.equal((await tid('members-line').innerText()).trim(), line);
+  assert.equal((await tid('your-three').innerText()).trim(), 'Your three this month: pick three members, open their page and share it or mention them in a post. Shares you record count on the Share Scoreboard.');
+  const api = (await call('GET', `/v1/businesses?limit=50&q=${encodeURIComponent(fx.a.name)}`, { token: tk })).json.businesses;
+  await tid('db-q').fill(fx.a.name);
+  await tid('db-search').click();
+  await page.waitForFunction(n => document.querySelectorAll('[data-testid="db-card"]').length === n, api.length);
+  const card = tid('db-card').filter({ hasText: fx.a.name }).first();
+  await card.getByTestId('db-message').click();
+  await page.waitForURL(/\/conversation\//);
+  await go('/business/database');
+  await tid('db-q').fill(fx.a.name);
+  await tid('db-search').click();
+  await tid('db-card').filter({ hasText: fx.a.name }).first().getByTestId('db-view').click();
+  await page.waitForURL(new RegExp(`/m/${fx.a.business.slug}`));
+
+  for (const path of ['/business/members', '/business/networking', '/business/introductions', '/business/referrals', '/business/network']) {
+    await go(path);
+    assert.equal((await tid('members-line').innerText()).trim(), line, path);
+  }
+
+  const name = fx.b.name;
+  const crm = { contacts: 'Contacts, deals and follow-ups.', deals: 'Deals by stage: add one, move it along, and see open value.', tickets: 'Customer support tickets on your contacts.', appointments: 'Appointments with your contacts, in Central time.',
+    reports: 'Lead conversion, follow-up activity, deal value estimates and customer retention.', marketing: 'What each campaign brought in, what it cost, and your monthly plan.', social: 'Campaign links, social leads and results.',
+    texas: 'Load a Texas business list, choose businesses by county, city, ZIP, industry or region, then add them to Prospecting or download them.', forms: 'Build a form, share its link, and every submission becomes a contact.' };
+  for (const [tab, sub] of Object.entries(crm)) {
+    await go(`/business/crm?tab=${tab}`);
+    assert.equal((await tid('crm-line').innerText()).trim(), `Your private customer list for ${name}. ${sub}`, tab);
+  }
+  await go('/business/crm?tab=referral');
+  assert.equal((await tid('crm-line').innerText()).trim(), 'Office view in the CRM: the new members each member brought in, and how the referral leader highlighted at events is chosen.');
+
+  const lv = (await call('GET', '/v1/classroom/levels', { token: tk })).json.levels.filter(l => l.level > 1).map(l => `level ${l.level} at ${l.minPoints}`).join(', ');
+  await go('/business/classroom');
+  const pts = (await tid('points-line').innerText()).split('\n').map(x => x.trim()).filter(Boolean);
+  assert.equal(pts[0], `How points work. You earn points only from real activity, such as finishing a lesson or coming to an event, with a daily limit for each kind.${lv ? ` Levels open as points add up: ${lv}.` : ''}`);
+  assert.equal(pts[1], 'See every rule');
+  await tid('points-rules').click();
+  await tid('levels').waitFor();
+  assert.equal(await tid('points-line').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

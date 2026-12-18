@@ -98,7 +98,10 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- administration
-  app.get('/admin/membership', { schema: { tags: ['admin'] } }, async (req) => {
+  // RR-104: the member list shows 300 names at a time; q finds any member by business name, so a member past the first 300 can still be
+  // let in for free or have drive dues recorded. total says how many members match.
+  app.get('/admin/membership', { schema: { tags: ['admin'], querystring: z.object({ q: z.string().trim().max(120).optional() }) } }, async (req) => {
+    const q = req.query.q ? `%${req.query.q.replace(/[\\%_]/g, m => '\\' + m)}%` : null;
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'subscriptions.manage');
       const now = await today(t);
@@ -108,10 +111,12 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
       const inDrive = (await t.query(`select drive_id, count(*)::int as n from memberships where drive_id is not null and status in ('active','past_due','grace') group by drive_id`)).rows;
       await endExpiredComplimentary(t);
       const members = (await t.query(`select b.id, b.display_name, m.status, m.plan_id, m.drive_id, m.paid_through, m.complimentary, m.comp_full_access, m.comp_until, m.comp_reason, m.comp_granted_at, m.comp_prior_plan_id from memberships m join businesses b on b.id = m.business_id
-        where m.status in ('approved_unpaid','active','past_due','grace') order by b.display_name limit 300`)).rows;
+        where m.status in ('approved_unpaid','active','past_due','grace') and ($1::text is null or b.display_name ilike $1) order by b.display_name limit 300`, [q])).rows;
+      const total = (await t.query(`select count(*)::int n from memberships m join businesses b on b.id = m.business_id
+        where m.status in ('approved_unpaid','active','past_due','grace') and ($1::text is null or b.display_name ilike $1)`, [q])).rows[0].n as number;
       const st = (await t.query('select * from membership_settings where association_id = app.cur_assoc()')).rows[0];
       const cnt = new Map(counts.map(c => [c.plan_id, c.n])); const dcnt = new Map(inDrive.map(c => [c.drive_id, c.n]));
-      return { today: now, tiersEnforced: !!st?.tiers_enforced, products: PRODUCTS.map(p => ({ key: p.key, label: p.label })),
+      return { today: now, tiersEnforced: !!st?.tiers_enforced, search: req.query.q ?? null, membersTotal: total, products: PRODUCTS.map(p => ({ key: p.key, label: p.label })),
         types: (await types(t, false)).map(p => ({ ...typeOut(p), members: cnt.get(p.id) ?? 0 })),
         drives: drives.map(x => ({ ...driveOut(x, now), members: dcnt.get(x.id) ?? 0 })),
         extensions: ext.map(x => ({ id: x.id, driveId: x.drive_id, monthsAdded: x.months_added, oldEndsOn: d(x.old_ends_on), newEndsOn: d(x.new_ends_on), reason: x.reason, by: x.by_name, at: x.created_at })),

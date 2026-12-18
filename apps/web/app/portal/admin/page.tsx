@@ -23,7 +23,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       <Flash sp={sp} />
       <Tabs base="/portal/admin" current={tab} tabs={TABS} />
       {tab === 'applications' && <Applications back={back} status={sp.status ?? 'submitted'} />}
-      {tab === 'membership' && <MembershipAdmin back={back} />}
+      {tab === 'membership' && <MembershipAdmin back={back} q={(sp as any).q} />}
       {tab === 'courses' && <Courses back={back} />}
       {tab === 'eic' && <Eic back={back} />}
       {tab === 'industries' && <Industries sp={sp as any} />}
@@ -459,8 +459,8 @@ const INTERVAL: Record<string, string> = { month: 'a month', year: 'a year', one
 const amount = (cents: number | null, interval: string | null) => cents == null ? 'Amount not set' : `${money(cents)} ${INTERVAL[interval ?? ''] ?? ''}`.trim();
 const longDate = (iso: string | null) => iso ? dateParts(iso + 'T12:00:00').full : '';
 
-async function MembershipAdmin({ back }: { back: string }) {
-  const r = await api<any>('/v1/admin/membership');
+async function MembershipAdmin({ back, q }: { back: string; q?: string }) {
+  const r = await api<any>(`/v1/admin/membership${q ? `?q=${encodeURIComponent(q)}` : ''}`);
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   const { types, drives, extensions, products, members, tiersEnforced } = r.data;
@@ -562,6 +562,10 @@ async function MembershipAdmin({ back }: { back: string }) {
       </div>
 
       <div className="panel"><h2>Members</h2>
+        <form method="get" action="/portal/admin" className="btns" data-testid="membership-search"><input type="hidden" name="tab" value="membership" />
+          <input name="q" defaultValue={q ?? ''} aria-label="Find a member by business name" placeholder="Business name" maxLength={120} /> <button className="btn quiet" type="submit">Find</button>
+          {q ? <a className="btn quiet" href="/portal/admin?tab=membership">Show all</a> : null}</form>
+        <p className="small muted">{r.data.membersTotal > members.length ? `Showing ${members.length} of ${r.data.membersTotal} members${q ? ' that match' : ''}. Find a member by business name to see the rest.` : `${r.data.membersTotal} ${r.data.membersTotal === 1 ? 'member' : 'members'}${q ? ` matching “${q}”` : ''}.`}</p>
         <p className="small muted">Record drive dues received by check, cash or bank transfer. Card payments stay off until approved. Let in for free gives a member standing with no dues and no renewal reminders, with complete access or the access of one membership type. Enter the reason, and a last free day if there is one. When the free period ends, on that day or when ended here, the member returns to their own type, and to paid standing if dues they paid still run.</p>
         {members.length ? members.map((m: any) => (
           <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Complimentary</Tag> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.access === 'complete' ? 'complete access' : `access of ${typeName.get(m.planId) ?? 'the chosen type'}`} · no renewal reminders · ${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>

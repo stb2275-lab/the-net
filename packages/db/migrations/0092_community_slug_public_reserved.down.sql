@@ -1,0 +1,1 @@
+alter table industry_communities drop constraint if exists industry_communities_slug_not_public;

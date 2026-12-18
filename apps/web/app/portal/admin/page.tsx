@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -23,7 +23,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       <Flash sp={sp} />
       <Tabs base="/portal/admin" current={tab} tabs={TABS} />
       {tab === 'applications' && <Applications back={back} status={sp.status ?? 'submitted'} />}
-      {tab === 'membership' && <MembershipAdmin back={back} />}
+      {tab === 'membership' && <MembershipAdmin back={back} q={(sp as any).q} />}
       {tab === 'courses' && <Courses back={back} />}
       {tab === 'eic' && <Eic back={back} />}
       {tab === 'industries' && <Industries sp={sp as any} />}
@@ -35,6 +35,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'spotlight' && <Spotlight back={back} business={(sp as any).business} />}
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
+      {tab === 'homepage' && <HomepageSections back={back} />}
+      {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
+      {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
       {tab === 'deletions' && <Deletions back={back} status={sp.status ?? 'requested'} />}
       {tab === 'privacy' && <PrivacyReview back={back} />}
@@ -457,8 +460,8 @@ const INTERVAL: Record<string, string> = { month: 'a month', year: 'a year', one
 const amount = (cents: number | null, interval: string | null) => cents == null ? 'Amount not set' : `${money(cents)} ${INTERVAL[interval ?? ''] ?? ''}`.trim();
 const longDate = (iso: string | null) => iso ? dateParts(iso + 'T12:00:00').full : '';
 
-async function MembershipAdmin({ back }: { back: string }) {
-  const r = await api<any>('/v1/admin/membership');
+async function MembershipAdmin({ back, q }: { back: string; q?: string }) {
+  const r = await api<any>(`/v1/admin/membership${q ? `?q=${encodeURIComponent(q)}` : ''}`);
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   const { types, drives, extensions, products, members, tiersEnforced } = r.data;
@@ -560,6 +563,10 @@ async function MembershipAdmin({ back }: { back: string }) {
       </div>
 
       <div className="panel"><h2>Members</h2>
+        <form method="get" action="/portal/admin" className="btns" data-testid="membership-search"><input type="hidden" name="tab" value="membership" />
+          <input name="q" defaultValue={q ?? ''} aria-label="Find a member by business name" placeholder="Business name" maxLength={120} /> <button className="btn quiet" type="submit">Find</button>
+          {q ? <a className="btn quiet" href="/portal/admin?tab=membership">Show all</a> : null}</form>
+        <p className="small muted">{r.data.membersTotal > members.length ? `Showing ${members.length} of ${r.data.membersTotal} members${q ? ' that match' : ''}. Find a member by business name to see the rest.` : `${r.data.membersTotal} ${r.data.membersTotal === 1 ? 'member' : 'members'}${q ? ` matching “${q}”` : ''}.`}</p>
         <p className="small muted">Record drive dues received by check, cash or bank transfer. Card payments stay off until approved. Let in for free gives a member standing with no dues and no renewal reminders, with complete access or the access of one membership type. Enter the reason, and a last free day if there is one. When the free period ends, on that day or when ended here, the member returns to their own type, and to paid standing if dues they paid still run.</p>
         {members.length ? members.map((m: any) => (
           <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Complimentary</Tag> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.access === 'complete' ? 'complete access' : `access of ${typeName.get(m.planId) ?? 'the chosen type'}`} · no renewal reminders · ${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>
@@ -575,6 +582,122 @@ async function MembershipAdmin({ back }: { back: string }) {
                 <input type="date" name="paidThrough" required aria-label="Paid through" /> <input name="reference" required placeholder="Check or receipt number" aria-label="Reference" />
                 <select name="planId" defaultValue={m.planId ?? ''} aria-label="Membership type"><option value="">Type after the drive</option>{types.filter((x: any) => x.active).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> <Btn kind="quiet">Record drive dues</Btn></Act>) : null}
           </div>)) : <p className="muted">No members yet.</p>}
+      </div>
+    </>
+  );
+}
+
+// RR-102 (S25-0802, S25-0604): show, hide, order and rename the homepage sections. The hero always shows first.
+async function HomepageSections({ back }: { back: string }) {
+  const r = await api<{ sections: { key: string; label: string; heading: string; defaultHeading: string; visible: boolean; position: number; updatedAt: string | null }[] }>('/v1/site/homepage');
+  if (!r.ok) return <ApiNotice error={r} />;
+  const secs = r.data.sections;
+  return (
+    <Act path="/v1/site/homepage" method="PUT" back={back} className="panel" bools={secs.map(x => `show_${x.key}`)}><h2>Homepage sections</h2>
+      <p className="small muted">The welcome area with the application form always shows first. Below it, sections show in the order of their numbers. A blank heading uses the standard one. Each save is recorded in the audit log.</p>
+      {secs.map(x => (
+        <div key={x.key} className="grid g3" data-testid={`homepage-section-${x.key}`} style={{ alignItems: 'end', padding: '6px 0' }}>
+          <label className="small chk"><input type="checkbox" name={`show_${x.key}:b`} value="true" defaultChecked={x.visible} /> Show {x.label}</label>
+          <Field label={`Order for ${x.label}`} name={`pos_${x.key}:n`} type="number" min={1} max={50} defaultValue={String(x.position)} required />
+          <Field label={`Heading for ${x.label}`} name={`head_${x.key}`} defaultValue={x.heading === x.defaultHeading ? '' : x.heading} placeholder={x.defaultHeading} />
+        </div>))}
+      <Btn>Save homepage sections</Btn>
+    </Act>
+  );
+}
+
+// RR-103 (S25-0599, S25-0602, S25-0603): every industry community, and the government bids and grant opportunities posted in them, in one place.
+async function CommunitiesAdmin({ back, kind, status }: { back: string; kind: 'bid' | 'grant'; status: string }) {
+  const [ov, op] = await Promise.all([api<{ communities: any[] }>('/v1/communities/admin/overview'), api<{ opportunities: any[] }>(`/v1/communities/admin/opportunities?kind=${kind}&status=${status}`)]);
+  const here = `/portal/admin?tab=communities&kind=${kind}&status=${status}`;
+  const when = (d: string | null) => d ? dateParts(d).full : 'Never';
+  return (
+    <>
+      {guard(ov) ? <Denied /> : !ov.ok ? <ApiNotice error={ov} /> : (
+        <div className="panel"><h2>Industry communities</h2>
+          <p className="small muted">Create a community and name its moderators and sponsors from <a href="/portal/communities">Industry Communities</a>. Archiving hides a community and its messaging room from members; nothing is deleted.</p>
+          {ov.data.communities.length ? ov.data.communities.map(c => (
+            <div key={c.id} className="row" data-testid="admin-community"><div><b><a href={`/portal/communities/${c.slug}`}>{c.name}</a></b> <Tag gold={c.status === 'active'}>{human(c.status)}</Tag>
+              <div className="small muted">{c.members} members · {c.moderators.length ? `moderators ${c.moderators.join(', ')}` : 'no moderator named'} · {c.sponsors} sponsors · {c.resources} resources</div>
+              <div className="small muted">{c.topics} topics ({c.lockedTopics} locked) · removed by moderators: {c.removedTopics} topics, {c.removedReplies} replies · open: {c.openBids} bids, {c.openGrants} grants{c.uncheckedSources ? ` · ${c.uncheckedSources} sources not checked in 30 days` : ''} · last activity {when(c.lastActivity)}</div></div>
+              <Act path={`/v1/communities/${c.id}`} method="PATCH" back={here}><input type="hidden" name="status" value={c.status === 'active' ? 'archived' : 'active'} /><Btn kind="quiet">{c.status === 'active' ? 'Archive' : 'Restore'}</Btn></Act></div>
+          )) : <p className="muted">No communities yet.</p>}
+        </div>)}
+      <div className="panel"><h2>Government bids and grant opportunities</h2>
+        <p className="small muted">Posted by community moderators, each with its official source. Tracking counts are how many member businesses saved it to their bidding portal or grant leads; their own records stay private.</p>
+        <div className="btns">
+          {([['bid', 'Government bids'], ['grant', 'Grant opportunities']] as const).map(([k, l]) => <a key={k} className={`btn ${k === kind ? '' : 'line'}`} href={`/portal/admin?tab=communities&kind=${k}&status=${status}`}>{l}</a>)}
+          {(['open', 'closed', 'withdrawn', 'all'] as const).map(s => <a key={s} className={`btn ${s === status ? '' : 'quiet'}`} href={`/portal/admin?tab=communities&kind=${kind}&status=${s}`}>{human(s)}</a>)}
+        </div>
+        {guard(op) ? <Denied /> : !op.ok ? <ApiNotice error={op} /> : op.data.opportunities.length ? op.data.opportunities.map(o => (
+          <div key={o.id} className="row" data-testid="admin-opportunity"><div><b>{o.title}</b> <Tag gold={o.status === 'open'}>{human(o.status)}</Tag>{o.sourceStale ? <> <Tag>Source check due</Tag></> : null}
+            <div className="small muted">{o.issuer}{o.level ? ` · ${human(o.level)}` : ''}{o.number ? ` · ${o.number}` : ''} · {o.community}{o.dueAt ? ` · due ${dateParts(o.dueAt).full}` : ''}{o.estValueCents !== null ? ` · estimated ${money(o.estValueCents)}` : ''}</div>
+            <div className="small muted"><a href={o.sourceUrl} rel="noopener noreferrer" target="_blank">Official source</a> · checked {when(o.sourceCheckedAt)}{o.checkedBy ? ` by ${o.checkedBy}` : ''} · posted by {o.postedBy ?? 'a moderator'} · tracked by {o.tracked} {o.tracked === 1 ? 'business' : 'businesses'}</div></div>
+            <div className="btns">
+              <Act path={`/v1/communities/${o.communityId}/opportunities/${o.id}`} back={here}><input type="hidden" name="sourceChecked:b" value="true" /><Btn kind="line">I checked the source today</Btn></Act>
+              <Act path={`/v1/communities/${o.communityId}/opportunities/${o.id}`} back={here}><select name="status" defaultValue={o.status} aria-label={`Status for ${o.title}`}>{['open', 'closed', 'withdrawn'].map(s => <option key={s} value={s}>{human(s)}</option>)}</select> <Btn kind="quiet">Update</Btn></Act></div></div>
+        )) : <p className="muted">Nothing here for this view.</p>}
+      </div>
+    </>
+  );
+}
+
+// RR-106 (S25-0607): the security incident register. Status moves only through a note, so every change carries who, when and why.
+const INC_CATS: [string, string][] = [['account_compromise', 'Account compromise'], ['unauthorized_access', 'Unauthorized access'], ['data_exposure', 'Data exposure'], ['phishing', 'Phishing'],
+  ['malware', 'Malware'], ['integration_compromise', 'Integration compromise'], ['payment_fraud', 'Payment fraud'], ['service_outage', 'Service outage'], ['other', 'Other']];
+const INC_SEV: [string, string][] = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['critical', 'Critical']];
+async function Incidents({ status, incident }: { status: string; incident?: string }) {
+  const r = await api<{ counts: Record<string, number>; owners: { userId: string; name: string }[]; incidents: any[] }>(`/v1/admin/incidents?status=${status}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const here = `/portal/admin?tab=incidents&status=${status}`;
+  const owners: [string, string][] = r.data.owners.map(o => [o.userId, o.name]);
+  const catName = (k: string) => INC_CATS.find(c => c[0] === k)?.[1] ?? human(k);
+  const d = incident ? await api<{ incident: any; notes: any[] }>(`/v1/admin/incidents/${incident}`) : null;
+  const at = (x: string | null) => x ? `${dateParts(x).full} ${dateParts(x).time}` : '';
+  return (
+    <>
+      {d ? (!d.ok ? <ApiNotice error={d} /> : (() => { const i = d.data.incident; const back = `${here}&incident=${i.id}`; return (
+        <div className="panel" data-testid="incident-detail"><h2>{i.title}</h2>
+          <p><Tag gold={i.status === 'open'}>{human(i.status)}</Tag> <Tag>{human(i.severity)}</Tag> {catName(i.category)}</p>
+          <p className="small muted">Detected {at(i.detectedAt)} · reported by {i.reportedBy}{i.owner ? ` · owner ${i.owner}` : ' · no owner'}{i.affectedUsers !== null ? ` · ${i.affectedUsers} people affected` : ''}{i.affectedRecords !== null ? ` · ${i.affectedRecords} records affected` : ''}</p>
+          <p className="small muted">{[i.containedAt && `Contained ${at(i.containedAt)}`, i.resolvedAt && `Resolved ${at(i.resolvedAt)}`, i.closedAt && `Closed ${at(i.closedAt)}`].filter(Boolean).join(' · ')}</p>
+          <p>{i.summary}</p>
+          <h3>Notes</h3>
+          {d.data.notes.length ? d.data.notes.map(n => (
+            <div key={n.id} className="row" data-testid="incident-note"><div><div className="small muted">{at(n.at)} · {n.author}{n.statusTo ? ` · ${human(n.statusFrom)} to ${human(n.statusTo)}` : ''}</div><p>{n.body}</p></div></div>
+          )) : <p className="muted">No notes yet.</p>}
+          <div className="grid g2">
+            <Act path={`/v1/admin/incidents/${i.id}/notes`} back={back} className="panel"><h3>Add a note</h3>
+              <Field label="Note" name="body" type="textarea" rows={3} required />
+              <Pick label="Change status to" name="status" options={i.status === 'closed' ? [['open', 'Reopen']] : [['open', 'Open'], ['contained', 'Contained'], ['resolved', 'Resolved'], ['closed', 'Closed']].filter(x => x[0] !== i.status) as [string, string][]} />
+              <p className="small muted">Leave the status blank to keep it {human(i.status).toLowerCase()}. Notes are kept as written and cannot be changed later.</p>
+              <Btn>Add note</Btn></Act>
+            <Act path={`/v1/admin/incidents/${i.id}`} method="PATCH" back={back} className="panel"><h3>Details</h3>
+              <Pick label="Severity" name="severity" options={INC_SEV} defaultValue={i.severity} required />
+              <Pick label="Owner" name="ownerUserId" options={owners} defaultValue={i.ownerUserId ?? ''} />
+              <div className="grid g2"><Field label="People affected" name="affectedUsers:n" type="number" min={0} defaultValue={i.affectedUsers ?? ''} /><Field label="Records affected" name="affectedRecords:n" type="number" min={0} defaultValue={i.affectedRecords ?? ''} /></div>
+              <Btn kind="line">Save details</Btn></Act>
+          </div>
+          <p className="small"><a href={here}>Back to the list</a> · Suspending accounts, disabling an integration and pausing payments are on the <a href="/portal/admin?tab=controls">Controls and audit</a> tab.</p>
+        </div>); })()) : null}
+      <div className="grid g2">
+        <div className="panel"><h2>Security incidents</h2>
+          <div className="btns">{([['active', 'Open and contained'], ['open', 'Open'], ['contained', 'Contained'], ['resolved', 'Resolved'], ['closed', 'Closed'], ['all', 'All']] as const).map(([k, l]) =>
+            <a key={k} className={`btn ${k === status ? '' : 'quiet'}`} href={`/portal/admin?tab=incidents&status=${k}`}>{l}{k in r.data.counts ? ` (${r.data.counts[k]})` : ''}</a>)}</div>
+          {r.data.incidents.length ? r.data.incidents.map(i => (
+            <div key={i.id} className="row" data-testid="incident"><div><b><a href={`${here}&incident=${i.id}`}>{i.title}</a></b> <Tag gold={i.status === 'open'}>{human(i.status)}</Tag> <Tag>{human(i.severity)}</Tag>
+              <div className="small muted">{catName(i.category)} · detected {at(i.detectedAt)}{i.owner ? ` · owner ${i.owner}` : ''} · {i.notes} {i.notes === 1 ? 'note' : 'notes'}</div></div></div>
+          )) : <p className="muted">No incidents in this view.</p>}
+        </div>
+        <Act path="/v1/admin/incidents" back={here} next={`${here}&incident={id}`} className="panel"><h2>Record an incident</h2>
+          <Field label="Title" name="title" required />
+          <div className="grid g2"><Pick label="Category" name="category" options={INC_CATS} required /><Pick label="Severity" name="severity" options={INC_SEV} required /></div>
+          <Field label="Detected (Central time)" name="detectedAt:dt" type="datetime-local" required />
+          <Field label="What happened" name="summary" type="textarea" rows={4} required />
+          <div className="grid g2"><Field label="People affected" name="affectedUsers:n" type="number" min={0} /><Field label="Records affected" name="affectedRecords:n" type="number" min={0} /></div>
+          <Pick label="Owner" name="ownerUserId" options={owners} />
+          <Btn>Record incident</Btn></Act>
       </div>
     </>
   );

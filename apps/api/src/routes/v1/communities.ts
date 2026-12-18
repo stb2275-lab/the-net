@@ -260,6 +260,33 @@ export const communityRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(out.already ? 200 : 201).send(out);
   });
 
+  // RR-103 (S25-0599, S25-0602, S25-0603): the administrators' view of every community, and of the government bids and grant
+  // opportunities posted across them: status, people, moderation counts, sources not checked in 30 days, and how many businesses track each
+  // one. Counts only; no member's own bid or grant record is shown.
+  const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d ? String(d) : null);
+  app.get('/admin/overview', async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'communities.manage');
+      const rows = (await t.query('select * from app.community_admin_overview()')).rows;
+      return { communities: rows.map(c => ({ id: c.id, slug: c.slug, name: c.name, status: c.status, createdAt: iso(c.created_at), members: c.members, moderators: c.moderators,
+        sponsors: c.sponsors, topics: c.topics, lockedTopics: c.locked_topics, removedTopics: c.removed_topics, removedReplies: c.removed_replies, resources: c.resources,
+        openBids: c.open_bids, openGrants: c.open_grants, uncheckedSources: c.unchecked_sources, lastActivity: iso(c.last_activity) })) };
+    });
+  });
+  app.get('/admin/opportunities', { schema: { querystring: z.object({ kind: z.enum(['bid', 'grant']), status: z.enum(['open', 'closed', 'withdrawn', 'all']).default('open') }) } }, async (req) => {
+    req.requireUser(); const q = req.query;
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'communities.manage');
+      const rows = (await t.query('select * from app.community_opportunity_admin($1)', [q.kind])).rows.filter(o => q.status === 'all' || o.status === q.status);
+      const stale = Date.now() - 30 * 86400000;
+      return { kind: q.kind, status: q.status, opportunities: rows.map(o => ({ id: o.id, communityId: o.community_id, community: o.community, communitySlug: o.community_slug, title: o.title,
+        issuer: o.issuer, level: o.level, number: o.number, sourceUrl: o.source_url, dueAt: iso(o.due_at), estValueCents: o.est_value_cents === null ? null : Number(o.est_value_cents),
+        status: o.status, sourceCheckedAt: iso(o.source_checked_at), checkedBy: o.checked_by, postedBy: o.posted_by, createdAt: iso(o.created_at), tracked: o.tracked,
+        sourceStale: o.status === 'open' && (!o.source_checked_at || new Date(o.source_checked_at).getTime() < stale) })) };
+    });
+  });
+
   app.get('/:slug', { schema: { params: z.object({ slug: z.string().min(3).max(80) }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {

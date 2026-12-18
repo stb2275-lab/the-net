@@ -39,7 +39,7 @@ export type Target =
   | { screen: 'workflows'; id?: string }
   | { screen: 'shareKit' }
   | { screen: 'brandKit' }
-  | { screen: 'members'; tab: 'members' | 'map' | 'chapters' }
+  | { screen: 'members'; tab: 'members' | 'social' | 'map' | 'chapters' }
   | { screen: 'publishing' }
   | { screen: 'scoreboard' }
   | { screen: 'publicPage'; path: '/communities' | '/government-bids' | '/grant-opportunities' | '/media' | '/contact' | '/about' | '/products' | '/academy' | '/community' }
@@ -168,7 +168,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // Members and map (/portal/members?tab=members|map|chapters) and the publishing calendar (/portal/publishing).
   if (a === 'portal' && b === 'members' && !c) {
     const tb = new URLSearchParams(query).get('tab') ?? 'members';
-    return tb === 'members' || tb === 'map' || tb === 'chapters' ? { screen: 'members', tab: tb } : null;
+    return tb === 'members' || tb === 'social' || tb === 'map' || tb === 'chapters' ? { screen: 'members', tab: tb } : null;
   }
   if (a === 'portal' && b === 'publishing' && !c) return { screen: 'publishing' };
   // Share Kit (/portal/share).

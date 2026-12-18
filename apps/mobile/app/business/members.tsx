@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, H2, Row, Chip, LoadState, Card, Button, Notice, Eyebrow, Field } from '../../src/components/ui';
 import { color } from '../../src/theme';
@@ -13,19 +13,20 @@ import { errorText } from '../../src/lib/errors';
 // (no street addresses), and local chapters (/v1/ecosystem/chapters) that an owner or manager can join or leave for the business.
 type Member = { userId: string; businessId: string; name: string; headline: string | null; business: string; slug: string; city: string | null; region: string | null; industry: string | null };
 type Chapter = { id: string; name: string; city: string | null; region: string | null; meets: string | null; status: string; lead: string | null; members: number; joined: boolean };
-type Tab = 'members' | 'map' | 'chapters';
-const TABS: Tab[] = ['members', 'map', 'chapters'];
+type Tab = 'members' | 'social' | 'map' | 'chapters';
+const TABS: Tab[] = ['members', 'social', 'map', 'chapters'];
+type Profile = { businessId: string; business: string; slug: string; person: string | null; city: string | null; region: string | null; industry: string | null; links: { platform: string; label: string; url: string }[] };
 
 export default function Members() {
   const { t } = useI18n();
   const q = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(TABS.includes(q.tab as Tab) ? q.tab as Tab : 'members');
-  const tabLabel: Record<Tab, string> = { members: t.mbTabMembers, map: t.mbTabMap, chapters: t.mbTabChapters };
+  const tabLabel: Record<Tab, string> = { members: t.mbTabMembers, social: t.msoTab, map: t.mbTabMap, chapters: t.mbTabChapters };
   return (
     <Screen testID="members" edges={['bottom']}>
-      <P muted>{tab === 'chapters' ? t.mbChaptersNote : t.mbNote}</P>
+      <P muted>{tab === 'chapters' ? t.mbChaptersNote : tab === 'social' ? t.msoNote : t.mbNote}</P>
       <Row style={{ marginBottom: 8 }}>{TABS.map(k => <Chip key={k} label={tabLabel[k]} active={tab === k} onPress={() => setTab(k)} testID={`mb-tab-${k}`} />)}</Row>
-      {tab === 'chapters' ? <Chapters /> : <People map={tab === 'map'} />}
+      {tab === 'chapters' ? <Chapters /> : tab === 'social' ? <Social /> : <People map={tab === 'map'} />}
     </Screen>
   );
 }
@@ -71,6 +72,43 @@ function People({ map }: { map: boolean }) {
               <View style={{ height: 10, borderRadius: 6, backgroundColor: color.ivory200 }}><View style={{ height: 10, borderRadius: 6, width: `${(c.count / max) * 100}%`, backgroundColor: color.gold500 }} /></View>
             </View>)) : <P muted>{t.mbNone}</P>}
         </Card>) : null}
+    </>
+  );
+}
+
+// Website RR-136 (C21-0157): Social profiles view (/v1/classroom/members/social). Member businesses in good standing that chose to list social
+// accounts; the API keeps only links on each platform's own host, in a fixed platform order, with the business website last.
+function Social() {
+  const { t } = useI18n();
+  const [text, setText] = useState(''); const [query, setQuery] = useState('');
+  const [industry, setIndustry] = useState(''); const [platform, setPlatform] = useState('');
+  const qs = new URLSearchParams(); if (query) qs.set('q', query); if (industry) qs.set('industry', industry); if (platform) qs.set('platform', platform);
+  const { data, error, loading, reload } = useLoad(() => api<{ profiles: Profile[]; platforms: { key: string; label: string; count: number }[]; industries: string[]; total: number }>(`/v1/classroom/members/social?${qs}`),
+    [query, industry, platform], `social-${qs}`);
+  if (error instanceof ApiError && error.status === 403) return <Notice tone="info" testID="mb-closed">{t.mbClosed}</Notice>;
+  return (
+    <>
+      <Field label={t.msoSearch} value={text} onChangeText={setText} onSubmitEditing={() => setQuery(text.trim())} returnKeyType="search" testID="mso-q" />
+      <Button small kind="line" title={t.mbSearchBtn} onPress={() => setQuery(text.trim())} testID="mso-search" />
+      {data?.industries.length ? <>
+        <Eyebrow>{t.msoIndustry}</Eyebrow>
+        <Row style={{ marginBottom: 6 }}>
+          <Chip label={t.msoAllIndustries} active={!industry} onPress={() => setIndustry('')} testID="mso-industry-all" />
+          {data.industries.map(i => <Chip key={i} label={i} active={industry === i} onPress={() => setIndustry(i)} testID="mso-industry" />)}
+        </Row></> : null}
+      {data ? <Row style={{ marginBottom: 8 }}>
+        <Chip label={`${t.msoAllPlatforms} (${data.total})`} active={!platform} onPress={() => setPlatform('')} testID="mso-platform-all" />
+        {data.platforms.map(p => <Chip key={p.key} label={`${p.label} (${p.count})`} active={platform === p.key} onPress={() => setPlatform(p.key)} testID={`mso-platform-${p.key}`} />)}
+      </Row> : null}
+      <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
+      {data ? (data.profiles.length ? data.profiles.map(p => (
+        <Card key={p.businessId} testID="mso-row" label={p.business}>
+          <Text accessibilityRole="link" style={{ fontSize: 17, fontWeight: '700', color: color.emerald950, textDecorationLine: 'underline' }} onPress={() => router.push(`/m/${p.slug}`)} testID="mso-business">{p.business}</Text>
+          {p.person ? <P style={{ fontSize: 14, marginBottom: 0 }}>{p.person}</P> : null}
+          <P muted style={{ fontSize: 13 }}>{[p.industry, [p.city, p.region].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</P>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{p.links.map(l => (
+            <Text key={l.url} accessibilityRole="link" style={{ fontSize: 14, textDecorationLine: 'underline', color: color.emerald950 }} onPress={() => Linking.openURL(l.url)} testID={`mso-link-${l.platform}`}>{l.platform === 'website' ? t.msoWebsite : l.label}</Text>))}</View>
+        </Card>)) : <P muted testID="mso-none">{t.msoNone}</P>) : null}
     </>
   );
 }

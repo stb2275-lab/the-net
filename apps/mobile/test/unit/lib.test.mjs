@@ -113,6 +113,7 @@ test('website links and QR codes map to the matching app screen', () => {
   // Members and map, chapters, publishing calendar.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/members'), { screen: 'members', tab: 'members' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/members?tab=chapters'), { screen: 'members', tab: 'chapters' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/members?tab=social'), { screen: 'members', tab: 'social' });
   assert.equal(parseLink('https://thenetdfw.com/portal/members?tab=other'), null);
   assert.equal(routeFor({ screen: 'members', tab: 'map' }), '/business/members?tab=map');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/publishing'), { screen: 'publishing' });

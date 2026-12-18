@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -4737,13 +4737,15 @@ test('dues grace period on the phone: with a grace period set by the office, a b
     await go('/business/settings');
     await tid('mbs-status').filter({ hasText: 'Status: Grace period' }).waitFor();
     await tid('dues-grace').filter({ hasText: 'dues past due since' }).waitFor();
-    // A CRM member record of a contact whose business is in its grace period.
+    // Website RR-137: another business's CRM member record shows good standing only, never the grace dates.
     const contact = (await ok('GET', `/v1/crm/${b.id}/contacts?limit=200`, { token })).contacts.find(c => c.linkedUserId === fx.a.user.id);
     assert.ok(contact, 'linked contact from the appointments test');
     const rec = await ok('GET', `/v1/crm/${b.id}/contacts/${contact.id}/member-record`, { token });
-    assert.ok(rec.duesGrace.some(g => g.business === fx.a.name));
+    assert.deepEqual([rec.membership, rec.duesGrace], ['in_good_standing', []]);
     await go(`/business/contact/${contact.id}`);
-    await tid('mr-grace').filter({ hasText: `${fx.a.name}: dues past due since` }).waitFor();
+    await tid('member-record').waitFor();
+    await page.waitForTimeout(800);
+    assert.equal(await tid('mr-grace').count(), 0);
   } finally {
     for (const line of before) { const [id, st, pt, gu] = line.split('|');
       sql(`update memberships set status = '${st}', paid_through = ${pt ? `'${pt}'` : 'null'}, grace_until = ${gu ? `'${gu}'` : 'null'} where business_id = '${id}'`); }
@@ -4999,6 +5001,60 @@ test('brand kit on the phone: the owner saves the tagline, colors, fonts, voice 
   await tid('brand-msg').filter({ hasText: 'The file was deleted.' }).waitFor();
   await tid('brand-no-files').waitFor();
   assert.deepEqual((await ok('GET', base, { token })).files, []);
+});
+
+test('social profiles on the phone: the Members and map screen lists the businesses that chose to list social accounts, with only links on the platform hosts, in the API order, and the search, industry and platform filters match the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const was = (await ok('GET', `/v1/businesses/${b.id}`, { token })).business?.socialLinks ?? [];
+  const api = async (qs = '') => ok('GET', `/v1/classroom/members/social${qs}`, { token });
+  try {
+    await ok('PATCH', `/v1/businesses/${b.id}`, { token, body: { socialLinks: ['https://instagram.com/beta' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, ''), 'https://www.linkedin.com/company/beta-social', 'https://example.org/not-a-platform'] } });
+    const all = await api();
+    const mine = all.profiles.find(p => p.businessId === b.id);
+    assert.ok(mine, 'Beta lists social accounts');
+    assert.deepEqual(mine.links.filter(l => l.platform !== 'website').map(l => l.platform), ['instagram', 'linkedin']);
+    await go('/business/members?tab=social');
+    await tid('mso-platform-all').filter({ hasText: `All platforms (${all.total})` }).waitFor();
+    assert.equal(await tid('mso-row').count(), all.profiles.length);
+    for (const p of all.platforms) await tid(`mso-platform-${p.key}`).filter({ hasText: `${p.label} (${p.count})` }).waitFor();
+    const row = tid('mso-row').filter({ hasText: fx.b.name });
+    await row.waitFor();
+    const texts = await row.locator('[data-testid^="mso-link-"]').allTextContents();
+    assert.deepEqual(texts, mine.links.map(l => l.platform === 'website' ? 'Website' : l.label));
+    assert.equal(await row.getByText('example.org').count(), 0);
+    // A link opens that platform's page.
+    await page.evaluate(() => { window.__opened = []; window.__open0 = window.open; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
+    await row.getByTestId('mso-link-linkedin').click();
+    await page.waitForFunction(() => window.__opened.length === 1);
+    assert.deepEqual(await page.evaluate(() => { window.open = window.__open0; return window.__opened; }), ['https://www.linkedin.com/company/beta-social']);
+    // Platform filter.
+    await tid('mso-platform-instagram').click();
+    const ig = await api('?platform=instagram');
+    await page.waitForFunction(n => document.querySelectorAll('[data-testid="mso-row"]').length === n, ig.profiles.length);
+    assert.ok(ig.profiles.some(p => p.businessId === b.id));
+    // Search that matches nothing.
+    await tid('mso-platform-all').click();
+    await tid('mso-q').fill(`no such business ${fx.tag}`);
+    await tid('mso-search').click();
+    await tid('mso-none').filter({ hasText: 'No member businesses match.' }).waitFor();
+    assert.equal((await api(`?q=${encodeURIComponent(`no such business ${fx.tag}`)}`)).total, 0);
+    // Search by business name, then the industry filter, each matching the API.
+    await tid('mso-q').fill(fx.b.name);
+    await tid('mso-search').click();
+    const byName = await api(`?q=${encodeURIComponent(fx.b.name)}`);
+    await tid('mso-platform-all').filter({ hasText: `All platforms (${byName.total})` }).waitFor();
+    if (mine.industry) {
+      await tid('mso-industry').filter({ hasText: mine.industry }).first().click();
+      const byInd = await api(`?q=${encodeURIComponent(fx.b.name)}&industry=${encodeURIComponent(mine.industry)}`);
+      await tid('mso-platform-all').filter({ hasText: `All platforms (${byInd.total})` }).waitFor();
+      assert.equal(await tid('mso-row').count(), byInd.profiles.length);
+    }
+    // The business name opens its member page.
+    await tid('mso-row').filter({ hasText: fx.b.name }).getByTestId('mso-business').click();
+    await page.waitForURL(`**/m/${b.slug}`);
+  } finally { await ok('PATCH', `/v1/businesses/${b.id}`, { token, body: { socialLinks: was } }); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

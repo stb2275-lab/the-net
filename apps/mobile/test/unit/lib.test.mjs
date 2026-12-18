@@ -108,6 +108,13 @@ test('website links and QR codes map to the matching app screen', () => {
   // Share Kit.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/share'), { screen: 'shareKit' });
   assert.equal(routeFor({ screen: 'shareKit' }), '/business/share-kit');
+  // Members and map, chapters, publishing calendar.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/members'), { screen: 'members', tab: 'members' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/members?tab=chapters'), { screen: 'members', tab: 'chapters' });
+  assert.equal(parseLink('https://thenetdfw.com/portal/members?tab=other'), null);
+  assert.equal(routeFor({ screen: 'members', tab: 'map' }), '/business/members?tab=map');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/publishing'), { screen: 'publishing' });
+  assert.equal(routeFor({ screen: 'publishing' }), '/business/publishing');
   // CRM automations.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/workflows'), { screen: 'workflows' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/workflows?id=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'workflows', id: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });

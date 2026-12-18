@@ -83,6 +83,8 @@ function Nav() {
         <Stack.Screen name="business/communities" options={{ title: t.cmTitle }} />
         <Stack.Screen name="business/community/[slug]" options={{ title: t.cmTitle }} />
         <Stack.Screen name="business/share-kit" options={{ title: t.skTitle }} />
+        <Stack.Screen name="business/members" options={{ title: t.mbTitle }} />
+        <Stack.Screen name="business/publishing" options={{ title: t.pcTitle }} />
         <Stack.Screen name="business/shares" options={{ title: t.sharesTitle }} />
         <Stack.Screen name="business/bring-three" options={{ title: t.bringThree }} />
         <Stack.Screen name="business/hosting" options={{ title: t.hosting }} />

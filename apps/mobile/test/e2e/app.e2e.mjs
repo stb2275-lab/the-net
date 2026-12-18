@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3508,6 +3508,80 @@ test('Share Scoreboard on the phone: the explanation of a share shows on the mem
     await g.getByTestId('scoreboard-record').click();
     await g.waitForURL(/\/sign-in$/);
   } finally { await gctx.close(); }
+});
+
+test('members and map, chapters and the publishing calendar on the phone: the member list and city groups match the API, search narrows it, a member card opens the business page and a referral with the business filled in, a business joins and leaves a chapter, and a post scheduled on the calendar is saved for the Central time chosen and shows on its day with the hosted events', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const all = await ok('GET', '/v1/classroom/members', { token });
+  await go('/business/members');
+  await tid('mb-card').first().waitFor();
+  assert.equal(await tid('mb-card').count(), all.members.length);
+  const gamma = all.members.find(m => m.businessId === fx.c.business.id);
+  const found = await ok('GET', `/v1/classroom/members?q=${encodeURIComponent(gamma.business)}`, { token });
+  await tid('mb-q').fill(gamma.business); await tid('mb-search').click();
+  await page.waitForFunction(n => document.querySelectorAll('[data-testid="mb-card"]').length === n, found.members.length);
+  const card = tid('mb-card').filter({ hasText: gamma.business }).first();
+  await card.getByTestId('mb-refer').click();
+  await page.waitForURL(/\/business\/referrals\?/);
+  await tid('referral-to').filter({ hasText: gamma.business }).waitFor();
+  await go('/business/members');
+  await tid('mb-q').fill(gamma.business); await tid('mb-search').click();
+  await page.waitForFunction(n => document.querySelectorAll('[data-testid="mb-card"]').length === n, found.members.length);
+  await tid('mb-card').filter({ hasText: gamma.business }).first().getByTestId('mb-profile').click();
+  await page.waitForURL(new RegExp(`/m/${gamma.slug}$`));
+  await go('/business/members');
+  await tid('mb-tab-map').click();
+  await tid('mb-map').waitFor();
+  assert.equal(await tid('mb-city').count(), all.byCity.length);
+  for (const c of all.byCity) await tid('mb-city').filter({ hasText: `${c.place} · ${c.count}` }).first().waitFor();
+
+  // Chapters: the office opens one, Beta's business joins and leaves.
+  const name = `North Dallas ${fx.tag}`;
+  const ch = await ok('POST', '/v1/ecosystem/chapters', { token: fx.admin.token, body: { name, city: 'Richardson', region: 'TX', meets: 'Second Tuesday, 7:30 AM' } });
+  await tid('mb-tab-chapters').click();
+  const cc = tid('ch-card').filter({ hasText: name });
+  await cc.filter({ hasText: 'Forming' }).filter({ hasText: 'Richardson, TX · Second Tuesday, 7:30 AM' }).filter({ hasText: '0 member businesses' }).waitFor();
+  await cc.getByTestId('ch-join').filter({ hasText: 'Join chapter' }).click();
+  await tid('ch-msg').filter({ hasText: 'Your business joined the chapter.' }).waitFor();
+  await cc.filter({ hasText: '1 member business' }).waitFor();
+  let api = (await ok('GET', `/v1/ecosystem/chapters?businessId=${fx.b.business.id}`, { token })).chapters.find(x => x.id === ch.id);
+  assert.equal(api.joined, true); assert.equal(api.members, 1);
+  await cc.getByTestId('ch-join').filter({ hasText: 'Leave chapter' }).click();
+  await tid('ch-msg').filter({ hasText: 'Your business left the chapter.' }).waitFor();
+  api = (await ok('GET', `/v1/ecosystem/chapters?businessId=${fx.b.business.id}`, { token })).chapters.find(x => x.id === ch.id);
+  assert.equal(api.joined, false); assert.equal(api.members, 0);
+
+  // Publishing calendar: schedule a post for tomorrow at 9:45 AM Central.
+  const ct = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const tomorrow = ct(new Date(Date.now() + 36 * 3600e3));
+  const body = `Calendar post ${fx.tag}`;
+  await go('/business/publishing');
+  await tid('pc-form').waitFor();
+  await tid('pc-kind-education').click();
+  await tid('pc-body').fill(body); await tid('pc-date').fill(tomorrow); await tid('pc-time').fill('09:45');
+  await tid('pc-submit').click();
+  await tid('pc-msg').filter({ hasText: 'Scheduled. It publishes at the time you chose.' }).waitFor();
+  const month = tomorrow.slice(0, 7);
+  const cal = await ok('GET', `/v1/ecosystem/publishing?businessId=${fx.b.business.id}&month=${month}`, { token });
+  const mine = cal.items.find(i => i.type === 'post' && i.title === body);
+  assert.equal(mine.status, 'scheduled'); assert.equal(mine.kind, 'education');
+  const atCt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(mine.at));
+  const [mm, dd, yy] = atCt.split(', ')[0].split('/');
+  assert.equal(`${yy}-${mm}-${dd} ${atCt.split(', ')[1]}`, `${tomorrow} 09:45`);
+  const label = new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await tid('pc-month').filter({ hasText: label }).waitFor();
+  assert.equal(await tid('pc-item-post').count() + await tid('pc-item-event').count(), cal.items.length);
+  assert.equal(await tid('pc-item-event').count(), cal.items.filter(i => i.type === 'event').length);
+  const dayLbl = new Date(`${tomorrow}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const item = tid('pc-day').filter({ hasText: dayLbl }).getByTestId('pc-item-post').filter({ hasText: body });
+  const tm = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).format(new Date(mine.at));
+  await item.filter({ hasText: `Scheduled · ${tm} · Tip or lesson` }).waitFor();
+  await tid('pc-next').click(); await tid('pc-prev').click();
+  await item.click();
+  await page.waitForURL(/\/business\/my-posts\?status=scheduled/);
+  await tid('my-posts').getByText(body).first().waitFor();
+  await ok('DELETE', `/v1/social/posts/${mine.id}`, { token });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

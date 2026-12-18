@@ -36,6 +36,8 @@ export type Target =
   | { screen: 'interviews' }
   | { screen: 'workflows'; id?: string }
   | { screen: 'shareKit' }
+  | { screen: 'members'; tab: 'members' | 'map' | 'chapters' }
+  | { screen: 'publishing' }
   | { screen: 'scoreboard' }
   | { screen: 'shares' }
   | { screen: 'communities' }
@@ -140,6 +142,12 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // Share Scoreboard: the public page, and the member portal page where shares are recorded.
   if (a === 'scoreboard' && !b) return { screen: 'scoreboard' };
   if (a === 'portal' && b === 'scoreboard' && !c) return { screen: 'shares' };
+  // Members and map (/portal/members?tab=members|map|chapters) and the publishing calendar (/portal/publishing).
+  if (a === 'portal' && b === 'members' && !c) {
+    const tb = new URLSearchParams(query).get('tab') ?? 'members';
+    return tb === 'members' || tb === 'map' || tb === 'chapters' ? { screen: 'members', tab: tb } : null;
+  }
+  if (a === 'portal' && b === 'publishing' && !c) return { screen: 'publishing' };
   // Share Kit (/portal/share).
   if (a === 'portal' && b === 'share' && !c) return { screen: 'shareKit' };
   // CRM automations (/portal/workflows?id=<workflow>).
@@ -210,6 +218,8 @@ export function routeFor(t: Target): string {
     case 'scoreboard': return '/scoreboard';
     case 'shares': return '/business/shares';
     case 'shareKit': return '/business/share-kit';
+    case 'members': return `/business/members?tab=${t.tab}`;
+    case 'publishing': return '/business/publishing';
     case 'workflows': return t.id ? `/business/workflows?id=${t.id}` : '/business/workflows';
     case 'whiteboard': return t.id ? `/business/whiteboard?id=${t.id}` : '/business/whiteboard';
     case 'payments': return t.paid ? `/business/payments?paid=${t.paid}` : '/business/payments';

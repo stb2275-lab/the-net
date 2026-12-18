@@ -42,8 +42,9 @@ export default function Sponsorship() {
   const open = apps.find(a => OPEN.includes(a.status));
   const focus = typeof p.app === 'string' && apps.some(a => a.id === p.app) ? p.app : (open ?? apps.find(a => a.status === 'approved'))?.id;
   const one = useLoad(() => focus ? api<{ application: Application }>(`/v1/sponsorship/applications/${focus}`).then(r => r.application) : Promise.resolve(null), [focus]);
+  const [renewalDays, setRenewalDays] = useState(60);
   const hasTerms = !!business && manager && apps.some(a => a.status === 'approved' || a.status === 'ended');
-  const ag = useLoad(() => hasTerms ? api<{ agreements: Agreement[] }>(`/v1/spotlight/sponsors/agreements?businessId=${business!.id}`).then(r => r.agreements) : Promise.resolve([] as Agreement[]), [business?.id, hasTerms]);
+  const ag = useLoad(() => hasTerms ? api<{ agreements: Agreement[]; renewalDays?: number }>(`/v1/spotlight/sponsors/agreements?businessId=${business!.id}`).then(r => { setRenewalDays(r.renewalDays ?? 60); return r.agreements; }) : Promise.resolve([] as Agreement[]), [business?.id, hasTerms]);
 
   const [tierId, setTierId] = useState<string | null>(null); const [note, setNote] = useState('');
   const [fullName, setFullName] = useState(me?.user.displayName ?? ''); const [title, setTitle] = useState(''); const [agree, setAgree] = useState(false);
@@ -147,7 +148,7 @@ export default function Sponsorship() {
           {ag.error ? <Notice tone="error">{errorText(ag.error, t)}</Notice> : null}
           {(ag.data ?? []).length ? (ag.data ?? []).map(g => <Card key={g.id} testID="sx-term">
             <P style={{ fontWeight: '700' }}>{`${g.tier}, ${tx[`sxAg_${g.status}`] ?? g.status}`}</P>
-            {g.renewalDue ? <Notice tone="info" testID="sx-renewal">{t.sxRenewal}</Notice> : null}
+            {g.renewalDue ? <Notice tone="info" testID="sx-renewal">{t.sxRenewal.replace('{n}', String(renewalDays))}</Notice> : null}
             <P>{`${t.sxTotal} ${money(g.amountCents, locale)}`}</P>
             <P>{`${t.sxTerm} ${day(g.startsOn, locale)} ${t.gvTo} ${day(g.endsOn, locale)}`}</P>
             <P>{`${t.sxPlacement} ${tx[`sxSlot_${g.slot}`] ?? g.slot}${g.exclusive ? `, ${t.sxExclusive}` : ''}`}</P>

@@ -3916,7 +3916,7 @@ test('sponsorship steps: a business applies for a sponsor tier, opens and signs 
   assert.equal(await tid('sx-application').getByTestId('sx-step-now').count(), 0);
 
   // The office offers term agreement; the owner accepts it on the phone after the attestation.
-  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 200 * 864e5).toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 150 * 864e5).toISOString().slice(0, 10);
   const offer = await ok('POST', '/v1/spotlight/sponsors/agreements', { token: admin, body: { applicationId: ap.id, startsOn: today, endsOn: later, amountCents: 50000, slot: 'home', exclusive: false, terms: `Home page recognition for the term ${fx.tag}.`, deliverables: ['Logo on the home page', 'Thank you post'] } });
   await go(`/business/sponsorship?app=${ap.id}`);
   const term = tid('sx-term').filter({ hasText: `Home page recognition for the term ${fx.tag}.` });
@@ -3931,6 +3931,39 @@ test('sponsorship steps: a business applies for a sponsor tier, opens and signs 
   assert.equal(terms.find(g => g.id === offer.id).status, 'accepted');
   assert.equal(await tid('sx-term').count(), terms.length);
   await tid('sx-app-row').filter({ hasText: tierName }).filter({ hasText: 'Approved' }).waitFor();
+
+  // Website RR-132: the office records the receipt and activates the term. With the default 60 day window a term ending in 150 days has no
+  // renewal notice; once the office sets the first notice at 180 days, the sponsor sees the notice on My Business and the terms card
+  // names the office's window. When the office tells only itself, the sponsor's notice goes away. Settings are restored after.
+  await ok('POST', `/v1/spotlight/sponsors/agreements/${offer.id}/receipt`, { token: admin, body: { reference: `CHK-${fx.tag}`.slice(0, 60), amountCents: 50000, confirmed: true } });
+  await ok('POST', `/v1/spotlight/sponsors/agreements/${offer.id}/activate`, { token: admin, body: { confirmed: true } });
+  const notices = async () => (await ok('GET', `/v1/spotlight/sponsors/renewal-notices?businessId=${b.business.id}`, { token })).notices;
+  try {
+    assert.deepEqual(await notices(), []);
+    await go('/business');
+    await tid('business-name').waitFor();
+    await page.waitForTimeout(800);
+    assert.equal(await tid('sponsor-renewal-notice').count(), 0);
+    await ok('PUT', '/v1/spotlight/sponsors/renewal-settings', { token: admin, body: { enabled: true, firstDays: 180, secondDays: 0, notifySponsor: true } });
+    const due = await notices();
+    assert.deepEqual(due.map(n => n.agreementId), [offer.id]);
+    const list = await ok('GET', `/v1/spotlight/sponsors/agreements?businessId=${b.business.id}`, { token });
+    assert.equal(list.renewalDays, 180);
+    assert.equal(list.agreements.find(g => g.id === offer.id).renewalDue, true);
+    await go('/business');
+    const rn = tid('sponsor-renewal-notice').filter({ hasText: `Your sponsorship ${tierName} ends on` }).filter({ hasText: `Contact the office to renew. ${due[0].daysLeft} days left.` });
+    await rn.waitFor();
+    await rn.getByTestId('sponsor-renewal-open').click();
+    await tid('sx-renewal').filter({ hasText: 'Renewal due within 180 days. Contact the office for renewal terms.' }).waitFor();
+    await ok('PUT', '/v1/spotlight/sponsors/renewal-settings', { token: admin, body: { enabled: true, firstDays: 180, secondDays: 0, notifySponsor: false } });
+    assert.deepEqual(await notices(), []);
+    await go('/business');
+    await tid('business-name').waitFor();
+    await page.waitForTimeout(800);
+    assert.equal(await tid('sponsor-renewal-notice').count(), 0);
+  } finally {
+    await ok('PUT', '/v1/spotlight/sponsors/renewal-settings', { token: admin, body: { enabled: true, firstDays: 60, secondDays: 0, notifySponsor: true } });
+  }
 
   // Clean up: close the terms, end the sponsorship, remove the document.
   await ok('POST', `/v1/spotlight/sponsors/agreements/${offer.id}/end`, { token: admin, body: { reason: 'End of the phone test' } });
@@ -4855,6 +4888,39 @@ test('download my data after a membership ends: an owner whose membership is sus
     assert.ok(JSON.stringify(got).includes(fx.b.name));
     await tid('ended-export-msg').filter({ hasText: 'Your data file was saved.' }).waitFor();
   } finally { sql(`update memberships set status = '${was}' where business_id = '${b.id}'`); }
+});
+
+test('bid deadline notices on the phone: the member sets their own rule in notification settings, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const rule = async () => (await call('GET', '/v1/notifications/bid-deadlines', { token })).json;
+  assert.deepEqual(await rule(), { enabled: true, daysBefore: 3 });
+  await go('/business/notification-settings');
+  const card = tid('bid-deadline-rule'); await card.waitFor();
+  await tid('bid-deadline-summary').filter({ hasText: 'On. You get a notice 3 days before the due date of each government bid your business is watching or preparing. Owners, managers and sales reps get these notices.' }).waitFor();
+  assert.equal(await tid('bid-deadline-days').inputValue(), '3');
+  assert.equal(await tid('bid-deadline-save').isDisabled(), true);
+  try {
+    await tid('bid-deadline-days').fill('61');
+    await tid('bid-deadline-save').click();
+    await tid('bid-deadline-msg').filter({ hasText: 'Enter a whole number of days from 0 to 60.' }).waitFor();
+    assert.deepEqual(await rule(), { enabled: true, daysBefore: 3 });
+    await tid('bid-deadline-days').fill('7');
+    await tid('bid-deadline-save').click();
+    await tid('bid-deadline-msg').filter({ hasText: 'Bid deadline notices saved.' }).waitFor();
+    assert.deepEqual(await rule(), { enabled: true, daysBefore: 7 });
+    await tid('bid-deadline-summary').filter({ hasText: 'On. You get a notice 7 days before the due date' }).waitFor();
+    await tid('bid-deadline-days').fill('0');
+    await tid('bid-deadline-save').click();
+    await tid('bid-deadline-summary').filter({ hasText: 'On. You get a notice on the due date' }).waitFor();
+    assert.deepEqual(await rule(), { enabled: true, daysBefore: 0 });
+    await tid('bid-deadline-enabled').locator('input').click();
+    await tid('bid-deadline-save').click();
+    await tid('bid-deadline-summary').filter({ hasText: 'Off. You get no bid deadline notices.' }).waitFor();
+    assert.deepEqual(await rule(), { enabled: false, daysBefore: 0 });
+    await go('/business/notification-settings');
+    await tid('bid-deadline-summary').filter({ hasText: 'Off.' }).waitFor();
+    assert.equal(await tid('bid-deadline-enabled').locator('input').isChecked(), false);
+  } finally { await call('PUT', '/v1/notifications/bid-deadlines', { token, body: { enabled: true, daysBefore: 3 } }); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

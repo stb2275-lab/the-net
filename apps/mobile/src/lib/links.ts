@@ -5,6 +5,7 @@ const HOSTS = ['thenetdfw.com', 'www.thenetdfw.com'];
 
 export type Target =
   | { screen: 'card'; token: string }
+  | { screen: 'publicForm'; token: string }
   | { screen: 'member'; slug: string; qr?: true }
   | { screen: 'event'; id: string }
   | { screen: 'post'; id: string }
@@ -20,7 +21,7 @@ export type Target =
   | { screen: 'appeal'; id: string }
   | { screen: 'conversation'; id: string }
   | { screen: 'numbers' }
-  | { screen: 'crm'; tab?: 'deals' | 'reports'; pipelineId?: string; segment?: string; q?: string }
+  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms'; pipelineId?: string; segment?: string; q?: string }
   | { screen: 'crmContact'; id: string }
   | { screen: 'referrals' }
   | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
@@ -74,6 +75,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   const [a, b, c] = parts;
   if (!a) return { screen: 'home' };
   if (a === 'c' && b && TOKEN.test(b)) return { screen: 'card', token: b };
+  // A member business's public lead form (/f/<token>).
+  if (a === 'f' && b && /^[A-Za-z0-9_-]{16,40}$/.test(b) && !c) return { screen: 'publicForm', token: b };
   // The member page QR code carries ?src=qr, so a question asked after a scan is marked as from the QR code (website RR-86).
   if (a === 'm' && b && SLUG.test(b)) return { screen: 'member', slug: b, ...(new URLSearchParams(query).get('src') === 'qr' ? { qr: true as const } : {}) };
   if (a === 'events' && b && UUID.test(b)) return { screen: 'event', id: b };
@@ -118,6 +121,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     const contact = sp.get('contact'); if (contact && UUID.test(contact)) return { screen: 'crmContact', id: contact };
     if (tb === 'deals') { const pid = sp.get('pipelineId'); return pid && UUID.test(pid) ? { screen: 'crm', tab: 'deals', pipelineId: pid } : { screen: 'crm', tab: 'deals' }; }
     if (tb === 'reports') return { screen: 'crm', tab: 'reports' };
+    if (tb === 'forms') return { screen: 'crm', tab: 'forms' };
     if (tb && tb !== 'contacts') return null;
     const seg = sp.get('segment'); if (seg && UUID.test(seg)) return { screen: 'crm', segment: seg };
     const q = sp.get('q')?.trim().slice(0, 120); if (q) return { screen: 'crm', q };
@@ -206,6 +210,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
 export function routeFor(t: Target): string {
   switch (t.screen) {
     case 'card': return `/c/${t.token}`;
+    case 'publicForm': return `/f/${t.token}`;
     case 'member': return `/m/${t.slug}${t.qr ? '?src=qr' : ''}`;
     case 'event': return `/events/${t.id}`;
     case 'post': return `/social/p/${t.id}`;

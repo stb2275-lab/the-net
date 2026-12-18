@@ -50,6 +50,7 @@ function Nav() {
         <Stack.Screen name="spotlight/ask/[id]" options={{ title: t.spotlightOfMonth }} />
         <Stack.Screen name="sponsors/[slug]" options={{ title: t.sponsorProfile }} />
         <Stack.Screen name="c/[token]" options={{ title: t.businessCard }} />
+        <Stack.Screen name="f/[token]" options={{ title: t.lqTitle }} />
         <Stack.Screen name="m/[slug]" options={{ title: '' }} />
         <Stack.Screen name="events/index" options={{ title: t.events }} />
         <Stack.Screen name="events/[id]" options={{ title: t.events }} />

@@ -17,6 +17,8 @@ const PAGE = 25;
 type Segment = { id: string; name: string; contactCount: number; filter: { q?: string; tag?: string; source?: string; ownerUserId?: string } };
 const SOURCES = ['manual', 'import', 'referral', 'event', 'directory', 'storefront', 'spotlight', 'social', 'qr', 'matchmaker', 'email_campaign', 'website', 'bring_three', 'bid', 'grant', 'sponsor', 'other'] as const;
 
+import { FormsTab } from '../../src/components/crmforms';
+
 // The business's own CRM on the phone: contacts with search, the open task list, adding a contact and the pipeline totals.
 export default function Crm() {
   const { t, locale } = useI18n();
@@ -24,7 +26,7 @@ export default function Crm() {
   const biz = business!.id;
   const tx = t as unknown as Record<string, string>;
   const params = useLocalSearchParams<{ tab?: string; pipelineId?: string; segment?: string; q?: string }>();
-  const [tab, setTab] = useState<'contacts' | 'deals' | 'tasks' | 'reports'>(params.tab === 'deals' || params.tab === 'tasks' || params.tab === 'reports' ? params.tab : 'contacts');
+  const [tab, setTab] = useState<'contacts' | 'deals' | 'tasks' | 'reports' | 'forms'>(params.tab === 'deals' || params.tab === 'tasks' || params.tab === 'reports' || params.tab === 'forms' ? params.tab : 'contacts');
   const [pipelineId, setPipelineId] = useState<string | undefined>(params.pipelineId);
   const [q, setQ] = useState(params.q ?? '');
   const [query, setQuery] = useState(params.q?.trim() ?? '');
@@ -96,6 +98,7 @@ export default function Crm() {
         <Chip testID="crm-tab-contacts" label={t.contacts} active={tab === 'contacts'} onPress={() => setTab('contacts')} />
         <Chip testID="crm-tab-deals" label={t.crmTabDeals} active={tab === 'deals'} onPress={() => setTab('deals')} />
         <Chip testID="crm-tab-tasks" label={t.tasks} active={tab === 'tasks'} onPress={() => setTab('tasks')} />
+        <Chip testID="crm-tab-forms" label={t.crmTabForms} active={tab === 'forms'} onPress={() => setTab('forms')} />
         {reports.data ? <Chip testID="crm-tab-reports" label={t.crmTabReports} active={tab === 'reports'} onPress={() => setTab('reports')} /> : null}
       </Row>
       {msg ? <Notice tone={msg.tone} testID="crm-result">{msg.text}</Notice> : null}
@@ -147,7 +150,7 @@ export default function Crm() {
         {list.rows?.map(c => <ListItem key={c.id} testID="crm-contact" title={contactName(c)} subtitle={[c.title, c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}
           onPress={() => router.push(`/business/contact/${c.id}`)} right={c.doNotContact ? <P muted>{t.doNotContact}</P> : undefined} />)}
         {list.hasMore ? <Button testID="crm-more" kind="line" title={t.loadMore} busy={list.loadingMore} onPress={list.loadMore} /> : null}
-      </> : tab === 'deals' ? <DealsTab biz={biz} pipelineId={pipelineId} onPipeline={setPipelineId} /> : tab === 'reports' ? (reports.data ? <ReportsTab d={reports.data} /> : <P muted testID="crm-reports-denied">{t.rpDenied}</P>) : <>
+      </> : tab === 'deals' ? <DealsTab biz={biz} pipelineId={pipelineId} onPipeline={setPipelineId} /> : tab === 'forms' ? <FormsTab biz={biz} manager={business!.role === 'owner' || business!.role === 'manager'} /> : tab === 'reports' ? (reports.data ? <ReportsTab d={reports.data} /> : <P muted testID="crm-reports-denied">{t.rpDenied}</P>) : <>
         <Row style={{ marginBottom: 8 }}>
           <Chip testID="tasks-open" label={t.openTasks} active={taskStatus === 'open'} onPress={() => setTaskStatus('open')} />
           <Chip testID="tasks-done" label={t.doneTasks} active={taskStatus === 'done'} onPress={() => setTaskStatus('done')} />

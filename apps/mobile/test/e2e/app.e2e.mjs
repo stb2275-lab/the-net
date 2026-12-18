@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3938,6 +3938,77 @@ test('sponsorship steps: a business applies for a sponsor tier, opens and signs 
   await tid('sx-npdoc-none').filter({ hasText: 'Access to the documents closed' }).waitFor();
   await tid('sx-contact').click();
   await page.waitForURL('**/contact');
+});
+
+test('lead forms: the owner builds a lead form on the phone with the same field rules as the website, copies its public link, and a visitor fills it in on /f/<token>, which adds a contact to the CRM, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const formsApi = async () => (await ok('GET', `/v1/crm/${b.id}/forms`, { token })).forms;
+  const before = await formsApi();
+
+  await go('/business/crm');
+  await tid('crm-tab-forms').click();
+  await tid('crm-forms').waitFor();
+  assert.equal(await tid('lf-form').count(), before.length);
+  const build = tid('lf-build');
+  assert.equal(await build.getByTestId('lf-row').count(), 5);
+  const name = `Roof estimate ${fx.tag}`;
+  await build.getByTestId('lf-name').fill(name);
+  // Without a field that saves to Email or Phone the form is refused, as on the website.
+  await build.getByTestId('lf-row').nth(2).getByTestId('lf-map-none').click();
+  await build.getByTestId('lf-row').nth(3).getByTestId('lf-map-none').click();
+  await build.getByTestId('lf-create').click();
+  await tid('lf-msg').filter({ hasText: 'Map one field to Email or Phone' }).waitFor();
+  await build.getByTestId('lf-row').nth(2).getByTestId('lf-map-email').click();
+  await build.getByTestId('lf-row').nth(3).getByTestId('lf-map-phone').click();
+  // A sixth field: a required choice list.
+  await build.getByTestId('lf-add-field').click();
+  const r6 = build.getByTestId('lf-row').nth(5);
+  await r6.getByTestId('lf-label').fill('Budget');
+  await r6.getByTestId('lf-type-select').click();
+  await r6.getByTestId('lf-choices').fill('Under 5000, 5000 or more');
+  await r6.getByTestId('lf-required').click();
+  await build.getByTestId('lf-create').click();
+  await tid('lf-msg').filter({ hasText: 'Form created.' }).waitFor();
+  const f = (await formsApi()).find(x => x.name === name);
+  assert.deepEqual(f.fields.map(x => [x.key, x.type, x.mapTo ?? null, x.required]), [
+    ['first_name', 'text', 'first_name', true], ['last_name', 'text', 'last_name', false], ['email', 'email', 'email', true],
+    ['phone', 'phone', 'phone', false], ['how_can_we_help', 'textarea', null, false], ['budget', 'select', null, true]]);
+  assert.deepEqual(f.fields[5].options, ['Under 5000', '5000 or more']);
+  const card = tid('lf-form').filter({ hasText: name });
+  await card.filter({ hasText: '0 submissions' }).waitFor();
+  assert.ok((await card.getByTestId('lf-link').textContent()).endsWith(`/f/${f.publicToken}`));
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await card.getByTestId('lf-copy').click();
+  await tid('lf-msg').filter({ hasText: 'Link copied.' }).waitFor();
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).endsWith(`/f/${f.publicToken}`));
+
+  // The visitor's side: the preview opens the public form; required fields and the consent box are checked before sending.
+  await card.getByTestId('lf-preview').click();
+  await page.waitForURL(`**/f/${f.publicToken}`);
+  await tid('public-form').getByText(name).first().waitFor();
+  await tid('pf-email').fill(`lead-${fx.tag}@example.org`);
+  await tid('pf-send').click();
+  await tid('pf-error').filter({ hasText: 'First name is required.' }).waitFor();
+  await tid('pf-first_name').fill('Lena');
+  await tid('pf-budget-opt').filter({ hasText: '5000 or more' }).click();
+  await tid('pf-how_can_we_help').fill('Two warehouses need a quote');
+  await tid('pf-send').click();
+  await tid('pf-error').filter({ hasText: 'Tick the box' }).waitFor();
+  await tid('pf-consent').click();
+  await tid('pf-send').click();
+  await tid('pf-sent').filter({ hasText: `${fx.b.name} has your details.` }).waitFor();
+  assert.equal((await formsApi()).find(x => x.id === f.id).submissions, 1);
+  const owner = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const row = execFileSync('psql', [owner, '-Atc', `select first_name || '|' || source || '|' || source_detail || '|' || email_ok from crm_contacts where business_id = '${b.id}' and email = 'lead-${fx.tag}@example.org'`]).toString().trim();
+  assert.equal(row, `Lena|website|Form: ${name}|true`);
+  const sub = execFileSync('psql', [owner, '-Atc', `select answers->>'budget' || '|' || consent_given from crm_form_submissions where form_id = '${f.id}'`]).toString().trim();
+  assert.equal(sub, '5000 or more|true');
+
+  // A link to a form that does not exist says so.
+  await go('/f/AAAAAAAAAAAAAAAAAAAAAAAA');
+  await tid('pf-gone').waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

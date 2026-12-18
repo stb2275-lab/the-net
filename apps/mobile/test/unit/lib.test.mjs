@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLink, routeFor } from '../../src/lib/links.ts';
+import { clipPlatform } from '../../src/lib/clips.ts';
 import { money, parseDollars, tallyVisible, monthLabel, todayIso, zonedIso } from '../../src/lib/format.ts';
 import { en, es } from '../../src/lib/strings.ts';
 
@@ -118,10 +119,17 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/communities/0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f?topic=1b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'discussion', id: '1b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.equal(parseLink('https://thenetdfw.com/portal/communities/roofing?topic=nope'), null);
   // Public communities, government bids and grant opportunities.
-  for (const x of ['/communities', '/government-bids', '/grant-opportunities']) {
+  for (const x of ['/communities', '/government-bids', '/grant-opportunities', '/media', '/contact']) {
     assert.deepEqual(parseLink(`https://thenetdfw.com${x}`), { screen: 'publicPage', path: x });
     assert.equal(routeFor({ screen: 'publicPage', path: x }), x);
   }
+  // Event Gallery platforms, the same names as the website.
+  assert.equal(clipPlatform('https://youtu.be/dQw4w9WgXcQ'), 'YouTube');
+  assert.equal(clipPlatform('https://www.tiktok.com/@a/video/123'), 'TikTok');
+  assert.equal(clipPlatform('https://m.facebook.com/watch?v=1'), 'Facebook');
+  assert.equal(clipPlatform('https://twitter.com/a/status/1'), 'X');
+  assert.equal(clipPlatform('http://youtu.be/dQw4w9WgXcQ'), null);
+  assert.equal(clipPlatform('https://example.com/v'), null);
   assert.equal(routeFor({ screen: 'publishing' }), '/business/publishing');
   // CRM automations.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/workflows'), { screen: 'workflows' });

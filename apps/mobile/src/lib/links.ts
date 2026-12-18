@@ -39,7 +39,7 @@ export type Target =
   | { screen: 'members'; tab: 'members' | 'map' | 'chapters' }
   | { screen: 'publishing' }
   | { screen: 'scoreboard' }
-  | { screen: 'publicPage'; path: '/communities' | '/government-bids' | '/grant-opportunities' }
+  | { screen: 'publicPage'; path: '/communities' | '/government-bids' | '/grant-opportunities' | '/media' | '/contact' }
   | { screen: 'shares' }
   | { screen: 'communities' }
   | { screen: 'community'; slug: string }
@@ -148,7 +148,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // Share Scoreboard: the public page, and the member portal page where shares are recorded.
   if (a === 'scoreboard' && !b) return { screen: 'scoreboard' };
   // Website RR-100 public pages: industry communities, open government bids and grant opportunities.
-  if ((a === 'communities' || a === 'government-bids' || a === 'grant-opportunities') && !b) return { screen: 'publicPage', path: `/${a}` as '/communities' };
+  // The Event Gallery (/media) and the membership office form (/contact).
+  if ((a === 'communities' || a === 'government-bids' || a === 'grant-opportunities' || a === 'media' || a === 'contact') && !b) return { screen: 'publicPage', path: `/${a}` as '/communities' };
   if (a === 'portal' && b === 'scoreboard' && !c) return { screen: 'shares' };
   // Members and map (/portal/members?tab=members|map|chapters) and the publishing calendar (/portal/publishing).
   if (a === 'portal' && b === 'members' && !c) {

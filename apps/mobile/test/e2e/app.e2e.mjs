@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3738,6 +3738,66 @@ test('public industry communities, government bids and grant opportunities on th
     await g.waitForURL(/\/sign-in$/);
     await g.goto(`${APP}/grant-opportunities`); await g.waitForLoadState('networkidle');
     assert.equal(await g.getByTestId('pub-opp').count(), grants.length);
+  } finally { await gctx.close(); }
+});
+
+test('Event Gallery and the membership office form on the phone: Discover opens the gallery, which lists the public clips the API returns newest first with their platform and business, and the contact form refuses an incomplete message, sends one the office can read, and thanks the sender; a visitor can use both', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  // Beta posts a YouTube clip; clips show in the gallery right away.
+  const clip = await ok('POST', '/v1/spotlight/library', { token, body: { businessId: fx.b.business.id, kind: 'clip', title: `Ribbon cutting ${fx.tag}`, url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', caption: 'Opening day at the new shop.' } });
+  const pub = await call('POST', `/v1/spotlight/library/${clip.id}/public`, { token, body: { show: true } });
+  assert.ok(pub.status < 300 || pub.status === 409, `show ${pub.status}`);
+  const clips = (await ok('GET', '/v1/spotlight/clips?limit=12', {})).clips;
+  assert.ok(clips.some(c => c.id === clip.id));
+
+  await go('/discover');
+  await tid('discover-media').click();
+  await page.waitForURL(/\/media$/);
+  await tid('media').getByText('Event Gallery').first().waitFor();
+  assert.equal(await tid('md-clip').count(), clips.length);
+  for (const [i, c] of clips.entries()) await tid('md-clip').nth(i).filter({ hasText: c.business.name }).filter({ hasText: c.title }).waitFor();
+  const mine = tid('md-clip').filter({ hasText: `Ribbon cutting ${fx.tag}` });
+  await mine.filter({ hasText: 'Opening day at the new shop.' }).getByTestId('md-platform').filter({ hasText: 'YouTube' }).waitFor();
+  await mine.getByTestId('md-play').filter({ hasText: 'Play on YouTube' }).waitFor();
+  await tid('md-shows').filter({ hasText: 'Beyond Potential Podcast · Host partner' }).waitFor();
+  await mine.getByTestId('md-business').click();
+  await page.waitForURL(new RegExp(`/m/${fx.b.business.slug}$`));
+
+  // Contact form, signed in: name and email come from the account.
+  await go('/discover');
+  await tid('discover-contact').click();
+  await page.waitForURL(/\/contact$/);
+  assert.equal(await tid('ct-email').inputValue(), fx.b.user.email);
+  assert.ok((await tid('ct-name').inputValue()).length >= 2);
+  await tid('ct-topic-sponsorship').click();
+  await tid('ct-message').fill('Too short');
+  await tid('ct-send').click();
+  await tid('ct-err').filter({ hasText: 'Write a message of at least 10 characters.' }).waitFor();
+  const text = `We would like to sponsor the spring mixer ${fx.tag}.`;
+  await tid('ct-message').fill(text);
+  await tid('ct-send').click();
+  await tid('ct-err').filter({ hasText: 'Tick the box so the office may reply to you.' }).waitFor();
+  await tid('ct-consent').click(); await tid('ct-send').click();
+  await tid('ct-done').filter({ hasText: 'Your message is with the membership office.' }).waitFor();
+  const row = execFileSync('psql', [DB, '-qtAX', '-F', '|', '-c', `select topic, email, consent_reply, business_name from contact_messages where message = '${text}'`]).toString().trim();
+  assert.equal(row, `sponsorship|${fx.b.user.email}|t|${fx.b.name}`);
+
+  // A visitor with no session.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  try {
+    await g.goto(`${APP}/media`); await g.waitForLoadState('networkidle');
+    assert.equal(await g.getByTestId('md-clip').count(), clips.length);
+    await g.goto(`${APP}/contact`); await g.waitForLoadState('networkidle');
+    const gt = `Is membership open to new restaurants ${fx.tag}`;
+    await g.getByTestId('ct-name').fill('Dana Visitor'); await g.getByTestId('ct-email').fill(`visitor-${fx.tag}@example.com`);
+    await g.getByTestId('ct-message').fill(gt); await g.getByTestId('ct-consent').click(); await g.getByTestId('ct-send').click();
+    await g.getByTestId('ct-done').waitFor();
+    assert.equal(execFileSync('psql', [DB, '-qtAX', '-c', `select topic from contact_messages where message = '${gt}'`]).toString().trim(), 'membership');
+    await g.getByTestId('ct-messages').click();
+    await g.waitForURL(/\/sign-in$/);
   } finally { await gctx.close(); }
 });
 

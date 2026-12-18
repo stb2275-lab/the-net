@@ -44,6 +44,8 @@ function Nav() {
         <Stack.Screen name="communities" options={{ title: t.pubCmEyebrow }} />
         <Stack.Screen name="government-bids" options={{ title: t.pubBidEyebrow }} />
         <Stack.Screen name="grant-opportunities" options={{ title: t.pubGrantEyebrow }} />
+        <Stack.Screen name="media" options={{ title: t.mdTitle }} />
+        <Stack.Screen name="contact" options={{ title: t.ctEyebrow }} />
         <Stack.Screen name="spotlight/ask/[id]" options={{ title: t.spotlightOfMonth }} />
         <Stack.Screen name="sponsors/[slug]" options={{ title: t.sponsorProfile }} />
         <Stack.Screen name="c/[token]" options={{ title: t.businessCard }} />

@@ -6,6 +6,7 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { EndedExport } from '@/components/portal/EndedExport';
 import { SponsorRenewalNotice } from '@/components/portal/SponsorAgreements';
+import { WeeklyPromotion } from '@/components/portal/WeeklyPromotion';
 
 const day = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }) : '');
 const human = (s: string) => s.replace(/_/g, ' ');
@@ -60,6 +61,7 @@ export default async function PortalHome() {
       <Title sub="Here is your day on THE NET.">Good to see you, {firstName}</Title>
       <EndedExport />
       {biz ? <SponsorRenewalNotice businessId={biz.id} /> : null}
+      <WeeklyPromotion />
       {grace ? <div className="notice" data-testid="dues-grace-notice" style={{ marginBottom: 20 }}>Your dues have been past due since {dateParts(grace.pastDueSince + 'T12:00:00').full}. Your membership stays in good standing through the grace period, which ends {dateParts(grace.lastDay + 'T12:00:00').full}. <Link href="/portal/settings?tab=membership">Membership</Link></div> : null}
       <div className="grid g4" style={{ marginBottom: 20 }} data-testid="dash-counts">
         <Stat n={d ? d.counts.unreadMessages : 0} label="Unread messages" />

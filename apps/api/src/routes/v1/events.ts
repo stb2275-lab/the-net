@@ -215,7 +215,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/', { schema: { tags: ['events'], querystring: z.object({ from: z.string().datetime({ offset: true }).optional(), to: z.string().datetime({ offset: true }).optional(),
     kind: z.enum(KINDS).optional(), industryId: z.coerce.number().int().optional(), businessId: uuid.optional(), q: z.string().max(120).optional(), mine: z.coerce.boolean().optional(), hosting: z.coerce.boolean().optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(30) }) } }, async (req) => {
+    limit: z.coerce.number().int().min(1).max(500).default(30) }) } }, async (req) => {
     const q = req.query;
     return app.db.tx(req.ctx(), async t => {
       const w = [q.hosting ? `app.event_owner(e.id)` : `e.status in ('published','canceled')`]; const v: unknown[] = [];

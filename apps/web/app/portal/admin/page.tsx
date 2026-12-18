@@ -472,7 +472,7 @@ async function MembershipAdmin({ back, q }: { back: string; q?: string }) {
   const r = await api<any>(`/v1/admin/membership${q ? `?q=${encodeURIComponent(q)}` : ''}`);
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
-  const { types, drives, extensions, products, members, tiersEnforced } = r.data;
+  const { types, drives, extensions, products, members, tiersEnforced, graceDays } = r.data;
   const open = drives.find((x: any) => x.status !== 'ended');
   const pastDrives = drives.filter((x: any) => x.status === 'ended');
   const typeName = new Map<string, string>(types.map((x: any) => [x.id, x.name]));
@@ -537,6 +537,8 @@ async function MembershipAdmin({ back, q }: { back: string; q?: string }) {
       <div className="panel"><h2>Membership types</h2>
         <div className="row"><div><b>Tier access</b><div className="small muted">{tiersEnforced ? 'On. Outside a drive, members use only the products their type includes.' : 'Off. Every active member can use every product. Turn it on once the three types and their products are final.'}</div></div>
           <Act path="/v1/admin/membership/settings" back={back} bools={['tiersEnforced']}>{tiersEnforced ? null : <input type="hidden" name="tiersEnforced:b" value="true" />}<Btn kind={tiersEnforced ? 'line' : 'gold'}>{tiersEnforced ? 'Turn tier access off' : 'Turn tier access on'}</Btn></Act></div>
+        <div className="row" data-testid="grace-days"><div><b>Dues grace period</b><div className="small muted">{graceDays ? `${graceDays} day${graceDays === 1 ? '' : 's'} after the paid-through date. During it the member stays in good standing and is shown as in the grace period; after it the membership lapses. Complimentary memberships are not affected.` : 'None. A membership lapses the day after its paid-through date. Complimentary memberships are not affected.'}</div></div>
+          <Act path="/v1/admin/membership/settings" back={back}><input type="number" name="graceDays:n" min={0} max={90} required defaultValue={graceDays ?? 0} aria-label="Grace period in days" style={{ width: 90 }} /> <Btn kind="line">Save grace period</Btn></Act></div>
         <p className="small muted">Up to three types are offered at once. Amounts stay open until you enter them, and an open amount is never charged. Payments stay off until they are approved.</p>
       </div>
       <div className="grid g3">
@@ -577,7 +579,7 @@ async function MembershipAdmin({ back, q }: { back: string; q?: string }) {
         <p className="small muted">{r.data.membersTotal > members.length ? `Showing ${members.length} of ${r.data.membersTotal} members${q ? ' that match' : ''}. Find a member by business name to see the rest.` : `${r.data.membersTotal} ${r.data.membersTotal === 1 ? 'member' : 'members'}${q ? ` matching “${q}”` : ''}.`}</p>
         <p className="small muted">Record drive dues received by check, cash or bank transfer. Card payments stay off until approved. Let in for free gives a member standing with no dues and no renewal reminders, with complete access or the access of one membership type. Enter the reason, and a last free day if there is one. When the free period ends, on that day or when ended here, the member returns to their own type, and to paid standing if dues they paid still run.</p>
         {members.length ? members.map((m: any) => (
-          <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Complimentary</Tag> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.access === 'complete' ? 'complete access' : `access of ${typeName.get(m.planId) ?? 'the chosen type'}`} · no renewal reminders · ${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>
+          <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Complimentary</Tag> : null} {m.grace ? <span data-testid="roster-grace"><Tag gold>{`Grace period until ${longDate(m.grace.lastDay)}`}</Tag></span> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.access === 'complete' ? 'complete access' : `access of ${typeName.get(m.planId) ?? 'the chosen type'}`} · no renewal reminders · ${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>
             {m.complimentary ? (
               <Act path={`/v1/admin/membership/complimentary/${m.businessId}/end`} back={back} inline><input name="reason" required minLength={5} aria-label="Reason for ending the free membership" /> <Btn kind="quiet">End free membership</Btn></Act>
             ) : m.status !== 'suspended' ? (

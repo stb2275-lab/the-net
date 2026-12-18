@@ -64,6 +64,7 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, req.query.businessId, ['owner', 'manager', 'sales_rep', 'assistant']);
+      await applyDuesGrace(t);
       const m = (await t.query(`select m.status, m.plan_id, m.drive_id, m.complimentary, m.comp_full_access, m.comp_until, p.name_en, p.tier_rank, p.price_cents, p.billing_interval,
           coalesce(array_agg(e.feature_key) filter (where e.feature_key is not null), '{}') as products
         from memberships m left join membership_plans p on p.id = m.plan_id left join plan_entitlements e on e.plan_id = m.plan_id
@@ -109,30 +110,36 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
       const ext = (await t.query(`select x.*, u.display_name as by_name from membership_drive_extensions x join users u on u.id = x.created_by order by x.created_at desc limit 50`)).rows;
       const counts = (await t.query(`select plan_id, count(*)::int as n from memberships where status in ('active','past_due','grace') group by plan_id`)).rows;
       const inDrive = (await t.query(`select drive_id, count(*)::int as n from memberships where drive_id is not null and status in ('active','past_due','grace') group by drive_id`)).rows;
-      await endExpiredComplimentary(t);
-      const members = (await t.query(`select b.id, b.display_name, m.status, m.plan_id, m.drive_id, m.paid_through, m.complimentary, m.comp_full_access, m.comp_until, m.comp_reason, m.comp_granted_at, m.comp_prior_plan_id from memberships m join businesses b on b.id = m.business_id
+      await endExpiredComplimentary(t); await applyDuesGrace(t);
+      const members = (await t.query(`select b.id, b.display_name, m.status, m.plan_id, m.drive_id, m.paid_through, to_char(m.paid_through + 1, 'YYYY-MM-DD') due_since,
+        to_char((m.grace_until at time zone (select x.time_zone from associations x where x.id = m.association_id)) - interval '1 day', 'YYYY-MM-DD') last_grace, m.complimentary, m.comp_full_access, m.comp_until, m.comp_reason, m.comp_granted_at, m.comp_prior_plan_id from memberships m join businesses b on b.id = m.business_id
         where m.status in ('approved_unpaid','active','past_due','grace') and ($1::text is null or b.display_name ilike $1) order by b.display_name limit 300`, [q])).rows;
       const total = (await t.query(`select count(*)::int n from memberships m join businesses b on b.id = m.business_id
         where m.status in ('approved_unpaid','active','past_due','grace') and ($1::text is null or b.display_name ilike $1)`, [q])).rows[0].n as number;
       const st = (await t.query('select * from membership_settings where association_id = app.cur_assoc()')).rows[0];
       const cnt = new Map(counts.map(c => [c.plan_id, c.n])); const dcnt = new Map(inDrive.map(c => [c.drive_id, c.n]));
-      return { today: now, tiersEnforced: !!st?.tiers_enforced, search: req.query.q ?? null, membersTotal: total, products: PRODUCTS.map(p => ({ key: p.key, label: p.label })),
+      return { today: now, tiersEnforced: !!st?.tiers_enforced, graceDays: st?.grace_days ?? 0, search: req.query.q ?? null, membersTotal: total, products: PRODUCTS.map(p => ({ key: p.key, label: p.label })),
         types: (await types(t, false)).map(p => ({ ...typeOut(p), members: cnt.get(p.id) ?? 0 })),
         drives: drives.map(x => ({ ...driveOut(x, now), members: dcnt.get(x.id) ?? 0 })),
         extensions: ext.map(x => ({ id: x.id, driveId: x.drive_id, monthsAdded: x.months_added, oldEndsOn: d(x.old_ends_on), newEndsOn: d(x.new_ends_on), reason: x.reason, by: x.by_name, at: x.created_at })),
         members: members.map(x => ({ businessId: x.id, name: x.display_name, status: x.status, planId: x.plan_id, driveId: x.drive_id, paidThrough: d(x.paid_through),
-          duesStatus: x.complimentary ? 'Complimentary' : null, renewalReminders: !x.complimentary,
+          duesStatus: x.complimentary ? 'Complimentary' : x.status === 'grace' && x.last_grace ? `Grace period until ${x.last_grace}` : null, renewalReminders: !x.complimentary,
+          grace: x.status === 'grace' && x.last_grace ? { pastDueSince: x.due_since, lastDay: x.last_grace } : null,
           complimentary: x.complimentary ? { until: d(x.comp_until), reason: x.comp_reason, grantedAt: x.comp_granted_at, access: x.comp_full_access ? 'complete' : 'type', ownPlanId: x.comp_prior_plan_id } : null })) };
     });
   });
 
-  app.post('/admin/membership/settings', { schema: { tags: ['admin'], body: z.object({ tiersEnforced: z.boolean() }) } }, async (req) => {
-    const a = req.requireUser();
+  // RR-126 (S25-0569): the same settings row also holds the dues grace period, 0 to 90 days after the paid-through date.
+  app.post('/admin/membership/settings', { schema: { tags: ['admin'], body: z.object({ tiersEnforced: z.boolean().optional(), graceDays: z.number().int().min(0).max(90).optional() }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    if (b.tiersEnforced === undefined && b.graceDays === undefined) throw bad('nothing_to_change');
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'subscriptions.manage');
-      await t.query(`insert into membership_settings(tiers_enforced, updated_by) values ($1,$2)
-        on conflict (association_id) do update set tiers_enforced = excluded.tiers_enforced, updated_by = excluded.updated_by`, [req.body.tiersEnforced, a.userId]);
-      await audit(t, { actor: a.userId, action: 'membership.tier_access', detail: { enforced: req.body.tiersEnforced } });
+      await t.query(`insert into membership_settings(tiers_enforced, grace_days, updated_by) values (coalesce($1, false), coalesce($2, 0), $3)
+        on conflict (association_id) do update set tiers_enforced = coalesce($1, membership_settings.tiers_enforced), grace_days = coalesce($2, membership_settings.grace_days),
+        updated_by = excluded.updated_by, updated_at = now()`, [b.tiersEnforced ?? null, b.graceDays ?? null, a.userId]);
+      if (b.tiersEnforced !== undefined) await audit(t, { actor: a.userId, action: 'membership.tier_access', detail: { enforced: b.tiersEnforced } });
+      if (b.graceDays !== undefined) { await audit(t, { actor: a.userId, action: 'membership.grace_days', detail: { graceDays: b.graceDays } }); await applyDuesGrace(t); }
       return { ok: true };
     });
   });
@@ -365,6 +372,11 @@ async function endComp(t: Tx, m: any, by: string | null, reason: string) {
   await audit(t, { actor: by, kind: by ? 'user' : 'system', action: 'membership.complimentary_ended', targetType: 'membership', targetId: m.id, businessId: m.business_id, associationId: m.association_id, detail: { reason } });
 }
 /** Ends complimentary memberships whose last day has passed (association time zone). Runs hourly in the worker and before membership reads. */
+// RR-126 (S25-0569): moves memberships past their paid-through date into the grace period, and out of it to expired (lapsed).
+export async function applyDuesGrace(t: Tx) {
+  return (await t.query('select app.apply_dues_grace() n')).rows[0].n as number;
+}
+
 export async function endExpiredComplimentary(t: Tx) {
   const due = (await t.query(`select m.* from memberships m join associations a on a.id = m.association_id
     where m.complimentary and m.comp_until is not null and m.comp_until < (now() at time zone a.time_zone)::date for update of m skip locked`)).rows;

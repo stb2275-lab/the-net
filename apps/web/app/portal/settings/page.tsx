@@ -75,6 +75,7 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
           <div className="row"><span>Status</span><Tag gold>{human(m.status)}</Tag></div>
           <div className="row"><span>Membership type</span><span>{m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : 'Not chosen yet'}</span></div>
           {m.paidThrough ? <div className="row"><span>Paid through</span><span>{dateParts(m.paidThrough).long}</span></div> : null}
+          {m.grace ? <div className="row" data-testid="dues-grace"><span>Grace period</span><span>Dues past due since {dateParts(m.grace.pastDueSince + 'T12:00:00').full}, grace period until {dateParts(m.grace.lastDay + 'T12:00:00').full}</span></div> : null}
           {m.currentPeriodEnd ? <div className="row"><span>Current period ends</span><span>{dateParts(m.currentPeriodEnd).long}</span></div> : null}
           {m.cancelAtPeriodEnd ? <p className="small">This membership is set to end at the close of the current period.</p> : null}
           {payOn && canPay && !['suspended', 'canceled'].includes(m.status) && !m.complimentary ? <div style={{ marginTop: 12 }}>

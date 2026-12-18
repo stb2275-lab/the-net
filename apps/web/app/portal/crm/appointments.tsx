@@ -82,6 +82,7 @@ export async function MemberRecord({ bizId, contactId }: { bizId: string; contac
   return (
     <div className="panel" data-testid="member-record"><h3>Member record</h3>
       <p className="small"><b>Membership:</b> {m.membership === 'in_good_standing' ? 'In good standing' : 'Not in good standing'}</p>
+      {m.duesGrace?.length ? <p className="small" data-testid="member-record-grace"><b>Dues:</b> {m.duesGrace.map((g: any) => `${g.business}: dues past due since ${dateParts(g.pastDueSince + 'T12:00:00').full}, grace period until ${dateParts(g.lastDay + 'T12:00:00').full}`).join('; ')}</p> : null}
       <p className="small"><b>Your events:</b> {m.events.length ? m.events.map((e: any) => `${e.title} (${dateParts(e.startsAt).full}, ${e.checkedInAt ? 'checked in' : human(e.status)})`).join('; ') : 'No sign-ups for your events.'}</p>
       <p className="small"><b>Feed posts:</b> {m.posts.count}{m.posts.recent.length ? ` · latest: ${m.posts.recent[0].excerpt}` : ''}</p>
       <p className="small"><b>Discussions:</b> {m.discussions.count} topics, {m.discussions.replies} replies{m.discussions.recent.length ? ` · latest: ${m.discussions.recent[0].title}` : ''}</p>

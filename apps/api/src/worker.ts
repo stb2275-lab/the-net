@@ -8,7 +8,7 @@ import { Storage } from './lib/storage.js';
 import { publishDuePosts } from './routes/v1/social.js';
 import { sendEventReminders } from './routes/v1/events.js';
 import { tick as workflowTick } from './lib/workflows/engine.js';
-import { endExpiredComplimentary } from './routes/v1/membership-program.js';
+import { endExpiredComplimentary, applyDuesGrace } from './routes/v1/membership-program.js';
 import { bringThreeFollowups } from './routes/v1/referrals.js';
 import { generateMonthly, previousPeriod } from './lib/monthly-reports.js';
 import { spotlightSync } from './routes/v1/spotlight.js';
@@ -36,6 +36,7 @@ await boss.work('sponsors.expire', async () => { await db.system(t => endExpired
 // RR-63: account data copies are kept only for their 72 hour window.
 await boss.work('privacy.expire_copies', async () => { await db.system(t => t.query('update privacy_requests set export_enc = null, export_expires_at = null where export_expires_at <= now() and export_enc is not null')); });
 await boss.work('membership.comp_end', async () => { await db.system(t => endExpiredComplimentary(t)); });
+await boss.work('membership.dues_grace', async () => { await db.system(t => applyDuesGrace(t)); });
 
 // Schedules are idempotent: pg-boss keeps one schedule per queue name.
 await boss.schedule('posts.publish_due', '* * * * *');
@@ -53,5 +54,7 @@ await boss.schedule('sponsors.expire', '17 * * * *');
 await boss.schedule('privacy.expire_copies', '23 * * * *');
 // Complimentary memberships end after their last day.
 await boss.schedule('membership.comp_end', '7 * * * *');
+// RR-126: dues grace period and lapse after it.
+await boss.schedule('membership.dues_grace', '11 * * * *');
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, async () => { await boss.stop({ graceful: true }); await db.close(); process.exit(0); });

@@ -8,10 +8,14 @@ import { Act, Btn, Field, Pick, Check, Flash, Tag, human } from '@/components/po
 type Meeting = { id: string; title: string; startsAt: string; when: string; durationMin: number; place: string | null; videoUrl: string | null; agenda: string | null; status: string; past: boolean;
   scheduledBy: string; myAnswer: string; going: number; notGoing: number; answers: { name: string; business: string | null; answer: string }[]; canCancel: boolean };
 type Plans = { milestones: { id: string; title: string; targetOn: string; status: string; statusLabel: string; reachedBy: string | null; reachedAt: string | null }[]; milestoneSummary: string;
-  meetings: Meeting[]; history: { by: string; action: string; detail: string; at: string }[] };
+  meetings: Meeting[]; history: { by: string; action: string; detail: string; at: string }[];
+  tasks: Task[]; taskSummary: string; people: { id: string; name: string; business: string | null }[] };
+type Task = { id: string; title: string; assignedTo: { id: string; name: string }; mine: boolean; dueOn: string | null; status: string; statusLabel: string; addedBy: string;
+  doneBy: string | null; doneAt: string | null; canMark: boolean; canReassign: boolean };
 const ANSWER: Record<string, string> = { going: 'Going', not_going: 'Not going', no_answer: 'No answer yet' };
 const ACTION: Record<string, string> = { milestone_added: 'added milestone', milestone_reached: 'marked reached', milestone_reopened: 'reopened milestone', meeting_scheduled: 'scheduled meeting',
-  meeting_going: 'is going to', meeting_not_going: 'is not going to', meeting_canceled: 'canceled meeting' };
+  meeting_going: 'is going to', meeting_not_going: 'is not going to', meeting_canceled: 'canceled meeting', task_added: 'added task', task_done: 'marked done',
+  task_reopened: 'reopened task', task_reassigned: 'reassigned task' };
 
 // RR-130 (C21-0214, C21-0215; matching member app R-131): milestones, meetings and the room history, for people in the room only.
 function RoomPlans({ id, back, pl }: { id: string; back: string; pl: Awaited<ReturnType<typeof api<Plans>>> }) {
@@ -34,6 +38,15 @@ function RoomPlans({ id, back, pl }: { id: string; back: string; pl: Awaited<Ret
         <div className="small muted">Target {dateParts(m.targetOn + 'T12:00:00Z').full}{m.reachedAt ? ` · reached by ${m.reachedBy} on ${dateParts(m.reachedAt).full}` : ''}</div></div>
         <Act path={`/v1/spotlight/rooms/${id}/milestones/${m.id}`} back={back} inline><input type="hidden" name="reached:b" value={m.reachedAt ? 'false' : 'true'} /><Btn kind="line">{m.reachedAt ? 'Reopen' : 'Mark reached'}</Btn></Act></div>)}
       <Act path={`/v1/spotlight/rooms/${id}/milestones`} back={back}><h3>Add a milestone</h3><div className="grid g2"><Field label="Milestone" name="title" required /><Field label="Target date" name="targetOn" type="date" required /></div><Btn>Add milestone</Btn></Act>
+    </div>
+    <div className="panel" data-testid="room-tasks"><h2>Tasks</h2><p className="small" data-testid="task-summary">{p.taskSummary}</p>
+      {p.tasks.map(x => <div key={x.id} className="row" data-testid="room-task" data-task={x.title} data-mine={x.mine ? '1' : '0'}><div><b>{x.title}</b> <Tag gold={x.status === 'done'}>{x.statusLabel}</Tag>
+        <div className="small muted">For {x.mine ? 'you' : x.assignedTo.name}{x.dueOn ? ` · due ${dateParts(x.dueOn + 'T12:00:00Z').full}` : ''} · added by {x.addedBy}{x.doneAt ? ` · done by ${x.doneBy} on ${dateParts(x.doneAt).full}` : ''}</div>
+        {x.canReassign ? <Act path={`/v1/spotlight/rooms/${id}/tasks/${x.id}`} back={back} inline><Pick label="Assign to" name="assignedTo" options={p.people.map(q => [q.id, q.business ? `${q.name}, ${q.business}` : q.name] as [string, string])} defaultValue={x.assignedTo.id} required /><Btn kind="quiet">Reassign</Btn></Act> : null}</div>
+        {x.canMark ? <Act path={`/v1/spotlight/rooms/${id}/tasks/${x.id}`} back={back} inline><input type="hidden" name="done:b" value={x.doneAt ? 'false' : 'true'} /><Btn kind="line">{x.doneAt ? 'Reopen' : 'Mark done'}</Btn></Act> : null}</div>)}
+      <Act path={`/v1/spotlight/rooms/${id}/tasks`} back={back}><h3>Add a task</h3><Field label="Task" name="title" required />
+        <div className="grid g2"><Pick label="Assign to" name="assignedTo" options={p.people.map(q => [q.id, q.business ? `${q.name}, ${q.business}` : q.name] as [string, string])} required /><Field label="Due date (optional)" name="dueOn" type="date" /></div>
+        <p className="small muted">The person you assign is told in the app.</p><Btn>Add task</Btn></Act>
     </div>
     <div className="panel" data-testid="room-meetings"><h2>Meetings</h2><p className="small muted">Times are Central. Only people in this room see these meetings.</p>
       {upcoming.length ? upcoming.map(meeting) : <p className="muted small">No meetings coming up.</p>}

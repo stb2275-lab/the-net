@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -37,6 +37,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'homepage' && <HomepageSections back={back} />}
       {tab === 'calendar' && <NetworkCalendar month={sp.month} />}
+      {tab === 'referrals' && <ReferralActivity month={sp.month} />}
       {tab === 'health' && <SystemHealth />}
       {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
       {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
@@ -785,6 +786,52 @@ async function NetworkCalendar({ month: m }: { month?: string }) {
             </div>);
         })}
       </div>
+    </div>
+  );
+}
+
+const REF_SOURCE: Record<string, string> = { direct: 'Direct', directory: 'Directory', request: 'Request board', event: 'Event', matchmaker: 'Matchmaker', social: 'Social feed', spotlight: 'Spotlight',
+  storefront: 'Storefront', qr: 'QR code', email_campaign: 'Email campaign', introduction: 'Introduction', bid: 'Government bid', grant: 'Grant', website: 'Website', sponsor: 'Sponsor' };
+async function ReferralActivity({ month: m }: { month?: string }) {
+  const now = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m ?? '') ? m! : now;
+  const r = await api<any>(`/v1/admin/referral-activity?month=${month}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const d = r.data, T = d.totals;
+  const [y, mo] = month.split('-').map(Number) as [number, number];
+  const shift = (k: number) => { const x = new Date(Date.UTC(y, mo - 1 + k, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
+  const label = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, mo - 1, 1)));
+  const who = (x: any) => x.confidential ? <span className="muted">Confidential</span> : <><a href={`/m/${x.from.slug}`}>{x.from.name}</a> to <a href={`/m/${x.to.slug}`}>{x.to.name}</a></>;
+  const day = (iso: string) => dateParts(iso).full;
+  const list = (rows: any[], testid: string, stale = false) => (
+    <table className="table small" data-testid={testid}><thead><tr><th>Referral</th><th>Businesses</th><th>Source</th><th>Stage</th><th>{stale ? 'Last moved' : 'Made'}</th><th>Estimated value</th></tr></thead>
+      <tbody>{rows.map(x => <tr key={x.id} data-testid={`${testid}-row`}><td>{x.number}</td><td>{who(x)}</td><td>{REF_SOURCE[x.source] ?? human(x.source)}</td><td>{human(x.stage)}</td>
+        <td>{day(stale ? x.stageChangedAt : x.createdAt)}</td><td>{x.estimatedValueCents == null ? 'Not given' : money(x.estimatedValueCents)}</td></tr>)}</tbody></table>);
+  return (
+    <div className="panel" data-testid="referral-activity"><h2>Referral activity</h2>
+      <p className="small muted">Referrals between member businesses across the network, by the month they were made in Central time. Prospect names, contact details and notes stay with the two businesses. Confidential referrals are counted without business names. Estimated values are what the referring member entered.</p>
+      <div className="btns" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <a className="btn btn-quiet" href={`/portal/admin?tab=referrals&month=${shift(-1)}`}>Previous month</a>
+        <h3 style={{ margin: 0 }} data-testid="referral-month">{label}</h3>
+        <a className="btn btn-quiet" href={`/portal/admin?tab=referrals&month=${shift(1)}`}>Next month</a>
+      </div>
+      <div className="grid g4" style={{ marginBottom: 16 }} data-testid="referral-totals">
+        <Stat n={T.made} label="Referrals made" gold /><Stat n={T.accepted} label="Accepted by the receiver" /><Stat n={T.completed} label="Completed" />
+        <Stat n={T.open} label="Still open" /><Stat n={T.declinedLostWithdrawn} label="Declined, lost or withdrawn" /><Stat n={money(T.estimatedValueCents)} label="Estimated value" />
+        <Stat n={money(T.completedValueCents)} label="Estimated value of completed" /><Stat n={d.newMembersCredited.credited} label="New members credited to referrers" />
+      </div>
+      <div className="grid g2">
+        <div><h3>By source</h3>{d.bySource.length ? d.bySource.map((s: any) => <div key={s.key} className="row small"><span>{REF_SOURCE[s.key] ?? human(s.key)}</span><b>{s.n}</b></div>) : <p className="muted">No referrals this month.</p>}</div>
+        <div><h3>By stage</h3>{d.byStage.length ? d.byStage.map((s: any) => <div key={s.key} className="row small"><span>{human(s.key)}</span><b>{s.n}</b></div>) : <p className="muted">No referrals this month.</p>}</div>
+        <div><h3>Sent the most</h3>{d.topReferrers.length ? d.topReferrers.map((s: any) => <div key={s.key} className="row small" data-testid="top-referrer"><span>{s.key}</span><b>{s.n}</b></div>) : <p className="muted">None this month.</p>}</div>
+        <div><h3>Received the most</h3>{d.topReceivers.length ? d.topReceivers.map((s: any) => <div key={s.key} className="row small" data-testid="top-receiver"><span>{s.key}</span><b>{s.n}</b></div>) : <p className="muted">None this month.</p>}</div>
+      </div>
+      <h3>Referrals made in {label}</h3>
+      {d.referrals.length ? list(d.referrals, 'referral-list') : <Empty title="No referrals were made this month." />}
+      <h3>Open referrals not moved in {d.staleDays} days</h3>
+      <p className="small muted">From any month. {T.stale} in all{T.stale > d.stale.length ? `, the oldest ${d.stale.length} shown` : ''}.</p>
+      {d.stale.length ? list(d.stale, 'referral-stale', true) : <Empty title={`Every open referral has moved in the last ${d.staleDays} days.`} />}
     </div>
   );
 }

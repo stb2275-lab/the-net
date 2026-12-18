@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -3741,7 +3741,7 @@ test('public industry communities, government bids and grant opportunities on th
   } finally { await gctx.close(); }
 });
 
-test('Event Gallery and the membership office form on the phone: Discover opens the gallery, which lists the public clips the API returns newest first with their platform and business, and the contact form refuses an incomplete message, sends one the office can read, and thanks the sender; a visitor can use both', async () => {
+test('Event Gallery, About THE NET and the membership office form on the phone: Discover opens the gallery, which lists the public clips the API returns newest first with their platform and business, and the contact form refuses an incomplete message, sends one the office can read, and thanks the sender; a visitor can use both', async () => {
   const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
   const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
   const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
@@ -3784,10 +3784,23 @@ test('Event Gallery and the membership office form on the phone: Discover opens 
   const row = execFileSync('psql', [DB, '-qtAX', '-F', '|', '-c', `select topic, email, consent_reply, business_name from contact_messages where message = '${text}'`]).toString().trim();
   assert.equal(row, `sponsorship|${fx.b.user.email}|t|${fx.b.name}`);
 
+  // About THE NET.
+  await go('/discover');
+  await tid('discover-about').click();
+  await page.waitForURL(/\/about$/);
+  await tid('about').getByText('A business network ecosystem for the people who build Dallas–Fort Worth').waitFor();
+  assert.equal(await tid('ab-point').count(), 6);
+  await tid('ab-point').filter({ hasText: 'Private by default' }).filter({ hasText: 'Network staff cannot browse them.' }).waitFor();
+  assert.equal(await tid('ab-join').count(), 0);
+  await tid('ab-contact').click();
+  await page.waitForURL(/\/contact$/);
+
   // A visitor with no session.
   const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
   const g = await gctx.newPage();
   try {
+    await g.goto(`${APP}/about`); await g.waitForLoadState('networkidle');
+    await g.getByTestId('ab-join').waitFor();
     await g.goto(`${APP}/media`); await g.waitForLoadState('networkidle');
     assert.equal(await g.getByTestId('md-clip').count(), clips.length);
     await g.goto(`${APP}/contact`); await g.waitForLoadState('networkidle');

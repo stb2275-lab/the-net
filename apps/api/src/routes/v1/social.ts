@@ -11,8 +11,10 @@ import { screenText, holdForReview } from '../../lib/prohibited.js';
 
 const uuid = z.string().uuid();
 export const POST_KINDS = ['announcement', 'text', 'photo', 'video', 'product_demo', 'success_story', 'promotion', 'education', 'opportunity', 'collaboration',
-  'referral_request', 'job', 'community', 'poll', 'event', 'intro_video'] as const;
-const FILTERS = ['all', 'following', 'local', 'industry', 'opportunities', 'events', 'products', 'spotlights', 'stories', 'trending', 'newest'] as const;
+  'referral_request', 'job', 'community', 'poll', 'event', 'intro_video', 'question'] as const;
+const FILTERS = ['all', 'following', 'local', 'industry', 'opportunities', 'events', 'products', 'spotlights', 'stories', 'questions', 'trending', 'newest'] as const;
+// RR-142 (C21-0029): a question counts as answered only while its marked answer is a published comment.
+const ANSWERED_SQL = `exists (select 1 from comments ac where ac.id = p.answer_comment_id and ac.status = 'published')`;
 
 export function parseHashtags(body: string) {
   return [...new Set([...body.matchAll(/(?:^|\s)#([\p{L}\p{N}_]{1,60})/gu)].map(m => m[1]!.toLowerCase()))].filter(t => /^[a-z0-9_áéíóúñü]{1,60}$/.test(t)).slice(0, 20);
@@ -42,6 +44,10 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
   const mine = viewer ? (await t.query('select post_id, kind from reactions where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
   const saved = viewer ? (await t.query('select post_id from saved_posts where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
   const voted = viewer ? (await t.query('select post_id, option_id from poll_votes where user_id = $1 and post_id = any($2)', [viewer, ids])).rows : [];
+  const qids = rows.filter(r => r.kind === 'question').map(r => r.id);
+  const qa = qids.length ? (await t.query(`select q.id, (select count(*)::int from comments c where c.post_id = q.id and c.parent_id is null and c.status = 'published') answers,
+      a.id answer_id, a.author_user_id answer_by, u.display_name answer_by_name, q.answered_at
+    from posts q left join comments a on a.id = q.answer_comment_id and a.status = 'published' left join public_people u on u.id = a.author_user_id where q.id = any($1)`, [qids])).rows : [];
   return rows.map(p => ({
     id: p.id, kind: p.kind, body: p.body, locale: p.locale, visibility: p.visibility, status: p.status, publishedAt: p.published_at, editedAt: p.edited_at, scheduledAt: p.scheduled_at,
     author: { id: p.author_user_id, name: p.author_name, headline: p.author_headline, avatarAssetId: p.author_avatar },
@@ -55,6 +61,9 @@ async function postView(t: Tx, rows: any[], viewer: string | null) {
     poll: polls.some(o => o.post_id === p.id) ? { options: polls.filter(o => o.post_id === p.id).map(o => ({ id: o.id, label: o.label, votes: o.votes })), myVote: voted.find(v => v.post_id === p.id)?.option_id ?? null } : null,
     myReaction: mine.find(m => m.post_id === p.id)?.kind ?? null, saved: saved.some(s => s.post_id === p.id),
     permalink: `/social/p/${p.id}`,
+    question: p.kind === 'question' ? (() => { const q = qa.find(x => x.id === p.id);
+      return { answered: !!q?.answer_id, statusLabel: q?.answer_id ? 'Answered' : 'Waiting for an answer', answers: q?.answers ?? 0, answerId: q?.answer_id ?? null,
+        answerBy: q?.answer_id ? { id: q.answer_by, name: q.answer_by_name } : null, answeredAt: q?.answer_id ? q.answered_at : null }; })() : null,
   }));
 }
 
@@ -208,7 +217,7 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
   // Feed. order=ranked uses the documented formula above; order=chronological is newest first with no ranking.
   app.get('/feed', { schema: { tags: ['social'], querystring: z.object({ filter: z.enum(FILTERS).default('all'), order: z.enum(['ranked', 'chronological']).default('chronological'),
     hashtag: z.string().max(60).optional(), category: z.string().max(60).optional(), q: z.string().max(120).optional(), businessId: uuid.optional(), authorId: uuid.optional(), industryId: z.coerce.number().int().optional(),
-    city: z.string().max(80).optional(), before: z.string().datetime().optional(), limit: z.coerce.number().int().min(1).max(50).default(20), offset: z.coerce.number().int().min(0).max(1000).default(0) }) } }, async (req) => {
+    city: z.string().max(80).optional(), before: z.string().datetime().optional(), answered: z.enum(['all', 'waiting', 'answered']).default('all'), limit: z.coerce.number().int().min(1).max(50).default(20), offset: z.coerce.number().int().min(0).max(1000).default(0) }) } }, async (req) => {
     const q = req.query; const viewer = req.auth?.userId ?? null;
     return app.db.tx(req.ctx(), async t => {
       const vb = viewer ? (await t.query(`select b.primary_industry_id as industry_id, b.city from business_members bm join businesses b on b.id = bm.business_id where bm.user_id = $1 and bm.status = 'active' limit 1`, [viewer])).rows[0] : null;
@@ -226,6 +235,7 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
         case 'products': kinds(['product_demo', 'promotion']); break;
         case 'spotlights': kinds(['spotlight']); break;
         case 'stories': kinds(['success_story']); break; // RR-122 (S25-0778): members' success story posts, for the homepage.
+        case 'questions': kinds(['question']); if (q.answered !== 'all') w.push(q.answered === 'answered' ? ANSWERED_SQL : `not ${ANSWERED_SQL}`); break;
         case 'trending': w.push(`p.published_at > now() - interval '72 hours'`); break;
       }
       if (q.hashtag) { v.push(q.hashtag.toLowerCase().replace(/^#/, '')); w.push(`exists (select 1 from post_hashtags h where h.post_id = p.id and h.tag = $${v.length})`); }
@@ -244,7 +254,10 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await t.query(sql, v);
       // A post that matched two follow rows (author and business) is listed once.
       const seen = new Set<string>(); const rows = r.rows.filter(x => !seen.has(x.id) && seen.add(x.id));
-      return { posts: await postView(t, rows, viewer), order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null };
+      // RR-142: counts for the three question filters (All questions, Waiting for an answer, Answered), live questions the reader can see.
+      const questionCounts = q.filter === 'questions' ? (await t.query(`select count(*)::int total, count(*) filter (where ${ANSWERED_SQL})::int answered from posts p
+        where p.kind = 'question' and p.status = 'published'`)).rows.map(x => ({ all: x.total, waiting: x.total - x.answered, answered: x.answered }))[0] : undefined;
+      return { posts: await postView(t, rows, viewer), order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null, ...(questionCounts ? { questionCounts } : {}) };
     });
   });
 
@@ -300,7 +313,7 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser();
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
-      const p = (await t.query(`select id, author_user_id from posts where id = $1 and status = 'published'`, [req.params.id])).rows[0];
+      const p = (await t.query(`select id, author_user_id, kind from posts where id = $1 and status = 'published'`, [req.params.id])).rows[0];
       if (!p) throw notFound('post');
       let parentAuthor: string | null = null;
       if (req.body.parentId) {
@@ -316,11 +329,34 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const name = (await t.query('select display_name from users where id = $1', [a.userId])).rows[0].display_name;
       const targets = new Set([p.author_user_id, parentAuthor].filter((x): x is string => !!x && x !== a.userId));
-      for (const u of targets) await notify(t, { userId: u, event: 'post.comment', title: `${name} ${u === parentAuthor ? 'replied to your comment' : 'commented on your post'}`, body: req.body.body.slice(0, 140), link: `/social/p/${p.id}`, dedupeKey: `comment:${r.rows[0].id}:${u}` });
+      for (const u of targets) await notify(t, { userId: u, event: 'post.comment', title: `${name} ${u === parentAuthor ? 'replied to your comment' : p.kind === 'question' ? 'answered your question' : 'commented on your post'}`, body: req.body.body.slice(0, 140), link: `/social/p/${p.id}`, dedupeKey: `comment:${r.rows[0].id}:${u}` });
       await notifyChange(t, 'post', p.id, { public: true });
       return { id: r.rows[0].id, status: 'published' };
     });
     return reply.code(201).send(out);
+  });
+
+  // RR-142 (C21-0029): the member who asked marks another member's answer as the answer, moves the mark or takes it off (commentId null).
+  app.post('/posts/:id/answer', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ commentId: uuid.nullable().default(null) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const p = (await t.query(`select p.id, p.kind, p.author_user_id, p.answer_comment_id, b.display_name biz, u.display_name who from posts p join public_people u on u.id = p.author_user_id
+        left join businesses b on b.id = p.business_id where p.id = $1 and p.status = 'published'`, [req.params.id])).rows[0];
+      if (!p) throw notFound('post');
+      if (p.kind !== 'question') throw bad('not_a_question', 'Only a question can have an answer marked.');
+      if (p.author_user_id !== a.userId) throw forbidden('asker_only', 'Only the member who asked can mark the answer.');
+      const id = req.body.commentId;
+      if (id) {
+        const c = (await t.query(`select id, author_user_id, parent_id, status from comments where id = $1 and post_id = $2`, [id, p.id])).rows[0];
+        if (!c || c.status !== 'published' || c.parent_id) throw bad('not_an_answer', 'Choose a published answer to this question.');
+        if (c.author_user_id === a.userId) throw bad('own_answer', 'Mark an answer from another member.');
+        if (id === p.answer_comment_id) return { ok: true, unchanged: true };
+        await t.query('update posts set answer_comment_id = $2, answered_at = now() where id = $1', [p.id, id]);
+        await notify(t, { userId: c.author_user_id, event: 'post.answer', title: `${p.biz ?? p.who} marked your answer as the answer to their question`, link: `/social/p/${p.id}`, dedupeKey: `answer:${p.id}:${id}` });
+      } else await t.query('update posts set answer_comment_id = null, answered_at = null where id = $1', [p.id]);
+      await notifyChange(t, 'post', p.id, { public: true });
+      return { ok: true };
+    });
   });
 
   app.patch('/comments/:id', { schema: { tags: ['social'], params: z.object({ id: uuid }), body: z.object({ body: z.string().trim().min(1).max(3000).optional(), delete: z.boolean().optional() }) } }, async (req) => {

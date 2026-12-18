@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -4267,6 +4267,116 @@ test('CRM referral tracking on the phone: the business sees its referral link, a
   await tid('rf-month').getByText(label(prev)).waitFor();
   const pd = await ok('GET', `/v1/referral-leaders/leaders?month=${prev}`, { token });
   if (!pd.highlight) await tid('rf-office-note').waitFor(); else await tid('rf-leader').filter({ hasText: pd.highlight.name }).waitFor();
+});
+
+test('Texas businesses in the CRM on the phone: the owner loads a business list from a CSV file with the same checks as the website, filters it by city and by a saved region, adds businesses to Prospecting, marks one do not contact, downloads the list, and every count matches the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business; const base = `/v1/crm/${b.id}`;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const listed = async (q = '') => ok('GET', `${base}/texas?limit=200${q ? '&' + q : ''}`, { token });
+  const n = String(Date.now()).slice(-6);
+  const csv = ['Taxpayer Number,Outlet Number,Outlet Name,Outlet Address,Outlet City,Outlet State,Outlet Zip Code,Outlet County Code,Outlet NAICS Code',
+    `3${n}01,00001,Lone Star Plumbing ${n},100 Elm St,Dallas,TX,75201,057,238220`,
+    `3${n}02,00001,Trinity Print ${n},200 Main St,Fort Worth,TX,761021234,220,323111`,
+    `3${n}03,00001,Prairie Dental ${n},300 Oak Ave,Plano,TX,75024,043,621210`,
+    `3${n}03,00001,Prairie Dental ${n},300 Oak Ave,Plano,TX,75024,043,621210`].join('\n');
+  const pick = async (name, text) => { const ch = page.waitForEvent('filechooser'); await tid('bl-pick').click(); await (await ch).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) }); await tid('bl-file').filter({ hasText: name }).waitFor(); };
+
+  await go('/business/crm?tab=texas');
+  await tid('crm-texas').waitFor();
+  const before = (await listed()).total;
+  await tid('bl-stat-matching').filter({ hasText: `Matching the filter: ${before}` }).waitFor();
+  if (before === 0) await tid('bl-empty').filter({ hasText: 'No business list loaded yet' }).waitFor();
+  await tid('bl-load-btn').click();
+  await tid('bl-msg').filter({ hasText: 'Choose a CSV file to load.' }).waitFor();
+  await pick('people.csv', 'Person,Email\nPat,pat@example.org\n');
+  await tid('bl-load-btn').click();
+  await tid('bl-msg').filter({ hasText: 'Confirm that your business has the right to use this list.' }).waitFor();
+  await tid('bl-right').click();
+  await tid('bl-load-btn').click();
+  await tid('bl-msg').filter({ hasText: 'Give the list a name, such as where it came from.' }).waitFor();
+  await tid('bl-source').fill(`Comptroller ${n}`);
+  await tid('bl-load-btn').click();
+  await tid('bl-msg').filter({ hasText: 'No business name column was found. Columns in the file: Person, Email.' }).waitFor();
+  await pick('permits.csv', csv);
+  await tid('bl-load-btn').click();
+  await tid('bl-msg').filter({ hasText: 'Loaded 3 new businesses and refreshed 0. 1 rows were skipped (no business name or repeated in the file).' }).waitFor();
+  let all = await listed();
+  assert.equal(all.total, before + 3);
+  await tid('bl-stat-matching').filter({ hasText: `Matching the filter: ${all.total}` }).waitFor();
+  assert.equal(await tid('bl-company').count(), Math.min(50, all.total));
+  const fw = all.items.find(c => c.name === `Trinity Print ${n}`);
+  assert.deepEqual([fw.zip, fw.county, fw.naics, fw.listSource], ['76102-1234', '220', '323111', `Comptroller ${n}`]);
+  await tid('bl-company').filter({ hasText: `Trinity Print ${n}` }).getByTestId('bl-address').filter({ hasText: '200 Main St, Fort Worth, TX 76102-1234' }).waitFor();
+
+  // Filter by city.
+  await tid('bl-f-city').fill('Plano');
+  await tid('bl-apply').click();
+  const plano = await listed('city=Plano');
+  await tid('bl-stat-matching').filter({ hasText: `Matching the filter: ${plano.total}` }).waitFor();
+  assert.equal(await tid('bl-company').count(), plano.total);
+  await tid('bl-clear').click();
+
+  // A region: a bad ZIP prefix is refused, then counties 043 and 057 are saved and shown.
+  await tid('bl-r-name').fill(`North ${n}`);
+  await tid('bl-r-zips').fill('75');
+  await tid('bl-r-save').click();
+  await tid('bl-msg').filter({ hasText: 'ZIP code prefixes must be 3 to 5 digits.' }).waitFor();
+  await tid('bl-r-zips').fill('');
+  await tid('bl-r-counties').fill('043, 057');
+  await tid('bl-r-save').click();
+  await tid('bl-msg').filter({ hasText: 'Region saved.' }).waitFor();
+  const region = (await ok('GET', `${base}/regions`, { token })).regions.find(r => r.name === `North ${n}`);
+  assert.deepEqual(region.counties, ['043', '057']);
+  await tid('bl-region').filter({ hasText: `North ${n}` }).getByTestId('bl-region-show').click();
+  const inRegion = await listed(`regionId=${region.id}`);
+  await tid('bl-stat-matching').filter({ hasText: `Matching the filter: ${inRegion.total}` }).waitFor();
+  assert.equal(await tid('bl-company').count(), inRegion.total);
+  await tid('bl-company').filter({ hasText: `Prairie Dental ${n}` }).waitFor();
+  assert.equal(await tid('bl-company').filter({ hasText: `Trinity Print ${n}` }).count(), 0);
+
+  // One business to Prospecting.
+  const dental = tid('bl-company').filter({ hasText: `Prairie Dental ${n}` });
+  await dental.getByTestId('bl-add-one').click();
+  await tid('bl-msg').filter({ hasText: 'Added to Prospecting.' }).waitFor();
+  await dental.getByTestId('bl-in-prospecting').waitFor();
+  assert.equal((await listed(`regionId=${region.id}`)).items.find(c => c.name === `Prairie Dental ${n}`).inProspecting, true);
+
+  // Do not contact needs a reason; the business leaves the list and shows under Do not contact.
+  await tid('bl-clear').click();
+  await tid('bl-f-q').fill(`Trinity Print ${n}`);
+  await tid('bl-apply').click();
+  const print = tid('bl-company').filter({ hasText: `Trinity Print ${n}` });
+  await print.getByTestId('bl-dnc').click();
+  await tid('bl-msg').filter({ hasText: 'Say why this business should not be contacted.' }).waitFor();
+  await print.getByTestId('bl-reason').fill('Asked not to be contacted');
+  await print.getByTestId('bl-dnc').click();
+  await tid('bl-msg').filter({ hasText: 'Marked do not contact.' }).waitFor();
+  await tid('bl-dnc-row').filter({ hasText: `Trinity Print ${n}` }).filter({ hasText: 'Asked not to be contacted' }).waitFor();
+  assert.equal((await listed(`q=${encodeURIComponent(`Trinity Print ${n}`)}`)).total, 0);
+  await tid('bl-empty').filter({ hasText: 'No business matches this filter' }).waitFor();
+
+  // Add every business in the region to Prospecting, then download the region's list.
+  await tid('bl-clear').click();
+  await tid('bl-region').filter({ hasText: `North ${n}` }).getByTestId('bl-region-show').click();
+  await tid('bl-add-all').filter({ hasText: `Add all ${inRegion.total} to Prospecting` }).click();
+  await tid('bl-msg').filter({ hasText: `Added ${inRegion.total - 1} businesses to Prospecting. 1 were already there and 0 are marked do not contact.` }).waitFor();
+  const dl = page.waitForEvent('download');
+  await tid('bl-download').click();
+  const file = await dl;
+  assert.equal(file.suggestedFilename(), 'business-list.csv');
+  const want = await fetch(`${API}${base}/texas/export.csv?regionId=${region.id}`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } }).then(r => r.text());
+  assert.equal(readFileSync(await file.path()).toString(), want);
+  assert.ok(want.includes(`Prairie Dental ${n}`) && !want.includes(`Trinity Print ${n}`));
+
+  // Remove the mark and delete the region.
+  await tid('bl-dnc-row').filter({ hasText: `Trinity Print ${n}` }).getByTestId('bl-unmark').click();
+  await tid('bl-msg').filter({ hasText: 'The do-not-contact mark is removed.' }).waitFor();
+  assert.equal((await listed(`q=${encodeURIComponent(`Trinity Print ${n}`)}`)).items[0].doNotContact, false);
+  await tid('bl-region').filter({ hasText: `North ${n}` }).getByTestId('bl-region-delete').click();
+  await tid('bl-msg').filter({ hasText: 'Region deleted.' }).waitFor();
+  assert.equal((await ok('GET', `${base}/regions`, { token })).regions.some(r => r.id === region.id), false);
+  await tid('bl-stat-matching').filter({ hasText: `Matching the filter: ${(await listed()).total}` }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

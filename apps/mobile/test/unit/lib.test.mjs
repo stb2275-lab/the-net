@@ -133,6 +133,8 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=referral&month=2026-11'), { screen: 'crm', tab: 'referral', month: '2026-11' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=referral&month=2026-13'), { screen: 'crm', tab: 'referral' });
   assert.equal(routeFor({ screen: 'crm', tab: 'referral', month: '2026-11' }), '/business/crm?tab=referral&month=2026-11');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=texas'), { screen: 'crm', tab: 'texas' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'texas' }), '/business/crm?tab=texas');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors?app=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'sponsorship', app: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors'), { screen: 'sponsorship' });
   assert.notDeepEqual(parseLink('https://thenetdfw.com/portal/sponsors?view=office'), { screen: 'sponsorship' });

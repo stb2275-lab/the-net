@@ -21,6 +21,7 @@ import { FormsTab } from '../../src/components/crmforms';
 import { SocialTab, MarketingTab } from '../../src/components/crmmarketing';
 import { AppointmentsTab } from '../../src/components/appointments';
 import { ReferralTab } from '../../src/components/crmreferral';
+import { TexasTab } from '../../src/components/crmtexas';
 
 // The business's own CRM on the phone: contacts with search, the open task list, adding a contact and the pipeline totals.
 export default function Crm() {
@@ -31,7 +32,7 @@ export default function Crm() {
   const editor = manager || business!.role === 'sales_rep';
   const tx = t as unknown as Record<string, string>;
   const params = useLocalSearchParams<{ tab?: string; pipelineId?: string; segment?: string; q?: string; type?: string; when?: string; month?: string }>();
-  const [tab, setTab] = useState<'contacts' | 'deals' | 'tasks' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral'>(params.tab === 'deals' || params.tab === 'tasks' || params.tab === 'reports' || params.tab === 'forms' || params.tab === 'social' || params.tab === 'marketing' || params.tab === 'appointments' || params.tab === 'referral' ? params.tab : 'contacts');
+  const [tab, setTab] = useState<'contacts' | 'deals' | 'tasks' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas'>(params.tab === 'deals' || params.tab === 'tasks' || params.tab === 'reports' || params.tab === 'forms' || params.tab === 'social' || params.tab === 'marketing' || params.tab === 'appointments' || params.tab === 'referral' || params.tab === 'texas' ? params.tab : 'contacts');
   const [pipelineId, setPipelineId] = useState<string | undefined>(params.pipelineId);
   const [q, setQ] = useState(params.q ?? '');
   const [query, setQuery] = useState(params.q?.trim() ?? '');
@@ -108,6 +109,7 @@ export default function Crm() {
         {manager ? <Chip testID="crm-tab-marketing" label={t.crmTabMarketing} active={tab === 'marketing'} onPress={() => setTab('marketing')} /> : null}
         <Chip testID="crm-tab-forms" label={t.crmTabForms} active={tab === 'forms'} onPress={() => setTab('forms')} />
         <Chip testID="crm-tab-referral" label={t.crmTabReferral} active={tab === 'referral'} onPress={() => setTab('referral')} />
+        <Chip testID="crm-tab-texas" label={t.crmTabTexas} active={tab === 'texas'} onPress={() => setTab('texas')} />
         {reports.data ? <Chip testID="crm-tab-reports" label={t.crmTabReports} active={tab === 'reports'} onPress={() => setTab('reports')} /> : null}
       </Row>
       {msg ? <Notice tone={msg.tone} testID="crm-result">{msg.text}</Notice> : null}
@@ -159,7 +161,7 @@ export default function Crm() {
         {list.rows?.map(c => <ListItem key={c.id} testID="crm-contact" title={contactName(c)} subtitle={[c.title, c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}
           onPress={() => router.push(`/business/contact/${c.id}`)} right={c.doNotContact ? <P muted>{t.doNotContact}</P> : undefined} />)}
         {list.hasMore ? <Button testID="crm-more" kind="line" title={t.loadMore} busy={list.loadingMore} onPress={list.loadMore} /> : null}
-      </> : tab === 'deals' ? <DealsTab biz={biz} pipelineId={pipelineId} onPipeline={setPipelineId} /> : tab === 'appointments' ? <AppointmentsTab biz={biz} when={params.when} canEdit={editor} /> : tab === 'referral' ? <ReferralTab biz={biz} slug={business!.slug ?? null} month={params.month} /> : tab === 'forms' ? <FormsTab biz={biz} manager={manager} /> : tab === 'social' ? <SocialTab biz={biz} manager={manager} type={params.type} /> : tab === 'marketing' ? <MarketingTab biz={biz} /> : tab === 'reports' ? (reports.data ? <ReportsTab d={reports.data} /> : <P muted testID="crm-reports-denied">{t.rpDenied}</P>) : <>
+      </> : tab === 'deals' ? <DealsTab biz={biz} pipelineId={pipelineId} onPipeline={setPipelineId} /> : tab === 'appointments' ? <AppointmentsTab biz={biz} when={params.when} canEdit={editor} /> : tab === 'texas' ? <TexasTab biz={biz} manager={manager} /> : tab === 'referral' ? <ReferralTab biz={biz} slug={business!.slug ?? null} month={params.month} /> : tab === 'forms' ? <FormsTab biz={biz} manager={manager} /> : tab === 'social' ? <SocialTab biz={biz} manager={manager} type={params.type} /> : tab === 'marketing' ? <MarketingTab biz={biz} /> : tab === 'reports' ? (reports.data ? <ReportsTab d={reports.data} /> : <P muted testID="crm-reports-denied">{t.rpDenied}</P>) : <>
         <Row style={{ marginBottom: 8 }}>
           <Chip testID="tasks-open" label={t.openTasks} active={taskStatus === 'open'} onPress={() => setTaskStatus('open')} />
           <Chip testID="tasks-done" label={t.doneTasks} active={taskStatus === 'done'} onPress={() => setTaskStatus('done')} />

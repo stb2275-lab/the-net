@@ -21,7 +21,7 @@ export type Target =
   | { screen: 'appeal'; id: string }
   | { screen: 'conversation'; id: string }
   | { screen: 'numbers' }
-  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral'; type?: string; when?: 'past'; month?: string; pipelineId?: string; segment?: string; q?: string }
+  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas'; type?: string; when?: 'past'; month?: string; pipelineId?: string; segment?: string; q?: string }
   | { screen: 'crmContact'; id: string }
   | { screen: 'referrals' }
   | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
@@ -122,7 +122,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     if (tb === 'deals') { const pid = sp.get('pipelineId'); return pid && UUID.test(pid) ? { screen: 'crm', tab: 'deals', pipelineId: pid } : { screen: 'crm', tab: 'deals' }; }
     if (tb === 'reports') return { screen: 'crm', tab: 'reports' };
     if (tb === 'social') { const ty = sp.get('type'); return ty && /^(none|product_launch|grand_opening|business_introduction|educational_video|event_promotion|business_anniversary|community_initiative|special_offer|new_service_announcement)$/.test(ty) ? { screen: 'crm', tab: 'social', type: ty } : { screen: 'crm', tab: 'social' }; }
-    if (tb === 'forms' || tb === 'marketing') return { screen: 'crm', tab: tb };
+    if (tb === 'forms' || tb === 'marketing' || tb === 'texas') return { screen: 'crm', tab: tb };
     if (tb === 'referral') { const m = sp.get('month'); return m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? { screen: 'crm', tab: 'referral', month: m } : { screen: 'crm', tab: 'referral' }; }
     if (tb === 'appointments') return sp.get('when') === 'past' ? { screen: 'crm', tab: 'appointments', when: 'past' } : { screen: 'crm', tab: 'appointments' };
     if (tb && tb !== 'contacts') return null;

@@ -1,9 +1,11 @@
 // RR-64: pg-boss refuses work, schedule and send on a queue that was never created. Queues added after the first release (crm.workflows, reports.monthly,
 // spotlight.sync, sponsors.expire and others) were not in QUEUES, so the worker stopped at start and no scheduled job ran. Every name must be created.
+// RR-109: settings fall back to the test defaults, since CI sets no DATABASE_URL_OWNER or PUBLIC_WEB_URL.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { QUEUES, startQueue } from '../src/jobs/boss.js';
+import { TEST_ENV } from './helpers.js';
 
 const files = (d: string): string[] => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : []; });
 
@@ -17,7 +19,7 @@ describe('job queues', () => {
   });
 
   it('has every queue in the database after the queue starts', async () => {
-    const q = await startQueue(process.env.DATABASE_URL_OWNER!);
+    const q = await startQueue(process.env.DATABASE_URL_OWNER ?? TEST_ENV.DATABASE_URL_OWNER);
     try {
       const names = (await q.boss.getQueues()).map((x: any) => x.name);
       for (const n of QUEUES) expect(names).toContain(n);

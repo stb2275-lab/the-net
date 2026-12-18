@@ -3,7 +3,7 @@ import { portalContext, type SP } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
-import { Flash, Tag, human } from '@/components/portal/Kit';
+import { Flash, Tag, StatusTag, human } from '@/components/portal/Kit';
 import { PayButton } from './PayButton';
 
 const PURPOSE: Record<string, string> = { dues: 'Membership dues', sponsorship: 'Sponsorship', event: 'Event ticket' };
@@ -37,7 +37,7 @@ export default async function Payments({ searchParams }: { searchParams: SP }) {
         <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th scope="col">Date</th><th scope="col">For</th><th scope="col">Amount</th><th scope="col">Period</th><th scope="col">Status</th></tr></thead>
           <tbody>{all.map(p => <tr key={p.id}><td>{dateParts(p.createdAt).long}</td><td>{PURPOSE[p.purpose] ?? human(p.purpose)}: {p.description}</td><td>{money(p.amountCents)}</td>
             <td>{p.periodStart ? `${dateParts(p.periodStart + 'T12:00:00').long}${p.periodEnd ? ` to ${dateParts(p.periodEnd + 'T12:00:00').long}` : ''}` : ''}</td>
-            <td><Tag gold={p.status === 'paid'}>{STATUS[p.status] ?? human(p.status)}</Tag>{p.testMode ? <span className="small muted"> test</span> : null}</td></tr>)}</tbody></table></div>)
+            <td><StatusTag kind="payment" status={p.status} label={STATUS[p.status] ?? human(p.status)} gold={p.status === 'paid'} />{p.testMode ? <span className="small muted"> test</span> : null}</td></tr>)}</tbody></table></div>)
         : <p className="muted">No card payments yet.</p>}</div>
     </>
   );

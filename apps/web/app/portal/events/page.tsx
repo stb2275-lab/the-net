@@ -3,7 +3,7 @@ import { portalContext, people, directory, type SP } from '@/lib/portal';
 import { dateParts } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
-import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { Act, Btn, Field, Pick, Check, Flash, Tag, StatusTag, Tabs, human } from '@/components/portal/Kit';
 import Link from 'next/link';
 import { EventCalendar } from './calendar';
 import { InviteAudience } from '@/components/portal/InviteAudience';
@@ -193,7 +193,7 @@ async function Hosting() {
   const r = await api<{ events: any[] }>('/v1/events?hosting=true&limit=60');
   if (!r.ok) return <ApiNotice error={r} />;
   return r.data.events.length ? <div className="panel">{r.data.events.map(e => (
-    <div key={e.id} className="row"><div><a href={`/portal/events?id=${e.id}`}><b>{e.title}</b></a> <Tag gold>{human(e.status)}</Tag><div className="small muted">{dateParts(e.startsAt, e.timeZone).long} · {e.confirmed} registered</div></div></div>))}</div>
+    <div key={e.id} className="row"><div><a href={`/portal/events?id=${e.id}`}><b>{e.title}</b></a> <StatusTag kind="event" status={e.status} gold /><div className="small muted">{dateParts(e.startsAt, e.timeZone).long} · {e.confirmed} registered</div></div></div>))}</div>
     : <div className="panel"><p className="muted">You aren’t hosting any upcoming events.</p></div>;
 }
 

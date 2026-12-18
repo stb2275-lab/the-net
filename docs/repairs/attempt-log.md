@@ -177,6 +177,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-166 | Feature self-explanation audit, part F (website wording): F-01, F-02, F-03, F-05, F-07, F-09, F-10, F-11, F-14, F-15, F-16, F-19, F-20, F-22, F-23, F-24, F-25 | 1 | f92bdfd | READY FOR VERIFICATION |
 | RR-167 | Feature self-explanation audit: N-01 menu descriptions, N-03 Business Exchange name, N-04 Members and Map name, N-07 Community hub, F-12 Business Exchange tab lines | 1 | bb2e0cd | READY FOR VERIFICATION |
 | RR-168 | Feature self-explanation audit: N-05 Member Database, N-06 one shared line on the Members pages, N-09 CRM lead line, F-18 How points work | 1 | b7fd7ee | READY FOR VERIFICATION |
+| RR-169 | Feature self-explanation audit: E-09 invite fields, F-23 what to ask each agent, N-08 whiteboards inside rooms; verifier note on RR-165 partner link | 1 | d76eaeb | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

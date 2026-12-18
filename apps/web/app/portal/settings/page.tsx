@@ -5,7 +5,7 @@ import { portalContext, type SP } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
-import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { Act, Btn, Field, Pick, Check, Flash, Tag, StatusTag, Tabs, human } from '@/components/portal/Kit';
 import { AiPermission } from '@/components/portal/AiPermission';
 import { EndedExport } from '@/components/portal/EndedExport';
 import { PayButton } from '../payments/PayButton';
@@ -73,7 +73,7 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
     <div className="grid g2">
       <div className="panel"><h2>{bizName}</h2>
         {m ? <>
-          <div className="row"><span>Status</span><Tag gold>{human(m.status)}</Tag></div>
+          <div className="row"><span>Status</span><StatusTag kind="membership" status={m.status} gold /></div>
           <div className="row"><span>Membership type</span><span>{m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : 'Not chosen yet'}</span></div>
           {m.paidThrough ? <div className="row"><span>Paid through</span><span>{dateParts(m.paidThrough).long}</span></div> : null}
           {m.grace ? <div className="row" data-testid="dues-grace"><span>Grace period</span><span>Dues past due since {dateParts(m.grace.pastDueSince + 'T12:00:00').full}, grace period until {dateParts(m.grace.lastDay + 'T12:00:00').full}</span></div> : null}
@@ -85,7 +85,7 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
           <p className="small"><a href="/portal/payments">Payment history</a></p>
         </> : <p className="muted">No membership record yet.</p>}
         <h3 style={{ marginTop: 18 }}>Applications</h3>
-        {r.data.applications.length ? r.data.applications.map(a => <div key={a.id} className="row"><span>Applied {dateParts(a.submittedAt).long}</span><Tag>{human(a.status)}</Tag></div>) : <p className="small muted">None.</p>}
+        {r.data.applications.length ? r.data.applications.map(a => <div key={a.id} className="row"><span>Applied {dateParts(a.submittedAt).long}</span><StatusTag kind="application" status={a.status} /></div>) : <p className="small muted">None.</p>}
       </div>
       <div className="panel"><h2>Change your membership</h2>
         {!isOwner ? <p className="muted">Only the business owner can cancel or resume the membership.</p> : !m ? null : m.cancelAtPeriodEnd || ['canceled'].includes(m.status) ? (

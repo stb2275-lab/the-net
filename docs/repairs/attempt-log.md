@@ -269,5 +269,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M100 | Account panel and AI permission in Settings | 1 | 76c650a | READY FOR VERIFICATION |
 | RR-M101 | Event results for hosts on the phone | 1 | eb5fb6b | READY FOR VERIFICATION |
 | RR-M102 | THE NET Social links on the phone | 1 | dbaff64 | READY FOR VERIFICATION |
+| RR-M103 | Story page and page preview on the phone | 1 | b297a4e | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

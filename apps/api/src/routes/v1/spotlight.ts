@@ -445,6 +445,40 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       contact: contact ?? null,
     };
   }));
+  // RR-172 (LP-0052): what each current sponsor buys, how to get on its vendor list, its contact (name, title, direct line) and its programs link.
+  // Active members read the list; the owner and managers of a business set its own entry. A field left out is cleared.
+  const vendorRow = (v: any) => v ? { buys: v.buys, vendorSteps: v.vendor_steps, contactName: v.contact_name, contactTitle: v.contact_title, contactPhone: v.contact_phone, programsUrl: v.programs_url, updatedAt: v.updated_at } : null;
+  app.get('/sponsors/vendor-list', { schema: { tags: ['sponsors'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      const r = (await t.query(`select s.business_id, s.display_name, s.slug, s.tier, s.rank, v.* from app.current_sponsor_rows() s left join sponsor_vendor_info v on v.business_id = s.business_id order by s.rank, s.display_name`)).rows;
+      return { sponsors: r.map(x => ({ businessId: x.business_id, name: x.display_name, slug: x.slug, tier: x.tier, vendor: x.updated_at ? vendorRow(x) : null })) };
+    });
+  });
+  app.get('/sponsors/vendor-info/:businessId', { schema: { tags: ['sponsors'], params: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const v = (await t.query('select * from sponsor_vendor_info where business_id = $1', [req.params.businessId])).rows[0];
+      const current = (await t.query('select exists (select 1 from app.current_sponsor_rows() s where s.business_id = $1) c', [req.params.businessId])).rows[0].c;
+      return { currentSponsor: current, vendor: vendorRow(v) };
+    });
+  });
+  const opt = (n: number) => z.string().trim().max(n).optional();
+  app.put('/sponsors/vendor-info/:businessId', { schema: { tags: ['sponsors'], params: z.object({ businessId: uuid }), body: z.object({
+    buys: opt(1000), vendorSteps: opt(1000), contactName: opt(120), contactTitle: opt(120),
+    contactPhone: z.string().trim().regex(/^[0-9+() .-]{7,30}$/).optional(), programsUrl: z.string().trim().max(500).regex(/^https:\/\//).optional() }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body; const n = (x?: string) => x ? x : null;
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const v = (await t.query(`insert into sponsor_vendor_info(business_id, buys, vendor_steps, contact_name, contact_title, contact_phone, programs_url, updated_by) values ($1,$2,$3,$4,$5,$6,$7,$8)
+        on conflict (business_id) do update set buys = excluded.buys, vendor_steps = excluded.vendor_steps, contact_name = excluded.contact_name, contact_title = excluded.contact_title,
+          contact_phone = excluded.contact_phone, programs_url = excluded.programs_url, updated_by = excluded.updated_by, updated_at = now() returning *`,
+        [req.params.businessId, n(b.buys), n(b.vendorSteps), n(b.contactName), n(b.contactTitle), n(b.contactPhone), n(b.programsUrl), a.userId])).rows[0];
+      return { vendor: vendorRow(v) };
+    });
+  });
   app.post('/sponsors/tiers', { schema: { tags: ['sponsors'], body: z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{1,29}$/), name: z.string().min(2).max(60), rank: z.number().int().default(100),
     priceCents: z.number().int().min(0).optional(), interval: z.enum(['month', 'quarter', 'year', 'event']).optional(), benefits: z.array(z.string().max(200)).max(20).default([]) }) } }, async (req, reply) => {
     req.requireUser(); const b = req.body;

@@ -219,5 +219,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M76 | Mobile sponsor placement results and calendar test fix | 1 | 3f1272b | READY FOR VERIFICATION |
 | RR-M77 | Mobile Academy and Community pages | 1 | baa54c3 | READY FOR VERIFICATION |
 | RR-M78 | Mobile invitation messages | 1 | 3d8a007 | READY FOR VERIFICATION |
+| RR-M79 | Mobile room milestones, meetings and ended-membership download | 1 | 1387cc5 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

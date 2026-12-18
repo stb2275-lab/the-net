@@ -145,7 +145,7 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/sponsors/alpha-roofing?ad=x'), { screen: 'sponsor', slug: 'alpha-roofing' });
   assert.equal(routeFor({ screen: 'sponsor', slug: 'alpha-roofing', ad: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' }), '/sponsors/alpha-roofing?ad=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f');
   // Public communities, government bids and grant opportunities.
-  for (const x of ['/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products']) {
+  for (const x of ['/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community']) {
     assert.deepEqual(parseLink(`https://thenetdfw.com${x}`), { screen: 'publicPage', path: x });
     assert.equal(routeFor({ screen: 'publicPage', path: x }), x);
   }

@@ -40,6 +40,8 @@ export default function DiscoverTab() {
         <Button small kind="dark" title={t.pubGrantEyebrow} onPress={() => router.push('/grant-opportunities')} testID="discover-grants" />
         <Button small kind="dark" title={t.discoverMedia} onPress={() => router.push('/media')} testID="discover-media" />
         <Button small kind="dark" title={t.discoverContact} onPress={() => router.push('/contact')} testID="discover-contact" />
+        <Button small kind="dark" title={t.discoverAcademy} onPress={() => router.push('/academy')} testID="discover-academy" />
+        <Button small kind="dark" title={t.discoverCommunity} onPress={() => router.push('/community')} testID="discover-community" />
         <Button small kind="dark" title={t.discoverAbout} onPress={() => router.push('/about')} testID="discover-about" />
       </Row>
       <H2>{t.directory}</H2>

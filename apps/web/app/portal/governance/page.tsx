@@ -25,7 +25,7 @@ export default async function Governance({ searchParams }: { searchParams: SP })
       {tab === 'credentials' && <Credentials back={back} bizId={biz?.id ?? null} />}
       {tab === 'policy' && <Policy back={back} />}
       {tab === 'groupbuy' && <GroupBuy back={back} bizId={biz?.id ?? null} />}
-      {tab === 'ads' && <Ads back={back} bizId={biz?.id ?? null} bizName={biz?.name ?? ''} />}
+      {tab === 'ads' && <Ads back={back} bizId={biz?.id ?? null} bizName={biz?.name ?? ''} month={sp.month} report={sp.report} />}
     </>
   );
 }
@@ -204,14 +204,20 @@ async function GroupBuy({ back, bizId }: { back: string; bizId: string | null })
   );
 }
 
-async function Ads({ back, bizId, bizName }: { back: string; bizId: string | null; bizName: string }) {
+async function Ads({ back, bizId, bizName, month, report }: { back: string; bizId: string | null; bizName: string; month?: string; report?: string }) {
   const r = await api<{ note: string; canReview: boolean; ads: any[] }>('/v1/governance/ads');
   if (!r.ok) return <ApiNotice error={r} />;
   // RR-127 (S25-0346): results of your business's placements.
   const an = bizId ? await api<any>(`/v1/governance/ads/analytics?businessId=${bizId}`) : null;
   const A = an?.ok ? an.data : null;
+  // RR-145 (EIE-0467, 0469, 0475, 0478, 0481, 0482): one month of a sponsor's results. The office opens any sponsor's report from the pipeline (?report=).
+  const repBiz = report && /^[0-9a-f-]{36}$/.test(report) ? report : (A && A.placements.length ? bizId : null);
+  const mo = month && /^\d{4}-\d{2}$/.test(month) ? month : undefined;
+  const R = repBiz ? await api<any>(`/v1/governance/ads/report?businessId=${repBiz}${mo ? `&month=${mo}` : ''}`) : null;
   return (
     <>
+    {R && !R.ok ? <ApiNotice error={R} /> : null}
+    {R?.ok ? <MonthReport r={R.data} report={report && repBiz === report ? report : undefined} /> : null}
     {A && A.placements.length ? <div className="panel" data-testid="sponsor-analytics"><h2>Sponsor results</h2>
       <div className="grid g4" data-testid="sponsor-totals">
         {([['Seen', A.totals.impressions], ['Clicks', A.totals.clicks], ['Questions', A.totals.inquiries], ['Won deals', `${A.totals.conversions} · ${money(A.totals.conversionValueCents)}`]] as const).map(([l, v]) =>
@@ -234,5 +240,32 @@ async function Ads({ back, bizId, bizName }: { back: string; bizId: string | nul
         <p className="small muted">Every placement is reviewed before it runs and is always labeled Sponsored.</p><Btn>Submit for review</Btn></Act>
     </div>
     </>
+  );
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+function MonthReport({ r, report }: { r: any; report?: string }) {
+  const T = r.totals;
+  const figs: [string, string | number][] = [['Seen', T.impressions], ['Clicks', T.clicks], ['Questions from placements', T.inquiries], ['Sponsor page visits', T.sponsorPageVisits],
+    ['Questions on the sponsor page', T.sponsorPageQuestions], ['Member page visits', T.memberPageVisits], ['Product views', T.productViews], ['Product inquiries', T.productInquiries],
+    ['Won deals', `${T.conversions} · ${money(T.conversionValueCents)}`]];
+  return (
+    <div className="panel" data-testid="sponsor-month-report"><h2>Monthly sponsor report: {r.business.name}</h2>
+      <form method="get" action="/portal/governance" className="btns" style={{ alignItems: 'flex-end' }}>
+        <input type="hidden" name="tab" value="ads" />{report ? <input type="hidden" name="report" value={report} /> : null}
+        <label className="field" style={{ margin: 0 }}><span>Month</span><select key={r.month} name="month" defaultValue={r.month}>{r.months.map((m: string) => <option key={m} value={m}>{monthName(m)}</option>)}</select></label>
+        <button className="btn btn-line" type="submit">Show</button>
+      </form>
+      <p className="small muted">{monthName(r.month)}, {r.from} to {r.to}{r.partial ? ', month to date' : ''}.</p>
+      <div className="grid g3" data-testid="sponsor-month-totals">
+        {figs.map(([l, v]) => <div key={l} data-fig={l}><div className="small muted">{l}</div><b className="serif" style={{ fontSize: 24 }}>{v}</b></div>)}
+      </div>
+      {r.placements.length ? r.placements.map((p: any) => <div key={p.id} className="row" data-testid="sponsor-month-placement" data-ad={p.id}><div><b>{p.headline}</b> <Tag>{SLOTS.find(s => s[0] === p.slot)?.[1] ?? p.slot}</Tag>
+        <div className="small muted">{p.startsOn} to {p.endsOn} · {human(p.status)}</div></div>
+        <div className="small">{p.impressions} seen · {p.clicks} clicks{p.clickRatePct != null ? ` (${p.clickRatePct}%)` : ''} · {p.inquiries} questions · {p.conversions} won deals{p.conversionValueCents ? `, ${money(p.conversionValueCents)}` : ''}</div></div>)
+        : <p className="small muted">No placements ran this month.</p>}
+      <div className="small muted" style={{ marginTop: 10 }}>{Object.values(r.definitions).map((d: any) => <p key={d} style={{ margin: '4px 0' }}>{d}</p>)}</div>
+    </div>
   );
 }

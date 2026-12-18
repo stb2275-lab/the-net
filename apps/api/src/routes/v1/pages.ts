@@ -204,12 +204,15 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     return { today, vh: createHash('sha256').update(`${app.cfg.FIELD_ENCRYPTION_KEY}|${today}|${req.ip}|${ua}`).digest('hex').slice(0, 32) };
   };
   app.post('/views', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['pages'], body: z.object({
-    kind: z.enum(['profile', 'listing', 'story_video', 'story_video_complete']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional() })
+    kind: z.enum(['profile', 'listing', 'story_video', 'story_video_complete', 'sponsor']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional() })
     .refine(b => (b.kind === 'listing' ? !!b.listingId && !b.slug : !!b.slug && !b.listingId), { message: 'Give a page slug for a profile or story video, or a listing id for a listing.' }) } }, async (req, reply) => {
     const b = req.body;
     const ua = String(req.headers['user-agent'] ?? '');
     if (isBot(ua)) return reply.code(204).send();
     const hit = await app.db.tx(req.ctx(), async t => {
+      // RR-145 (EIE-0467): a visit to a current sponsor's profile page (/sponsors/<slug>).
+      if (b.kind === 'sponsor') return (await t.query(`select s.business_id biz, s.business_id ref, b.association_id a, app.in_biz(s.business_id) own from app.current_sponsor_rows() s
+        join businesses b on b.id = s.business_id where s.slug = $1 limit 1`, [b.slug])).rows[0] ?? null;
       const row = b.kind === 'profile'
         ? (await t.query(`select b.id biz, b.id ref, b.association_id a, app.in_biz(b.id) own from businesses b where b.slug = $1 and b.status = 'active' and app.biz_listed(b.id)`, [b.slug])).rows[0]
         : b.kind === 'listing'
@@ -219,7 +222,7 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
               where b.slug = $1 and b.status = 'active' and app.biz_listed(b.id) and p.status = 'published'`, [b.slug])).rows[0];
       return row ?? null;
     });
-    if (!hit) throw notFound(b.kind === 'listing' ? 'listing' : b.kind === 'profile' ? 'member page' : 'story video');
+    if (!hit) throw notFound(b.kind === 'listing' ? 'listing' : b.kind === 'profile' ? 'member page' : b.kind === 'sponsor' ? 'sponsor' : 'story video');
     if (hit.own) return reply.code(204).send();
     await app.db.system(async t => {
       const { today, vh } = await visitorDay(t, req, ua);

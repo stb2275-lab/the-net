@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/api';
 
-// Counts one view of a public member page or showcase item (RR-89), a story video play or finish, or posts seen in a feed (RR-121), or sponsored placements seen (RR-127). The API keeps a one-way daily code, never the address.
+// Counts one view of a public member page or showcase item (RR-89), a sponsor profile page (RR-145), a story video play or finish, or posts seen in a feed (RR-121), or sponsored placements seen (RR-127). The API keeps a one-way daily code, never the address.
 const BASE = process.env.THENET_API_URL ?? 'http://localhost:4000';
 const ASSOC = process.env.THENET_ASSOCIATION ?? 'the-net';
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null) as { kind?: string; slug?: string; listingId?: string; postIds?: unknown; adIds?: unknown } | null;
-  const KINDS = ['profile', 'listing', 'story_video', 'story_video_complete', 'posts', 'ads'];
+  const KINDS = ['profile', 'listing', 'story_video', 'story_video_complete', 'posts', 'ads', 'sponsor'];
   if (!body || !KINDS.includes(String(body.kind))) return new NextResponse(null, { status: 400 });
   const t = req.headers.get('cookie')?.match(new RegExp(`${SESSION_COOKIE}=([^;]+)`))?.[1];
   const headers: Record<string, string> = { 'content-type': 'application/json', 'x-thenet-association': ASSOC, 'user-agent': req.headers.get('user-agent') ?? '' };

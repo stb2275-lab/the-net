@@ -83,7 +83,9 @@ describe('sponsors', () => {
     expect((await inj(a.user, 'POST', '/sponsors/tiers', { key: 'x1', name: 'Nope' })).statusCode).toBe(403);
     const app1 = await inj(c.user, 'POST', '/sponsors/applications', { businessId: c.business.id, tierId: tier.json().id, message: 'We would like to support the network' });
     expect(app1.statusCode).toBe(201);
-    expect((await inj(null, 'GET', '/sponsors/current')).json().sponsors.length).toBe(0);
+    // Other test files approve sponsors at the same time, so look only at this test's own sponsor (verifier note on RR-100/101).
+    const mine = async () => (await inj(null, 'GET', '/sponsors/current')).json().sponsors.filter((x: any) => x.businessId === c.business.id);
+    expect(await mine()).toEqual([]);
     // Approval now follows the join steps in /v1/sponsorship (agreement, signature, approval); see sponsorship.test.ts.
     const sp = (u: User, url: string, payload?: unknown) => t.app.inject({ method: 'POST', url: '/v1/sponsorship' + url, headers: u.auth, payload: payload as any });
     const id = app1.json().id;
@@ -91,7 +93,7 @@ describe('sponsors', () => {
     const ag = (await sp(admin, `/applications/${id}/agreement`, { title: 'Sponsorship agreement', fileName: 'agreement.pdf', contentBase64: pdf })).json();
     expect((await sp(c.user, `/applications/${id}/sign`, { fullName: 'Gamma Owner', title: 'Owner', agreementSha256: ag.sha256, agree: true })).statusCode).toBe(200);
     expect((await sp(admin, `/applications/${id}/decision`, { decision: 'approved', note: 'Welcome aboard' })).statusCode).toBe(200);
-    expect((await inj(null, 'GET', '/sponsors/current')).json().sponsors[0]).toMatchObject({ name: 'Gamma Plumbing', tier: 'Founding sponsor' });
+    expect(await mine()).toEqual([expect.objectContaining({ name: 'Gamma Plumbing', tier: 'Founding sponsor' })]);
   });
 });
 

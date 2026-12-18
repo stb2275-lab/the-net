@@ -5447,6 +5447,74 @@ test('pinned announcements on the phone: a post the office pins leads the All vi
   await shot('102-pinned');
 });
 
+test('room shared documents on the phone: a person in the room adds a PDF that downloads with the same SHA-256, a program file is refused, only the uploader or the host can remove, and the room history and counts match the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const room = (await ok('POST', '/v1/spotlight/rooms', { token, body: { name: `Docs room ${fx.tag}`.slice(0, 120), kind: 'project', openToJoin: true, businessId: fx.b.business.id } })).id;
+  await ok('POST', `/v1/spotlight/rooms/${room}/join`, { token: fx.c.user.token, body: { businessId: fx.c.business.id } });
+  const plans = () => ok('GET', `/v1/spotlight/rooms/${room}/plans`, { token });
+  await go(`/business/room/${room}`);
+  await tid('room-docs-none').waitFor();
+  assert.equal(await tid('room-docs-count').innerText(), `Only people in this room see these documents. 0 of ${(await plans()).documentLimit}.`);
+
+  const pdf = Buffer.from(`%PDF-1.4\n% THE NET room plan ${fx.tag}\n%%EOF\n`);
+  const sha = createHash('sha256').update(pdf).digest('hex');
+  await tid('room-doc-title').fill(`Project plan ${fx.tag}`);
+  let chooser = page.waitForEvent('filechooser');
+  await tid('room-doc-add').click();
+  await (await chooser).setFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await tid('plans-msg').filter({ hasText: 'Document added.' }).waitFor();
+  const mine = tid('room-document').filter({ hasText: `Project plan ${fx.tag}` });
+  await mine.waitFor();
+  let p = await plans();
+  assert.equal(p.documents.length, 1);
+  const d = p.documents[0];
+  assert.deepEqual([d.title, d.filename, d.contentType, d.sizeBytes, d.sha256, d.canRemove], [`Project plan ${fx.tag}`, 'plan.pdf', 'application/pdf', pdf.length, sha, true]);
+  assert.match(await mine.getByTestId('room-document-meta').innerText(), new RegExp(`^plan\\.pdf · 1 KB · added by ${d.addedBy}`));
+  assert.equal(await mine.getByTestId('room-document-sha').innerText(), `SHA-256 ${sha}`);
+  const dl = page.waitForEvent('download');
+  await mine.getByTestId('room-document-open').click();
+  assert.equal(createHash('sha256').update(readFileSync(await (await dl).path())).digest('hex'), sha);
+
+  // A program file is refused with the API's words; a business outside the room cannot open the document.
+  const exe = { name: 'setup.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ fake program') };
+  const refused = await call('POST', `/v1/spotlight/rooms/${room}/documents`, { token, body: { filename: exe.name, base64: exe.buffer.toString('base64') } });
+  assert.ok(refused.status >= 400);
+  chooser = page.waitForEvent('filechooser');
+  await tid('room-doc-add').click();
+  await (await chooser).setFiles(exe);
+  await tid('plans-msg').filter({ hasText: refused.json.message }).waitFor();
+  assert.equal((await plans()).documents.length, 1);
+  assert.ok([403, 404].includes((await call('GET', `/v1/spotlight/rooms/${room}/documents/${d.id}`, { token: fx.a.user.token })).status));
+
+  // Gamma adds a document; on Gamma's phone only Gamma's own document can be removed.
+  const csv = Buffer.from('week,task\n1,flyer\n');
+  await ok('POST', `/v1/spotlight/rooms/${room}/documents`, { token: fx.c.user.token, body: { title: `Gamma schedule ${fx.tag}`, filename: 'schedule.csv', base64: csv.toString('base64') } });
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), fx.c.user.token);
+  try {
+    await go(`/business/room/${room}`);
+    await tid('room-document').filter({ hasText: `Gamma schedule ${fx.tag}` }).waitFor();
+    assert.equal(await tid('room-document').count(), 2);
+    assert.equal(await tid('room-document').filter({ hasText: `Gamma schedule ${fx.tag}` }).getByTestId('room-document-remove').count(), 1);
+    assert.equal(await tid('room-document').filter({ hasText: `Project plan ${fx.tag}` }).getByTestId('room-document-remove').count(), 0);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+  assert.equal((await call('DELETE', `/v1/spotlight/rooms/${room}/documents/${d.id}`, { token: fx.c.user.token })).status, 403);
+
+  // The host removes Gamma's document after confirming.
+  await go(`/business/room/${room}`);
+  const theirs = tid('room-document').filter({ hasText: `Gamma schedule ${fx.tag}` });
+  await theirs.getByTestId('room-document-remove').click();
+  await theirs.getByTestId('room-document-remove-yes').click();
+  await tid('plans-msg').filter({ hasText: 'Document removed.' }).waitFor();
+  await theirs.waitFor({ state: 'detached' });
+  p = await plans();
+  assert.deepEqual(p.documents.map(x => x.id), [d.id]);
+  assert.equal(await tid('room-docs-count').innerText(), `Only people in this room see these documents. 1 of ${p.documentLimit}.`);
+  assert.equal(await tid('room-history-row').count(), p.history.length);
+  await tid('room-history-row').filter({ hasText: 'added document' }).first().waitFor();
+  await tid('room-history-row').filter({ hasText: 'removed document' }).waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

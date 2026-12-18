@@ -1035,6 +1035,14 @@ export const en = {
   kindQuestion: "Question",
   pinLabel: "Pinned announcement",
   pinUntil: "until",
+  rdocTitle: "Shared documents",
+  rdocNote: "Only people in this room see these documents. {n} of {m}.",
+  rdocNone: "No documents yet.",
+  rdocRules: "PDF, Word, Excel, PowerPoint, OpenDocument, RTF, text, CSV, images or ZIP, up to 5 MB.",
+  rdocAddedBy: "added by {who} on {d}",
+  rdocRemoveYes: "Yes, remove it",
+  rmpAct_document_added: "added document",
+  rmpAct_document_removed: "removed document",
 };
 
 export type Strings = typeof en;
@@ -2074,6 +2082,14 @@ export const es: Strings = {
   kindQuestion: "Pregunta",
   pinLabel: "Anuncio fijado",
   pinUntil: "hasta el",
+  rdocTitle: "Documentos compartidos",
+  rdocNote: "Solo las personas de esta sala ven estos documentos. {n} de {m}.",
+  rdocNone: "Todavía no hay documentos.",
+  rdocRules: "PDF, Word, Excel, PowerPoint, OpenDocument, RTF, texto, CSV, imágenes o ZIP, de hasta 5 MB.",
+  rdocAddedBy: "agregado por {who} el {d}",
+  rdocRemoveYes: "Sí, quitarlo",
+  rmpAct_document_added: "agregó el documento",
+  rmpAct_document_removed: "quitó el documento",
 };
 
 export const dictionaries = { en, es };

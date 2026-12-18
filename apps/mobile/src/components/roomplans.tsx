@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native';
 import { Card, H2, P, Field, Button, Row, Notice, Eyebrow, Chip } from './ui';
 import { api, authHeaders, url, ApiError } from '../lib/api';
 import { errorText } from '../lib/errors';
-import { saveBytes } from '../lib/files';
+import { saveBytes, pickDocument } from '../lib/files';
 import { useLoad } from '../lib/useLoad';
 import { useI18n } from '../lib/i18n';
 import { dateTime, day, zonedIso } from '../lib/format';
@@ -12,7 +12,9 @@ type Meeting = { id: string; title: string; startsAt: string; durationMin: numbe
   scheduledBy: string; myAnswer: string; going: number; notGoing: number; answers: { name: string; business: string | null; answer: string }[]; canCancel: boolean };
 type Plans = { milestones: { id: string; title: string; targetOn: string; status: string; reachedBy: string | null; reachedAt: string | null }[];
   meetings: Meeting[]; history: { by: string; action: string; detail: string; at: string }[];
-  tasks?: Task[]; people?: { id: string; name: string; business: string | null }[] };
+  tasks?: Task[]; people?: { id: string; name: string; business: string | null }[];
+  documents?: RoomDoc[]; documentLimit?: number };
+type RoomDoc = { id: string; title: string; filename: string; contentType: string; sizeBytes: number; sha256: string; addedBy: string; addedAt: string; canRemove: boolean };
 type Task = { id: string; title: string; assignedTo: { id: string; name: string }; mine: boolean; dueOn: string | null; status: string; statusLabel: string; addedBy: string;
   doneBy: string | null; doneAt: string | null; canMark: boolean; canReassign: boolean };
 class LocalProblem extends Error {}
@@ -28,6 +30,9 @@ export function RoomPlans({ room }: { room: string }) {
   const [ms, setMs] = useState({ title: '', target: '' });
   const [tk, setTk] = useState<{ title: string; to: string | null; due: string }>({ title: '', to: null, due: '' });
   const [moving, setMoving] = useState<string | null>(null);
+  const [docTitle, setDocTitle] = useState('');
+  const [docBusy, setDocBusy] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [mt, setMt] = useState({ title: '', date: '', time: '', minutes: '60', place: '', link: '', agenda: '' });
   const run = async (fn: () => Promise<unknown>, after?: () => void) => {
     setMsg(null);
@@ -36,6 +41,27 @@ export function RoomPlans({ room }: { room: string }) {
   if (error) return <Notice tone="error">{errorText(error, t)}</Notice>;
   if (!p) return null;
   const reached = p.milestones.filter(m => m.status === 'reached').length;
+  const docs = p.documents ?? [];
+  // Website RR-144 (C21-0212): shared documents for people in the room, up to 5 MB each, checked by SHA-256 on download.
+  const addDoc = async () => {
+    setMsg(null);
+    const f = await pickDocument().catch(() => null);
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { setMsg({ tone: 'error', text: t.docTooBig }); return; }
+    setDocBusy('add');
+    try { await api(`${base}/documents`, { body: { filename: f.name, base64: f.base64, ...(docTitle.trim() ? { title: docTitle.trim() } : {}) } }); setDocTitle(''); setMsg({ tone: 'ok', text: t.docAdded }); reload(); }
+    catch (e) { setMsg({ tone: 'error', text: e instanceof ApiError && e.code === 'file_size' ? t.docTooBig : errorText(e, t) }); }
+    finally { setDocBusy(null); }
+  };
+  const openDoc = async (d: RoomDoc) => {
+    setMsg(null); setDocBusy(d.id);
+    try {
+      const r = await fetch(url(`${base}/documents/${d.id}`), { headers: await authHeaders() });
+      if (!r.ok) { const j = await r.json().catch(() => ({})) as { error?: string; message?: string }; throw new ApiError(r.status, j.error ?? 'download_failed', j.message); }
+      await saveBytes(d.filename, new Uint8Array(await r.arrayBuffer()), d.contentType);
+    } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+    finally { setDocBusy(null); }
+  };
   const summary = p.milestones.length ? t.rmpSummary.replace('{n}', String(reached)).replace('{m}', String(p.milestones.length)) : t.rmpNoMilestones;
   const addMilestone = () => run(async () => {
     if (ms.title.trim().length < 2 || !DATE.test(ms.target)) throw new LocalProblem(t.rmpMsInvalid);
@@ -133,6 +159,25 @@ export function RoomPlans({ room }: { room: string }) {
         <Field label={t.rmpAgenda} value={mt.agenda} onChangeText={v => setMt({ ...mt, agenda: v })} maxLength={2000} multiline testID="meeting-agenda" />
         <P muted style={{ fontSize: 13 }}>{t.rmpFormNote}</P>
         <Button title={t.rmpScheduleBtn} onPress={schedule} testID="meeting-add" />
+      </Card>
+      <H2>{t.rdocTitle}</H2>
+      <P muted style={{ fontSize: 13 }} testID="room-docs-count">{t.rdocNote.replace('{n}', String(docs.length)).replace('{m}', String(p.documentLimit ?? 50))}</P>
+      {docs.length ? docs.map(d => <Card key={d.id} testID="room-document" label={d.title}>
+        <P style={{ fontWeight: '700' }}>{d.title}</P>
+        <P muted style={{ fontSize: 13 }} testID="room-document-meta">{`${d.filename} · ${Math.max(1, Math.round(d.sizeBytes / 1024))} ${t.docKb} · ${t.rdocAddedBy.replace('{who}', d.addedBy).replace('{d}', day(d.addedAt, locale))}`}</P>
+        <P muted style={{ fontSize: 12 }} testID="room-document-sha">{`SHA-256 ${d.sha256}`}</P>
+        <Row>
+          <Button small kind="line" title={t.docOpen} busy={docBusy === d.id} onPress={() => openDoc(d)} testID="room-document-open" />
+          {d.canRemove ? (removing === d.id ? <>
+            <Button small kind="danger" title={t.rdocRemoveYes} onPress={() => run(() => api(`${base}/documents/${d.id}`, { method: 'DELETE' }), () => { setRemoving(null); setMsg({ tone: 'ok', text: t.docRemoved }); })} testID="room-document-remove-yes" />
+            <Button small kind="line" title={t.cancel} onPress={() => setRemoving(null)} />
+          </> : <Button small kind="line" title={t.docRemove} onPress={() => setRemoving(d.id)} testID="room-document-remove" />) : null}
+        </Row>
+      </Card>) : <P muted testID="room-docs-none">{t.rdocNone}</P>}
+      <Card testID="room-doc-form">
+        <P muted style={{ fontSize: 13 }}>{t.rdocRules}</P>
+        <Field label={t.docTitleField} value={docTitle} onChangeText={setDocTitle} maxLength={200} testID="room-doc-title" />
+        <Button kind="dark" title={t.docChoose} busy={docBusy === 'add'} disabled={docs.length >= (p.documentLimit ?? 50)} onPress={addDoc} testID="room-doc-add" />
       </Card>
       <H2>{t.rmpHistory}</H2>
       {p.history.length ? p.history.map((h, i) => <P key={i} style={{ fontSize: 13 }} testID="room-history-row">{`${h.by} ${tx[`rmpAct_${h.action}`] ?? h.action}: ${h.detail} · ${day(h.at, locale)}`}</P>) : <P muted testID="history-none">{t.rmpNothing}</P>}

@@ -90,7 +90,7 @@ fixture.mjs sha256 566d3720 (unchanged). app.e2e.mjs sha256 starts 9f3308a6.
 
 Builder results:
 
-1. Unit tests: 8 pass (cd apps/mobile && pnpm test).
+1. Unit tests: 9 of 9 pass (cd apps/mobile && pnpm test).
 2. Typecheck: clean (npx tsc --noEmit -p .).
 3. Web export: builds (pnpm export:web).
 4. End-to-end: 114 of 115 pass on a fresh database. The run used bash /home/user/run/fresh-e2e.sh with a per-file limit of 1,500,000 ms. In that full run 114 of 115 passed. The one failure was in new test 114, at a check of the switch's checked attribute (the switch's state is checked through the API instead). That check was removed. The builder then ran test 114 again with the sign-in test on a fresh database (--test-name-pattern), and both passed. No app code changed between the full run and this commit.

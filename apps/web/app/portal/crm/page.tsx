@@ -69,7 +69,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   if (tab === 'deals') return <><Title sub={`Private to ${biz.name}. Deals by stage: add one, move it along, and see open value.`}>CRM</Title><Flash sp={sp} />{tabs}<DealsTab bizId={biz.id} pipelineId={sp.pipelineId} /></>;
   if (tab === 'reports') return <><Title sub={`Private to ${biz.name}. Lead conversion, follow-up activity, deal value estimates and customer retention.`}>CRM</Title><Flash sp={sp} />{tabs}<ReportsTab bizId={biz.id} /></>;
   if (tab === 'marketing') return <><Title sub={`Private to ${biz.name}. What each campaign brought in, what it cost, and your monthly plan.`}>CRM</Title><Flash sp={sp} />{tabs}<MarketingTab bizId={biz.id} /></>;
-  if (tab === 'social') return <><Title sub={`Private to ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} /></>;
+  if (tab === 'social') return <><Title sub={`Private to ${biz.name}. Campaign links, social leads and results.`}>CRM</Title><Flash sp={sp} />{tabs}<SocialTab bizId={biz.id} type={(sp as any).type} /></>;
   if (tab === 'texas') return <><Title sub={`Private to ${biz.name}. Load a Texas business list, choose businesses by county, city, ZIP, industry or region, then add them to Prospecting or download them.`}>CRM</Title><Flash sp={sp} />{tabs}<TexasTab bizId={biz.id} sp={sp as any} /></>;
   if (tab === 'forms') return <><Title sub={`Private to ${biz.name}. Build a form, share its link, and every submission becomes a contact.`}>CRM</Title><Flash sp={sp} />{tabs}<FormsTab bizId={biz.id} /></>;
   const base = `/v1/crm/${biz.id}`;

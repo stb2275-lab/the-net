@@ -15,6 +15,11 @@ import { checkContactLinkToken, emit } from '../../lib/workflows/engine.js';
 const uuid = z.string().uuid();
 const SOURCES = ['manual', 'import', 'referral', 'event', 'directory', 'storefront', 'spotlight', 'social', 'qr', 'matchmaker', 'email_campaign', 'website',
   'bring_three', 'bid', 'grant', 'sponsor', 'other'] as const;
+// RR-112 (S25-0364 to S25-0372): campaign types, in the order members see them. Matches the member app (R-118).
+export const CAMPAIGN_TYPES = ['product_launch', 'grand_opening', 'business_introduction', 'educational_video', 'event_promotion', 'business_anniversary',
+  'community_initiative', 'special_offer', 'new_service_announcement'] as const;
+// An empty value means no type; anything outside the list is refused.
+const campaignType = z.union([z.enum(CAMPAIGN_TYPES), z.literal('')]).optional();
 const CHANNELS = ['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube', 'x', 'threads', 'pinterest', 'snapchat', 'whatsapp', 'google_business', 'email', 'sms', 'event', 'qr', 'website', 'other'] as const;
 
 export const DEFAULT_PIPELINES: Record<string, { name: string; stages: { key: string; name: string; probability: number; terminal?: 'won' | 'lost' }[] }> = {
@@ -641,14 +646,14 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------- campaigns and tracked links
   app.post('/:businessId/campaigns', { schema: { tags: ['crm'], params: P, body: z.object({ name: z.string().min(1).max(120), channel: z.enum(CHANNELS), destinationUrl: z.string().regex(/^https:\/\//).max(500),
-    startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }) } }, async (req, reply) => {
+    startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), campaignType }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       const r = await role(t, req.params.businessId);
       if (!['owner', 'manager'].includes(r ?? '')) throw forbidden();
       const slug = b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'campaign';
-      const c = (await t.query(`insert into crm_campaigns(business_id, name, channel, destination_url, utm_source, utm_medium, utm_campaign, starts_on, ends_on, created_by)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`, [req.params.businessId, b.name, b.channel, b.destinationUrl, 'thenet', b.channel, slug, b.startsOn ?? null, b.endsOn ?? null, a.userId])).rows[0];
+      const c = (await t.query(`insert into crm_campaigns(business_id, name, channel, destination_url, utm_source, utm_medium, utm_campaign, starts_on, ends_on, created_by, campaign_type)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`, [req.params.businessId, b.name, b.channel, b.destinationUrl, 'thenet', b.channel, slug, b.startsOn ?? null, b.endsOn ?? null, a.userId, b.campaignType || null])).rows[0];
       const u = new URL(b.destinationUrl);
       u.searchParams.set('utm_source', 'thenet'); u.searchParams.set('utm_medium', b.channel); u.searchParams.set('utm_campaign', slug);
       const code = newToken(9).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12);
@@ -658,15 +663,29 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(out);
   });
 
-  app.get('/:businessId/campaigns', { schema: { tags: ['crm'], params: P } }, async (req) => {
+  // Set or clear a campaign's type (owners and managers). An empty value, or 'none' from the website form, clears it.
+  app.patch('/:businessId/campaigns/:campaignId', { schema: { tags: ['crm'], params: P.extend({ campaignId: uuid }), body: z.object({ campaignType: z.union([z.enum(CAMPAIGN_TYPES), z.literal(''), z.literal('none')]) }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (!['owner', 'manager'].includes((await role(t, req.params.businessId)) ?? '')) throw forbidden();
+      const ty = req.body.campaignType === '' || req.body.campaignType === 'none' ? null : req.body.campaignType;
+      const r = await t.query('update crm_campaigns set campaign_type = $3 where id = $1 and business_id = $2', [req.params.campaignId, req.params.businessId, ty]);
+      if (!r.rowCount) throw notFound('campaign');
+      return { ok: true, campaignType: ty };
+    });
+  });
+
+  app.get('/:businessId/campaigns', { schema: { tags: ['crm'], params: P, querystring: z.object({ type: z.enum([...CAMPAIGN_TYPES, 'none']).optional() }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await role(t, req.params.businessId);
+      const ty = req.query.type ?? null;
       const r = await t.query(`select c.*, l.code, (select count(*)::int from link_clicks k where k.link_id = l.id and not k.is_bot) as clicks,
         (select count(distinct visitor_day_hash)::int from link_clicks k where k.link_id = l.id and not k.is_bot) as unique_daily_visitors,
         (select count(*)::int from crm_contacts x where x.business_id = c.business_id and x.source_detail = 'campaign:' || c.id) as leads
-        from crm_campaigns c left join tracked_links l on l.campaign_id = c.id where c.business_id = $1 order by c.created_at desc`, [req.params.businessId]);
-      return { campaigns: r.rows.map(c => ({ id: c.id, name: c.name, channel: c.channel, status: c.status, destinationUrl: c.destination_url, trackedUrl: c.code ? `${app.cfg.API_PUBLIC_URL}/v1/l/${c.code}` : null,
+        from crm_campaigns c left join tracked_links l on l.campaign_id = c.id where c.business_id = $1
+          and ($2::text is null or ($2 = 'none' and c.campaign_type is null) or c.campaign_type = $2) order by c.created_at desc`, [req.params.businessId, ty]);
+      return { type: ty, campaigns: r.rows.map(c => ({ id: c.id, name: c.name, channel: c.channel, campaignType: c.campaign_type, status: c.status, destinationUrl: c.destination_url, trackedUrl: c.code ? `${app.cfg.API_PUBLIC_URL}/v1/l/${c.code}` : null,
         clicks: c.clicks, uniqueDailyVisitors: c.unique_daily_visitors, leads: c.leads, startsOn: c.starts_on, endsOn: c.ends_on,
         // Impressions, reach and follower counts come only from a connected platform. None is connected, so they are not available.
         platformMetrics: null })) };

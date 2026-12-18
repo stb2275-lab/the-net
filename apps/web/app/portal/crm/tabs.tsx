@@ -9,12 +9,19 @@ import { Act, Btn, Field, Pick, Tag, human } from '@/components/portal/Kit';
 const SOCIAL: [string, string][] = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X'], ['threads', 'Threads'],
   ['pinterest', 'Pinterest'], ['snapchat', 'Snapchat'], ['whatsapp', 'WhatsApp'], ['google_business', 'Google Business Profile']];
 const SOCIAL_KEYS = new Set(SOCIAL.map(s => s[0]));
+// RR-112 (S25-0364 to S25-0372): campaign types in the agreed order, matching the member app.
+export const CAMPAIGN_TYPES: [string, string][] = [['product_launch', 'Product launch'], ['grand_opening', 'Grand opening'], ['business_introduction', 'Business introduction'],
+  ['educational_video', 'Educational video'], ['event_promotion', 'Event promotion'], ['business_anniversary', 'Business anniversary'], ['community_initiative', 'Community initiative'],
+  ['special_offer', 'Special offer'], ['new_service_announcement', 'New service announcement']];
+const typeName = (k: string | null) => CAMPAIGN_TYPES.find(x => x[0] === k)?.[1] ?? null;
 
-export async function SocialTab({ bizId }: { bizId: string }) {
-  const back = '/portal/crm?tab=social';
+export async function SocialTab({ bizId, type }: { bizId: string; type?: string }) {
+  const ty = type === 'none' || CAMPAIGN_TYPES.some(x => x[0] === type) ? type! : null;
+  const back = `/portal/crm?tab=social${ty ? `&type=${ty}` : ''}`;
   const [camps, leads] = await Promise.all([api<{ campaigns: any[] }>(`/v1/crm/${bizId}/campaigns`), api<{ contacts: any[] }>(`/v1/crm/${bizId}/contacts?source=social&limit=100`)]);
   if (!camps.ok) return <ApiNotice error={camps} />;
   const social = camps.data.campaigns.filter(c => SOCIAL_KEYS.has(c.channel));
+  const shown = ty ? social.filter(c => (ty === 'none' ? c.campaignType == null : c.campaignType === ty)) : social;
   const clicks = social.reduce((s, c) => s + c.clicks, 0), people = social.reduce((s, c) => s + c.uniqueDailyVisitors, 0), won = social.reduce((s, c) => s + c.leads, 0);
   return (
     <>
@@ -25,6 +32,7 @@ export async function SocialTab({ bizId }: { bizId: string }) {
         <Act path={`/v1/crm/${bizId}/campaigns`} back={back} className="panel"><h2>New social campaign</h2>
           <p className="small muted">You get a tracked link with UTM tags. Post it on the platform yourself; clicks and leads are counted here.</p>
           <div className="grid g2"><Field label="Campaign name" name="name" required /><Pick label="Platform" name="channel" required options={SOCIAL} /></div>
+          <label className="fld"><span>Campaign type</span><select name="campaignType" defaultValue=""><option value="">No type</option>{CAMPAIGN_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <Field label="Where the link should go (https)" name="destinationUrl" type="url" required />
           <div className="grid g2"><Field label="Starts" name="startsOn" type="date" /><Field label="Ends" name="endsOn" type="date" /></div><Btn>Create tracked link</Btn></Act>
         <div className="panel"><h2>Social leads</h2>
@@ -34,8 +42,14 @@ export async function SocialTab({ bizId }: { bizId: string }) {
         </div>
       </div>
       <div className="panel"><h2>Campaign results</h2>
-        {!social.length ? <Empty title="No social campaigns yet" /> : <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>Campaign</th><th>Platform</th><th>Tracked link</th><th>Clicks</th><th>Visitors</th><th>Leads</th><th>Status</th></tr></thead>
-          <tbody>{social.map(c => <tr key={c.id}><td>{c.name}</td><td>{SOCIAL.find(s => s[0] === c.channel)?.[1]}</td><td className="small">{c.trackedUrl ? <code>{c.trackedUrl}</code> : null}</td><td>{c.clicks}</td><td>{c.uniqueDailyVisitors}</td><td>{c.leads}</td><td><Tag>{human(c.status)}</Tag></td></tr>)}</tbody></table></div>}
+        <nav className="chips" aria-label="Campaign type" style={{ marginBottom: 12 }}>
+          <a className="chip" aria-current={!ty ? 'true' : undefined} href="/portal/crm?tab=social">All types</a>
+          {[...CAMPAIGN_TYPES, ['none', 'No type'] as [string, string]].map(([k, l]) => <a key={k} className="chip" aria-current={ty === k ? 'true' : undefined} href={`/portal/crm?tab=social&type=${k}`}>{l}</a>)}
+        </nav>
+        {!social.length ? <Empty title="No social campaigns yet" /> : !shown.length ? <Empty title="No campaigns of this type." /> : <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th>Campaign</th><th>Platform</th><th>Tracked link</th><th>Clicks</th><th>Visitors</th><th>Leads</th><th>Status</th><th>Type</th></tr></thead>
+          <tbody>{shown.map(c => <tr key={c.id} data-testid="social-campaign"><td>{c.name}{c.campaignType ? <> <Tag>{typeName(c.campaignType)}</Tag></> : null}</td><td>{SOCIAL.find(s => s[0] === c.channel)?.[1]}</td><td className="small">{c.trackedUrl ? <code>{c.trackedUrl}</code> : null}</td><td>{c.clicks}</td><td>{c.uniqueDailyVisitors}</td><td>{c.leads}</td><td><Tag>{human(c.status)}</Tag></td>
+            <td><Act path={`/v1/crm/${bizId}/campaigns/${c.id}`} method="PATCH" back={back} inline><select name="campaignType" defaultValue={c.campaignType ?? 'none'} aria-label={`Type for ${c.name}`}>
+              <option value="none">No type</option>{CAMPAIGN_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> <Btn kind="quiet">Save</Btn></Act></td></tr>)}</tbody></table></div>}
         <p className="small muted">Reach, impressions, followers, comments and direct messages need each platform connected through the hosted platform. None is connected, so those figures are not shown.</p>
       </div>
     </>

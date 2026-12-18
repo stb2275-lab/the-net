@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
 import { dateParts } from '@/lib/format';
@@ -77,7 +78,9 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
   const { biz } = await portalContext('/portal/rooms');
   const back = `/portal/rooms${sp.id ? `?id=${sp.id}` : ''}`;
   if (sp.id) {
-    const [r, pl] = await Promise.all([api<{ room: any; members: any[]; posts: any[] }>(`/v1/spotlight/rooms/${sp.id}`), api<Plans>(`/v1/spotlight/rooms/${sp.id}/plans`)]);
+    const [r, pl, wb] = await Promise.all([api<{ room: any; members: any[]; posts: any[] }>(`/v1/spotlight/rooms/${sp.id}`), api<Plans>(`/v1/spotlight/rooms/${sp.id}/plans`), api<{ boards: any[] }>('/v1/ecosystem/whiteboards')]);
+    // RR-169 (audit N-08): the room's own whiteboards sit inside the room.
+    const boards = wb.ok ? wb.data.boards.filter((b: any) => b.roomId === sp.id) : [];
     return (<><Title sub="Room posts are encrypted when stored and visible only to room members.">Collaboration room</Title><Flash sp={sp} />
       {!r.ok ? <ApiNotice error={r} /> : (<div className="grid cols-2-1">
         <div className="panel"><h2>{r.data.room.name}</h2>{r.data.room.description ? <p className="muted">{r.data.room.description}</p> : null}
@@ -86,6 +89,9 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
         <div className="panel"><h2>Members</h2>{r.data.members.map((m, i) => <div key={i} className="row"><div><b>{m.name}</b><div className="small muted">{m.business}</div></div><span className="small muted">{human(m.role)}</span></div>)}
           <Act path={`/v1/spotlight/rooms/${sp.id}/join`} back="/portal/rooms"><input type="hidden" name="leave:b" value="true" /><Btn kind="quiet">Leave room</Btn></Act></div>
       </div>)}
+      {r.ok ? <div className="panel" data-testid="room-boards" style={{ marginTop: 20 }}><h2>Room whiteboards</h2>
+        {boards.length ? boards.map((b: any) => <div key={b.id} className="row"><Link href={`/portal/whiteboard?id=${b.id}`}><b>{b.title}</b></Link><span className="small muted">{b.notes} notes</span></div>) : <p className="muted">No board for this room yet.</p>}
+        <p className="small"><Link href="/portal/whiteboard">Start a board for this room</Link> from the Whiteboard page; boards for your own business stay there.</p></div> : null}
       {r.ok && pl ? <RoomPlans id={sp.id} back={back} pl={pl} /> : null}</>);
   }
   const [rooms, pairs, invs] = await Promise.all([api<{ rooms: any[] }>('/v1/spotlight/rooms'), biz ? api<{ pairings: any[] }>(`/v1/spotlight/pairings?businessId=${biz.id}`) : null,

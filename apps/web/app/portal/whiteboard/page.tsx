@@ -23,7 +23,7 @@ export default async function Whiteboard({ searchParams }: { searchParams: SP })
   const roomOpts = rooms.ok ? rooms.data.rooms.filter(r => r.joined).map(r => [r.id, r.name] as [string, string]) : [];
   return (
     <>
-      <Title sub="Plan together on a shared board. Business boards are private to your team; room boards are shared with the members of that collaboration room.">Whiteboard</Title>
+      <Title sub="Plan together on a shared board. Business boards are private to your team; room boards are shared with the members of that collaboration room. Room boards are also inside each room.">Whiteboard</Title>
       <Flash sp={sp} />
       <div className="grid g2">
         <div className="panel"><h2>{biz ? `${biz.name} boards` : 'Business boards'}</h2>

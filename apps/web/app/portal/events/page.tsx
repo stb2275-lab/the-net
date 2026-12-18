@@ -6,6 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 import Link from 'next/link';
 import { EventCalendar } from './calendar';
+import { InviteAudience } from '@/components/portal/InviteAudience';
 
 const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community', 'member_appreciation', 'virtual_meeting', 'industry'];
 const AUD: [string, string][] = [['network', 'All members'], ['industry', 'One industry'], ['city', 'One city'], ['followers', 'My followers'], ['attendees_of_past', 'People who came to my past events'], ['selected', 'Members I choose']];
@@ -222,9 +223,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
           {e.status === 'published' && sum.data.noResponse > 0 ? <p className="small muted">Reminders go to members' notifications. One a day, three per event at most.</p> : null}
           <div className="grid g2">
             {e.status !== 'published' ? <div className="panel" id="invite" data-testid="invite-closed" style={{ opacity: 0.6 }}><h2>Send instant invites</h2><p className="muted">Invites open once the event is published.</p></div> :
-            <Act path={`/v1/events/${id}/invites`} back={back} className="panel" id="invite" ok="invites"><h2>Send instant invites</h2><Pick label="Invite" name="audience" options={AUD} required />
-              <div className="grid g2"><Field label="City, when inviting one city" name="city" /><Pick label="Industry, when inviting one industry" name="industryId:n" options={ind.ok ? ind.data.industries.filter((x: any) => !x.parentId).map((x: any) => [String(x.id), x.name] as [string, string]) : []} /></div>
-              <label className="fld"><span>Members, when choosing members</span><select name="userIds:a" multiple size={6}>{ppl.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <Act path={`/v1/events/${id}/invites`} back={back} className="panel" id="invite" ok="invites"><h2>Send instant invites</h2><InviteAudience audiences={AUD} industries={ind.ok ? ind.data.industries.filter((x: any) => !x.parentId).map((x: any) => [String(x.id), x.name] as [string, string]) : []} people={ppl} />
               <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>}
             <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>
           </div>

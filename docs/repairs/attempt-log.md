@@ -169,5 +169,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-158 | S25-0093 allow members to preview desktop and mobile layouts before publishing | 1 | 7d10a43 | READY FOR VERIFICATION |
 | RR-159 | C21-0204 integrate attendance and engagement information into the CRM | 1 | ceffb0f | READY FOR VERIFICATION |
 | RR-160 | LP-0022 members who gave the most shares sort to the top of their industry, with a note saying so | 1 | 5215149 | READY FOR VERIFICATION |
+| RR-161 | LP-0028 member page panel Featured by: every post other members made about this business, pills with avatar and first name and a + more count | 1 | 4909b06, f91b2a6 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

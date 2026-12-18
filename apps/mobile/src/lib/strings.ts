@@ -1565,7 +1565,14 @@ export const en = {
   "apSt_under_review": "Under review",
   "apSt_approved": "Approved",
   "apSt_rejected": "Rejected",
-  "apSt_withdrawn": "Withdrawn"
+  "apSt_withdrawn": "Withdrawn",
+  "crmT_contacts": "Contacts and deals",
+  "crmT_deals": "Deal pipeline",
+  "crmT_referral": "Referral tracking",
+  "crmMore": "More",
+  "crmG_contacts": "Contacts and deals",
+  "crmG_leads": "Getting leads",
+  "crmG_reports": "Reports"
 };
 
 export type Strings = typeof en;
@@ -3135,7 +3142,14 @@ export const es: Strings = {
   "apSt_under_review": "En revisión",
   "apSt_approved": "Aprobada",
   "apSt_rejected": "Rechazada",
-  "apSt_withdrawn": "Retirada"
+  "apSt_withdrawn": "Retirada",
+  "crmT_contacts": "Contactos y negocios",
+  "crmT_deals": "Embudo de negocios",
+  "crmT_referral": "Seguimiento de referencias",
+  "crmMore": "Más",
+  "crmG_contacts": "Contactos y negocios",
+  "crmG_leads": "Conseguir prospectos",
+  "crmG_reports": "Informes"
 };
 
 export const dictionaries = { en, es };

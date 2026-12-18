@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, H2, P, Card, Field, Button, ListItem, LoadState, Notice, Chip, Row, Eyebrow } from '../../src/components/ui';
@@ -25,6 +26,8 @@ import { TexasTab } from '../../src/components/crmtexas';
 import { TicketsTab } from '../../src/components/tickets';
 
 // The business's own CRM on the phone: contacts with search, the open task list, adding a contact and the pipeline totals.
+const FIRST = ['contacts', 'deals', 'appointments'];
+
 export default function Crm() {
   const { t, locale } = useI18n();
   const { business } = useSession();
@@ -41,6 +44,7 @@ export default function Crm() {
   const [tagQuery, setTagQuery] = useState('');
   const [source, setSource] = useState('');
   const [segment, setSegment] = useState(params.segment ?? '');
+  const [more, setMore] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [segName, setSegName] = useState('');
   useEffect(() => { const h = setTimeout(() => setQuery(q.trim()), 350); return () => clearTimeout(h); }, [q]);
@@ -102,19 +106,21 @@ export default function Crm() {
         <P>{`${pipe?.openDeals ?? 0} ${t.openDeals} · ${money(pipe?.openValueCents ?? 0, locale)} · ${t.weighted} ${money(pipe?.weightedCents ?? 0, locale)}`}</P>
         <P muted>{`${t.wonLost}: ${reports.data.won} / ${reports.data.lost}`}</P>
       </Card> : null}
-      <Row style={{ marginBottom: 12 }}>
-        <Chip testID="crm-tab-contacts" label={t.contacts} active={tab === 'contacts'} onPress={() => setTab('contacts')} />
-        <Chip testID="crm-tab-deals" label={t.crmTabDeals} active={tab === 'deals'} onPress={() => setTab('deals')} />
-        <Chip testID="crm-tab-tasks" label={t.tasks} active={tab === 'tasks'} onPress={() => setTab('tasks')} />
-        <Chip testID="crm-tab-appointments" label={t.crmTabAppointments} active={tab === 'appointments'} onPress={() => setTab('appointments')} />
-        <Chip testID="crm-tab-tickets" label={t.crmTabTickets} active={tab === 'tickets'} onPress={() => setTab('tickets')} />
-        <Chip testID="crm-tab-social" label={t.crmTabSocial} active={tab === 'social'} onPress={() => setTab('social')} />
-        {manager ? <Chip testID="crm-tab-marketing" label={t.crmTabMarketing} active={tab === 'marketing'} onPress={() => setTab('marketing')} /> : null}
-        <Chip testID="crm-tab-forms" label={t.crmTabForms} active={tab === 'forms'} onPress={() => setTab('forms')} />
-        <Chip testID="crm-tab-referral" label={t.crmTabReferral} active={tab === 'referral'} onPress={() => setTab('referral')} />
-        <Chip testID="crm-tab-texas" label={t.crmTabTexas} active={tab === 'texas'} onPress={() => setTab('texas')} />
-        {reports.data ? <Chip testID="crm-tab-reports" label={t.crmTabReports} active={tab === 'reports'} onPress={() => setTab('reports')} /> : null}
-      </Row>
+      {(() => {
+        // Website RR-171 (audit N-09): three CRM tabs in view, the rest under More in the website's groups. More is open on a tab inside it.
+        const label: Record<string, string> = { contacts: t.crmT_contacts, deals: t.crmT_deals, appointments: t.crmTabAppointments, tickets: t.crmTabTickets, tasks: t.tasks, forms: t.crmTabForms,
+          social: t.crmTabSocial, marketing: t.crmTabMarketing, texas: t.crmTabTexas, reports: t.crmTabReports, referral: t.crmT_referral };
+        const groups: [string, string[]][] = [['contacts', ['tickets', 'tasks']], ['leads', ['forms', 'social', ...(manager ? ['marketing'] : []), 'texas']], ['reports', [...(reports.data ? ['reports'] : []), 'referral']]];
+        const chip = (k: string) => <Chip key={k} testID={`crm-tab-${k}`} label={label[k]} active={tab === k} onPress={() => { setTab(k as typeof tab); if (FIRST.includes(k)) setMore(false); }} />;
+        const open = more || !FIRST.includes(tab);
+        return <View testID="crm-tabs" style={{ marginBottom: 12 }}>
+          <Row>{FIRST.map(chip)}<Chip testID="crm-more-tabs" label={t.crmMore} active={open} onPress={() => setMore(!open)} /></Row>
+          {open ? groups.map(([g, ks]) => <View key={g} testID="crm-group" style={{ marginTop: 6 }}>
+            <P muted style={{ fontSize: 12 }}>{tx[`crmG_${g}`]}</P>
+            <Row>{ks.map(chip)}</Row>
+          </View>) : null}
+        </View>;
+      })()}
       {msg ? <Notice tone={msg.tone} testID="crm-result">{msg.text}</Notice> : null}
       {tab === 'contacts' ? <>
         {adding ? <Card testID="crm-add">

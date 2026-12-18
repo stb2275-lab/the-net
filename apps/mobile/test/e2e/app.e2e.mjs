@@ -223,7 +223,7 @@ test('CRM: contacts load a page at a time, a contact opens, a note and a task ar
   await tid('crm-contact').first().waitFor();
   assert.equal(await tid('crm-contact').count(), 25, 'first page holds 25 contacts');
   await tid('crm-pipeline').waitFor();
-  await tid('crm-more').click();
+  await tid('crm-more-tabs').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="crm-contact"]').length > 25);
   const total = (await call('GET', `/v1/crm/${biz}/contacts?limit=200`, { token })).json.contacts.length;
   assert.equal(await tid('crm-contact').count(), Math.min(total, 50));
@@ -4003,6 +4003,7 @@ test('lead forms: the owner builds a lead form on the phone with the same field 
   const before = await formsApi();
 
   await go('/business/crm');
+  await tid('crm-more-tabs').click();
   await tid('crm-tab-forms').click();
   await tid('crm-forms').waitFor();
   assert.equal(await tid('lf-form').count(), before.length);
@@ -6670,6 +6671,25 @@ test('Status meanings on the phone: membership, application, hosted event, payme
   for (let i = 0; i < apps.length; i++) assert.deepEqual(await texts(tid('sx-app-row').nth(i)), M.sponsor[apps[i].status] ? [M.sponsor[apps[i].status]] : []);
   await page.evaluate(x => sessionStorage.setItem('thenet.session', x), tk);
   await go('/business');
+});
+
+test('CRM tabs grouped on the phone like the website: three tabs in view, the rest under More in the website groups, More open on any tab inside it (website RR-171)', async () => {
+  const names = async (scope) => (await scope.locator('[data-testid^="crm-tab-"]').allInnerTexts()).map(x => x.trim());
+  await go('/business/crm');
+  await tid('crm-tabs').waitFor();
+  assert.deepEqual(await names(tid('crm-tabs')), ['Contacts and deals', 'Deal pipeline', 'Appointments']);
+  assert.equal(await tid('crm-group').count(), 0, 'More is closed on the first tabs');
+  await tid('crm-more-tabs').click();
+  await tid('crm-tab-reports').waitFor();
+  const groups = await tid('crm-group').evaluateAll(els => els.map(e => [e.firstElementChild.textContent.trim(), [...e.querySelectorAll('[data-testid^="crm-tab-"]')].map(x => x.textContent.trim())]));
+  assert.deepEqual(groups, [['Contacts and deals', ['Support tickets', 'Tasks']], ['Getting leads', ['Lead forms', 'Social', 'Marketing', 'Texas businesses']], ['Reports', ['Reports', 'Referral tracking']]]);
+  await tid('crm-tab-texas').click();
+  await tid('crm-line').filter({ hasText: 'Load a Texas business list' }).waitFor();
+  await tid('crm-tab-deals').click();
+  assert.equal(await tid('crm-group').count(), 0, 'choosing a first tab closes More');
+  await go('/business/crm?tab=referral');
+  assert.equal(await tid('crm-group').count(), 3, 'More is open on a tab inside it');
+  await tid('crm-line').filter({ hasText: 'Office view in the CRM' }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

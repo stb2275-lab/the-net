@@ -287,5 +287,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M109 | Event screens match website RR-164 on the phone | 1 | 3454d16 | READY FOR VERIFICATION |
 | RR-M110 | Door ticket and after the event on the phone | 1 | a467801 | READY FOR VERIFICATION |
 | RR-M111 | Purpose lines and numbered steps on the phone | 1 | a648598 | READY FOR VERIFICATION |
+| RR-M112 | Business tab grouped like the website member menu | 1 | 36edda4 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -127,5 +127,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-115 | Full-run failure in apps/api/test/grants-complete.test.ts "fails closed when a scanner is required and missing" (seen in full runs since RR-46; passed alone) | 1 | debeef5 | READY FOR VERIFICATION |
 | RR-116 | C21-0296 customer support tickets on CRM contacts, and Classroom completions on the member record, matching member app repair R-121 | 1 | b035aac | READY FOR VERIFICATION |
 | RR-117 | C21-0134 invitation link and QR code with getting started checklist, C21-0139 office onboarding view, matching member app repair R-122 | 1 | 576daf6 | READY FOR VERIFICATION |
+| RR-118 | S25-0598 central CRM permissions management in the admin console | 1 | 38a3598 | READY FOR VERIFICATION |
+| RR-119 | S25-0611 configurable approval workflows | 1 | 10b8dd0 | READY FOR VERIFICATION |
+| RR-120 | C21-0134 invitation QR code as a PNG for the phone app (request from the mobile thread) | 1 | 744aa28 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

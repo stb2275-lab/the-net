@@ -165,6 +165,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-154 | S25-0067 notify the selected member before publication (Spotlight of the Month) | 1 | 1540aa5, 70f3ca4 | READY FOR VERIFICATION |
 | RR-155 | Verifier finding W-06: app.biz_manage returned null for a caller with no role, so definer guards in app.sponsor_month_report and app.save_card_exchange did not refuse | 1 | d26fdcd | READY FOR VERIFICATION |
 | RR-156 | S25-0305 event analytics for the host (page visits, registrations, attendance and the rest) | 1 | f5e47f8 | READY FOR VERIFICATION |
+| RR-157 | S25-0202 a dedicated page titled THE NET Social (S25-0201, the public feed on the website, was already built in RR-100) | 1 | 7af4157 | READY FOR VERIFICATION |
+| RR-158 | S25-0093 allow members to preview desktop and mobile layouts before publishing | 1 | 7d10a43 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

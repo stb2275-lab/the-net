@@ -58,6 +58,27 @@ export const privacyRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.header('cache-control', 'private, no-store').header('content-disposition', `attachment; filename="thenet-account-data-${req.params.id.slice(0, 8)}.json"`).send(data);
   });
 
+  // RR-131 (S25-0581; matching member app R-133): export rights after a membership ends. The owner or manager of a business whose
+  // membership is suspended, canceled or expired, or whose application was not approved, downloads its records at once, with no staff
+  // step. Reading only: nothing is changed or deleted. Everyone else gets an empty list and 403 on the download.
+  const STATE: Record<string, string> = { suspended: 'Membership suspended', canceled: 'Membership canceled', expired: 'Membership expired', not_approved: 'Application not approved' };
+  app.get('/ended-export', { schema: { tags: ['privacy'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => ({ businesses: (await t.query('select * from app.ended_export_businesses()')).rows
+      .map(x => ({ businessId: x.business_id, name: x.name, role: x.role, state: x.state, stateLabel: STATE[x.state] ?? x.state })) }));
+  });
+  app.get('/ended-export/:businessId', { config: { rateLimit: { max: 10, timeWindow: '1 hour' } }, schema: { tags: ['privacy'], params: z.object({ businessId: z.string().uuid() }) } }, async (req, reply) => {
+    const a = req.requireUser();
+    const data = await app.db.tx(req.ctx(), async t => {
+      const ok = (await t.query('select 1 from app.ended_export_businesses() where business_id = $1', [req.params.businessId])).rowCount;
+      if (!ok) throw forbidden('export_not_available', 'This download is for the owner or a manager of a business whose membership has ended.');
+      const d = (await t.query('select app.ended_membership_export($1) d', [req.params.businessId])).rows[0].d;
+      await audit(t, { actor: a.userId, action: 'privacy.ended_export_downloaded', targetType: 'business', targetId: req.params.businessId, businessId: req.params.businessId });
+      return d;
+    });
+    return reply.header('cache-control', 'private, no-store').header('content-disposition', `attachment; filename="thenet-business-data-${req.params.businessId.slice(0, 8)}.json"`).send(data);
+  });
+
   // Matchmaking discovery: an owner or manager can keep the business out of "Find me someone like this" suggestions.
   app.get('/match-discovery', { schema: { tags: ['privacy'], querystring: z.object({ businessId: z.string().uuid() }) } }, async (req) => {
     req.requireUser();

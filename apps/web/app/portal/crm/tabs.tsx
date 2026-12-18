@@ -5,6 +5,7 @@ import { dateParts } from '@/lib/format';
 import { Stat } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Tag, human } from '@/components/portal/Kit';
+import { CrossPromotions } from '@/components/portal/CrossPromotions';
 
 const SOCIAL: [string, string][] = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X'], ['threads', 'Threads'],
   ['pinterest', 'Pinterest'], ['snapchat', 'Snapchat'], ['whatsapp', 'WhatsApp'], ['google_business', 'Google Business Profile']];
@@ -52,6 +53,7 @@ export async function SocialTab({ bizId, type }: { bizId: string; type?: string 
               <option value="none">No type</option>{CAMPAIGN_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> <Btn kind="quiet">Save</Btn></Act></td></tr>)}</tbody></table></div>}
         <p className="small muted">Reach, impressions, followers, comments and direct messages need each platform connected through the hosted platform. None is connected, so those figures are not shown.</p>
       </div>
+      <CrossPromotions bizId={bizId} back={back} />
     </>
   );
 }

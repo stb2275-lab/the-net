@@ -12,6 +12,8 @@ const uuid = z.string().uuid();
 const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])(-01)?$/).transform(v => v.length === 7 ? v + '-01' : v);
 const https = z.string().regex(/^https:\/\//).max(500);
 const ANY_ROLE = ['owner', 'manager', 'sales_rep', 'assistant'];
+const monthName = (m: unknown) => { const d = m instanceof Date ? m : new Date(String(m).slice(0, 7) + '-15T12:00:00Z'); return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 15))); };
+const central = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d) + ' Central';
 async function leadsOf(t: Tx, b: string) { return (await t.query('select * from app.biz_leads($1) as u', [b])).rows.map(r => r.u as string); }
 
 export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -164,6 +166,16 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     const iv = (await t.query("select honoree_consent_at from spotlight_interviews where id = $1 and business_id = $2 and status = 'approved' for update", [f.interview_id, f.business_id])).rows[0];
     if (!iv?.honoree_consent_at) throw bad('consent_required', 'The member has not approved the recorded interview yet.');
     await t.query(`update spotlight_features set status = 'scheduled', approved_by = $2, approved_at = now(), updated_at = now() where id = $1`, [f.id, by]);
+    // RR-154 (S25-0067): the selected member business hears before publication (event spotlight.selected), once per spotlight and publication time.
+    const pub = new Date(f.publish_at);
+    for (const u of await leadsOf(t, f.business_id)) await notify(t, { userId: u, event: 'spotlight.selected', title: `Your business is Spotlight of the Month for ${monthName(f.month)}`,
+      body: `It publishes on ${central(pub)}. Headline: ${f.headline}`, link: '/portal/interviews', dedupeKey: `spotlight-sel:${f.id}:${pub.toISOString()}:${u}` });
+  }
+  // RR-154: a member told their spotlight is scheduled hears when it is withdrawn before it runs.
+  async function withdrawnNotice(t: Tx, f: any) {
+    if (f.status !== 'scheduled') return;
+    for (const u of await leadsOf(t, f.business_id)) await notify(t, { userId: u, event: 'spotlight.update', title: `Your Spotlight of the Month for ${monthName(f.month)} will not run as scheduled`,
+      body: 'THE NET team withdrew it before publication.', link: '/portal/interviews', dedupeKey: `spotlight-wd:${f.id}:${Date.now()}:${u}` });
   }
   app.post('/features/:id/status', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ action: z.enum(['submit', 'approve', 'return', 'withdraw']) }) } }, async (req) => {
     const a = req.requireUser();
@@ -176,7 +188,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       if (req.body.action === 'submit') await t.query(`update spotlight_features set status = 'pending_approval', submitted_by = $2, submitted_at = now(), updated_at = now() where id = $1`, [f.id, a.userId]);
       if (req.body.action === 'approve') await approve(t, f, a.userId);
       if (req.body.action === 'return') await t.query(`update spotlight_features set status = 'draft', approved_by = null, approved_at = null, updated_at = now() where id = $1`, [f.id]);
-      if (req.body.action === 'withdraw') await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]);
+      if (req.body.action === 'withdraw') { await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]); await withdrawnNotice(t, f); }
     });
     await app.db.system(t => spotlightSync(t));
     return { ok: true };
@@ -189,7 +201,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       const f = (await t.query('select * from spotlight_features where id = $1 for update', [req.params.id])).rows[0];
       if (!f) throw notFound('feature');
       if (req.body.publish) { if (['draft', 'pending_approval'].includes(f.status)) await approve(t, f, a.userId); }
-      else await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]);
+      else { await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]); await withdrawnNotice(t, f); }
     });
     await app.db.system(t => spotlightSync(t));
     return { ok: true };

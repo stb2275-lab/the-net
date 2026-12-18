@@ -40,6 +40,8 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const testimonials = page?.testimonials ?? [];
   const me = await currentUser();
   const fs = await api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${biz.id}`, { auth: !!me });
+  // RR-161 (LP-0028): who from other member businesses posted about this one.
+  const fb = await api<{ total: number; people: { firstName: string; business: { name: string; slug: string } }[] }>(`/v1/businesses/${biz.id}/featured-by`, { auth: false });
   const following = fs.ok && fs.data.following; const followers = fs.ok ? fs.data.followers : null;
   const back = `/m/${slug}`;
   const signIn = (to: string) => (me ? to : `/login?next=${encodeURIComponent(to)}`);
@@ -100,6 +102,16 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             </div>
             {biz.socialLinks?.length ? <p className="small" data-testid="social-links">{biz.socialLinks.map((u: string, i: number) => <span key={u}>{i ? ' · ' : ''}<a href={u} rel="noopener noreferrer nofollow" target="_blank">{new URL(u).hostname.replace(/^www\./, '')}</a></span>)}</p> : null}
           </div>
+          {fb.ok && fb.data.total > 0 ? (
+            <div className="panel" data-testid="featured-by"><h2>Featured by</h2>
+              <p className="small muted">Members who posted about {biz.name}.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {fb.data.people.map((x, i) => <Link key={i} href={`/m/${x.business.slug}`} className="chip" data-testid="featured-by-pill" title={x.business.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span className="avatar" style={{ width: 24, height: 24, fontSize: 11 }}>{initials(x.firstName)}</span>{x.firstName}</Link>)}
+                {fb.data.total > fb.data.people.length ? <span className="chip" data-testid="featured-by-more">+ {fb.data.total - fb.data.people.length} more</span> : null}
+              </div>
+            </div>
+          ) : null}
           {mine ? null : sp.asked ? <AskSent name={biz.name} /> : <AskBusiness name={biz.name} slug={slug} via={qr ? 'qr' : undefined}
             back={qr ? `${back}?src=qr` : back} done={`${back}?asked=1`} />}
           <div className="panel" style={{ background: 'var(--emerald-900)', color: 'var(--ivory-100)', borderColor: 'var(--gold-500)' }}>

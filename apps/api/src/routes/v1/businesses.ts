@@ -141,6 +141,29 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-161 (LP-0028): Featured by on a member page. The people of other listed member businesses who posted about this business: a recorded
+  // share featuring it, or a repost or quote of its published post. First name and business only, newest first, each person once.
+  app.get('/:id/featured-by', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } }, schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }) } }, async (req) => {
+    const assoc = req.association?.id; if (!assoc) throw notFound('association');
+    return app.db.system(async t => {
+      const ok = (await t.query(`select 1 from businesses where id = $1 and association_id = $2 and status = 'active' and app.biz_listed(id)`, [req.params.id, assoc])).rowCount;
+      if (!ok) throw notFound('business');
+      const r = await t.query(`with f as (
+          select s.user_id, s.business_id, s.created_at at from shares s where s.featured_business_id = $1
+          union all
+          select p.author_user_id, p.business_id, p.published_at from posts p join posts o on o.id = coalesce(p.repost_of, p.quote_of)
+          where o.business_id = $1 and o.status = 'published' and p.status = 'published' and p.business_id is not null and p.business_id <> $1
+        ), latest as (
+          select distinct on (f.user_id) f.user_id, f.business_id, f.at from f
+          join businesses b on b.id = f.business_id and b.status = 'active' and app.biz_listed(b.id)
+          where f.business_id <> $1 order by f.user_id, f.at desc
+        )
+        select split_part(trim(u.display_name), ' ', 1) first_name, b.display_name biz, b.slug, l.at, count(*) over ()::int total
+        from latest l join users u on u.id = l.user_id join businesses b on b.id = l.business_id order by l.at desc, u.id limit 8`, [req.params.id]);
+      return { total: r.rows[0]?.total ?? 0, people: r.rows.map(x => ({ firstName: x.first_name, business: { name: x.biz, slug: x.slug } })) };
+    });
+  });
+
   // RR-87: a listed member business by id (the public fields only), for Invite to collaborate.
   app.get('/:id', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {

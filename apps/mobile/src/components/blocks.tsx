@@ -10,6 +10,7 @@ import { errorText } from '../lib/errors';
 import { money, monthLabel, dateTime, tallyVisible, type NetworkTally } from '../lib/format';
 import type { EventRow, Spotlight, Post } from '../lib/types';
 import { WEB_URL } from '../lib/config';
+import { usePostImpression } from '../lib/impressions';
 
 const price = (i: { pricingMode: string; priceCents: number | null }, l: 'en' | 'es') => i.pricingMode === 'fixed' && i.priceCents != null ? ` · ${money(i.priceCents, l)}` : '';
 
@@ -60,7 +61,9 @@ export function EventCard({ e }: { e: EventRow }) {
   );
 }
 
-export function PostCard({ p, onReact, onSave, onMute }: { p: Post; onReact?: () => void; onSave?: () => void; onMute?: (type: 'user' | 'business') => void }) {
+export function PostCard({ p, onReact, onSave, onMute, count }: { p: Post; onReact?: () => void; onSave?: () => void; onMute?: (type: 'user' | 'business') => void; count?: boolean }) {
+  // Counted as an impression on the feed and the post page (website RR-121).
+  const seenRef = usePostImpression(count ? p.id : undefined);
   const { t, locale } = useI18n();
   const { me, business } = useSession();
   const [poll, setPoll] = React.useState(p.poll ?? null);
@@ -81,6 +84,7 @@ export function PostCard({ p, onReact, onSave, onMute }: { p: Post; onReact?: ()
   };
   const isRepost = p.kind === 'repost' && !!p.repostOf;
   return (
+    <View ref={seenRef} collapsable={false}>
     <Card testID="post-card">
       {p.sponsored ? <Eyebrow>{p.sponsored.label || t.sponsored}</Eyebrow> : null}
       <Pressable onPress={() => router.push(`/social/p/${p.id}`)} accessibilityRole="link">
@@ -111,6 +115,7 @@ export function PostCard({ p, onReact, onSave, onMute }: { p: Post; onReact?: ()
       <P testID="post-like-this" accessibilityRole="link" style={{ fontSize: 13, marginTop: space(2) }}
         onPress={() => router.push({ pathname: '/like-this', params: { kind: 'post', id: p.id } })}>{t.likeThis}</P>
     </Card>
+    </View>
   );
 }
 

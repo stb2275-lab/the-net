@@ -65,7 +65,7 @@ export default function SocialTab() {
         {muted ? <Notice tone="ok" testID="feed-muted">{t.mutedNotice}</Notice> : null}
         <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
         {data && !data.length ? <P muted>{t.noPosts}</P> : null}
-        {data?.map(p => <PostCard key={p.id} p={p} onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
+        {data?.map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
         {hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       </Screen>
       {me ? <CreatePostButton /> : null}

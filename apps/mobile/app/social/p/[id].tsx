@@ -37,7 +37,7 @@ export default function PostScreen() {
     <Screen testID="post" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data ? <>
-        <PostCard p={data.post} />
+        <PostCard p={data.post} count={data.post.status === undefined || data.post.status === 'published'} />
         {[...data.comments.filter(c => !c.parentId || !data.comments.some(x => x.id === c.parentId)), ].map(c => <React.Fragment key={c.id}>
           {[c, ...data.comments.filter(x => x.parentId === c.id)].map(x => <Card key={x.id} testID={x.parentId ? 'comment-reply' : 'comment'} style={x.parentId ? { marginLeft: 24 } : undefined}>
             <Text style={{ fontWeight: '700' }}>{x.author.name}</Text><P muted style={{ fontSize: 12 }}>{dateTime(x.createdAt, locale)}</P><P>{x.body ?? ''}</P>

@@ -2904,7 +2904,7 @@ test('My Numbers activity: opening a member page and a product question form on 
   await go('/business/numbers');
   await tid('period-today').click();
   const m = (await call('GET', `/v1/revenue-reports/metrics?businessId=${b.id}&period=today`, { token })).json.metrics.filter(x => x.group === 'activity');
-  assert.equal(m.length, 10);
+  assert.equal(m.length, 14); // website RR-121 added story video views, video completion, post impressions and membership activity
   assert.equal(m.find(x => x.key === 'profile_views').value, 1);
   const act = tid('numbers-activity');
   for (const x of m) await act.getByTestId('metric-' + x.key).filter({ hasText: `${x.label}: ${x.value == null ? 'Not available' : x.format === 'percent' ? x.value + '%' : x.value}` }).waitFor();
@@ -4521,6 +4521,32 @@ test('CRM support tickets on the phone: a ticket is opened on a contact with its
   await page.waitForURL(new RegExp(`/business/contact/${contact.id}`));
   await go('/business/crm?tab=tickets&view=all');
   await tid('tk-view-all').filter({ hasText: `(${(await ok('GET', `${base}/tickets?view=all`, { token })).counts.all})` }).waitFor();
+});
+
+test('post impressions from the phone: a post by another business that stays on screen in the feed for a second is counted once for the day, a post of the member own business is not, and the post page does not count it again the same day', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const seen = (id) => Number(execFileSync('psql', [DB, '-qtAX', '-c', `select count(*) from page_views where kind = 'post' and ref_id = '${id}'`]).toString().trim());
+  const own = await ok('POST', '/v1/social/posts', { token, body: { kind: 'text', body: `Own impression post ${fx.tag}`, businessId: fx.b.business.id, visibility: 'public' } });
+  const other = await ok('POST', '/v1/social/posts', { token: fx.a.user.token, body: { kind: 'text', body: `Impression check ${fx.tag}`, businessId: fx.a.business.id, visibility: 'public' } });
+  const ownId = own.id ?? own.post?.id, otherId = other.id ?? other.post?.id;
+  assert.ok(ownId && otherId);
+  assert.deepEqual([seen(ownId), seen(otherId)], [0, 0]);
+  await go('/feed');
+  await tid('post-card').filter({ hasText: `Impression check ${fx.tag}` }).waitFor();
+  await tid('post-card').filter({ hasText: `Own impression post ${fx.tag}` }).waitFor();
+  for (let i = 0; i < 80 && seen(otherId) === 0; i++) await page.waitForTimeout(100);
+  assert.equal(seen(otherId), 1, 'the other business post is counted');
+  await page.waitForTimeout(1500);
+  assert.equal(seen(ownId), 0, 'the member own business post is not counted');
+  await go(`/social/p/${otherId}`);
+  await tid('post-card').filter({ hasText: `Impression check ${fx.tag}` }).waitFor();
+  await page.waitForTimeout(2500);
+  assert.equal(seen(otherId), 1, 'one count per viewer per day');
+  // Alpha's My Numbers counts it as a post impression.
+  const m = (await ok('GET', `/v1/revenue-reports/metrics?businessId=${fx.a.business.id}&period=today`, { token: fx.a.user.token })).metrics.find(x => x.key === 'post_impressions');
+  assert.ok(m.value >= 1, `post impressions ${m.value}`);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

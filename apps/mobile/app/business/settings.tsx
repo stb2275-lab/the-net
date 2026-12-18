@@ -11,13 +11,14 @@ import { errorText } from '../../src/lib/errors';
 import { dateTime, day } from '../../src/lib/format';
 import { APP_VERSION } from '../../src/lib/config';
 import { color } from '../../src/theme';
+import { MembershipCard } from '../../src/components/membership';
 
 type Del = { request: { id: string; status: 'requested' | 'cancelled' | 'completed'; requestedAt: string } | null; soleOwnerOf: { id: string; name: string }[] };
 type Sess = { id: string; client: string; userAgent: string | null; lastSeenAt: string | null; current: boolean };
 
 export default function Settings() {
   const { t, locale, setLocale } = useI18n();
-  const { me, signOut } = useSession();
+  const { me, signOut, business } = useSession();
   const [bioAvail, setBioAvail] = useState(false);
   const [bio, setBio] = useState(false);
   const [push, setPush] = useState<PushState>('off');
@@ -55,6 +56,7 @@ export default function Settings() {
   const open = del?.request?.status === 'requested';
   return (
     <Screen testID="settings" edges={['bottom']}>
+      {business ? <MembershipCard key={business.id} biz={business.id} name={business.name} /> : null}
       <H2>{t.language}</H2>
       <Row style={{ marginBottom: 16 }}>
         <Chip testID="lang-en" label={t.english} active={locale === 'en'} onPress={() => changeLocale('en')} />

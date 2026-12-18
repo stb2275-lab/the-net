@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/business/settings', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -4661,6 +4661,45 @@ test('products page and sponsored placements: the public Products and Services p
   } finally {
     for (const a of [pAd, sAd]) await call('POST', `/v1/governance/ads/${a.id}/review`, { token: admin, body: { decision: 'ended' } });
   }
+});
+
+test('dues grace period on the phone: with a grace period set by the office, a business past its paid through date shows the past due and last grace dates on My Business, in Settings and on a CRM member record, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const admin = fx.admin.token; const a = fx.a.business; const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sql = (q) => execFileSync('psql', [DB, '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  const before = sql(`select business_id || '|' || status || '|' || coalesce(paid_through::text, '') || '|' || coalesce(grace_until::text, '') from memberships where business_id in ('${a.id}', '${b.id}')`).split('\n');
+  try {
+    await ok('POST', '/v1/admin/membership/settings', { token: admin, body: { graceDays: 10 } });
+    sql(`update memberships set paid_through = (now() at time zone 'America/Chicago')::date - 3, status = 'active', grace_until = null where business_id in ('${a.id}', '${b.id}')`);
+    const m = (await ok('GET', `/v1/membership/status?businessId=${b.id}`, { token })).membership;
+    assert.equal(m.status, 'grace');
+    assert.ok(m.grace && m.grace.pastDueSince && m.grace.lastDay);
+    // My Business notice.
+    await go('/business');
+    await tid('dues-grace-notice').filter({ hasText: 'Your membership stays in good standing through the grace period' }).waitFor();
+    // Settings, Membership card.
+    await go('/business/settings');
+    await tid('mbs-status').filter({ hasText: 'Status: Grace period' }).waitFor();
+    await tid('dues-grace').filter({ hasText: 'dues past due since' }).waitFor();
+    // A CRM member record of a contact whose business is in its grace period.
+    const contact = (await ok('GET', `/v1/crm/${b.id}/contacts?limit=200`, { token })).contacts.find(c => c.linkedUserId === fx.a.user.id);
+    assert.ok(contact, 'linked contact from the appointments test');
+    const rec = await ok('GET', `/v1/crm/${b.id}/contacts/${contact.id}/member-record`, { token });
+    assert.ok(rec.duesGrace.some(g => g.business === fx.a.name));
+    await go(`/business/contact/${contact.id}`);
+    await tid('mr-grace').filter({ hasText: `${fx.a.name}: dues past due since` }).waitFor();
+  } finally {
+    for (const line of before) { const [id, st, pt, gu] = line.split('|');
+      sql(`update memberships set status = '${st}', paid_through = ${pt ? `'${pt}'` : 'null'}, grace_until = ${gu ? `'${gu}'` : 'null'} where business_id = '${id}'`); }
+    await call('POST', '/v1/admin/membership/settings', { token: admin, body: { graceDays: 0 } });
+  }
+  // Back in good standing with no grace period, the notice is gone.
+  await go('/business');
+  await tid('business-name').waitFor();
+  await page.waitForTimeout(800);
+  assert.equal(await tid('dues-grace-notice').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

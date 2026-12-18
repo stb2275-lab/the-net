@@ -1,0 +1,50 @@
+import React from 'react';
+import { Text } from 'react-native';
+import { router } from 'expo-router';
+import { Card, Eyebrow, H2, Notice, P } from './ui';
+import { api } from '../lib/api';
+import { useLoad } from '../lib/useLoad';
+import { useI18n } from '../lib/i18n';
+import { day, money } from '../lib/format';
+import { color } from '../theme';
+
+type Grace = { pastDueSince: string; lastDay: string };
+export type Membership = { status: string; plan: { name: string; priceCents: number | null; interval: string | null } | null; paidThrough: string | null;
+  currentPeriodEnd: string | null; grace: Grace | null; cancelAtPeriodEnd: boolean; complimentary: { until: string | null } | null };
+
+export const useMembership = (biz: string | undefined) =>
+  useLoad(() => biz ? api<{ membership: Membership | null }>(`/v1/membership/status?businessId=${biz}`).then(r => r.membership) : Promise.resolve(null), [biz]);
+
+// Website RR-126 (S25-0569): a member in the dues grace period sees since when dues are past due and the last day of the grace period.
+export function GraceNotice({ biz }: { biz: string }) {
+  const { t, locale } = useI18n();
+  const g = useMembership(biz).data?.grace;
+  if (!g) return null;
+  return <Notice testID="dues-grace-notice">{t.mbsGraceNotice.replace('{since}', day(g.pastDueSince, locale)).replace('{last}', day(g.lastDay, locale))}{' '}
+    <Text accessibilityRole="link" style={{ textDecorationLine: 'underline', fontWeight: '700' }} onPress={() => router.push('/business/settings')}>{t.mbsTitle}</Text></Notice>;
+}
+
+/** The membership of the selected business, the same rows as the website's Settings, Membership tab. */
+export function MembershipCard({ biz, name }: { biz: string; name: string }) {
+  const { t, locale } = useI18n();
+  const tx = t as unknown as Record<string, string>;
+  const { data: m, loading } = useMembership(biz);
+  if (loading && !m) return null;
+  const amt = (c: number | null, i: string | null) => c == null ? t.mbsAmountTbd : `${money(c, locale)} ${i === 'year' ? t.mbsPerYear : i === 'month' ? t.mbsPerMonth : t.mbsOneTime}`;
+  const d = (s: string) => day(s.slice(0, 10), locale);
+  return (
+    <Card testID="membership">
+      <Eyebrow>{t.mbsTitle}</Eyebrow>
+      <H2>{name}</H2>
+      {m ? <>
+        <P testID="mbs-status">{`${t.mbsStatus}: ${tx[`mbsSt_${m.status}`] ?? m.status.replace(/_/g, ' ')}`}</P>
+        <P>{`${t.mbsType}: ${m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : t.mbsNotChosen}`}</P>
+        {m.paidThrough ? <P>{`${t.mbsPaidThrough}: ${d(m.paidThrough)}`}</P> : null}
+        {m.grace ? <P testID="dues-grace" style={{ color: color.emerald950 }}>{`${t.mbsGrace}: ${t.mbsGraceRow.replace('{since}', day(m.grace.pastDueSince, locale)).replace('{last}', day(m.grace.lastDay, locale))}`}</P> : null}
+        {m.currentPeriodEnd ? <P>{`${t.mbsPeriodEnds}: ${d(m.currentPeriodEnd)}`}</P> : null}
+        {m.cancelAtPeriodEnd ? <P muted>{t.mbsCancelAtEnd}</P> : null}
+        <Text accessibilityRole="link" testID="mbs-payments" style={{ textDecorationLine: 'underline', marginTop: 6 }} onPress={() => router.push('/business/payments')}>{t.mbsPayments}</Text>
+      </> : <P muted testID="mbs-none">{t.mbsNone}</P>}
+    </Card>
+  );
+}

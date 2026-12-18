@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { api } from '@/lib/api';
+import { HANDLE_PLATFORMS } from '@/lib/handles';
 import { portalContext, bizListed } from '@/lib/portal';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
@@ -58,6 +59,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         <p className="small muted">Links to your business pages, such as LinkedIn, Facebook or Instagram. Separate them with commas. Each must start with https://. Up to 8.</p>
         <Field label="Social links" name="socialLinks:a" defaultValue={(b.data.business.socialLinks ?? []).join(', ')} />
         <Btn kind="line">Save social links</Btn></Act> : null}
+      {b.ok ? <Act path={`/v1/businesses/${biz.id}/social-handles`} method="PUT" back={back} className="panel"><h2 data-testid="social-handles-form">Social handles</h2>
+        <p className="small muted">Your account names, so other members tag the right account when they share about you. Type them without the @. Leave a box empty to remove it.</p>
+        <div className="grid g2">{HANDLE_PLATFORMS.map(([k, label]) => <Field key={k} label={`${label} handle`} name={k} defaultValue={b.data.business.socialHandles?.[k] ?? ''} placeholder={k === 'linkedin' ? 'company/your-business' : 'yourbusiness'} />)}</div>
+        <Btn kind="line">Save handles</Btn></Act> : null}
       <TeamPanel bizId={biz.id} back={back} />
       {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} pj={pj} /> : <ApiNotice error={pg} />}
     </>

@@ -1,0 +1,53 @@
+"""Repair report RR-162, plus attempt log row."""
+import os, re
+REPO = '/home/claude/the-net'; R = '/home/claude/run/repairs'; DATE = '18 December 2026'
+def ev(n):
+    p = os.path.join(R, n); return open(p).read().strip() if os.path.exists(p) else 'Not recorded'
+def web(n, keep):
+    """Lines of a web baseline file for the named test numbers, long page dumps cut."""
+    out = []; take = False
+    for l in ev(n).splitlines():
+        m = re.match(r'(not ok|ok) (\d+) ', l)
+        if m: take = int(m.group(2)) in keep
+        if l.startswith('apps/web at') or take: out.append(l[:220])
+    return '\n'.join(out)
+FIX = '4265e3cd (sha256 of apps/api/test/helpers.ts, unchanged by every commit in this report)'
+HEAD = 'At fa4bdb4: API 598 of 598 and website 133 of 134 in the full run; the one failure (weekly-promotion) was the login rate limit late in the run and passes alone after an API restart.'
+WEBCMD = 'Web baseline: /home/claude/run/repairs/webbase.sh BASE HEAD OUT TESTS, which puts apps/web at BASE (all other files and node_modules at head), builds it, starts it on port 3001 and runs the head test file against it with the head API. The script is copied into scripts/repairs/webbase.sh.'
+LIMIT = 'Allowed files: the changed files listed above. Change limit: the committed size ({}). A further attempt stays inside these files unless the change is escalated first.'
+def rep(**k): return k
+V8 = 'Steven, 17 December 2026 12:50:49 UTC, with THE_NET_DFW_V8_Engineering_Source.zip: "get to completing this use this as a guide dont change the mission we have been on"; 12:52:51 UTC: "use tthis build out and fix anything and take all the correct build information to complete keep building"; 12:56:07 UTC: "we are not rebuilding anything that dont need it"; 13:04:17 UTC: "Don\'t ask me for no approvals. Just keep going."'
+S09 = 'Standing approval S-09, Steven, 16 December 2026 20:46:32 UTC: "Yes, just build everything out. Stop asking for approvals, according to the platelet playbook." and, 17 December 2026 02:43:51 UTC: "I don\'t need you to have any approvals. Just keep building and figure this thing all the way out. I approve you to keep going." Development database only; nothing published or deployed.'
+MOB = 'Mobile app thread, 17 December 2026 13:25 UTC (store review gap): Apple App Review Guideline 1.2 asks for "a method for filtering objectionable material from being posted"; the prohibited terms check ran only on storefront listings.'
+HR = ' Hourly build routine, Steven 17 December 2026 12:47:23 UTC: "i need you to put a reaccuring building and not stopping keeping consistant with the build".'
+RS = [
+ rep(id='RR-162', item='Owner request 18 December 2026: member-hosted events (workshops members put on and invite other members to) must be clear without explanation, with a real working model, and members must be able to work together on an event', title='Member-hosted events made clear, with partner businesses', commits='fa4bdb4', base='f91b2a6', size='12 files, 497 insertions, 40 deletions; migration 0131',
+  auth='Owner messages 18 December 2026 19:21 to 19:30 UTC relayed by the coordinator: "The events that members put on themselves workshops and things like that where they invite other members is that real clear how that would work", "I don\'t want just concepts. I want real plausible models that will work.", "Go with tool" (decision card, keep the event tool and add the steps), "Also in the how can members collaborate in a event". ' + S09,
+  expected='1. Host guide. Before the create form a How hosting works panel lists six steps: Create, Publish, Invite, Partner with other members, Check in, Follow up. The event screen shows Your event, step by step, each step marked Done or with the next action and a link to it. 2. Door check-in. POST /v1/events/:id/attendees/:regId/check-in lets the host check a confirmed person in by name from the door list. Others get 403, an unknown registration 404, a registration that is not confirmed 400 ticket_not_confirmed, and a second check-in answers alreadyCheckedIn true and changes nothing. Attendance points are awarded once. 3. Follow-up consent. Register and I\'m in carry the box "The host may follow up with me after the event (shares my name and email with the host).", off by default. Ticking it records a consent record and the registration becomes a CRM lead for the host. After the event the Follow up list shows people who came and agreed, each with Open in my CRM (attendees rows carry crmContactId only when consent was given). 4. Partners. A host can invite other member businesses to partner on any event, members-only included, and can find a business by name. The partner sees Partner events with a note on what accepting means, then Accept and partner or Decline. On a members event a partner gets only email, social and other links (400 members_event_channel otherwise), and embeds stay public only. Every partner registration lands on the host\'s one list, and the host sees counts per partner and per link. A member who opens a partner link sees "Shared with you by <partner>, a partner business on this event." and a second box, off by default, letting that partner follow up. When ticked, a consent record naming the partner is kept and the member also becomes a lead in the partner\'s CRM ("Registered through your link for <title>, hosted by <host>, on <date>"). Without it the partner gets counts only. GET /v1/event-partners/link/:token/partner?eventId= names the partner for the form. Partner notices now say partner on instead of add to your website.',
+  root='The website had no way for a host to check people in (only the phone scan existed), never asked members for follow-up consent on I\'m in, had no follow-up step, explained none of the steps, and limited partner businesses to public events with no lead for the partner. A members workshop therefore had no clear way for other members to help fill it. The partner picker also listed only the first 50 businesses.',
+  files='packages/db/migrations/0131_event_partner_members (event_registrations.partner_followup_consent; app.event_link_live allows member channels on members events; app.event_embed public only; app.event_link_partner; app.registration_lead adds the partner lead); apps/api/src/routes/v1/events.ts (door check-in, followupConsent on respond, crmContactId, partnerFollowupConsent, partnerConsentText); apps/api/src/routes/v1/event-partners.ts (members events, member channels, partner lookup, notice wording); apps/web/app/portal/events/page.tsx (HowHosting, HostSteps, DoorList, FollowUp, partner panel, search, Partner events tab); apps/web/app/events/[id]/page.tsx (shared-by line, consent boxes); apps/web/components/portal/Kit.tsx (Act id); tests below.',
+  tests='apps/api/test/event-door-checkin.test.ts (3): consent on I\'m in, door check-in rules, follow-up CRM link with Registered and Attended, waitlisted and canceled cannot be checked in. apps/api/test/event-partner-members.test.ts (3): partner on a members event gets member links only, no public embed, the link names the partner, a member who agrees becomes a lead for host and partner while one who does not gives the partner counts only, and partner consent without a link records nothing. apps/api/test/event-partners.test.ts updated for the new notice wording. apps/web/test/event-host-flow.test.mjs: the whole flow in a browser, from guide and partner search, through partner accept and social link, member registration through the link with both boxes, door check-in and the follow-up row, to the partner CRM activity. apps/web/test/add-to-my-site.test.mjs updated for the button label Accept and partner.',
+  commands='scripts/repairs/baseline.sh f91b2a6 fa4bdb4 apps/api/test/event-door-checkin.test.ts apps/api/test/event-partner-members.test.ts apps/api/test/event-partners.test.ts; scripts/repairs/webbase.sh f91b2a6 fa4bdb4 out/rr162-web.txt apps/web/test/event-host-flow.test.mjs',
+  baseline=ev('RR162-baseline.txt') + '\n--- web ---\n' + web('out/rr162-web.txt', [1]),
+  escalation='Code and a development database migration only. Consent boxes are off by default and the partner only receives contact details for people who tick its box. Nothing published, deployed, charged or sent. ' + S09,
+  risk='Medium. It changes the registration lead trigger and opens partner links on members events. The API tests cover host and partner leads, consent required, members-only channel limits and that embeds stay public.', rollback='git revert fa4bdb4 and run the 0131 down migration.',
+  remaining='Phone app and member app are matching (told 19:45 UTC). Steven put the Build your website button on hold.'),
+]
+FIELDS = [('Finding', 'item'), ('Status', None), ('Commits', 'commits'), ('Baseline commit', 'base'), ('Authorization', 'auth'), ('Expected behavior and source', 'expected'),
+          ('Root cause', 'root'), ('Changed files', 'files'), ('Allowed files and change limit', 'limit'), ('Fixture version', 'fix'), ('Acceptance tests', 'tests'),
+          ('Escalation', 'escalation'), ('Risk', 'risk'), ('Rollback', 'rollback'), ('Remaining items', 'remaining')]
+for r in RS:
+    r['limit'] = LIMIT.format(r['size']); r['fix'] = FIX
+    L = [f"# Repair report {r['id']}: {r['title']}", '', f'Date: {DATE}', '']
+    for label, key in FIELDS:
+        L += [f'## {label}', '', 'READY FOR VERIFICATION' if key is None else r[key], '']
+    L += ['## Verification packet', '', f"Commits: {r['commits']}. Baseline: {r['base']}. Fixture: {FIX}.", '',
+          'Commands for the verifier, from a fresh worktree:', '', '```', r['commands'], 'cd apps/api && npx vitest run', 'cd apps/web && ADMIN_CRED=<administrator credential file> npm test   (restart the API first: login allows 20 sign-ins per 15 minutes)', '```', '', WEBCMD, '',
+          '### Repair session results (not independent)', '', 'Baseline:', '', '```', r['baseline'], '```', '', 'Head: ' + HEAD, '']
+    open(f"{REPO}/docs/repairs/{r['id']}-{r['commits'].split()[0].split('..')[0].rstrip(',')}.md", 'w').write('\n'.join(L))
+# attempt log
+p = f'{REPO}/docs/repairs/attempt-log.md'; s = open(p).read()
+rows = ''.join(f"| {r['id']} | {r['item'].replace(' (attempt 2)','')} | {2 if 'attempt 2' in r['item'] else 1} | {r['commits'].split(' (')[0].split(', with')[0]} | READY FOR VERIFICATION |\n" for r in RS if f"| {r['id']} | {r['item'].replace(' (attempt 2)','')} | {2 if 'attempt 2' in r['item'] else 1} |" not in s)
+s = s.replace('\nMatrix statuses are not set', rows + '\nMatrix statuses are not set') if rows else s
+open(p, 'w').write(s)
+print('\n'.join(sorted(f for f in os.listdir(f'{REPO}/docs/repairs') if f[:5] >= 'RR-29')))

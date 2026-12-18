@@ -169,6 +169,9 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-158 | S25-0093 allow members to preview desktop and mobile layouts before publishing | 1 | 7d10a43 | READY FOR VERIFICATION |
 | RR-159 | C21-0204 integrate attendance and engagement information into the CRM | 1 | ceffb0f | READY FOR VERIFICATION |
 | RR-160 | LP-0022 members who gave the most shares sort to the top of their industry, with a note saying so | 1 | 5215149 | READY FOR VERIFICATION |
+| RR-161 | LP-0028 member page panel Featured by: every post other members made about this business, pills with avatar and first name and a + more count | 1 | 4909b06, f91b2a6 | READY FOR VERIFICATION |
+| RR-162 | Owner request 18 December 2026: member-hosted events (workshops members put on and invite other members to) must be clear without explanation, with a real working model, and members must be able to work together on an event | 1 | fa4bdb4 | READY FOR VERIFICATION |
+| RR-163 | LP-0042 My Profile: name, business, industry, city, story; four social handle fields so members tag the right account; Save and View my public page; saving updates public page at once | 1 | fee622c | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

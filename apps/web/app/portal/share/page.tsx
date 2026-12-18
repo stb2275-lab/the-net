@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { tagList } from '@/lib/handles';
 import { portalContext, type SP } from '@/lib/portal';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
@@ -23,7 +24,8 @@ export default async function Share({ searchParams }: { searchParams: SP }) {
         <div key={i.id} className="panel"><h2>{i.title}</h2>
           <p className="small muted">{i.own ? 'About your business' : `About ${i.business.name}`} · <Tag>{human(i.kind)}</Tag></p>
           {i.caption ? <p>{i.caption}</p> : null}
-          <ShareKit itemId={i.id} businessId={biz.id} title={i.title} caption={i.caption ?? i.title} assetUrl={i.assetUrl} link={i.trackedLink} />
+          {!i.own && tagList(i.business.socialHandles).length ? <p className="small" data-testid="tag-handles">Tag {i.business.name}: {tagList(i.business.socialHandles).map(x => `${x.label} ${x.tag}`).join(' · ')}. Copy caption includes these tags.</p> : null}
+          <ShareKit itemId={i.id} businessId={biz.id} title={i.title} caption={withTags(i.caption ?? i.title, i.own ? null : i.business.socialHandles)} assetUrl={i.assetUrl} link={i.trackedLink} />
           <p className="small"><b>{i.counts.intents}</b> kit uses · <b>{i.counts.confirmedPosts}</b> confirmed posts · <b>{i.counts.trackedClicks}</b> tracked clicks
             <span className="muted">{i.own ? ' (all members)' : ' (your business)'}</span></p>
           {!i.own ? <details><summary className="small">I posted it</summary>
@@ -36,4 +38,9 @@ export default async function Share({ searchParams }: { searchParams: SP }) {
         </div>)) : <div className="panel"><p className="muted">No approved items to share yet. Items appear here once the featured business approves them in the Content Library.</p></div>}
     </>
   );
+}
+
+// RR-163: the copied caption ends with the featured business's tags, so the post reaches the right accounts.
+function withTags(caption: string, handles: Record<string, string> | null) {
+  const t = tagList(handles); return t.length ? `${caption}\n\n${t.map(x => `${x.label} ${x.tag}`).join(' · ')}` : caption;
 }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { Screen, P, Chip, Row, ListItem, LoadState, Card, Button, Field, Notice, H2 } from '../../src/components/ui';
 import { HowHosting } from '../../src/components/hostguide';
+import { WhoHelp } from '../../src/components/eventedit';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
@@ -30,6 +31,7 @@ export default function Hosting() {
     const startsAt = zonedIso(f.date, f.start, TZ); const endsAt = zonedIso(f.date, f.end, TZ);
     if (!startsAt || !endsAt) { setMsg({ tone: 'error', text: t.badDateTime }); return; }
     if (new Date(endsAt) <= new Date(startsAt)) { setMsg({ tone: 'error', text: t.endBeforeStart }); return; }
+    if (f.guestEligibility === 'public' && f.visibility !== 'public') { setMsg({ tone: 'error', text: t.publicGuestsNeedSite }); return; }
     if (!f.address.trim() && !f.virtualUrl.trim()) { setMsg({ tone: 'error', text: t.needLocation }); return; }
     if (['webinar', 'virtual_meeting'].includes(f.kind) && !f.virtualUrl.trim()) { setMsg({ tone: 'error', text: t.needOnlineLink }); return; }
     const opt = (v: string) => v.trim() || undefined;
@@ -66,6 +68,7 @@ export default function Hosting() {
         <P muted style={{ fontSize: 13 }}>{t.whoCanSee}</P>
         <Row style={{ marginBottom: 8 }}>{([['members', t.vMembers], ['public', t.vPublic]] as const).map(([v, l]) =>
           <Chip key={v} label={l} active={f.visibility === v} onPress={() => set('visibility')(v)} testID={`host-vis-${v}`} />)}</Row>
+        <WhoHelp />
         <Field label={t.cancellationPolicy} value={f.cancellationPolicy} onChangeText={set('cancellationPolicy')} multiline maxLength={2000} testID="host-cancel-policy" />
         <Field label={t.accessibility} value={f.accessibility} onChangeText={set('accessibility')} maxLength={2000} testID="host-accessibility" />
         <P muted style={{ fontSize: 13 }}>{t.draftNote}</P>

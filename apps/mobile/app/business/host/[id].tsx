@@ -12,6 +12,7 @@ import { useSession } from '../../../src/lib/session';
 import { WebsitePartners } from '../../../src/components/eventpartners';
 import { EventResults } from '../../../src/components/eventresults';
 import { HostSteps, DoorList, FollowUp, type HostAttendee } from '../../../src/components/hostguide';
+import { StatusBox, EditDetails, type EditableEvent } from '../../../src/components/eventedit';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
 type Attendee = HostAttendee & { waitlistPosition: number | null };
@@ -30,7 +31,7 @@ export default function HostEvent() {
   const [city, setCity] = useState(''); const [industryId, setIndustryId] = useState<number | null>(null); const [note, setNote] = useState('');
   const [reason, setReason] = useState(''); const [series, setSeries] = useState(false);
   const { data, error, loading, offline, reload } = useLoad(async () => {
-    const [ev, sum, att, prt] = await Promise.all([api<{ event: EventRow & { seriesId: string | null; visibility: string; endsAt?: string | null } }>(`/v1/events/${id}`),
+    const [ev, sum, att, prt] = await Promise.all([api<{ event: EventRow & EditableEvent & { seriesId: string | null } }>(`/v1/events/${id}`),
       api<Summary>(`/v1/events/${id}/invites/summary`), api<{ attendees: Attendee[] }>(`/v1/events/${id}/attendees`),
       api<{ partners: PartnerRow[] }>(`/v1/event-partners/events/${id}`).then(r => r.partners).catch(() => [] as PartnerRow[])]);
     const partners = { approved: prt.filter(p => p.status === 'approved').length, invited: prt.filter(p => p.status === 'invited').length,
@@ -44,7 +45,7 @@ export default function HostEvent() {
     const r = await api<{ sent: number; alreadyInvitedOrOptedOut: number }>(`/v1/events/${id}/invites`, { body: { audience: aud, city: aud === 'city' ? city.trim() : undefined,
       industryId: aud === 'industry' ? industryId ?? undefined : undefined, note: note.trim() || undefined } });
     setNote('');
-    return `${t.invitesSent} ${r.sent}. ${t.invitesSkipped} ${r.alreadyInvitedOrOptedOut}.`;
+    return t.invitesResult.replace('{sent}', String(r.sent)).replace('{skipped}', String(r.alreadyInvitedOrOptedOut));
   });
   // Door check-in by name (website RR-162, POST /v1/events/:id/attendees/:regId/check-in): no ticket scan needed.
   const [checking, setChecking] = useState<string | null>(null);
@@ -61,6 +62,7 @@ export default function HostEvent() {
         <H1>{e.title}</H1>
         <P muted testID="host-status">{`${dateTime(e.startsAt, locale, e.timeZone)} · ${e.venueName ?? t.virtual} · ${statusLabel(t, e.status)}`}</P>
         {msg ? <Notice tone={msg.tone} testID="host-msg">{msg.text}</Notice> : null}
+        <StatusBox status={e.status} />
         <HostSteps e={e} sum={data!.sum} att={data!.att} partners={data!.partners} />
         <Row style={{ marginBottom: 12 }}>
           <Chip label={`${t.invited} ${data!.sum.invited}`} onPress={() => {}} testID="sum-invited" />
@@ -85,7 +87,11 @@ export default function HostEvent() {
             <Button kind="line" title={`${t.remindWaiting} (${data!.sum.noResponse})`} onPress={remind} testID="invite-remind" />
             <P muted style={{ fontSize: 13 }}>{t.remindNote}</P>
           </> : null}
+        </Card> : live ? <Card testID="invite-closed">
+          <H2>{t.sendInvites}</H2>
+          <P muted>{t.invitesClosed}</P>
         </Card> : null}
+        {live ? <EditDetails key={`${e.id}-${e.status}-${e.visibility}-${e.startsAt}`} e={e} onSaved={reload} onMsg={setMsg} /> : null}
         <Card testID="host-rsvps">
           <H2>{t.rsvpList}</H2>
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}

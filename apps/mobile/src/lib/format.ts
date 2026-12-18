@@ -57,3 +57,11 @@ export function zonedIso(date: string, time: string, timeZone = 'America/Chicago
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${y}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}:00${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
 }
+
+/** The wall-clock date ("2027-01-14") and time ("18:30") of a moment in a time zone, the reverse of zonedIso, for edit forms. */
+export function zonedParts(iso: string | null | undefined, timeZone = 'America/Chicago'): { date: string; time: string } {
+  if (!iso) return { date: '', time: '' };
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(new Date(iso)).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}

@@ -118,10 +118,10 @@ test('Discover finds a member, the member page opens, and Message starts a real 
 test('event RSVP from the phone registers the member', async () => {
   await go(`/events/${fx.eventId}`);
   await tid('rsvp').waitFor();
-  await tid('policy-accept').click();
+  await tid('rsvp').waitFor(); if (await tid('policy-accept').count()) await tid('policy-accept').click();
   await tid('rsvp').click();
   await tid('rsvp-result').waitFor();
-  assert.match(await tid('rsvp-result').innerText(), /registered/i);
+  assert.equal((await tid('rsvp-result').innerText()).trim(), 'You are registered. On the day, give your name at the door and the host checks you in.');
   const d = (await call('GET', `/v1/events/${fx.eventId}`, { token: fx.b.user.token })).json;
   assert.equal(d.myRegistration.status, 'confirmed');
   await shot('07-event');
@@ -786,9 +786,13 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   assert.equal(new Date(mine.startsAt).toISOString(), new Date(`${day}T08:00:00${cst}`).toISOString(), 'the start time is stored as 8:00 Central');
   assert.match(await tid('host-status').innerText(), /Draft/);
   await shot('31-host-draft');
+  assert.equal((await tid('event-status').innerText()).trim(), 'Draft. Only you can see this event. Press Publish when the details are right.');
+  await tid('invite-closed').filter({ hasText: 'Invites open once the event is published.' }).waitFor();
+  assert.equal(await tid('host-invites').count(), 0);
   // Members events go live as soon as the host publishes.
   await tid('host-publish').click();
-  await tid('host-msg').filter({ hasText: 'Published.' }).waitFor();
+  await tid('host-msg').filter({ hasText: 'Published. Members can now see it and register. Next, send invites.' }).waitFor();
+  await tid('event-status').filter({ hasText: 'Live. Members can see it and register. Next, send invites.' }).waitFor();
   assert.equal((await call('GET', `/v1/events/${mine.id}`, { token })).json.event.status, 'published');
   await tid('aud-network').click();
   await tid('invite-note').fill('Coffee is on us.');
@@ -796,7 +800,7 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   const sentMsg = await tid('host-msg').filter({ hasText: 'Invites sent:' }).innerText();
   const sum = (await call('GET', `/v1/events/${mine.id}/invites/summary`, { token })).json;
   assert.ok(sum.invited >= 2, 'Alpha and Gamma are invited');
-  assert.match(sentMsg, new RegExp(`Invites sent: ${sum.invited}\\.`));
+  assert.match(sentMsg.trim(), new RegExp(`^Invites sent: ${sum.invited}\\. Already invited or opted out: \\d+\\.$`));
   await tid('sum-invited').filter({ hasText: `Invited ${sum.invited}` }).waitFor();
   // Alpha answers going; the RSVP list and counts show it after the host refreshes.
   const aInv = (await call('GET', '/v1/events/invites/mine', { token: a.user.token })).json.invites.find(i => i.eventId === mine.id);
@@ -992,7 +996,7 @@ test('a member cancels their own event registration from the event page after co
     endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX', capacity: 1 } })).json;
   await call('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
   await go(`/events/${ev.id}`);
-  await tid('policy-accept').click();
+  await tid('rsvp').waitFor(); if (await tid('policy-accept').count()) await tid('policy-accept').click();
   await tid('rsvp').click();
   await tid('rsvp-status').waitFor();
   assert.equal((await call('GET', `/v1/events/${ev.id}`, { token })).json.myRegistration.status, 'confirmed');
@@ -5681,7 +5685,7 @@ test('Events on partner websites on the phone: the host invites a member busines
   try {
     await go(`/r/${card.token}`);
     await page.waitForURL(new RegExp(`/events/${ev.id}\\?ref=${card.token}`));
-    await tid('policy-accept').click();
+    await tid('rsvp').waitFor(); if (await tid('policy-accept').count()) await tid('policy-accept').click();
     await tid('rsvp').click();
     await tid('rsvp-status').waitFor();
     await go('/r/AAAAAAAAAAAAAAAA');
@@ -5998,7 +6002,9 @@ test('Event results on the phone: a member visit to a published event page is co
   assert.equal((await box.getByTestId('evr-checked-in').innerText()).trim(), `Checked in: ${a.checkedIn}`);
   assert.equal((await box.getByTestId('evr-attendance').innerText()).trim(), `Attendance: ${a.attendancePct == null ? 'Not yet' : a.attendancePct + '%'}`);
   const pc = (v) => (v == null ? 'Not yet' : `${v}%`);
-  assert.equal((await box.getByTestId('event-results-detail').innerText()).trim(), `${a.visitsLast7Days} visits in the last 7 days · ${pc(a.registeredFromVisitsPct)} of visits registered · ${a.waitlisted} on the waitlist · ${a.pendingPayment} waiting for payment · ${a.canceled} canceled · ${a.followUpConsent} agreed to follow-up · ${a.fromPartners} through partner websites · ${a.guests} guests`);
+  assert.equal(await box.getByTestId('event-results-detail').count(), 0, 'the detail is folded under More detail');
+  await box.getByTestId('event-results-more').click();
+  assert.equal((await box.getByTestId('event-results-detail').innerText()).trim(), `${a.visitsLast7Days} visits in the last 7 days · ${pc(a.registeredFromVisitsPct)} of visits registered · ${a.waitlisted} on the waitlist${a.pendingPayment ? ` · ${a.pendingPayment} waiting for payment` : ''} · ${a.canceled} canceled · ${a.followUpConsent} agreed to follow-up · ${a.fromPartners} through partner websites · ${a.guests} guests`);
   assert.equal((await box.getByTestId('event-results-defs').innerText()).trim(), `${a.definitions.visits} ${a.definitions.attendancePct} ${a.definitions.registeredFromVisitsPct}`);
   // Another business cannot read the results.
   assert.equal((await call('GET', `/v1/events/${ev.id}/analytics`, { token: fx.c.user.token })).status, 403);
@@ -6167,7 +6173,7 @@ test('Hosting an event on the phone: the six-step guide, a members event with a 
     try {
       await go(`/events/${ev.id}?ref=${ref}`);
       await tid('shared-by').filter({ hasText: `Shared with you by ${via.partner.name}, a partner business on this event.` }).waitFor();
-      await tid('policy-accept').click();
+      await tid('rsvp').waitFor(); if (await tid('policy-accept').count()) await tid('policy-accept').click();
       await tid('followup-consent').click();
       await tid('partner-followup-consent').click();
       await page.getByText(`${via.partner.name} may also follow up with me. ${via.consentText}`).waitFor();
@@ -6256,6 +6262,83 @@ test('Social handles on the phone: My Profile saves the four handles, the member
   await go(`/m/${b.slug}`);
   await tid('member').waitFor();
   assert.equal(await tid('social-handles').count(), 0, 'cleared handles leave no Tag us line');
+});
+
+test('Event details on the phone: the status box, invites closed until published, Edit details with the public-guests rule and end after start, a members event moved to the public site waits for approval and back to members goes live, and registration asks for the cancellation policy, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const swap = (tk) => page.evaluate(x => sessionStorage.setItem('thenet.session', x), tk);
+  const policy = `Cancel by noon the day before ${fx.tag}.`;
+  const start = new Date(Date.now() + 9 * 864e5); start.setUTCMinutes(0, 0, 0);
+  const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Edit night ${fx.tag}`, startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Hall', address: '2 Elm St, Dallas, TX', cancellationPolicy: policy } });
+  try {
+    // The API refuses public guests on a members-only listing and an end before the start.
+    let r = await call('PATCH', `/v1/events/${ev.id}`, { token, body: { guestEligibility: 'public' } });
+    assert.deepEqual([r.status, r.json.error ?? r.json.code], [400, 'public_guests_need_public_site']);
+    r = await call('PATCH', `/v1/events/${ev.id}`, { token, body: { endsAt: new Date(start.getTime() - 3600e3).toISOString() } });
+    assert.deepEqual([r.status, r.json.error ?? r.json.code], [400, 'end_before_start']);
+
+    await ok('POST', `/v1/events/${ev.id}/publish`, { token, body: {} });
+    await go(`/business/host/${ev.id}`);
+    await tid('event-status').filter({ hasText: 'Live. Members can see it and register. Next, send invites.' }).waitFor();
+    await tid('host-invites').waitFor();
+
+    // Edit details: the note says a move to the public site needs approval; the public-guests rule is checked before saving.
+    await tid('edit-open').click();
+    assert.equal((await tid('edit-note').innerText()).trim(), 'Changes to the date, time or place are sent to everyone registered. Changing Who can see it to The public site sends the event to THE NET for approval; it stays off the public site until approved.');
+    await tid('who-help').filter({ hasText: 'To let anyone come, choose The public site.' }).waitFor();
+    assert.equal(await tid('edit-start-date').inputValue(), new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(start));
+    await tid('edit-guests-public').click();
+    await tid('edit-save').click();
+    await tid('host-msg').filter({ hasText: 'Choose The public site so non-members can find the event.' }).waitFor();
+    await tid('edit-end').fill('00:00');
+    await tid('edit-end-date').fill(await tid('edit-start-date').inputValue());
+    await tid('edit-save').click();
+    await tid('host-msg').filter({ hasText: 'The end time must be after the start time.' }).waitFor();
+    assert.equal((await ok('GET', `/v1/events/${ev.id}`, { token })).event.guestEligibility, 'members_and_guests', 'nothing was saved');
+
+    // Moving the live members event to the public site with guests welcome sends it back for approval.
+    await tid('edit-close').click();
+    await tid('edit-open').click();
+    await tid('edit-title').fill(`Edit night open house ${fx.tag}`);
+    await tid('edit-venue').fill('Beta Hall, upstairs');
+    await tid('edit-guests-public').click();
+    await tid('edit-vis-public').click();
+    await tid('edit-save').click();
+    await tid('host-msg').filter({ hasText: 'Changes saved. Anyone registered is told about a new date, time or place. Sent to THE NET for approval. You will get a notification when it is approved.' }).waitFor();
+    let e = (await ok('GET', `/v1/events/${ev.id}`, { token })).event;
+    assert.deepEqual([e.status, e.visibility, e.guestEligibility, e.title, e.venueName], ['pending_approval', 'public', 'public', `Edit night open house ${fx.tag}`, 'Beta Hall, upstairs']);
+    assert.equal(new Date(e.startsAt).toISOString(), start.toISOString(), 'the start is unchanged');
+    await tid('event-status').filter({ hasText: 'Waiting for approval. THE NET reviews public events before they go live.' }).waitFor();
+    await tid('invite-closed').filter({ hasText: 'Invites open once the event is published.' }).waitFor();
+    assert.equal(await tid('host-invites').count(), 0);
+
+    // Back to members: the event goes live again at once.
+    await tid('edit-open').click();
+    await tid('edit-guests-members_and_guests').click();
+    await tid('edit-vis-members').click();
+    await tid('edit-save').click();
+    await tid('host-msg').filter({ hasText: 'Changes saved.' }).waitFor();
+    e = (await ok('GET', `/v1/events/${ev.id}`, { token })).event;
+    assert.deepEqual([e.status, e.visibility], ['published', 'members']);
+    await tid('event-status').filter({ hasText: 'Live.' }).waitFor();
+
+    // Alpha registers: the cancellation policy sits above Register, which stays off until the box is ticked.
+    await swap(fx.a.user.token);
+    try {
+      await go(`/events/${ev.id}`);
+      await tid('rsvp').waitFor();
+      assert.equal((await tid('cancel-policy').innerText()).trim(), `Cancellation policy: ${policy}`);
+      await page.getByText('I have read the cancellation policy').waitFor();
+      assert.equal(await tid('rsvp').isDisabled(), true);
+      await tid('policy-accept').click();
+      await tid('rsvp').click();
+      await tid('rsvp-result').filter({ hasText: 'You are registered. On the day, give your name at the door and the host checks you in.' }).waitFor();
+      await tid('rsvp-status').filter({ hasText: 'You are registered. On the day, give your name at the door and the host checks you in.' }).waitFor();
+      assert.equal((await ok('GET', `/v1/events/${ev.id}`, { token: fx.a.user.token })).myRegistration.status, 'confirmed');
+    } finally { await swap(token); }
+  } finally { await call('POST', `/v1/events/${ev.id}/cancel`, { token, body: { reason: 'End of the phone edit test.' } }); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

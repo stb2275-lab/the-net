@@ -83,6 +83,7 @@ export function OnMySite({ biz }: { biz: string }) {
         </Row> : null}
         {p.status === 'approved' ? <>
           {p.eventVisibility === 'public' ? <>
+            <P muted style={{ fontSize: 13 }} testID="embed-explain">{t.epEmbedExplain}</P>
             <Field label={t.epOrigins} value={origins[p.id] ?? p.allowedOrigins.join(', ')} onChangeText={v => setOrigins({ ...origins, [p.id]: v })} autoCapitalize="none" multiline testID="ep-origins" />
             <Button small kind="line" title={t.epSaveOrigins} onPress={() => run(() => api(`/v1/event-partners/${p.id}/origins`, { method: 'PUT', body: { origins: (origins[p.id] ?? p.allowedOrigins.join(', ')).split(',').map(x => x.trim()).filter(Boolean) } }), t.epOriginsSaved)} testID="ep-origins-save" />
           </> : null}

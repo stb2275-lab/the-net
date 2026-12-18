@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
-import { Card, H2, P, ListItem, LoadState } from './ui';
+import { Card, H2, P, ListItem, LoadState, Button } from './ui';
 import { api } from '../lib/api';
 import { useLoad } from '../lib/useLoad';
 import { useI18n } from '../lib/i18n';
@@ -12,6 +12,7 @@ type Results = { visits: number; visitsLast7Days: number; registrations: number;
 // Page visits count one per visitor per Central day; the host's own people and bots are not counted.
 export function EventResults({ id }: { id: string }) {
   const { t, locale } = useI18n();
+  const [more, setMore] = useState(false);
   const { data, error, loading, offline, reload } = useLoad(() => api<Results>(`/v1/events/${id}/analytics`), [id], `event-results-${id}`);
   const n = (v: number) => v.toLocaleString(locale === 'es' ? 'es-US' : 'en-US');
   const pc = (v: number | null) => (v == null ? t.evrNotYet : `${v.toLocaleString(locale === 'es' ? 'es-US' : 'en-US')}%`);
@@ -26,11 +27,12 @@ export function EventResults({ id }: { id: string }) {
           <ListItem testID="evr-checked-in" title={`${t.evrCheckedIn}: ${n(data.checkedIn)}`} />
           <ListItem testID="evr-attendance" title={`${t.evrAttendance}: ${pc(data.attendancePct)}`} />
         </View>
-        <P style={{ fontSize: 13 }} testID="event-results-detail">{[
+        <Button small kind="line" title={more ? t.evrLess : t.evrMore} onPress={() => setMore(!more)} testID="event-results-more" />
+        {more ? <><P style={{ fontSize: 13 }} testID="event-results-detail">{[
           `${n(data.visitsLast7Days)} ${t.evrLast7}`, `${pc(data.registeredFromVisitsPct)} ${t.evrFromVisits}`, `${n(data.waitlisted)} ${t.evrWaitlist}`,
-          `${n(data.pendingPayment)} ${t.evrPending}`, `${n(data.canceled)} ${t.evrCanceled}`, `${n(data.followUpConsent)} ${t.evrFollowUp}`,
+          ...(data.pendingPayment ? [`${n(data.pendingPayment)} ${t.evrPending}`] : []), `${n(data.canceled)} ${t.evrCanceled}`, `${n(data.followUpConsent)} ${t.evrFollowUp}`,
           `${n(data.fromPartners)} ${t.evrPartners}`, `${n(data.guests)} ${t.evrGuests}`].join(' · ')}</P>
-        <P muted style={{ fontSize: 13 }} testID="event-results-defs">{`${t.evrDefVisits} ${t.evrDefAttendance} ${t.evrDefFromVisits}`}</P>
+        <P muted style={{ fontSize: 13 }} testID="event-results-defs">{`${t.evrDefVisits} ${t.evrDefAttendance} ${t.evrDefFromVisits}`}</P></> : null}
       </> : null}
     </Card>
   );

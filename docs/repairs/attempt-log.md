@@ -180,5 +180,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M58 | Mobile public communities, government bids and grant opportunities | 1 | e3d77b8 | READY FOR VERIFICATION |
 | RR-M59 | Mobile Event Gallery and membership office contact form | 1 | c9f7847 | READY FOR VERIFICATION |
 | RR-M60 | Mobile About THE NET | 1 | 2affe05 | READY FOR VERIFICATION |
+| RR-M61 | Mobile Ask a question on sponsor pages and sponsor campaigns | 1 | 4757fe4 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

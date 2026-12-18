@@ -3359,6 +3359,47 @@ test('industry communities on the phone: a member joins a community from the lis
   await ok('PATCH', `/v1/communities/${cm.id}`, { token: fx.admin.token, body: { status: 'archived' } });
 });
 
+test('My Numbers lead sources on the phone: leads added this month are grouped by their original source with opportunities, conversions and won value as the API counts them, each lead shows its result, and the CSV download is the API file', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const biz = fx.b.business.id; const base = `/v1/crm/${biz}`;
+  // A lead from an event that turns into a won job.
+  const sales = (await ok('GET', `${base}/pipelines`, { token })).pipelines.find(p => p.kind === 'sales');
+  const c = (await ok('POST', `${base}/contacts`, { token, body: { firstName: 'Mixer', lastName: `Guest ${fx.tag}`, source: 'event', sourceDetail: 'Spring mixer', allowDuplicate: true } })).contact;
+  const o = (await ok('POST', `${base}/opportunities`, { token, body: { pipelineId: sales.id, name: `Mixer job ${fx.tag}`, contactId: c.id, valueCents: 120000 } })).opportunity;
+  await ok('PATCH', `${base}/opportunities/${o.id}`, { token, body: { stage: 'won' } });
+  const api = await ok('GET', `/v1/revenue-reports/lead-sources?businessId=${biz}&period=month`, { token });
+  const ev = api.sources.find(x => x.source === 'event');
+  assert.ok(ev.leads >= 1 && ev.converted >= 1 && ev.wonValueCents >= 120000);
+
+  await go('/business/numbers');
+  await tid('lead-sources').waitFor();
+  assert.equal(await tid('lead-source').count(), api.sources.length);
+  const money = (c) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: c % 100 === 0 ? 0 : 2 }).format(c / 100);
+  const label = { manual: 'Added by hand', event: 'Event' };
+  for (const x of api.sources) {
+    await tid('lead-source').filter({ hasText: label[x.source] ?? x.label })
+      .filter({ hasText: `Leads ${x.leads} · With an opportunity ${x.withOpportunity} · Converted ${x.converted} · Conversion ${x.conversionPercent == null ? 'Not available' : `${x.conversionPercent}%`} · Won value ${money(x.wonValueCents)}` }).waitFor();
+  }
+  await tid('lead-sources').filter({ hasText: api.definition }).waitFor();
+
+  // Each lead and its result.
+  const rec = await ok('GET', `/v1/revenue-reports/metrics/records?businessId=${biz}&period=month&metric=crm_leads`, { token });
+  await tid('lead-records-open').click();
+  await tid('lead-records').waitFor();
+  assert.equal(await tid('lead-record').count(), rec.rows.length);
+  await tid('lead-record').filter({ hasText: `Mixer Guest ${fx.tag}` }).filter({ hasText: 'Event · Spring mixer · Won · $1,200' }).waitFor();
+
+  // The CSV is the API's file.
+  const want = await fetch(`${API}/v1/revenue-reports/metrics.csv?businessId=${biz}&period=month&report=lead_sources`, { headers: { authorization: `Bearer ${token}`, 'x-thenet-association': 'the-net' } }).then(r => r.text());
+  const dl = page.waitForEvent('download');
+  await tid('lead-sources-csv').click();
+  const d = await dl;
+  assert.match(d.suggestedFilename(), /^lead-sources-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(readFileSync(await d.path(), 'utf8'), want);
+  assert.ok(want.split('\r\n')[0].startsWith('Period,From,To,Source,Leads'));
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

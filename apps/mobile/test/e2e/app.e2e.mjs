@@ -5185,6 +5185,61 @@ test('cross-promotion on the phone: Beta asks Gamma to cross-promote a campaign,
   assert.equal((await mine()).partners[0].status, 'accepted');
 });
 
+test('room tasks on the phone: tasks are added for people in the room with a due date, an overdue task is labeled, a task is reassigned, marked done and reopened, and the summary and room history match the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const central = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  const room = (await ok('POST', '/v1/spotlight/rooms', { token, body: { name: `Task room ${fx.tag}`.slice(0, 120), kind: 'project', openToJoin: true, businessId: fx.b.business.id } })).id;
+  await ok('POST', `/v1/spotlight/rooms/${room}/join`, { token: fx.c.user.token, body: { businessId: fx.c.business.id } });
+  const plans = () => ok('GET', `/v1/spotlight/rooms/${room}/plans`, { token });
+  let p = await plans();
+  const gamma = p.people.find(q => q.id === fx.c.user.id), beta = p.people.find(q => q.id === fx.b.user.id);
+  assert.ok(gamma && beta);
+  const label = (q) => q.business ? `${q.name}, ${q.business}` : q.name;
+  await go(`/business/room/${room}`);
+  await tid('task-summary').filter({ hasText: 'No tasks yet' }).waitFor();
+  assert.equal(await tid('task-assignee').count(), p.people.length);
+
+  // A task needs someone to do it.
+  await tid('task-title').fill('Draft the flyer');
+  await tid('task-add').click();
+  await tid('plans-msg').filter({ hasText: 'choose who it is for' }).waitFor();
+  // A task for Gamma that was due yesterday shows as overdue.
+  const yesterday = central(Date.now() - 864e5);
+  await tid('task-assignee').filter({ hasText: label(gamma) }).click();
+  await tid('task-due').fill(yesterday);
+  await tid('task-add').click();
+  const flyer = tid('room-task').filter({ hasText: 'Draft the flyer' });
+  await flyer.filter({ hasText: 'Overdue' }).getByTestId('task-meta').filter({ hasText: `For ${gamma.name}` }).waitFor();
+  p = await plans();
+  let f = p.tasks.find(x => x.title === 'Draft the flyer');
+  assert.deepEqual([f.assignedTo.id, f.dueOn, f.status, f.canReassign], [fx.c.user.id, yesterday, 'overdue', true]);
+  // A task for Beta with no due date.
+  await tid('task-title').fill('Book the venue');
+  await tid('task-assignee').filter({ hasText: label(beta) }).click();
+  await tid('task-add').click();
+  const venue = tid('room-task').filter({ hasText: 'Book the venue' });
+  await venue.filter({ hasText: 'Open' }).getByTestId('task-meta').filter({ hasText: 'For you' }).waitFor();
+  await tid('task-summary').filter({ hasText: '0 of 2 tasks done' }).waitFor();
+
+  // Reassign the flyer to Beta.
+  await flyer.getByTestId('task-reassign').click();
+  await flyer.getByTestId('task-reassign-to').filter({ hasText: label(beta) }).click();
+  await flyer.getByTestId('task-meta').filter({ hasText: 'For you' }).waitFor();
+  assert.equal((await plans()).tasks.find(x => x.title === 'Draft the flyer').assignedTo.id, fx.b.user.id);
+  // Mark the venue done, then reopen it.
+  await venue.getByTestId('task-toggle').click();
+  await tid('task-summary').filter({ hasText: '1 of 2 tasks done' }).waitFor();
+  await venue.filter({ hasText: 'Done' }).getByTestId('task-meta').filter({ hasText: 'done by' }).waitFor();
+  assert.equal((await plans()).tasks.find(x => x.title === 'Book the venue').status, 'done');
+  await venue.getByTestId('task-toggle').click();
+  await tid('task-summary').filter({ hasText: '0 of 2 tasks done' }).waitFor();
+  p = await plans();
+  assert.equal(p.tasks.find(x => x.title === 'Book the venue').status, 'open');
+  for (const a of ['added task', 'reassigned task', 'marked done', 'reopened task']) await tid('room-history-row').filter({ hasText: a }).first().waitFor();
+  assert.equal(await tid('room-history-row').count(), p.history.length);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

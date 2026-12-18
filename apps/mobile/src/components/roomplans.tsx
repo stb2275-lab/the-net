@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { Card, H2, P, Field, Button, Row, Notice, Eyebrow } from './ui';
+import { Card, H2, P, Field, Button, Row, Notice, Eyebrow, Chip } from './ui';
 import { api, authHeaders, url, ApiError } from '../lib/api';
 import { errorText } from '../lib/errors';
 import { saveBytes } from '../lib/files';
@@ -11,7 +11,10 @@ import { dateTime, day, zonedIso } from '../lib/format';
 type Meeting = { id: string; title: string; startsAt: string; durationMin: number; place: string | null; videoUrl: string | null; agenda: string | null; status: string; past: boolean;
   scheduledBy: string; myAnswer: string; going: number; notGoing: number; answers: { name: string; business: string | null; answer: string }[]; canCancel: boolean };
 type Plans = { milestones: { id: string; title: string; targetOn: string; status: string; reachedBy: string | null; reachedAt: string | null }[];
-  meetings: Meeting[]; history: { by: string; action: string; detail: string; at: string }[] };
+  meetings: Meeting[]; history: { by: string; action: string; detail: string; at: string }[];
+  tasks?: Task[]; people?: { id: string; name: string; business: string | null }[] };
+type Task = { id: string; title: string; assignedTo: { id: string; name: string }; mine: boolean; dueOn: string | null; status: string; statusLabel: string; addedBy: string;
+  doneBy: string | null; doneAt: string | null; canMark: boolean; canReassign: boolean };
 class LocalProblem extends Error {}
 const DATE = /^\d{4}-\d{2}-\d{2}$/; const TIME = /^\d{1,2}:\d{2}$/;
 
@@ -23,6 +26,8 @@ export function RoomPlans({ room }: { room: string }) {
   const { data: p, error, reload } = useLoad(() => api<Plans>(`${base}/plans`), [room]);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [ms, setMs] = useState({ title: '', target: '' });
+  const [tk, setTk] = useState<{ title: string; to: string | null; due: string }>({ title: '', to: null, due: '' });
+  const [moving, setMoving] = useState<string | null>(null);
   const [mt, setMt] = useState({ title: '', date: '', time: '', minutes: '60', place: '', link: '', agenda: '' });
   const run = async (fn: () => Promise<unknown>, after?: () => void) => {
     setMsg(null);
@@ -49,6 +54,14 @@ export function RoomPlans({ room }: { room: string }) {
     if (!r.ok) throw new ApiError(r.status, 'download_failed', '');
     await saveBytes(`room-meeting-${m.id.slice(0, 8)}.ics`, new Uint8Array(await r.arrayBuffer()), 'text/calendar');
   });
+  const tasks = p.tasks ?? []; const people = p.people ?? [];
+  const doneN = tasks.filter(x => x.status === 'done').length;
+  const taskSummary = tasks.length ? t.rmpTaskSummary.replace('{n}', String(doneN)).replace('{m}', String(tasks.length)) : t.rmpNoTasks;
+  const who = (q: { name: string; business: string | null }) => q.business ? `${q.name}, ${q.business}` : q.name;
+  const addTask = () => run(async () => {
+    if (tk.title.trim().length < 2 || !tk.to || (tk.due && !DATE.test(tk.due))) throw new LocalProblem(t.rmpTaskInvalid);
+    await api(`${base}/tasks`, { body: { title: tk.title.trim(), assignedTo: tk.to, ...(tk.due ? { dueOn: tk.due } : {}) } });
+  }, () => setTk({ title: '', to: null, due: '' }));
   const answer = (a: string) => tx[`rmpAns_${a}`] ?? a;
   const meeting = (m: Meeting) => <Card key={m.id} testID="room-meeting">
     <P style={{ fontWeight: '700' }}>{m.title}{m.status === 'canceled' ? ` · ${t.rmpCanceled}` : ''}</P>
@@ -82,6 +95,28 @@ export function RoomPlans({ room }: { room: string }) {
         <Field label={t.rmpMilestone} value={ms.title} onChangeText={v => setMs({ ...ms, title: v })} maxLength={160} testID="milestone-title" />
         <Field label={t.rmpTargetDate} value={ms.target} onChangeText={v => setMs({ ...ms, target: v })} maxLength={10} placeholder="2027-01-31" autoCapitalize="none" testID="milestone-target" />
         <Button title={t.rmpAddMilestone} onPress={addMilestone} testID="milestone-add" />
+      </Card>
+      <H2>{t.rmpTasks}</H2>
+      <P testID="task-summary">{taskSummary}</P>
+      {tasks.map(x => <Card key={x.id} testID="room-task" label={x.title}>
+        <P style={{ fontWeight: '700' }}>{`${x.title} · ${tx[`rmpTSt_${x.status}`] ?? x.statusLabel}`}</P>
+        <P muted style={{ fontSize: 13 }} testID="task-meta">{[`${t.rmpFor} ${x.mine ? t.rmpYou : x.assignedTo.name}`, x.dueOn ? `${t.rmpDue} ${day(x.dueOn, locale)}` : null, `${t.rmpAddedBy} ${x.addedBy}`,
+          x.doneAt ? t.rmpDoneBy.replace('{who}', x.doneBy ?? '').replace('{d}', day(x.doneAt, locale)) : null].filter(Boolean).join(' · ')}</P>
+        <Row style={{ gap: 8 }}>
+          {x.canMark ? <Button small kind="line" title={x.doneAt ? t.rmpTaskReopen : t.rmpTaskDone} onPress={() => run(() => api(`${base}/tasks/${x.id}`, { body: { done: !x.doneAt } }))} testID="task-toggle" /> : null}
+          {x.canReassign ? <Button small kind="line" title={t.rmpReassign} onPress={() => setMoving(moving === x.id ? null : x.id)} testID="task-reassign" /> : null}
+        </Row>
+        {moving === x.id ? <Row style={{ marginTop: 6 }}>{people.map(q => <Chip key={q.id} label={who(q)} active={x.assignedTo.id === q.id}
+          onPress={() => run(() => api(`${base}/tasks/${x.id}`, { body: { assignedTo: q.id } }), () => setMoving(null))} testID="task-reassign-to" />)}</Row> : null}
+      </Card>)}
+      <Card testID="task-form">
+        <P style={{ fontWeight: '700' }}>{t.rmpAddTask}</P>
+        <Field label={t.rmpTask} value={tk.title} onChangeText={v => setTk({ ...tk, title: v })} maxLength={160} testID="task-title" />
+        <Eyebrow>{t.rmpAssignTo}</Eyebrow>
+        <Row style={{ marginBottom: 6 }}>{people.map(q => <Chip key={q.id} label={who(q)} active={tk.to === q.id} onPress={() => setTk({ ...tk, to: q.id })} testID="task-assignee" />)}</Row>
+        <Field label={t.rmpDueOpt} value={tk.due} onChangeText={v => setTk({ ...tk, due: v })} maxLength={10} placeholder="2027-01-31" autoCapitalize="none" testID="task-due" />
+        <P muted style={{ fontSize: 13 }}>{t.rmpTaskNote}</P>
+        <Button title={t.rmpAddTask} onPress={addTask} testID="task-add" />
       </Card>
       <H2>{t.rmpMeetings}</H2>
       <P muted style={{ fontSize: 13 }}>{t.rmpMeetingsNote}</P>

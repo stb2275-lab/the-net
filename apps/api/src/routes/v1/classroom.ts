@@ -9,6 +9,27 @@ import { approvalStep, clearApprovals } from '../../lib/approvals.js';
 // Classroom, points, levels and mentorship.
 const uuid = z.string().uuid();
 const https = z.string().regex(/^https:\/\//).max(500);
+// Platform order and the hosts each platform owns (C21-0157). A link on any other host is not shown.
+const SOCIAL: [string, string, RegExp][] = [
+  ['facebook', 'Facebook', /^(www\.|m\.|business\.)?(facebook\.com|fb\.com)$/], ['instagram', 'Instagram', /^(www\.)?instagram\.com$/],
+  ['linkedin', 'LinkedIn', /^([a-z]{2,3}\.)?(www\.)?linkedin\.com$/], ['tiktok', 'TikTok', /^(www\.|m\.)?tiktok\.com$/],
+  ['youtube', 'YouTube', /^((www|m)\.)?youtube\.com$|^youtu\.be$/], ['x', 'X', /^(www\.|mobile\.)?(x\.com|twitter\.com)$/],
+  ['threads', 'Threads', /^(www\.)?threads\.(net|com)$/], ['pinterest', 'Pinterest', /^([a-z]{2}\.)?(www\.)?pinterest\.com$/],
+  ['snapchat', 'Snapchat', /^(www\.)?snapchat\.com$/], ['whatsapp', 'WhatsApp', /^wa\.me$|^(www\.|api\.)?whatsapp\.com$/],
+  ['google', 'Google Business Profile', /^business\.google\.com$|^g\.page$|^maps\.app\.goo\.gl$|^(www\.)?google\.com$/],
+];
+function socialLinks(urls: string[], website: string | null) {
+  const out: { platform: string; label: string; url: string }[] = [];
+  for (const [key, label, host] of SOCIAL) for (const u of urls) {
+    let x: URL; try { x = new URL(u); } catch { continue; }
+    if (x.protocol !== 'https:' || !host.test(x.hostname.toLowerCase())) continue;
+    if (key === 'google' && /google\.com$/.test(x.hostname) && x.hostname !== 'business.google.com' && !x.pathname.startsWith('/maps')) continue;
+    if (!out.some(o => o.url === u)) out.push({ platform: key, label, url: u });
+  }
+  if (website) { try { if (new URL(website).protocol === 'https:') out.push({ platform: 'website', label: 'Website', url: website }); } catch { /* not a link */ } }
+  return out;
+}
+
 export const CATEGORIES = ['starting', 'funding', 'credit', 'govcon', 'grants', 'sales_marketing', 'ai', 'social', 'real_estate', 'construction', 'leadership', 'compliance', 'accounting', 'operations'] as const;
 const PASS = 70;
 
@@ -183,6 +204,26 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const r of rows) { const k = [r.city, r.region].filter(Boolean).join(', ') || 'Location not listed'; cities.set(k, (cities.get(k) ?? 0) + 1); }
       return { members: rows.map(r => ({ userId: r.user_id, name: r.display_name, headline: r.headline, businessId: r.business_id, business: r.business_name, slug: r.business_slug, city: r.city, region: r.region, industry: r.industry })),
         byCity: [...cities.entries()].map(([place, count]) => ({ place, count })).sort((a, b) => b.count - a.count) };
+    });
+  });
+  // RR-136 (C21-0157; matching member app R-136): Social profiles view of the directory. Member businesses in good standing that chose to
+  // list social accounts, with each link kept only when it is on that platform's own host, in a fixed platform order. Search, industry and
+  // platform filters; platform counts follow the search and industry filters.
+  app.get('/members/social', { schema: { tags: ['community'], querystring: z.object({ q: z.string().max(80).optional(), industry: z.string().max(120).optional(),
+    platform: z.enum(SOCIAL.map(x => x[0]) as [string, ...string[]]).optional() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const ok = (await t.query(`select app.active_member() or app.has_perm('members.read') or app.has_perm('board.manage') or app.has_perm('awards.manage') or app.has_perm('committees.manage') x`)).rows[0].x;
+      if (!ok) throw forbidden('membership_required', 'The member list is open to active members.');
+      const q = req.query.q?.trim().toLowerCase() || null;
+      const all = (await t.query('select * from app.member_social_profiles()')).rows.map(r => ({ businessId: r.business_id as string, business: r.business_name as string, slug: r.business_slug as string,
+        person: r.person as string | null, city: r.city as string | null, region: r.region as string | null, industry: r.industry as string | null,
+        links: socialLinks(r.social_links ?? [], r.website) })).filter(r => r.links.some(l => l.platform !== 'website'));
+      const industries = [...new Set(all.map(r => r.industry).filter(Boolean) as string[])].sort();
+      const matched = all.filter(r => (!q || [r.business, r.person, r.city, r.region, r.industry].filter(Boolean).join(' ').toLowerCase().includes(q)) && (!req.query.industry || r.industry === req.query.industry));
+      const platforms = SOCIAL.map(([key, label]) => ({ key, label, count: matched.filter(r => r.links.some(l => l.platform === key)).length })).filter(p => p.count > 0);
+      const rows = req.query.platform ? matched.filter(r => r.links.some(l => l.platform === req.query.platform)) : matched;
+      return { profiles: rows, platforms, industries, total: matched.length };
     });
   });
   // Steven, 16 December 2026: "we dont need a leader board like Skool take that out". No ranking of members by points is offered.

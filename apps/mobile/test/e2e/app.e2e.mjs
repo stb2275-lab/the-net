@@ -448,16 +448,16 @@ test('AI assistants: listed, shown as off until the provider is approved, and th
   // Permission before member data goes to the AI provider (Apple 5.1.2(i), website RR-57): the disclosure is the API's text, and giving and withdrawing are recorded.
   const c0 = (await call('GET', '/v1/agents/consent', { token })).json;
   assert.equal(c0.given, false);
-  assert.equal((await tid('ai-consent-text').innerText()).trim(), c0.text.trim());
-  assert.match(await tid('ai-consent-state').innerText(), /only after you give permission/);
-  await tid('ai-consent-give').click();
-  await tid('ai-consent-withdraw').waitFor();
+  assert.equal((await tid('agent').getByTestId('ai-consent-text').innerText()).trim(), c0.text.trim());
+  assert.match(await tid('agent').getByTestId('ai-consent-state').innerText(), /only after you give permission/);
+  await tid('agent').getByTestId('ai-consent-give').click();
+  await tid('agent').getByTestId('ai-consent-withdraw').waitFor();
   const c1 = (await call('GET', '/v1/agents/consent', { token })).json;
   assert.equal(c1.given, true);
-  assert.match(await tid('ai-consent-state').innerText(), /You gave permission on/);
+  assert.match(await tid('agent').getByTestId('ai-consent-state').innerText(), /You gave permission on/);
   assert.equal(await tid('agent-send').isDisabled(), true, 'the provider is still off, so nothing is sent');
-  await tid('ai-consent-withdraw').click();
-  await tid('ai-consent-give').waitFor();
+  await tid('agent').getByTestId('ai-consent-withdraw').click();
+  await tid('agent').getByTestId('ai-consent-give').waitFor();
   assert.equal((await call('GET', '/v1/agents/consent', { token })).json.given, false);
   await shot('21-agent');
 });
@@ -5921,6 +5921,40 @@ test('Networking on the phone: the dashboard and this week plan show what the AP
     await tid('grant-deadline-summary').filter({ hasText: 'Off. You get no grant deadline notices.' }).waitFor();
     assert.deepEqual(await rule(), { enabled: false, daysBefore: 1 });
   } finally { await ok('PUT', '/v1/notifications/grant-deadlines', { token, body: { enabled: true, daysBefore: 7 } }); }
+});
+
+test('Account in Settings: the phone shows the signed-in account as the API reports it, and the AI permission is given and withdrawn from Settings and shows on the assistants list', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const me = (await call('GET', '/v1/auth/me', { token })).json;
+  const roles = { owner: 'Owner', manager: 'Manager', sales_rep: 'Sales representative', assistant: 'Assistant', finance: 'Finance' };
+  await go('/business/settings');
+  await tid('account-card').waitFor();
+  assert.equal((await tid('account-name').innerText()).trim(), me.user.displayName);
+  assert.equal((await tid('account-email').innerText()).trim(), me.user.email);
+  assert.equal((await tid('account-businesses').innerText()).trim(), `Businesses: ${me.businesses.map(b => `${b.name} (${roles[b.role] ?? b.role})`).join(', ')}`);
+  assert.match(await tid('account-mfa').innerText(), new RegExp(`^Two-step sign-in: ${me.user.mfaEnabled ? 'On' : 'Off'}\\.`));
+  assert.equal((await tid('account-email-state').innerText()).trim(), `Email address: ${me.user.emailVerified ? 'Confirmed' : 'Not confirmed yet'}`);
+  const c0 = (await call('GET', '/v1/agents/consent', { token })).json;
+  assert.equal((await tid('ai-consent-text').innerText()).trim(), c0.text.trim());
+  try {
+    if (c0.given) { await tid('ai-consent-withdraw').click(); await tid('ai-consent-give').waitFor(); }
+    assert.equal((await call('GET', '/v1/agents/consent', { token })).json.given, false);
+    await tid('ai-consent-give').click();
+    await tid('ai-consent-withdraw').waitFor();
+    const c1 = (await call('GET', '/v1/agents/consent', { token })).json;
+    assert.equal(c1.given, true);
+    assert.match(await tid('ai-consent-state').innerText(), /You gave permission on/);
+    await go('/business/agents');
+    await tid('ai-consent').waitFor();
+    await tid('ai-consent-withdraw').waitFor();
+    await tid('ai-consent-withdraw').click();
+    await tid('ai-consent-give').waitFor();
+    assert.equal((await call('GET', '/v1/agents/consent', { token })).json.given, false);
+    await go('/business/settings');
+    await tid('ai-consent-give').waitFor();
+    await tid('account-profile').click();
+    await page.waitForURL(/\/business\/profile$/);
+  } finally { await call('PUT', '/v1/agents/consent', { token, body: { given: c0.given, source: 'web' } }); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

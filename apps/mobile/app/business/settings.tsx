@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Screen, H2, P, Chip, Row, Button, Notice, ListItem, Divider, Field } from '../../src/components/ui';
+import { Screen, H2, P, Chip, Row, Button, Notice, ListItem, Divider, Field, Card } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
@@ -13,6 +13,7 @@ import { APP_VERSION } from '../../src/lib/config';
 import { color } from '../../src/theme';
 import { MembershipCard } from '../../src/components/membership';
 import { EndedExport } from '../../src/components/endedexport';
+import { AiPermission } from '../../src/components/aipermission';
 
 type Del = { request: { id: string; status: 'requested' | 'cancelled' | 'completed'; requestedAt: string } | null; soleOwnerOf: { id: string; name: string }[] };
 type Sess = { id: string; client: string; userAgent: string | null; lastSeenAt: string | null; current: boolean };
@@ -59,6 +60,17 @@ export default function Settings() {
     <Screen testID="settings" edges={['bottom']}>
       {business ? <MembershipCard key={business.id} biz={business.id} name={business.name} /> : null}
       <EndedExport />
+      {me ? <Card testID="account-card">
+        <H2>{t.accTitle}</H2>
+        <P style={{ fontWeight: '700' }} testID="account-name">{me.user.displayName}</P>
+        <P muted style={{ fontSize: 13 }} testID="account-email">{me.user.email}</P>
+        <P style={{ fontSize: 14 }} testID="account-businesses">{`${t.accBusinesses}: ${me.businesses.length ? me.businesses.map(b => `${b.name} (${(t as unknown as Record<string, string>)[`tmRole_${b.role}`] ?? b.role})`).join(', ') : t.accNone}`}</P>
+        <P style={{ fontSize: 14 }} testID="account-mfa">{`${t.accMfa}: ${me.user.mfaEnabled ? t.accOn : t.accOff}. ${t.accMfaNote}`}</P>
+        <P style={{ fontSize: 14 }} testID="account-email-state">{`${t.accEmail}: ${me.user.emailVerified ? t.accConfirmed : t.accNotConfirmed}`}</P>
+        <P muted style={{ fontSize: 13 }}>{t.accProfileNote}</P>
+        <Button small kind="line" title={t.accOpenProfile} onPress={() => router.push('/business/profile')} testID="account-profile" />
+      </Card> : null}
+      {me ? <AiPermission /> : null}
       <H2>{t.language}</H2>
       <Row style={{ marginBottom: 16 }}>
         <Chip testID="lang-en" label={t.english} active={locale === 'en'} onPress={() => changeLocale('en')} />

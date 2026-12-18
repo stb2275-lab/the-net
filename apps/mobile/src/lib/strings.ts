@@ -1217,6 +1217,19 @@ export const en = {
   gdlDays: "Days before the close date (0 to 60)",
   gdlSave: "Save grant deadline notices",
   gdlSaved: "Grant deadline notices saved.",
+  aiProviderOff: "The assistants are switched off by the network administrator right now, so nothing is sent either way.",
+  accTitle: "Account",
+  accBusinesses: "Businesses",
+  accNone: "None yet",
+  accMfa: "Two-step sign-in",
+  accOn: "On",
+  accOff: "Off",
+  accMfaNote: "Required for administrative tools.",
+  accEmail: "Email address",
+  accConfirmed: "Confirmed",
+  accNotConfirmed: "Not confirmed yet",
+  accProfileNote: "To change your name, headline or photo, open My Profile.",
+  accOpenProfile: "Open My Profile",
 };
 
 export type Strings = typeof en;
@@ -2438,6 +2451,19 @@ export const es: Strings = {
   gdlDays: "Días antes de la fecha de cierre (0 a 60)",
   gdlSave: "Guardar avisos de fechas límite de subvenciones",
   gdlSaved: "Avisos de fechas límite de subvenciones guardados.",
+  aiProviderOff: "El administrador de la red tiene los asistentes desactivados en este momento, así que no se envía nada en ningún caso.",
+  accTitle: "Cuenta",
+  accBusinesses: "Negocios",
+  accNone: "Ninguno aún",
+  accMfa: "Inicio de sesión en dos pasos",
+  accOn: "Activado",
+  accOff: "Desactivado",
+  accMfaNote: "Obligatorio para las herramientas de administración.",
+  accEmail: "Correo electrónico",
+  accConfirmed: "Confirmado",
+  accNotConfirmed: "Aún no confirmado",
+  accProfileNote: "Para cambiar su nombre, titular o foto, abra Mi perfil.",
+  accOpenProfile: "Abrir Mi perfil",
 };
 
 export const dictionaries = { en, es };

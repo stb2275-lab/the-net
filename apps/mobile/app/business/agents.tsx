@@ -6,6 +6,7 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 
 import type { AgentList } from '../../src/lib/types';
+import { AiPermission } from '../../src/components/aipermission';
 
 // The AI assistants the network offers. They stay off until an administrator approves the AI provider; the app says so plainly.
 export default function Agents() {
@@ -16,6 +17,7 @@ export default function Agents() {
     <Screen testID="agents" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data && !ready ? <Notice testID="agents-off">{t.agentsOff}</Notice> : null}
+      {data ? <AiPermission /> : null}
       {data?.agents.map(a => <ListItem key={a.key} testID="agent-row" title={a.name} subtitle={a.enabled ? a.role : t.agentTurnedOff} onPress={() => router.push(`/business/agent/${a.key}`)} />)}
       {data ? <P muted style={{ fontSize: 13, marginTop: 12 }}>{t.agentDraft}</P> : null}
     </Screen>

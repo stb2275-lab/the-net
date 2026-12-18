@@ -133,5 +133,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-121 | S25-0482 story video views, S25-0483 video completion rates, S25-0484 post impressions, S25-0499 membership activity (PROMPT 14 My Numbers), matching member app repair R-123 | 1 | 36b0668, eb5e4b0 | READY FOR VERIFICATION |
 | RR-122 | S25-0778 the homepage must include business success stories (PROMPT 23) | 1 | bab89e3 | READY FOR VERIFICATION |
 | RR-123 | S25-0100 Refer My Business, S25-0101 Share My Business, S25-0211 Connect With This Business (member page calls to action) | 1 | 38cbb78 | READY FOR VERIFICATION |
+| RR-124 | S25-0789 public Products and Services page; S25-0340 sponsored placements on Spotlight pages; S25-0342 on industry community pages; S25-0343 on product pages | 1 | 8e617d3 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

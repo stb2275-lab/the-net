@@ -13,12 +13,16 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/applications', { schema: { tags: ['admin'], querystring: z.object({ status: z.enum(['submitted', 'under_review', 'approved', 'rejected', 'withdrawn']).default('submitted') }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'members.approve');
-      const r = await t.query(`select a.*, b.display_name, b.legal_name, b.slug, b.city, b.region, b.website, b.services_text, u.display_name as applicant, u.email
-        from membership_applications a join businesses b on b.id = a.business_id join users u on u.id = a.applicant_user_id where a.status = $1 order by a.submitted_at`, [req.query.status]);
+      // RR-117: the member business whose invitation link, Bring Three invitation or name brought this applicant.
+      const r = await t.query(`select a.*, b.display_name, b.legal_name, b.slug, b.city, b.region, b.website, b.services_text, u.display_name as applicant, u.email,
+          coalesce(rb.display_name, (select sb.display_name from bring_three_invites i join businesses sb on sb.id = i.sponsor_business_id where i.id = a.bring_three_invite_id)) as invited_by
+        from membership_applications a join businesses b on b.id = a.business_id join users u on u.id = a.applicant_user_id left join businesses rb on rb.id = a.referred_by_business_id
+        where a.status = $1 order by a.submitted_at`, [req.query.status]);
       // RR-90 (S25-0400): other member businesses that look like the same business or the same people, for the reviewer to check.
       const dups = new Map<string, any[]>();
       for (const x of r.rows) dups.set(x.id, (await t.query('select * from app.possible_duplicates($1)', [x.business_id])).rows.map(d => ({ businessId: d.business_id, name: d.name, status: d.status, reasons: d.reasons })));
       return { applications: r.rows.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, answers: x.answers, possibleDuplicates: dups.get(x.id) ?? [],
+        invitedBy: x.invited_by ? { name: x.invited_by, source: x.referral_source ?? (x.bring_three_invite_id ? 'bring_three' : null) } : null,
         business: { id: x.business_id, name: x.display_name, legalName: x.legal_name, slug: x.slug, city: x.city, region: x.region, website: x.website, services: x.services_text },
         applicant: { id: x.applicant_user_id, name: x.applicant, email: x.email } })) };
     });

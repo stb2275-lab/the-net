@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -38,6 +38,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'homepage' && <HomepageSections back={back} />}
       {tab === 'calendar' && <NetworkCalendar month={sp.month} />}
       {tab === 'referrals' && <ReferralActivity month={sp.month} />}
+      {tab === 'onboarding' && <Onboarding />}
       {tab === 'health' && <SystemHealth />}
       {tab === 'incidents' && <Incidents status={['open', 'contained', 'resolved', 'closed', 'all'].includes(sp.status ?? '') ? sp.status! : 'active'} incident={(sp as any).incident} />}
       {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
@@ -60,6 +61,7 @@ async function Applications({ back, status }: { back: string; status: string }) 
       {r.data.applications.length ? r.data.applications.map(a => (
         <div key={a.id} className="panel"><h3>{a.business.name} <Tag gold>{human(a.status)}</Tag></h3>
           <div className="small muted">{a.business.legalName ?? ''}{a.business.city ? ` · ${a.business.city}, ${a.business.region ?? ''}` : ''} · applied {dateParts(a.submittedAt).long} by {a.applicant.name}</div>
+          {a.invitedBy ? <p className="small" data-testid="invited-by"><b>Invited by {a.invitedBy.name}</b>{a.invitedBy.source === 'link' ? ' (invitation link)' : a.invitedBy.source === 'bring_three' ? ' (Bring Three invitation)' : a.invitedBy.source === 'chosen' ? ' (named on the application)' : ''}</p> : null}
           {a.business.services ? <p className="small">{a.business.services}</p> : null}{a.business.website ? <a className="small" href={a.business.website} target="_blank" rel="noopener noreferrer">{a.business.website}</a> : null}
           {a.possibleDuplicates?.length ? <div className="flash err" role="note" data-testid="possible-duplicates"><b>Check before approving: this may be a business or person already in THE NET.</b>
             <ul className="small">{a.possibleDuplicates.map((d: any) => <li key={d.businessId}>{d.name} ({human(d.status)}): {d.reasons.join('; ')}</li>)}</ul>
@@ -792,6 +794,24 @@ async function NetworkCalendar({ month: m }: { month?: string }) {
 
 const REF_SOURCE: Record<string, string> = { direct: 'Direct', directory: 'Directory', request: 'Request board', event: 'Event', matchmaker: 'Matchmaker', social: 'Social feed', spotlight: 'Spotlight',
   storefront: 'Storefront', qr: 'QR code', email_campaign: 'Email campaign', introduction: 'Introduction', bid: 'Government bid', grant: 'Grant', website: 'Website', sponsor: 'Sponsor' };
+// RR-117 (C21-0139; matching member app R-122): active members and how far each has got, from the five steps anyone can see. Event
+// sign-ups, CRM contacts and invitations are private to the member and are left out.
+async function Onboarding() {
+  const r = await api<{ total: number; members: any[] }>('/v1/onboarding/admin');
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const yn = (v: boolean) => (v ? 'Yes' : 'No');
+  return (
+    <div className="panel" data-testid="onboarding-admin"><h2>Onboarding</h2>
+      <p className="small muted">Active members, least complete first. Only the steps anyone on THE NET can see are shown: profile, logo or photo, social links, first post and community. Event sign-ups, CRM contacts and invitations stay private.</p>
+      {r.data.members.length ? <table className="table small"><thead><tr><th>Member</th><th>Approved</th><th>Profile</th><th>Logo or photo</th><th>Social links</th><th>First post</th><th>Community</th><th>Steps done</th><th>Invited by</th></tr></thead>
+        <tbody>{r.data.members.map(m => <tr key={m.businessId} data-testid="onboarding-row"><td>{m.slug ? <a href={`/m/${m.slug}`}>{m.name}</a> : m.name}</td><td>{m.approvedAt ? dateParts(m.approvedAt).full : 'Not recorded'}</td>
+          <td>{yn(m.steps.profile)}</td><td>{yn(m.steps.logo)}</td><td>{yn(m.steps.social)}</td><td>{yn(m.steps.firstPost)}</td><td>{yn(m.steps.community)}</td>
+          <td>{m.stepsDone} of {r.data.total}</td><td>{m.invitedBy ?? 'No one recorded'}</td></tr>)}</tbody></table> : <Empty title="No active members yet" />}
+    </div>
+  );
+}
+
 async function ReferralActivity({ month: m }: { month?: string }) {
   const now = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m ?? '') ? m! : now;

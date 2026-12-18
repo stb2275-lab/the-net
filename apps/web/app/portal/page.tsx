@@ -45,6 +45,8 @@ export default async function PortalHome() {
     biz ? api<any>(`/v1/dashboard?businessId=${biz.id}`) : Promise.resolve(null),
     biz ? api<any>(`/v1/dashboard/weekly?businessId=${biz.id}`) : Promise.resolve(null),
   ]);
+  // RR-117 (C21-0134): the getting started checklist, worked out from the member's own records.
+  const gs = biz ? await api<{ done: number; total: number; percent: number; steps: any[] }>(`/v1/onboarding/checklist?businessId=${biz.id}`) : null;
   const next = events.ok ? events.data.events[0] : null;
   const d = dash?.ok ? dash.data : null;
   const w = week?.ok ? week.data : null;
@@ -62,6 +64,10 @@ export default async function PortalHome() {
         <Stat n={me.businesses.length} label="Businesses on your account" gold />
       </div>
       {dash && !dash.ok ? <ApiNotice error={dash} /> : null}
+      {gs && gs.ok && gs.data.done < gs.data.total ? <Panel id="getting-started" title="Getting started">
+        <p><b>{gs.data.done} of {gs.data.total} done ({gs.data.percent}%)</b></p>
+        {gs.data.steps.map((x: any) => <div key={x.key} className="row" data-testid={`gs-${x.key}`}><span>{x.label}</span>{x.done ? <span className="tag gold">Done</span> : <Link className="small" href={x.href}>Do this</Link>}</div>)}
+      </Panel> : null}
       {!biz ? <div className="panel"><h2>Finish your application</h2><p className="muted">Your account has no business yet. Apply to add one.</p><Link className="btn btn-gold" href="/join">Apply for membership</Link></div> : null}
 
       {d ? (

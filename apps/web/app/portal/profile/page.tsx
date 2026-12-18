@@ -54,6 +54,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           <Pick label="Who I serve" name="serviceScope" options={SCOPE_LABELS} defaultValue={b.data.business.serviceScope ?? 'local'} /></div>
         <Field label="Professional qualifications" name="qualifications" type="textarea" rows={2} defaultValue={b.data.business.qualifications ?? ''} />
         <Btn kind="line">Save</Btn></Act> : null}
+      {b.ok ? <Act path={`/v1/businesses/${biz.id}`} method="PATCH" back={back} className="panel"><h2 data-testid="social-links-form">Social links</h2>
+        <p className="small muted">Links to your business pages, such as LinkedIn, Facebook or Instagram. Separate them with commas. Each must start with https://. Up to 8.</p>
+        <Field label="Social links" name="socialLinks:a" defaultValue={(b.data.business.socialLinks ?? []).join(', ')} />
+        <Btn kind="line">Save social links</Btn></Act> : null}
       <TeamPanel bizId={biz.id} back={back} />
       {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} pj={pj} /> : <ApiNotice error={pg} />}
     </>

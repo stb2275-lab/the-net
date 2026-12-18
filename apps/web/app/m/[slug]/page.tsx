@@ -79,6 +79,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/interviews"><Icon name="mic" size={16} />Book me on a podcast</Link>
               <Link className="btn btn-line btn-block" href={`/like-this?kind=business&id=${biz.id}`}><Icon name="members" size={16} />Find me someone like this</Link>
             </div>
+            {biz.socialLinks?.length ? <p className="small" data-testid="social-links">{biz.socialLinks.map((u: string, i: number) => <span key={u}>{i ? ' · ' : ''}<a href={u} rel="noopener noreferrer nofollow" target="_blank">{new URL(u).hostname.replace(/^www\./, '')}</a></span>)}</p> : null}
           </div>
           {mine ? null : sp.asked ? <AskSent name={biz.name} /> : <AskBusiness name={biz.name} slug={slug} via={qr ? 'qr' : undefined}
             back={qr ? `${back}?src=qr` : back} done={`${back}?asked=1`} />}

@@ -3,6 +3,7 @@ import { dateParts } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Tag } from '@/components/portal/Kit';
 import { Stat } from '@/components/portal/Title';
+import { CopyLink } from '@/components/portal/CopyLink';
 
 const SOURCE: Record<string, string> = { link: 'Referral link', chosen: 'Named on the application', bring_three: 'Bring Three invitation' };
 const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -21,10 +22,18 @@ export async function ReferralTab({ bizId, bizSlug, month, site }: { bizId: stri
   const next = (() => { const [y, m] = d.month.split('-').map(Number); const p = new Date(Date.UTC(y, m, 1)); return p.toISOString().slice(0, 7); })();
   const events = office ? await api<{ events: any[] }>('/v1/events?limit=50') : null;
   const myCredits = mine && mine.ok ? mine.data.credits.filter(c => !c.revoked) : [];
+  // RR-117: the invitation link, its QR code, and applications that came in through it.
+  const link = bizId ? await api<{ url: string; applications: number; approved: number }>(`/v1/onboarding/invite-link?businessId=${bizId}`) : null;
   return (<>
-    {bizSlug ? <div className="panel"><h2>Your referral link</h2>
-      <p className="small muted">Share this link with businesses you invite. When one applies through it and the membership office approves them, they count as a new member you brought in.</p>
-      <p><code>{`${site}/join?ref=${bizSlug}`}</code></p></div> : null}
+    {bizSlug ? <div className="panel" data-testid="invite-link"><h2>Your invitation link</h2>
+      <p className="small muted">Share this link or QR code with businesses you invite. When one applies through it and the membership office approves them, they count as a new member you brought in.</p>
+      {link && link.ok ? <>
+        <div className="row" style={{ alignItems: 'center', gap: 16, borderBottom: 0 }}>
+          <img src={`/api/invite-qr?businessId=${bizId}`} alt="QR code for your invitation link" width={150} height={150} />
+          <div><p><code>{link.data.url}</code></p>
+            <div className="btns"><CopyLink text={link.data.url} /><a className="btn btn-quiet" href={`/api/invite-qr?businessId=${bizId}`} download="invitation-qr.svg">Download QR code (SVG)</a></div>
+            <p className="small" data-testid="invite-link-counts">{link.data.applications} {link.data.applications === 1 ? 'application' : 'applications'} from your link, {link.data.approved} approved</p></div>
+        </div></> : <p><code>{`${site}/join?ref=${bizSlug}`}</code></p>}</div> : null}
     <div className="grid g3" style={{ marginBottom: 20 }}>
       <Stat n={myCredits.length} label="New members you brought in" gold />
       <Stat n={myCredits.filter(c => c.creditedAt.slice(0, 7) === d.month).length} label={`Brought in during ${monthName(d.month)}`} />

@@ -4,6 +4,7 @@ import { dateParts } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Flash } from '@/components/portal/Kit';
 import { pageMeta } from '@/lib/seo';
+import { ViewBeacon } from '@/components/ViewBeacon';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -31,6 +32,7 @@ export default async function EventPage({ params, searchParams }: P) {
   return (
     <section className="section">
       <div className="wrap" style={{ maxWidth: 820 }}>
+        {e.status === 'published' || e.status === 'completed' ? <ViewBeacon kind="event" eventId={id} /> : null}
         <p className="eyebrow">Event · Hosted by {e.organizerSlug ? <Link href={`/m/${e.organizerSlug}`}>{e.organizerName}</Link> : e.organizerName}</p>
         <h1>{e.title}</h1>
         {e.status === 'canceled' ? <div className="notice" role="alert" data-testid="canceled-notice"><b>This event was canceled.</b>{e.canceledReason ? ` ${e.canceledReason}` : ''}</div> : null}

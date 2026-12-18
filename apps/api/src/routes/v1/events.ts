@@ -403,6 +403,35 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-156 (S25-0305): event results for the host. Page visits count one per visitor per Central day (bots and the host's own people left
+  // out); registered and checked-in count seats of confirmed registrations; attendance is checked in over registered; registered from visits
+  // is confirmed registrations over visits. Partner registrations came through a partner website link.
+  app.get('/:id/analytics', { schema: { tags: ['events'], params: z.object({ id: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (!(await t.query('select app.event_owner($1) as o', [req.params.id])).rows[0].o) throw forbidden();
+      const r = (await t.query(`select
+          (select count(*) from page_views v where v.kind = 'event' and v.ref_id = $1)::int visits,
+          (select count(*) from page_views v where v.kind = 'event' and v.ref_id = $1 and v.day >= ((now() at time zone 'America/Chicago')::date - 6))::int visits7,
+          coalesce(sum(r.quantity) filter (where r.status = 'confirmed'), 0)::int registered,
+          count(*) filter (where r.status = 'confirmed')::int registrations,
+          coalesce(sum(r.quantity) filter (where r.status = 'confirmed' and r.checked_in_at is not null), 0)::int checked_in,
+          count(*) filter (where r.status = 'waitlisted')::int waitlisted,
+          count(*) filter (where r.status = 'pending_payment')::int pending_payment,
+          count(*) filter (where r.status in ('canceled', 'refunded'))::int canceled,
+          count(*) filter (where r.followup_consent and r.status not in ('canceled', 'refunded'))::int follow_up,
+          count(*) filter (where r.partner_link_id is not null and r.status = 'confirmed')::int from_partners,
+          count(*) filter (where r.user_id is null and r.status = 'confirmed')::int guests
+        from event_registrations r where r.event_id = $1`, [req.params.id])).rows[0];
+      const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+      return { eventId: req.params.id, visits: r.visits, visitsLast7Days: r.visits7, registrations: r.registrations, registered: r.registered, checkedIn: r.checked_in,
+        attendancePct: pct(r.checked_in, r.registered), registeredFromVisitsPct: pct(r.registrations, r.visits), waitlisted: r.waitlisted, pendingPayment: r.pending_payment,
+        canceled: r.canceled, followUpConsent: r.follow_up, fromPartners: r.from_partners, guests: r.guests,
+        definitions: { visits: 'Visits to the public event page, one per visitor per day. Bots and your own people are not counted.',
+          attendancePct: 'Checked-in seats out of registered seats.', registeredFromVisitsPct: 'Confirmed registrations out of page visits. Registrations from the app or a direct link also count.' } };
+    });
+  });
+
   app.get('/:id/calendar.ics', { schema: { tags: ['events'], params: z.object({ id: uuid }) } }, async (req, reply) => {
     const e = await app.db.tx(req.ctx(), async t => (await t.query(`${SELECT} where e.id = $1`, [req.params.id])).rows[0]);
     if (!e) throw notFound('event');

@@ -137,6 +137,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
               <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>
             <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>
           </div>
+          <EventResults id={id} />
           <EventSponsors id={id} e={e} back={back} />
           <WebsitePartners id={id} e={e} back={back} bizId={bizId} />
           {e.status !== 'canceled' ? <Act path={`/v1/events/${id}/cancel`} back={back} className="panel"><h2>Cancel this event</h2><Field label="Reason, sent to everyone registered" name="reason" required /><Check label="Cancel the whole series" name="wholeSeries:b" /><Btn kind="quiet">Cancel event</Btn></Act> : null}
@@ -193,4 +194,24 @@ async function OnMySite({ bizId, back }: { bizId: string; back: string }) {
         </>) : null}
       </div>);
   })}</>);
+}
+
+// RR-156 (S25-0305): event results for the host.
+async function EventResults({ id }: { id: string }) {
+  const r = await api<any>(`/v1/events/${id}/analytics`);
+  if (!r.ok) return <ApiNotice error={r} />;
+  const a = r.data; const pc = (v: number | null) => (v == null ? 'Not yet' : `${v}%`);
+  return (
+    <div className="panel" data-testid="event-results" style={{ marginTop: 20 }}>
+      <h2>Event results</h2>
+      <div className="grid g4">
+        <div data-fig="visits"><Stat n={a.visits} label="Page visits" /></div>
+        <div data-fig="registered"><Stat n={a.registered} label="Seats registered" gold /></div>
+        <div data-fig="checkedIn"><Stat n={a.checkedIn} label="Checked in" /></div>
+        <div data-fig="attendancePct"><Stat n={pc(a.attendancePct)} label="Attendance" /></div>
+      </div>
+      <p className="small" data-testid="event-results-detail">{a.visitsLast7Days} visits in the last 7 days · {pc(a.registeredFromVisitsPct)} of visits registered · {a.waitlisted} on the waitlist · {a.pendingPayment} waiting for payment · {a.canceled} canceled · {a.followUpConsent} agreed to follow-up · {a.fromPartners} through partner websites · {a.guests} guests</p>
+      <p className="small muted">{a.definitions.visits} {a.definitions.attendancePct}</p>
+    </div>
+  );
 }

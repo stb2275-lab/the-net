@@ -115,5 +115,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-103 | PROMPT 18 S25-0599 "Provide centralized management of: Industry communities", S25-0602 "Provide centralized management of: Government bidding portals" and S25-0603 "Provide centralized management of: Grant-writing portals" (Not built) | 1 | 5e56ebd | READY FOR VERIFICATION |
 | RR-104 | Found in the full web run at 5e56ebd: the admin Membership tab could not reach members past the first 300 (supports S25-0612 administration and the complimentary membership ask of 15 December 2026) | 1 | d14dc12 | READY FOR VERIFICATION |
 | RR-105 | Verifier notes on RR-100 and RR-101 (01:07 UTC 18 December 2026): the "public" community slug was reserved in the API only; spotlight.test.ts expected zero current sponsors across the association and raced the community sponsor approval test | 1 | d71cd9c | READY FOR VERIFICATION |
+| RR-106 | PROMPT 18 S25-0607 "Provide centralized management of: Security incidents" (Not built) | 1 | 8cb6044 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

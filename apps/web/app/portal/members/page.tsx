@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
-import { Title } from '@/components/portal/Title';
+import { Title, MembersLine } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Tag, Tabs, Act, Btn, Flash } from '@/components/portal/Kit';
 
@@ -14,12 +14,13 @@ export default async function Members({ searchParams }: { searchParams: SP }) {
   if (tab === 'chapters') return <Chapters bizId={biz?.id ?? null} sp={sp} />;
   if (tab === 'social') return <Social sp={sp as any} />;
   const r = await api<{ members: Member[]; byCity: { place: string; count: number }[] }>(`/v1/classroom/members${sp.q ? `?q=${encodeURIComponent(sp.q)}` : ''}`);
-  if (!r.ok) return (<><Title>Members</Title>{r.status === 403 ? <Empty title="Members only" action={{ href: '/join', label: 'Apply for membership' }}>The member list opens once your membership is active.</Empty> : <ApiNotice error={r} />}</>);
+  if (!r.ok) return (<><Title>Members and Map</Title>{r.status === 403 ? <Empty title="Members only" action={{ href: '/join', label: 'Apply for membership' }}>The member list opens once your membership is active.</Empty> : <ApiNotice error={r} />}</>);
   const { members, byCity } = r.data;
   const max = Math.max(1, ...byCity.map(c => c.count));
   return (
     <>
-      <Title sub="Every active member of THE NET, by business, industry and city.">Members and map</Title>
+      <Title sub="Every active member of THE NET, by business, industry and city.">Members and Map</Title>
+      <MembersLine />
       <Tabs base="/portal/members" current={tab} tabs={TABS} />
       <form className="btns" action="/portal/members"><input type="hidden" name="tab" value={tab} /><label className="fld" style={{ flex: 1 }}><span>Search by name, business, industry or city</span><input name="q" defaultValue={sp.q ?? ''} /></label><button className="btn btn-line">Search</button></form>
       {tab === 'members' ? (members.length ? <div className="grid g3">{members.map(m => (
@@ -40,7 +41,7 @@ async function Chapters({ bizId, sp }: { bizId: string | null; sp: { err?: strin
   const back = '/portal/members?tab=chapters';
   return (
     <>
-      <Title sub="Local chapters meet in their own part of Dallas Fort Worth and share one membership, one directory and one referral network.">Members and map</Title>
+      <Title sub="Local chapters meet in their own part of Dallas Fort Worth and share one membership, one directory and one referral network.">Members and Map</Title>
       <Flash sp={sp} />
       <Tabs base="/portal/members" current="chapters" tabs={[['members', 'Members'], ['map', 'Member map'], ['chapters', 'Chapters']]} />
       {!r.ok ? <ApiNotice error={r} /> : !r.data.chapters.length ? <Empty title="No chapters yet">The membership office opens chapters as the network grows.</Empty> : (
@@ -60,11 +61,11 @@ async function Social({ sp }: { sp: { q?: string; industry?: string; platform?: 
   const qs = new URLSearchParams(); if (sp.q) qs.set('q', sp.q); if (sp.industry) qs.set('industry', sp.industry);
   const href = (platform?: string) => { const x = new URLSearchParams(qs); x.set('tab', 'social'); if (platform) x.set('platform', platform); return `/portal/members?${x}`; };
   const r = await api<{ profiles: Profile[]; platforms: { key: string; label: string; count: number }[]; industries: string[]; total: number }>(`/v1/classroom/members/social?${qs}${sp.platform ? `&platform=${encodeURIComponent(sp.platform)}` : ''}`);
-  if (!r.ok) return (<><Title>Members</Title>{r.status === 403 ? <Empty title="Members only" action={{ href: '/join', label: 'Apply for membership' }}>The member list opens once your membership is active.</Empty> : <ApiNotice error={r} />}</>);
+  if (!r.ok) return (<><Title>Members and Map</Title>{r.status === 403 ? <Empty title="Members only" action={{ href: '/join', label: 'Apply for membership' }}>The member list opens once your membership is active.</Empty> : <ApiNotice error={r} />}</>);
   const { profiles, platforms, industries, total } = r.data;
   return (
     <>
-      <Title sub="Social accounts that member businesses chose to list in Social connections.">Members and map</Title>
+      <Title sub="Social accounts that member businesses chose to list in Social connections.">Members and Map</Title>
       <Tabs base="/portal/members" current="social" tabs={TABS} />
       <form className="btns" action="/portal/members"><input type="hidden" name="tab" value="social" />
         <label className="fld" style={{ flex: 1 }}><span>Search by business, person, industry or city</span><input name="q" defaultValue={sp.q ?? ''} /></label>

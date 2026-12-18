@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import { portalContext, directory, type SP } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
-import { Stat, Title } from '@/components/portal/Title';
+import { Stat, Title, MembersLine } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
@@ -21,6 +21,7 @@ export default async function Referrals({ searchParams }: { searchParams: SP }) 
   return (
     <>
       <Title sub="Send business to another member, and see business sent to you. Contact details reach the receiver only after acceptance and only with the prospect's permission.">Referrals</Title>
+      <MembersLine />
       <Flash sp={sp} />
       <div className="grid g4" style={{ marginBottom: 20 }}>
         <Stat n={list.ok ? list.data.counts.received : '—'} label="Received" gold /><Stat n={list.ok ? list.data.counts.sent : '—'} label="Sent" />

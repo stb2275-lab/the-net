@@ -15,7 +15,7 @@ export default function Community() {
           <Feature icon="feed" title="Community feed">Posts by category, photos, event posts, likes, comments and Find me someone like this.</Feature>
           <Feature icon="academy" title="Classroom" href="/academy">Courses, modules and lessons with progress and level-based access.</Feature>
           <Feature icon="calendar" title="Calendar" href="/events">Every member and network event with instant invites and one-tap RSVP.</Feature>
-          <Feature icon="members" title="Members and map" href="/members">Who is in the network and where they serve across the Metroplex.</Feature>
+          <Feature icon="members" title="Members and Map" href="/members">Who is in the network and where they serve across the Metroplex.</Feature>
           <Feature icon="award" title="Levels">Nine levels earned from contributions members actually made.</Feature>
           <Feature icon="library" title="Resource library">Templates and guides with their source, owner and review date.</Feature>
         </div>

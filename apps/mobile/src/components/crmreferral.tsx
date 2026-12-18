@@ -10,6 +10,7 @@ import { useLoad } from '../lib/useLoad';
 import { useI18n } from '../lib/i18n';
 import { day, monthLabel } from '../lib/format';
 import { WEB_URL } from '../lib/config';
+import { InviteMessages } from './invitemessages';
 
 // Referral tracking in the CRM, the member side of the website's /portal/crm?tab=referral (website RR-13, /v1/referral-leaders):
 // the business's referral link, new members it brought in, the rule for the monthly referral leader and who was recorded.
@@ -59,6 +60,7 @@ export function ReferralTab({ biz, slug, month: initial }: { biz: string; slug: 
           <Button small kind="line" title={t.rtQr} onPress={saveQr} testID="rf-qr" />
         </Row>
       </Card> : null}
+      <InviteMessages key={biz} biz={biz} />
       <LoadState loading={leaders.loading || credits.loading} error={leaders.error ?? credits.error} onRetry={() => { leaders.reload(); credits.reload(); }} hasData={!!d && !!credits.data} />
       {d && credits.data ? <>
         <Card>

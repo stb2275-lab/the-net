@@ -2499,7 +2499,9 @@ test('questions from member pages: a question asked on a member page after a QR 
   // The Spotlight page has Ask a question; that question is marked as from the Spotlight page.
   await go('/spotlight');
   await tid('spotlight-feature').filter({ hasText: `Alpha Roofing ${fx.tag} keeps Dallas dry` }).getByTestId('spotlight-ask').click();
-  await tid('spotlight-ask').waitFor();
+  // The Spotlight list can stay mounted behind the new screen for a moment, so wait for the ask screen's address and form.
+  await page.waitForURL('**/spotlight/ask/**');
+  await tid('ask-business').waitFor();
   const sa = tid('ask-business');
   await sa.getByTestId('ask-name').fill(`Spotlight reader ${fx.tag}`);
   await sa.getByTestId('ask-email').fill(`spot-${fx.tag}@example.org`);
@@ -4747,6 +4749,34 @@ test('academy and community pages: the public Academy lists the fourteen course 
     await g.getByTestId('ac-subject').first().waitFor();
     assert.equal(await g.getByTestId('ac-classroom').count(), 0);
   } finally { await gctx.close(); }
+});
+
+test('invitation messages on the phone: the Referral tab shows the email, text and post the API fills in with the member link, edits stay within the text limit, and Copy puts the words on the clipboard', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business;
+  const m = (await call('GET', `/v1/onboarding/invite-messages?businessId=${b.id}`, { token })).json;
+  assert.ok(m.text.includes(m.link) && m.email.body.includes(m.link) && m.social.includes(m.link));
+  await go('/business/crm?tab=referral');
+  const box = tid('invite-messages'); await box.waitFor();
+  assert.equal(await tid('invite-email-subject').inputValue(), m.email.subject);
+  assert.equal(await tid('invite-email-body').inputValue(), m.email.body);
+  assert.equal(await tid('invite-text-body').inputValue(), m.text);
+  assert.equal(await tid('invite-social-body').inputValue(), m.social);
+  await tid('invite-text-count').filter({ hasText: `${m.text.length} of ${m.textLimit} characters` }).waitFor();
+  await tid('invite-text-body').fill('x'.repeat(m.textLimit + 40));
+  assert.equal((await tid('invite-text-body').inputValue()).length, m.textLimit);
+  const mine = `Join me on THE NET ${m.link}`;
+  await tid('invite-text-body').fill(mine);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await tid('invite-text-copy').click();
+  await tid('invite-note').filter({ hasText: 'Text message copied.' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), mine);
+  await tid('invite-email-copy').click();
+  await tid('invite-note').filter({ hasText: 'Email copied.' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${m.email.subject}\n\n${m.email.body}`);
+  await tid('invite-social-copy').click();
+  await tid('invite-note').filter({ hasText: 'Post copied.' }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), m.social);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

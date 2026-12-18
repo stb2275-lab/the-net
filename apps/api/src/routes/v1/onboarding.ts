@@ -25,15 +25,24 @@ export const onboardingRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  const inviteSlug = (req: any) => app.db.tx(req.ctx(), async t => {
+    await requireBizRole(t, req.query.businessId, ANY);
+    return (await t.query('select slug from businesses where id = $1', [req.query.businessId])).rows[0] as { slug: string } | undefined;
+  });
   app.get('/invite-link.svg', { schema: { tags: ['onboarding'], querystring: z.object({ businessId: uuid }) } }, async (req, reply) => {
     req.requireUser();
-    const b = await app.db.tx(req.ctx(), async t => {
-      await requireBizRole(t, req.query.businessId, ANY);
-      return (await t.query('select slug from businesses where id = $1', [req.query.businessId])).rows[0];
-    });
+    const b = await inviteSlug(req);
     if (!b) throw notFound('business');
     const svg = await QRCode.toString(linkFor(b.slug), { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
     return reply.header('content-type', 'image/svg+xml').header('content-disposition', 'attachment; filename="invitation-qr.svg"').header('cache-control', 'private, no-store').send(svg);
+  });
+  // The same QR code as a PNG, for the phone app, which shows images but cannot draw SVG.
+  app.get('/invite-link.png', { schema: { tags: ['onboarding'], querystring: z.object({ businessId: uuid }) } }, async (req, reply) => {
+    req.requireUser();
+    const b = await inviteSlug(req);
+    if (!b) throw notFound('business');
+    const png = await QRCode.toBuffer(linkFor(b.slug), { type: 'png', width: 800, margin: 2, errorCorrectionLevel: 'M' });
+    return reply.header('content-type', 'image/png').header('content-disposition', 'attachment; filename="invitation-qr.png"').header('cache-control', 'private, no-store').send(png);
   });
 
   // Eight steps, each read from the member's own records under their own access.

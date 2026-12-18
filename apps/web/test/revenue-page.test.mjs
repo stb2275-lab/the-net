@@ -96,7 +96,7 @@ test('members read their numbers by period and open the records behind each metr
     assert.equal(await p.getByTestId('period-label').innerText(), 'This month');
     for (const label of ['Today', 'This week', 'This month', 'This quarter', 'This year', 'Lifetime'])
       assert.equal(await p.getByTestId('periods').getByRole('link', { name: label }).count(), 1, label);
-    assert.equal(await sec.getByTestId('metric').count(), 29); // RR-89 added ten Activity figures.
+    assert.equal(await sec.getByTestId('metric').count(), 33); // RR-89 added ten Activity figures; RR-121 added four.
     assert.equal(await sec.locator('[data-key="outstanding"] [data-testid="metric-value"]').innerText(), 'Not available');
     await p.getByTestId('periods').getByRole('link', { name: 'This quarter' }).click();
     await p.waitForURL(/period=quarter/);

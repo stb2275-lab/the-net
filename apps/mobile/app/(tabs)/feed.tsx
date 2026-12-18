@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Screen, H1, P, Chip, LoadState, Notice, Button } from '../../src/components/ui';
+import { router } from 'expo-router';
+import { Screen, H1, P, Chip, LoadState, Notice, Button, Row } from '../../src/components/ui';
 import { PostCard, CreatePostButton } from '../../src/components/blocks';
 import { api } from '../../src/lib/api';
 import { usePaged, offsetPage } from '../../src/lib/usePaged';
@@ -12,7 +13,9 @@ import { errorText } from '../../src/lib/errors';
 import type { Post } from '../../src/lib/types';
 import { SponsoredSlot } from '../../src/components/sponsored';
 
-const FILTERS = ['all', 'following', 'local', 'opportunities', 'events', 'spotlights', 'stories', 'trending'] as const;
+const FILTERS = ['all', 'following', 'local', 'opportunities', 'events', 'questions', 'spotlights', 'stories', 'trending'] as const;
+const ANSWERED = ['all', 'waiting', 'answered'] as const;
+type QCounts = { all: number; waiting: number; answered: number };
 
 export default function SocialTab() {
   const { t } = useI18n();
@@ -21,11 +24,17 @@ export default function SocialTab() {
   const [msg, setMsg] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [offline, setOffline] = useState(false);
+  // Website RR-142: the Questions and answers view, narrowed to waiting or answered questions, with live counts.
+  const [answered, setAnswered] = useState<(typeof ANSWERED)[number]>('all');
+  const [qCounts, setQCounts] = useState<QCounts | null>(null);
+  // Website RR-143: the office's pinned announcements lead the All view (first page only); pinning itself stays on the website.
+  const [pinned, setPinned] = useState<Post[]>([]);
   // First page is kept on the phone so the feed still shows, marked offline, without a connection.
   const page = async (c: number | null) => {
     try {
-      const r = await offsetPage((limit, offset) => api<{ posts: Post[] }>(`/v1/social/feed?filter=${filter}&limit=${limit}&offset=${offset}`).then(x => x.posts), c, 25);
-      if (c == null) { cacheSet('feed-' + filter, r.rows); setOffline(false); }
+      const qs = filter === 'questions' ? `&answered=${answered}` : '';
+      const r = await offsetPage((limit, offset) => api<{ posts: Post[]; pinned?: Post[]; questionCounts?: QCounts }>(`/v1/social/feed?filter=${filter}${qs}&limit=${limit}&offset=${offset}`).then(x => { if (x.questionCounts) setQCounts(x.questionCounts); if (!offset) setPinned(x.pinned ?? []); return x.posts; }), c, 25);
+      if (c == null && filter !== 'questions') { cacheSet('feed-' + filter, r.rows); setOffline(false); }
       return r;
     } catch (e) {
       const saved = c == null && e instanceof ApiError && e.status === 0 ? await cacheGet<Post[]>('feed-' + filter) : null;
@@ -33,9 +42,9 @@ export default function SocialTab() {
       throw e;
     }
   };
-  const { rows: data, error, loading, reload, setRows: setData, hasMore, loadMore, loadingMore } = usePaged<Post>(page, [filter, me?.user.id]);
-  const label: Record<string, string> = { all: t.feedAll, following: t.feedFollowing, local: t.feedLocal, opportunities: t.feedOpportunities, events: t.feedEvents, spotlights: t.feedSpotlights, stories: t.feedStories, trending: t.feedTrending };
-  const patch = (id: string, f: (p: Post) => Post) => setData(d => d ? d.map(p => p.id === id ? f(p) : p) : d);
+  const { rows: data, error, loading, reload, setRows: setData, hasMore, loadMore, loadingMore } = usePaged<Post>(page, [filter, answered, me?.user.id]);
+  const label: Record<string, string> = { all: t.feedAll, following: t.feedFollowing, local: t.feedLocal, opportunities: t.feedOpportunities, events: t.feedEvents, questions: t.qaFilter, spotlights: t.feedSpotlights, stories: t.feedStories, trending: t.feedTrending };
+  const patch = (id: string, f: (p: Post) => Post) => { setData(d => d ? d.map(p => p.id === id ? f(p) : p) : d); setPinned(xs => xs.map(p => p.id === id ? f(p) : p)); };
   const react = async (p: Post) => {
     setMsg(null);
     try { await api(`/v1/social/posts/${p.id}/react`, { body: { kind: p.myReaction ? null : 'like' } });
@@ -62,10 +71,15 @@ export default function SocialTab() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
           {FILTERS.filter(f => me || f === 'all' || f === 'trending' || f === 'spotlights' || f === 'stories').map(f => <Chip key={f} testID={'filter-' + f} label={label[f]!} active={filter === f} onPress={() => setFilter(f)} />)}
         </ScrollView>
+        {filter === 'questions' ? <View testID="question-filters" style={{ marginBottom: 12 }}>
+          <Row>{ANSWERED.map(k => <Chip key={k} testID={'qfilter-' + k} label={`${{ all: t.qaAll, waiting: t.qaWaiting, answered: t.qaAnswered }[k]}${qCounts ? ` (${qCounts[k]})` : ''}`} active={answered === k} onPress={() => setAnswered(k)} />)}</Row>
+          <Button small kind="gold" testID="question-ask" title={t.qaAsk} onPress={() => router.push('/compose?kind=question')} />
+        </View> : null}
         {msg ? <Notice tone="error">{msg}</Notice> : null}
         {muted ? <Notice tone="ok" testID="feed-muted">{t.mutedNotice}</Notice> : null}
         <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
-        {data && !data.length ? <P muted>{t.noPosts}</P> : null}
+        {filter === 'all' && pinned.length ? <View testID="pinned-posts">{pinned.map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} />)}</View> : null}
+        {data && !data.length && !(filter === 'all' && pinned.length) ? <P muted>{t.noPosts}</P> : null}
         {data?.map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
         {hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       <SponsoredSlot slot="feed" />

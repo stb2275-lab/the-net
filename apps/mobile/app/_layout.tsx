@@ -38,6 +38,8 @@ function Nav() {
       <Stack screenOptions={{ ...header, contentStyle: { backgroundColor: color.ivory100 } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="sign-in" options={{ title: t.signIn }} />
+        <Stack.Screen name="reset-password" options={{ title: t.pwTitle }} />
+        <Stack.Screen name="verify-email" options={{ title: t.veTitle }} />
         <Stack.Screen name="compose" options={{ title: t.composeTitle, presentation: 'modal' }} />
         <Stack.Screen name="spotlight" options={{ title: t.spotlightOfMonth }} />
         <Stack.Screen name="scoreboard" options={{ title: t.sbTitle }} />
@@ -92,6 +94,7 @@ function Nav() {
         <Stack.Screen name="business/community/[slug]" options={{ title: t.cmTitle }} />
         <Stack.Screen name="business/share-kit" options={{ title: t.skTitle }} />
         <Stack.Screen name="business/brand-kit" options={{ title: t.bkTitle }} />
+        <Stack.Screen name="business/industry-reports" options={{ title: t.irTitle }} />
         <Stack.Screen name="business/promotion" options={{ title: t.wpTitle }} />
         <Stack.Screen name="business/members" options={{ title: t.mbTitle }} />
         <Stack.Screen name="business/publishing" options={{ title: t.pcTitle }} />

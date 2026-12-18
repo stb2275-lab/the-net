@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -5238,6 +5238,213 @@ test('room tasks on the phone: tasks are added for people in the room with a due
   assert.equal(p.tasks.find(x => x.title === 'Book the venue').status, 'open');
   for (const a of ['added task', 'reassigned task', 'marked done', 'reopened task']) await tid('room-history-row').filter({ hasText: a }).first().waitFor();
   assert.equal(await tid('room-history-row').count(), p.history.length);
+});
+
+test('email links on the phone: the confirmation link confirms the email after a press, a used link is refused, a reset link asked for on the phone sets a new password that signs out the old session, and an incomplete or used link offers a new one', async () => {
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const sql = (q) => execFileSync('psql', [DB, '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  const email = `pw-${fx.tag}@example.org`.toLowerCase().replace(/[^a-z0-9@.-]/g, '');
+  const tokenFrom = (tpl) => sql(`select substring(body_text from 'token=([A-Za-z0-9_-]+)') from outbound_messages where to_address = '${email}' and template_key = '${tpl}' order by created_at desc limit 1`);
+  const u = await ok('POST', '/v1/auth/register', { body: { email, password: PASSWORD, displayName: 'Echo Owner', client: 'mobile' } });
+  assert.equal((await call('GET', '/v1/auth/me', { token: u.token })).json.user.emailVerified, false);
+
+  // Confirmation link: an incomplete link says so; the full link confirms only after the button is pressed.
+  await go('/verify-email?token=short');
+  await tid('verify-incomplete').filter({ hasText: 'This link is not complete.' }).waitFor();
+  const vt = tokenFrom('verify_email');
+  assert.match(vt, /^[A-Za-z0-9_-]{40,}$/);
+  await go(`/verify-email?token=${vt}`);
+  await tid('verify-confirm').waitFor();
+  assert.equal(sql(`select email_verified_at is null from users where email = '${email}'`), 't', 'opening the link alone does not confirm');
+  await tid('verify-confirm').click();
+  await tid('verify-done').filter({ hasText: 'Your email address is confirmed.' }).waitFor();
+  assert.equal((await call('GET', '/v1/auth/me', { token: u.token })).json.user.emailVerified, true);
+  await go(`/verify-email?token=${vt}`);
+  await tid('verify-confirm').click();
+  await tid('verify-error').filter({ hasText: 'That link has expired or was already used.' }).waitFor();
+
+  // Reset link asked for on the phone.
+  await go('/sign-in?mode=forgot');
+  await tid('sign-in-email').fill(email);
+  await tid('forgot-submit').click();
+  await page.getByText('If that email has an account, a reset link is on its way.').waitFor();
+  const rt = tokenFrom('reset_password');
+  assert.match(rt, /^[A-Za-z0-9_-]{40,}$/);
+  await go('/reset-password');
+  await tid('reset-incomplete').waitFor();
+  await tid('reset-ask-new').waitFor();
+  await go(`/reset-password?token=${rt}`);
+  await tid('reset-password-field').fill('short');
+  await tid('reset-save').click();
+  await tid('reset-error').filter({ hasText: 'Use at least 12 characters that do not contain your email name.' }).waitFor();
+  const NEWPW = `${PASSWORD}-changed`;
+  await tid('reset-password-field').fill(NEWPW);
+  await tid('reset-save').click();
+  await tid('reset-done').filter({ hasText: 'Your password is changed and your other sessions are signed out.' }).waitFor();
+  await tid('reset-sign-in').waitFor();
+  assert.equal((await call('GET', '/v1/auth/me', { token: u.token })).status, 401, 'the old session is signed out');
+  assert.equal((await call('POST', '/v1/auth/login', { body: { email, password: PASSWORD, client: 'mobile' } })).status, 401, 'the old password no longer works');
+  assert.equal((await call('POST', '/v1/auth/login', { body: { email, password: NEWPW, client: 'mobile' } })).status, 200, 'the new password works');
+
+  // The used reset link is refused and offers a new one, which opens the reset form on the sign-in screen.
+  await go(`/reset-password?token=${rt}`);
+  await tid('reset-password-field').fill(`${NEWPW}-again`);
+  await tid('reset-save').click();
+  await tid('reset-error').filter({ hasText: 'That link has expired or was already used.' }).waitFor();
+  await tid('reset-ask-new').click();
+  await tid('forgot-submit').waitFor();
+  await shot('99-reset-password');
+});
+
+test('industry reports on the phone: the totals and every industry line match the live report from the API', async () => {
+  await go('/business');
+  await tid('menu-industry-reports').click();
+  await tid('ir-totals').waitFor();
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const r = await call('GET', '/v1/ecosystem/industry-report', { token });
+  assert.equal(r.status, 200);
+  const rows = r.json.industries;
+  assert.ok(rows.length > 0, 'the fixture has approved member businesses');
+  const num = (x) => (typeof x === 'number' ? x : 0);
+  const sum = (k) => rows.reduce((s, x) => s + num(x[k]), 0);
+  assert.equal(await tid('ir-total-industries').innerText(), `Industries represented: ${rows.length}`);
+  assert.equal(await tid('ir-total-members').innerText(), `Member businesses counted: ${sum('members')}`);
+  assert.equal(await tid('ir-total-listings').innerText(), `Storefront items published: ${sum('listings')}`);
+  assert.equal(await tid('ir-total-events').innerText(), `Upcoming member events: ${sum('upcomingEvents')}`);
+  assert.equal(await tid('ir-row').count(), rows.length);
+  const show = (x) => (typeof x === 'number' ? String(x) : 'fewer than 3');
+  for (let i = 0; i < rows.length; i++) {
+    const x = rows[i];
+    assert.equal(await tid('ir-industry').nth(i).innerText(), x.industry);
+    assert.equal(await tid('ir-row-counts').nth(i).innerText(), [`Members: ${show(x.members)}`, `Storefront items: ${show(x.listings)}`, `Open jobs: ${show(x.openJobs)}`, `Open quote requests: ${show(x.openQuotes)}`, `Upcoming events: ${show(x.upcomingEvents)}`].join('\n'));
+  }
+  // Counts of 1 or 2 come from the API as words; the phone shows the same number of them.
+  const small = rows.reduce((n, x) => n + Object.values(x).filter(v => v === 'fewer than 3').length, 0);
+  assert.equal((await tid('industry-reports').innerText()).split('fewer than 3').length - 1, small + 1, 'each small count plus the note');
+  assert.match(await tid('ir-prepared').innerText(), /Counts from 1 to 2 are shown as fewer than 3\./);
+  await shot('100-industry-reports');
+});
+
+test('questions and answers on the phone: Beta asks a question from the feed, Gamma answers on its phone, Beta marks, moves and takes off the mark, and the filters and counts match the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const c = fx.c;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const feedQ = async (answered) => ok('GET', `/v1/social/feed?filter=questions&answered=${answered}&limit=50`, { token });
+  const text = `Who in the network installs commercial security cameras ${fx.tag}`;
+  await go('/feed');
+  await tid('filter-questions').click();
+  await tid('question-filters').waitFor();
+  const before = (await feedQ('all')).questionCounts;
+  await tid('qfilter-all').filter({ hasText: `All questions (${before.all})` }).waitFor();
+  await tid('question-ask').click();
+  await tid('compose-body').fill(text);
+  await tid('compose-publish').click();
+  await tid('compose-result').filter({ hasText: 'Your post is published.' }).waitFor();
+  const q = (await feedQ('waiting')).posts.find(p => p.body === text);
+  assert.ok(q, 'the question is listed as waiting');
+  assert.equal(q.kind, 'question');
+  assert.deepEqual([q.question.answered, q.question.answers], [false, 0]);
+  const counts = (await feedQ('all')).questionCounts;
+  assert.deepEqual([counts.all, counts.waiting], [before.all + 1, before.waiting + 1]);
+  await go('/feed');
+  await tid('filter-questions').click();
+  await tid('qfilter-waiting').filter({ hasText: `Waiting for an answer (${counts.waiting})` }).click();
+  const card = tid('post-card').filter({ hasText: text });
+  await card.getByTestId('question-status').filter({ hasText: 'Waiting for an answer' }).waitFor();
+  assert.equal(await card.getByTestId('question-answers').innerText(), '0 answers');
+
+  // Gamma answers twice on its phone; the asker's buttons are not shown to Gamma.
+  const ans = ['Gamma has a licensed installer on staff.', 'Gamma can also refer a camera monitoring service.'];
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), c.user.token);
+  try {
+    await go(`/social/p/${q.id}`);
+    await tid('no-answers').waitFor();
+    for (const a of ans) {
+      assert.equal(await tid('comment-send').innerText(), 'Post answer');
+      await tid('comment-body').fill(a);
+      await tid('comment-send').click();
+      await tid('answer').filter({ hasText: a }).waitFor();
+    }
+    assert.equal(await tid('answer-mark').count(), 0);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+  const ids = (await ok('GET', `/v1/social/posts/${q.id}/comments`, { token })).comments.filter(x => !x.parentId).map(x => [x.body, x.id]);
+  const idOf = (b) => ids.find(x => x[0] === b)[1];
+
+  // Beta marks the second answer, which moves to the top; then moves the mark; then takes it off.
+  await go(`/social/p/${q.id}`);
+  await tid('question-status').filter({ hasText: 'Waiting for an answer' }).waitFor();
+  assert.equal(await tid('question-answers').innerText(), '2 answers');
+  assert.equal(await tid('answer-mark').count(), 2);
+  await tid('answer').filter({ hasText: ans[1] }).getByTestId('answer-mark').click();
+  await tid('answer-msg').filter({ hasText: 'The answer is marked.' }).waitFor();
+  await tid('question-status').filter({ hasText: 'Answered' }).waitFor();
+  assert.match(await tid('answer').first().innerText(), /Marked as the answer/);
+  assert.match(await tid('answer').first().innerText(), new RegExp(ans[1]));
+  let api = (await ok('GET', `/v1/social/posts/${q.id}`, { token })).post.question;
+  assert.deepEqual([api.answered, api.answerId, api.answerBy.id], [true, idOf(ans[1]), c.user.id]);
+  await tid('answer').filter({ hasText: ans[0] }).getByTestId('answer-mark').click();
+  await tid('answer').first().filter({ hasText: ans[0] }).getByTestId('marked-answer').waitFor();
+  assert.equal(await tid('marked-answer').count(), 1);
+  assert.equal((await ok('GET', `/v1/social/posts/${q.id}`, { token })).post.question.answerId, idOf(ans[0]));
+  await tid('answer-unmark').click();
+  await tid('answer-msg').filter({ hasText: 'The mark is taken off.' }).waitFor();
+  await tid('question-status').filter({ hasText: 'Waiting for an answer' }).waitFor();
+  assert.equal(await tid('marked-answer').count(), 0);
+  assert.equal((await ok('GET', `/v1/social/posts/${q.id}`, { token })).post.question.answered, false);
+
+  // Marked again, it leaves Waiting for an answer and shows under Answered, with the counts the API gives.
+  await tid('answer').filter({ hasText: ans[0] }).getByTestId('answer-mark').click();
+  await tid('question-status').filter({ hasText: 'Answered' }).waitFor();
+  const after = (await feedQ('answered'));
+  assert.ok(after.posts.some(p => p.id === q.id));
+  assert.ok(!(await feedQ('waiting')).posts.some(p => p.id === q.id));
+  await go('/feed');
+  await tid('filter-questions').click();
+  await tid('qfilter-answered').filter({ hasText: `Answered (${after.questionCounts.answered})` }).click();
+  await tid('post-card').filter({ hasText: text }).getByTestId('question-status').filter({ hasText: 'Answered' }).waitFor();
+  assert.equal(await tid('post-card').filter({ hasText: text }).getByTestId('question-answers').innerText(), '2 answers');
+  await tid('qfilter-waiting').click();
+  await tid('qfilter-waiting').filter({ hasText: `(${after.questionCounts.waiting})` }).waitFor();
+  // The list reloads for the new view; the answered question leaves it.
+  await tid('post-card').filter({ hasText: text }).waitFor({ state: 'detached' });
+  await page.waitForLoadState('networkidle');
+  assert.equal(await tid('post-card').filter({ hasText: text }).count(), 0);
+  await shot('101-questions');
+});
+
+test('pinned announcements on the phone: a post the office pins leads the All view once with its last day, other views leave it in place, and an unpinned post goes back to its turn, matching the API', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const text = `Office hours move to the Dallas chapter room this month ${fx.tag}`;
+  const post = await ok('POST', '/v1/social/posts', { token: fx.c.user.token, body: { kind: 'announcement', body: text, visibility: 'members', businessId: fx.c.business.id, action: 'publish' } });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const until = new Date(Date.parse(today + 'T12:00:00Z') + 5 * 86400000).toISOString().slice(0, 10);
+  assert.equal((await call('POST', `/v1/social/posts/${post.id}/pin`, { token, body: { pinned: true, until } })).status, 403, 'members cannot pin');
+  await ok('POST', `/v1/social/posts/${post.id}/pin`, { token: fx.admin.token, body: { pinned: true, until } });
+  try {
+    const feed = await ok('GET', '/v1/social/feed?filter=all&limit=25', { token });
+    assert.deepEqual(feed.pinned.map(p => p.id), [post.id]);
+    assert.equal(feed.canPin, false);
+    await go('/feed');
+    const pinned = tid('pinned-posts').getByTestId('post-card');
+    await pinned.filter({ hasText: text }).waitFor();
+    assert.equal(await pinned.count(), feed.pinned.length);
+    const label = new Date(until + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    assert.equal(await pinned.filter({ hasText: text }).getByTestId('pinned-label').innerText(), `Pinned announcement until ${label}`);
+    assert.equal(await tid('post-card').filter({ hasText: text }).count(), 1, 'listed once, at the top');
+    await tid('filter-trending').click();
+    await tid('post-card').filter({ hasText: text }).waitFor();
+    assert.equal(await tid('pinned-posts').count(), 0);
+    assert.equal(await tid('post-card').filter({ hasText: text }).getByTestId('pinned-label').count(), 1, 'the label stays on the post in other views');
+  } finally {
+    await ok('POST', `/v1/social/posts/${post.id}/pin`, { token: fx.admin.token, body: { pinned: false } });
+  }
+  await go('/feed');
+  await tid('post-card').filter({ hasText: text }).waitFor();
+  assert.equal(await tid('pinned-posts').count(), 0);
+  assert.equal(await tid('post-card').filter({ hasText: text }).getByTestId('pinned-label').count(), 0);
+  await shot('102-pinned');
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

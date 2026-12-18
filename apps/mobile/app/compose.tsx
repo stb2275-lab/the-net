@@ -11,19 +11,19 @@ import { getDraft, saveDraft, deleteDraft, newDraftId, type LocalDraft, type Loc
 import { uploadMedia } from '../src/lib/upload';
 import { color } from '../src/theme';
 
-const KINDS = ['text', 'announcement', 'opportunity', 'collaboration', 'success_story', 'education', 'promotion'] as const;
+const KINDS = ['text', 'announcement', 'opportunity', 'collaboration', 'success_story', 'education', 'promotion', 'question'] as const;
 
 // Create Post. Text is saved to the phone as it is typed (offline draft saving). "Save draft" stores it on the server,
 // so the member can continue on the website, and drafts started on the website open here from My Business > Drafts.
 export default function Compose() {
-  const params = useLocalSearchParams<{ draft?: string; serverId?: string }>();
+  const params = useLocalSearchParams<{ draft?: string; serverId?: string; kind?: string }>();
   const { t } = useI18n();
   const { me, business } = useSession();
-  const [d, setD] = useState<LocalDraft>({ id: params.draft ?? newDraftId(), kind: 'text', body: '', visibility: 'members', businessId: business?.id ?? null, media: [], serverPostId: params.serverId, updatedAt: '' });
+  const [d, setD] = useState<LocalDraft>({ id: params.draft ?? newDraftId(), kind: params.kind === 'question' ? 'question' : 'text', body: '', visibility: 'members', businessId: business?.id ?? null, media: [], serverPostId: params.serverId, updatedAt: '' });
   const [busy, setBusy] = useState<'publish' | 'draft' | null>(null);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const loaded = useRef(false);
-  const kindLabel: Record<string, string> = { text: t.kindText, announcement: t.kindAnnouncement, opportunity: t.kindOpportunity, collaboration: t.kindCollaboration, success_story: t.kindSuccess, education: t.kindEducation, promotion: t.kindPromotion, photo: t.kindPhoto, video: t.kindVideo };
+  const kindLabel: Record<string, string> = { text: t.kindText, announcement: t.kindAnnouncement, opportunity: t.kindOpportunity, collaboration: t.kindCollaboration, success_story: t.kindSuccess, education: t.kindEducation, promotion: t.kindPromotion, question: t.kindQuestion, photo: t.kindPhoto, video: t.kindVideo };
 
   useEffect(() => {
     (async () => {

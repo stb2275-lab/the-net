@@ -51,6 +51,9 @@ export type Target =
   | { screen: 'library' }
   | { screen: 'profile' }
   | { screen: 'room'; id: string }
+  | { screen: 'industryReports' }
+  | { screen: 'resetPassword'; token: string }
+  | { screen: 'verifyEmail'; token: string }
   | { screen: 'home' };
 
 type NetTab = 'meetings' | 'quotes' | 'jobs' | 'discussions' | 'resources' | 'wanted' | 'barter';
@@ -58,6 +61,7 @@ const NET_TABS: NetTab[] = ['meetings', 'quotes', 'jobs', 'discussions', 'resour
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{24}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const EMAIL_TOKEN = /^[A-Za-z0-9_-]{20,100}$/;
 
 export function parseLink(raw: string, extraHosts: string[] = []): Target | null {
   let path: string; let query = '';
@@ -77,6 +81,11 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   const [a, b, c] = parts;
   if (!a) return { screen: 'home' };
   if (a === 'c' && b && TOKEN.test(b)) return { screen: 'card', token: b };
+  // Links in the password reset and confirmation emails (/reset-password?token=, /verify-email?token=).
+  if ((a === 'reset-password' || a === 'verify-email') && !b) {
+    const tk = new URLSearchParams(query).get('token');
+    return tk && EMAIL_TOKEN.test(tk) ? { screen: a === 'reset-password' ? 'resetPassword' : 'verifyEmail', token: tk } : null;
+  }
   // A member business's public lead form (/f/<token>).
   if (a === 'f' && b && /^[A-Za-z0-9_-]{16,40}$/.test(b) && !c) return { screen: 'publicForm', token: b };
   // The member page QR code carries ?src=qr, so a question asked after a scan is marked as from the QR code (website RR-86).
@@ -143,6 +152,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     if (tb === 'courses' || tb === 'mine' || tb === 'levels' || tb === 'mentors') return { screen: 'classroom', tab: tb };
   }
   if (a === 'portal' && b === 'library' && !c) return { screen: 'library' };
+  if (a === 'portal' && b === 'reports' && !c) return { screen: 'industryReports' };
   if (a === 'portal' && b === 'profile' && !c) return { screen: 'profile' };
   // Governance notices open the matching tab of the phone's Governance screen.
   if (a === 'portal' && b === 'governance' && !c) {
@@ -270,6 +280,9 @@ export function routeFor(t: Target): string {
     case 'discussion': return `/business/discussion/${t.id}`;
     case 'exchange': return `/business/exchange/${t.id}`;
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
+    case 'industryReports': return '/business/industry-reports';
+    case 'resetPassword': return `/reset-password?token=${encodeURIComponent(t.token)}`;
+    case 'verifyEmail': return `/verify-email?token=${encodeURIComponent(t.token)}`;
     case 'home': return '/';
   }
 }

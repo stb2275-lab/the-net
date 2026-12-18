@@ -7,7 +7,7 @@ import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { api } from '../lib/api';
 import { errorText } from '../lib/errors';
-import { money, monthLabel, dateTime, tallyVisible, type NetworkTally } from '../lib/format';
+import { money, monthLabel, dateTime, day, tallyVisible, type NetworkTally } from '../lib/format';
 import type { EventRow, Spotlight, Post } from '../lib/types';
 import { WEB_URL } from '../lib/config';
 import { usePostImpression } from '../lib/impressions';
@@ -86,6 +86,7 @@ export function PostCard({ p, onReact, onSave, onMute, count }: { p: Post; onRea
   return (
     <View ref={seenRef} collapsable={false}>
     <Card testID="post-card">
+      {p.pinned ? <P testID="pinned-label" style={{ fontSize: 13, fontWeight: '700', color: color.gold700 }}>{p.pinned.until ? `${t.pinLabel} ${t.pinUntil} ${day(p.pinned.until, locale)}` : t.pinLabel}</P> : null}
       {p.sponsored ? <Eyebrow>{p.sponsored.label || t.sponsored}</Eyebrow> : null}
       <Pressable onPress={() => router.push(`/social/p/${p.id}`)} accessibilityRole="link">
         <Text style={{ fontWeight: '700', color: color.emerald950, fontSize: 15 }}>{p.author.name}{p.business ? ` · ${p.business.name}` : ''}</Text>
@@ -98,6 +99,11 @@ export function PostCard({ p, onReact, onSave, onMute, count }: { p: Post; onRea
         {poll.options.map(o => <Button key={o.id} small kind={poll.myVote === o.id ? 'dark' : 'line'} testID="poll-option" disabled={!me || !!poll.myVote}
           title={`${o.label} · ${o.votes} ${t.votes}`} onPress={() => vote(o.id)} />)}
       </View> : null}
+      {p.question ? <Row style={{ marginBottom: space(2), alignItems: 'center' }}>
+        <P testID="question-status" style={{ fontSize: 13, fontWeight: '700', color: p.question.answered ? color.gold700 : color.ink }}>{p.question.answered ? t.qaAnswered : t.qaWaiting}</P>
+        <P muted testID="question-answers" style={{ fontSize: 13 }}>{`${p.question.answers} ${p.question.answers === 1 ? t.qaAnswerOne : t.qaAnswerMany}`}</P>
+        <Button small kind="line" testID="question-answer" title={t.qaAnswer} onPress={() => router.push(`/social/p/${p.id}`)} />
+      </Row> : null}
       {err ? <P style={{ color: color.danger, fontSize: 13 }}>{err}</P> : null}
       <Row>
         {onReact ? <Button small kind={p.myReaction ? 'dark' : 'line'} title={`${p.myReaction ? t.liked : t.like} ${p.counts.reactions || ''}`.trim()} onPress={onReact} /> : null}

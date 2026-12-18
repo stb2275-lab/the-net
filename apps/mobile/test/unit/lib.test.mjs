@@ -105,6 +105,17 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/scoreboard'), { screen: 'shares' });
   assert.equal(routeFor({ screen: 'scoreboard' }), '/scoreboard');
   assert.equal(routeFor({ screen: 'shares' }), '/business/shares');
+  // Industry reports.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/reports'), { screen: 'industryReports' });
+  assert.equal(routeFor({ screen: 'industryReports' }), '/business/industry-reports');
+  // Password reset and email confirmation links.
+  const etk = 'Abc_def-0123456789xyzABCDEFGHIJKLMNOPQRSTU';
+  assert.deepEqual(parseLink(`https://thenetdfw.com/reset-password?token=${etk}`), { screen: 'resetPassword', token: etk });
+  assert.deepEqual(parseLink(`https://thenetdfw.com/verify-email?token=${etk}`), { screen: 'verifyEmail', token: etk });
+  assert.equal(parseLink('https://thenetdfw.com/reset-password?token=short'), null);
+  assert.equal(parseLink('https://thenetdfw.com/verify-email'), null);
+  assert.equal(routeFor({ screen: 'resetPassword', token: etk }), `/reset-password?token=${etk}`);
+  assert.equal(routeFor({ screen: 'verifyEmail', token: etk }), `/verify-email?token=${etk}`);
   // Share Kit.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/share'), { screen: 'shareKit' });
   assert.equal(routeFor({ screen: 'shareKit' }), '/business/share-kit');

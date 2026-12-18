@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, H1, P, Field, Button, Notice } from '../src/components/ui';
 import { useI18n } from '../src/lib/i18n';
 import { useSession } from '../src/lib/session';
@@ -11,7 +11,9 @@ type Mode = 'signin' | 'register' | 'forgot' | 'mfa';
 export default function SignIn() {
   const { t, locale } = useI18n();
   const { signIn, register, verifyMfa } = useSession();
-  const [mode, setMode] = useState<Mode>('signin');
+  // /sign-in?mode=forgot opens the reset link form (from an expired reset link).
+  const { mode: m0 } = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<Mode>(m0 === 'forgot' ? 'forgot' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -37,7 +39,7 @@ export default function SignIn() {
         {mode === 'register' ? <P muted style={{ fontSize: 13 }}>{t.passwordRule}</P> : null}
         {mode === 'signin' ? <Button title={t.signIn} busy={busy} testID="sign-in-submit" onPress={go(async () => { const r = await signIn(email.trim(), password); if (r.mfaRequired) setMode('mfa'); else done(); })} /> : null}
         {mode === 'register' ? <Button title={t.createAccount} busy={busy} testID="register-submit" onPress={go(async () => { await register(email.trim(), password, name.trim(), locale); done(); })} /> : null}
-        {mode === 'forgot' ? <Button title={t.sendResetLink} busy={busy} onPress={go(async () => { await api('/v1/auth/password/forgot', { body: { email: email.trim() }, auth: false }); setOk(t.resetSent); })} /> : null}
+        {mode === 'forgot' ? <Button title={t.sendResetLink} busy={busy} testID="forgot-submit" onPress={go(async () => { await api('/v1/auth/password/forgot', { body: { email: email.trim() }, auth: false }); setOk(t.resetSent); })} /> : null}
         {mode !== 'signin' ? <Button kind="line" title={t.haveAccount} onPress={() => setMode('signin')} /> : <>
           <Button kind="line" title={t.needAccount} onPress={() => setMode('register')} testID="to-register" />
           <Button kind="line" title={t.forgotPassword} onPress={() => setMode('forgot')} />

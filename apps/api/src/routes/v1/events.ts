@@ -86,6 +86,9 @@ async function lockEvent(t: Tx, eventId: string) {
   await t.query(`select pg_advisory_xact_lock(hashtextextended($1::text, 7274))`, [eventId]);
 }
 
+/** RR-162: the words a member agrees to when a partner business may follow up. Shown on the form and kept on the consent record. */
+export function partnerConsentText(partner: string) { return `Share my name and email with ${partner}, the member business that shared this event, so they can follow up with me.`; }
+
 export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post('/', { schema: { tags: ['events'], body: eventBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
@@ -276,7 +279,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // Registration. Capacity is enforced under a row lock on the event, so two people cannot take the last seat at the same time.
   // Paid tickets are held as pending_payment until the payments module confirms the charge.
-  async function register(t: Tx, eventId: string, userId: string | null, ticketTypeId: string | null, quantity: number, followupConsent: boolean, ip: string, idem: string | null, guest?: { name: string; email: string }, ref?: string | null) {
+  async function register(t: Tx, eventId: string, userId: string | null, ticketTypeId: string | null, quantity: number, followupConsent: boolean, ip: string, idem: string | null, guest?: { name: string; email: string }, ref?: string | null, partnerFollowupConsent = false) {
     if (idem) { const dup = (await t.query('select id, status from event_registrations where idempotency_key = $1', [idem])).rows[0]; if (dup) return dup; }
     await lockEvent(t, eventId);
     // One registration list: the same person arriving through several partner links or the event page holds one seat.
@@ -311,20 +314,30 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
         [userId, 'event:' + eventId, 'Share my name and email with the host so they can follow up with me about this event and their business.', ip]);
       consentId = c.rows[0].id;
     }
+    // RR-162: a member who came through a partner's link may also let that partner business follow up. The words shown name the partner.
+    let partnerConsent = false;
+    if (partnerFollowupConsent && userId && partnerLinkId && ref) {
+      const pb = (await t.query('select * from app.event_link_partner($1, $2)', [ref, eventId])).rows[0];
+      if (pb && pb.business_id !== e.organizer_business_id) {
+        await t.query(`insert into consent_records(user_id, channel, purpose, granted, source, text_shown, ip) values ($1,'crm_followup',$2,true,'event_registration',$3,$4)`,
+          [userId, 'event-partner:' + eventId, partnerConsentText(pb.name), ip]);
+        partnerConsent = true;
+      }
+    }
     const status = full ? 'waitlisted' : tt.price_cents > 0 ? 'pending_payment' : 'confirmed';
     const pos = full ? (await t.query(`select app.event_waitlist_count($1) + 1 as n`, [eventId])).rows[0].n : null;
-    const r = await t.query(`insert into event_registrations(event_id, ticket_type_id, user_id, guest_name, guest_email, status, quantity, qr_token_hash, followup_consent, consent_record_id, waitlist_position, idempotency_key, partner_link_id)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id, status`,
-      [eventId, tt.id, userId, guest?.name ?? null, guest?.email ?? null, status, quantity, hashToken(qr), followupConsent, consentId, pos, idem, partnerLinkId]);
+    const r = await t.query(`insert into event_registrations(event_id, ticket_type_id, user_id, guest_name, guest_email, status, quantity, qr_token_hash, followup_consent, consent_record_id, waitlist_position, idempotency_key, partner_link_id, partner_followup_consent)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id, status`,
+      [eventId, tt.id, userId, guest?.name ?? null, guest?.email ?? null, status, quantity, hashToken(qr), followupConsent, consentId, pos, idem, partnerLinkId, partnerConsent]);
     return { ...r.rows[0], qrToken: status === 'confirmed' ? qr : null, waitlistPosition: pos, priceCents: tt.price_cents, title: e.title, event: e };
   }
 
   app.post('/:id/register', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } }, schema: { tags: ['events'], params: z.object({ id: uuid }), body: z.object({
-    ticketTypeId: uuid.optional(), quantity: z.number().int().min(1).max(10).default(1), followupConsent: z.boolean().default(false), policyAccepted: z.literal(true),
+    ticketTypeId: uuid.optional(), quantity: z.number().int().min(1).max(10).default(1), followupConsent: z.boolean().default(false), partnerFollowupConsent: z.boolean().default(false), policyAccepted: z.literal(true),
     idempotencyKey: z.string().min(8).max(80).optional(), ref: z.string().regex(/^[A-Za-z0-9_-]{16}$/).optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
-      const r = await register(t, req.params.id, a.userId, b.ticketTypeId ?? null, b.quantity, b.followupConsent, req.ip, b.idempotencyKey ? `${a.userId}:${b.idempotencyKey}` : null, undefined, b.ref ?? null);
+      const r = await register(t, req.params.id, a.userId, b.ticketTypeId ?? null, b.quantity, b.followupConsent, req.ip, b.idempotencyKey ? `${a.userId}:${b.idempotencyKey}` : null, undefined, b.ref ?? null, b.partnerFollowupConsent);
       if (r.duplicate) return { registrationId: r.id, status: r.status, qrToken: null, waitlistPosition: r.waitlistPosition ?? null, paymentRequired: r.status === 'pending_payment', alreadyRegistered: true };
       if (r.status === 'confirmed') await notify(t, { userId: a.userId, event: 'event.registration', title: `You're registered for ${r.title}`, link: `/events/${req.params.id}`, dedupeKey: `reg:${r.id}` });
       await t.query(`update event_invites set response = 'going', responded_at = now(), registration_id = $3 where event_id = $1 and user_id = $2`, [req.params.id, a.userId, r.id]);
@@ -386,18 +399,36 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-162: check-in at the door from the website. The host (or a team member running the event) taps Check in next to a confirmed
+  // registration on the door list; no ticket scan is needed because the host sees the person. Same effects as a scanned check-in.
+  app.post('/:id/attendees/:regId/check-in', { schema: { tags: ['events'], params: z.object({ id: uuid, regId: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (!(await t.query('select app.event_owner($1) as o', [req.params.id])).rows[0].o) throw forbidden();
+      const r = (await t.query(`select * from event_registrations where id = $1 and event_id = $2 for update`, [req.params.regId, req.params.id])).rows[0];
+      if (!r) throw notFound('registration');
+      if (r.checked_in_at) return { ok: true, alreadyCheckedIn: true, checkedInAt: r.checked_in_at, quantity: r.quantity };
+      if (r.status !== 'confirmed') throw bad('ticket_not_confirmed', `This registration is ${r.status.replace('_', ' ')}.`);
+      await t.query('update event_registrations set checked_in_at = now(), checked_in_by = $2 where id = $1', [r.id, a.userId]);
+      if (r.user_id) await award(t, r.user_id, 'event_attended', req.params.id);
+      return { ok: true, alreadyCheckedIn: false, quantity: r.quantity };
+    });
+  });
+
   app.get('/:id/attendees', { schema: { tags: ['events'], params: z.object({ id: uuid }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       if (!(await t.query('select app.event_owner($1) as o', [req.params.id])).rows[0].o) throw forbidden();
       // RR-55: names and businesses of other members come through app.event_attendee_names, since row security hides their users rows from the host.
       const r = await t.query(`select r.id, r.status, r.quantity, r.checked_in_at, r.followup_consent, r.created_at, r.waitlist_position, r.user_id,
-        n.name, app.attendee_email(r.id) as email, n.business
+        n.name, app.attendee_email(r.id) as email, n.business,
+        (select c.id from crm_contacts c join events e on e.id = r.event_id where r.followup_consent and c.business_id = e.organizer_business_id and c.archived_at is null and c.merged_into is null
+           and (c.linked_user_id = r.user_id or (r.user_id is null and c.email = r.guest_email)) order by c.created_at limit 1) as crm_contact_id
         from event_registrations r left join app.event_attendee_names($1) n on n.registration_id = r.id where r.event_id = $1 order by r.created_at`, [req.params.id]);
       const rows = r.rows;
       const confirmed = rows.filter(x => x.status === 'confirmed');
       return { attendees: rows.map(x => ({ id: x.id, name: x.name, business: x.business, status: x.status, quantity: x.quantity, checkedInAt: x.checked_in_at,
-        followupConsent: x.followup_consent, email: x.email ?? null, registeredAt: x.created_at, waitlistPosition: x.waitlist_position })),
+        followupConsent: x.followup_consent, crmContactId: x.crm_contact_id ?? null, email: x.email ?? null, registeredAt: x.created_at, waitlistPosition: x.waitlist_position })),
         analytics: { registered: confirmed.reduce((s, x) => s + x.quantity, 0), checkedIn: confirmed.filter(x => x.checked_in_at).reduce((s, x) => s + x.quantity, 0),
           waitlisted: rows.filter(x => x.status === 'waitlisted').length, canceled: rows.filter(x => x.status === 'canceled').length, consentedToFollowUp: rows.filter(x => x.followup_consent).length } };
     });
@@ -483,7 +514,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       return { invites: r.map(x => ({ id: x.id, response: x.response, eventId: x.event_id, title: x.title, startsAt: x.starts_at, timeZone: x.time_zone, venueName: x.venue_name, status: x.status, organizer: x.organizer, invitedBy: x.inviter, invitedAt: x.sent_at })) };
     });
   });
-  app.post('/invites/:inviteId/respond', { schema: { tags: ['events'], params: z.object({ inviteId: uuid }), body: z.object({ response: z.enum(['going', 'maybe', 'declined']) }) } }, async (req) => {
+  app.post('/invites/:inviteId/respond', { schema: { tags: ['events'], params: z.object({ inviteId: uuid }), body: z.object({ response: z.enum(['going', 'maybe', 'declined']), followupConsent: z.boolean().default(false) }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const inv = (await t.query('select * from event_invites where id = $1 and user_id = $2 for update', [req.params.inviteId, a.userId])).rows[0];
@@ -491,7 +522,13 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       let registration: { id: string; status: string; qrToken?: string | null } | null = null;
       if (req.body.response === 'going') {
         const existing = (await t.query(`select id, status from event_registrations where event_id = $1 and user_id = $2 and status in ('confirmed','pending_payment','waitlisted')`, [inv.event_id, a.userId])).rows[0];
-        registration = existing ?? await register(t, inv.event_id, a.userId, null, 1, false, req.ip, null);
+        registration = existing ?? await register(t, inv.event_id, a.userId, null, 1, req.body.followupConsent, req.ip, null);
+        // RR-162: saying yes to follow-up later on an existing registration records it (it is never taken away here).
+        if (existing && req.body.followupConsent && !(await t.query('select followup_consent from event_registrations where id = $1', [existing.id])).rows[0].followup_consent) {
+          const c = await t.query(`insert into consent_records(user_id, channel, purpose, granted, source, text_shown, ip) values ($1,'crm_followup',$2,true,'event_registration',$3,$4) returning id`,
+            [a.userId, 'event:' + inv.event_id, 'Share my name and email with the host so they can follow up with me about this event and their business.', req.ip]);
+          await t.query('update event_registrations set followup_consent = true, consent_record_id = $2 where id = $1', [existing.id, c.rows[0].id]);
+        }
         if (registration!.status === 'confirmed' && !existing) await notify(t, { userId: a.userId, event: 'event.registration', title: `You're registered`, link: `/events/${inv.event_id}`, dedupeKey: `reg:${registration!.id}` });
       } else {
         const r = await t.query(`update event_registrations set status = 'canceled' where event_id = $1 and user_id = $2 and status in ('confirmed','waitlisted','pending_payment') and order_id is null returning id`, [inv.event_id, a.userId]);

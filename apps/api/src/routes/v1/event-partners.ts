@@ -6,6 +6,7 @@ import { bad, conflict, notFound } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
+import { partnerConsentText } from './events.js';
 
 // E-09 Add to My Site (MBP 11). The host of a published public event invites partner businesses. An approved partner gets a responsive
 // embed, a link card and an add-to-calendar download for its own website, and a distinct referral link for each channel. Every link points
@@ -13,6 +14,7 @@ import type { Tx } from '../../db.js';
 // Embeds and link cards carry public fields only and may be framed only by the origins the partner lists.
 const uuid = z.string().uuid();
 const CHANNELS = ['website', 'embed', 'link_card', 'email', 'social', 'print', 'other'] as const;
+const MEMBER_CHANNELS = ['email', 'social', 'other'] as const;
 const ANY_ROLE = ['owner', 'manager', 'sales_rep', 'assistant'];
 
 async function leadsOf(t: Tx, b: string) { return (await t.query('select * from app.biz_leads($1) as u', [b])).rows.map(r => r.u as string); }
@@ -62,7 +64,6 @@ export const eventPartnerRoutes: FastifyPluginAsyncZod = async (app) => {
       await requireActiveMember(t);
       const e = (await t.query('select id, title, organizer_business_id, visibility, status from events where id = $1', [req.params.eventId])).rows[0];
       if (!e || !(await t.query('select app.event_owner($1) as o', [e.id])).rows[0].o) throw notFound('event');
-      if (e.visibility !== 'public') throw bad('event_not_public', 'Only public events can be placed on partner websites.');
       if (['canceled', 'completed'].includes(e.status)) throw bad('event_closed');
       if (req.body.businessId === e.organizer_business_id) throw bad('host_is_not_partner', 'The host business already has the event on THE NET calendar.');
       if (!(await t.query('select app.biz_listed($1) as l', [req.body.businessId])).rows[0].l) throw bad('partner_not_in_standing', 'That business is not an active member of THE NET.');
@@ -71,7 +72,7 @@ export const eventPartnerRoutes: FastifyPluginAsyncZod = async (app) => {
       if (old && ['invited', 'approved'].includes(old.status)) throw conflict('already_partner');
       if (old) { await t.query(`update event_partners set status = 'invited', decided_by = null, decided_at = null where id = $1`, [old.id]); id = old.id; }
       else id = (await t.query('insert into event_partners(event_id, business_id, invited_by) values ($1,$2,$3) returning id', [e.id, req.body.businessId, a.userId])).rows[0].id;
-      for (const u of await leadsOf(t, req.body.businessId)) await notify(t, { userId: u, event: 'event.partner', title: `You're invited to add "${e.title}" to your website`, link: '/portal/events?tab=partner', dedupeKey: `ep-invite:${id}:${Date.now()}` });
+      for (const u of await leadsOf(t, req.body.businessId)) await notify(t, { userId: u, event: 'event.partner', title: `You're invited to partner on "${e.title}"`, link: '/portal/events?tab=partner', dedupeKey: `ep-invite:${id}:${Date.now()}` });
       await audit(t, { actor: a.userId, action: 'event.partner_invite', targetType: 'event', targetId: e.id, businessId: e.organizer_business_id, detail: { partner: req.body.businessId } });
       return { id, status: 'invited' };
     });
@@ -104,7 +105,7 @@ export const eventPartnerRoutes: FastifyPluginAsyncZod = async (app) => {
       const st = act === 'approve' ? 'approved' : act === 'decline' ? 'declined' : 'removed';
       await t.query('update event_partners set status = $2, decided_by = $3, decided_at = now() where id = $1', [p.id, st, a.userId]);
       const notifyBiz = act === 'remove' ? p.business_id : p.organizer_business_id;
-      for (const u of await leadsOf(t, notifyBiz)) await notify(t, { userId: u, event: 'event.partner', title: act === 'remove' ? `"${p.title}" was removed from your website partners` : `A partner ${st} placing "${p.title}" on its website`, link: act === 'remove' ? '/portal/events?tab=partner' : `/portal/events?id=${p.event_id}`, dedupeKey: `ep-${st}:${p.id}:${Date.now()}` });
+      for (const u of await leadsOf(t, notifyBiz)) await notify(t, { userId: u, event: 'event.partner', title: act === 'remove' ? `Your business is no longer a partner on "${p.title}"` : `A partner ${act === 'approve' ? 'accepted' : 'declined'} your invitation to partner on "${p.title}"`, link: act === 'remove' ? '/portal/events?tab=partner' : `/portal/events?id=${p.event_id}`, dedupeKey: `ep-${st}:${p.id}:${Date.now()}` });
       await audit(t, { actor: a.userId, action: 'event.partner_' + act, targetType: 'event', targetId: p.event_id, businessId: act === 'remove' ? p.organizer_business_id : p.business_id, detail: { partner: p.business_id } });
       return { ok: true, status: st };
     });
@@ -138,6 +139,9 @@ export const eventPartnerRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!p) throw notFound('partner');
       await requireBizRole(t, p.business_id, ['owner', 'manager']);
       if (p.status !== 'approved') throw bad('not_approved');
+      // RR-162: a members-only event is shared with members only, so its partners get email, social and other links, never website ones.
+      const vis = (await t.query('select visibility from app.event_partner_info($1)', [p.id])).rows[0]?.visibility;
+      if (vis !== 'public' && !MEMBER_CHANNELS.includes(req.body.channel as any)) throw bad('members_event_channel', 'This event is for members, so it can be shared by email, social post or a direct link, not on a public website.');
       const old = (await t.query('select l.*, app.event_link_regs(l.id) as regs from event_partner_links l where partner_id = $1 and channel = $2', [p.id, req.body.channel])).rows[0];
       if (old) return linkView(old);
       const l = (await t.query('insert into event_partner_links(partner_id, event_id, channel, token, created_by) values ($1,$2,$3,$4,$5) returning *',
@@ -157,6 +161,13 @@ export const eventPartnerRoutes: FastifyPluginAsyncZod = async (app) => {
       guestsCanRegister: e.guest_eligibility === 'public', host: { name: e.host_name, slug: e.host_slug }, updatedAt: e.updated_at,
       eventUrl: `${web}/events/${e.event_id}`, calendarUrl: `${app.cfg.API_PUBLIC_URL}/v1/events/${e.event_id}/calendar.ics` },
       partner: { name: e.partner_name, slug: e.partner_slug }, channel: e.channel, allowedOrigins: e.allowed_origins };
+  });
+
+  // Public: the member business behind a partner link for this event, name and page only, so the registration form can name it.
+  app.get('/link/:token/partner', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['event-partners'], params: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{16}$/) }), querystring: z.object({ eventId: uuid }) } }, async (req) => {
+    const p = await app.db.system(async t => (await t.query('select * from app.event_link_partner($1, $2)', [req.params.token, req.query.eventId])).rows[0]);
+    if (!p) throw notFound('link');
+    return { partner: { name: p.name, slug: p.slug }, consentText: partnerConsentText(p.name) };
   });
 
   // Public: a click on a referral link. Counted, then the visitor goes to the event page with the link attached to registration.

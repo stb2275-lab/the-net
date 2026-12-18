@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { api, currentUser } from '@/lib/api';
 import { dateParts } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
-import { Act, Btn, Field, Flash } from '@/components/portal/Kit';
+import { Act, Btn, Field, Flash, Check } from '@/components/portal/Kit';
 import { pageMeta } from '@/lib/seo';
 import { ViewBeacon } from '@/components/ViewBeacon';
 
@@ -29,9 +29,13 @@ export default async function EventPage({ params, searchParams }: P) {
   const e = r.data.event; const d = dateParts(e.startsAt, e.timeZone);
   const back = `/events/${id}${ref ? `?ref=${ref}` : ''}`;
   const mine = r.data.myRegistration;
+  // RR-162: when the visitor came through a partner business's link, name that business and offer its own follow-up box.
+  const via = ref ? await api<{ partner: { name: string; slug: string }; consentText: string }>(`/v1/event-partners/link/${ref}/partner?eventId=${id}`, { auth: false }) : null;
+  const partner = via && via.ok ? via.data : null;
   return (
     <section className="section">
       <div className="wrap" style={{ maxWidth: 820 }}>
+        {partner ? <p className="small" data-testid="shared-by">Shared with you by <Link href={`/m/${partner.partner.slug}`}>{partner.partner.name}</Link>, a partner business on this event.</p> : null}
         {e.status === 'published' || e.status === 'completed' ? <ViewBeacon kind="event" eventId={id} /> : null}
         <p className="eyebrow">Event · Hosted by {e.organizerSlug ? <Link href={`/m/${e.organizerSlug}`}>{e.organizerName}</Link> : e.organizerName}</p>
         <h1>{e.title}</h1>
@@ -45,7 +49,7 @@ export default async function EventPage({ params, searchParams }: P) {
             {['confirmed', 'waitlisted', 'pending_payment'].includes(mine.status) && !mine.checked_in_at ? <Act path={`/v1/events/registrations/${mine.id}/cancel`} back={back} inline><Btn kind="line">Cancel my registration</Btn></Act> : null}
             {e.cancellationPolicy ? <div className="small muted">Cancellation policy: {e.cancellationPolicy}</div> : null}</div>
           : me ? (
-            <Act path={`/v1/events/${id}/register`} back={back} className="panel"><input type="hidden" name="policyAccepted:b" value="true" />{ref ? <input type="hidden" name="ref" value={ref} /> : null}<Btn>Register</Btn></Act>
+            <Act path={`/v1/events/${id}/register`} back={back} className="panel"><input type="hidden" name="policyAccepted:b" value="true" /><Check label="The host may follow up with me after the event (shares my name and email with the host)." name="followupConsent:b" />{partner ? <Check label={`${partner.partner.name} may also follow up with me. ${partner.consentText}`} name="partnerFollowupConsent:b" /> : null}{ref ? <input type="hidden" name="ref" value={ref} /> : null}<Btn>Register</Btn></Act>
           ) : e.guestEligibility === 'public' ? (
             <Act path={`/v1/events/${id}/register-guest`} back={back} className="panel"><h2>Register</h2>
               <div className="grid g2"><Field label="Name" name="name" required /><Field label="Email" name="email" type="email" required /></div>

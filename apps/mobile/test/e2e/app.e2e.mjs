@@ -503,7 +503,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/interviews', '/business/profile', '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -4921,6 +4921,84 @@ test('bid deadline notices on the phone: the member sets their own rule in notif
     await tid('bid-deadline-summary').filter({ hasText: 'Off.' }).waitFor();
     assert.equal(await tid('bid-deadline-enabled').locator('input').isChecked(), false);
   } finally { await call('PUT', '/v1/notifications/bid-deadlines', { token, body: { enabled: true, daysBefore: 3 } }); }
+});
+
+test('brand kit on the phone: the owner saves the tagline, colors, fonts, voice and usage notes, adds a brand file, downloads the same bytes, has a mismatched file refused and deletes a file after confirming, matching the API; another business is refused', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const b = fx.b.business; const base = `/v1/brand-kit/${b.id}`;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  await go('/business');
+  await tid('menu-brand-kit').click();
+  await page.waitForURL('**/business/brand-kit');
+  await tid('brand-no-colors').waitFor();
+  await tid('brand-no-files').waitFor();
+  await tid('brand-files-title').filter({ hasText: 'Brand files (0 of 20)' }).waitFor();
+  assert.equal(await tid('brand-save').isDisabled(), true);
+
+  // A color code that is not #RRGGBB is refused on the phone and nothing is saved.
+  await tid('brand-tagline-input').fill(`Built for Texas ${fx.tag}`);
+  await tid('brand-color-label-0').fill('Emerald');
+  await tid('brand-color-hex-0').fill('#0b3d2e');
+  await tid('brand-color-hex-1').fill('zz');
+  await tid('brand-save').click();
+  await tid('brand-msg').filter({ hasText: 'Write each color as #RRGGBB.' }).waitFor();
+  assert.equal((await ok('GET', base, { token })).updatedAt, null);
+  await tid('brand-color-hex-1').fill('c9a96e');
+  await tid('brand-fonts-input').fill('Playfair Display, Inter');
+  await tid('brand-voice-input').fill('Plain, warm and direct.');
+  await tid('brand-usage-input').fill('Keep the logo on ivory or emerald only.');
+  await tid('brand-save').click();
+  await tid('brand-msg').filter({ hasText: 'The brand kit was saved.' }).waitFor();
+  let kit = await ok('GET', base, { token });
+  assert.deepEqual([kit.canEdit, kit.tagline, kit.colors, kit.fonts, kit.voice, kit.usageNotes],
+    [true, `Built for Texas ${fx.tag}`, [{ label: 'Emerald', hex: '#0B3D2E' }, { label: 'Color 2', hex: '#C9A96E' }], 'Playfair Display, Inter', 'Plain, warm and direct.', 'Keep the logo on ivory or emerald only.']);
+  await tid('brand-tagline').filter({ hasText: `Built for Texas ${fx.tag}` }).waitFor();
+  assert.equal(await tid('brand-color').count(), 2);
+  await tid('brand-color').filter({ hasText: 'Emerald' }).filter({ hasText: '#0B3D2E' }).waitFor();
+  await tid('brand-color').filter({ hasText: 'Color 2' }).filter({ hasText: '#C9A96E' }).waitFor();
+  await tid('brand-fonts').filter({ hasText: 'Fonts: Playfair Display, Inter' }).waitFor();
+  await tid('brand-voice').filter({ hasText: 'Brand voice: Plain, warm and direct.' }).waitFor();
+  await tid('brand-usage').filter({ hasText: 'Usage notes: Keep the logo on ivory or emerald only.' }).waitFor();
+
+  // A PNG is added with its title, listed like the API, and downloads with the same bytes.
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`logo ${fx.tag}`)]);
+  await tid('brand-file-title').fill(`Primary logo ${fx.tag}`);
+  let chooser = page.waitForEvent('filechooser');
+  await tid('brand-file-add').click();
+  await (await chooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
+  await tid('brand-msg').filter({ hasText: 'The file was added.' }).waitFor();
+  const row = tid('brand-file').filter({ hasText: `Primary logo ${fx.tag}` });
+  await row.filter({ hasText: 'PNG, 1 KB' }).filter({ hasText: fx.b.user.name }).waitFor();
+  kit = await ok('GET', base, { token });
+  assert.deepEqual(kit.files.map(f => [f.title, f.filename, f.contentType, f.sizeBytes, f.sha256]), [[`Primary logo ${fx.tag}`, 'logo.png', 'image/png', png.length, createHash('sha256').update(png).digest('hex')]]);
+  await tid('brand-files-title').filter({ hasText: 'Brand files (1 of 20)' }).waitFor();
+  const dl = page.waitForEvent('download');
+  await row.getByTestId('brand-file-download').click();
+  const got = readFileSync(await (await dl).path());
+  assert.ok(got.equals(png));
+
+  // A file whose content does not match its type is refused with the API's words, and nothing is stored.
+  chooser = page.waitForEvent('filechooser');
+  await tid('brand-file-add').click();
+  await (await chooser).setFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not really a picture') });
+  await tid('brand-msg').filter({ hasText: 'The file content does not match its type.' }).waitFor();
+  assert.equal((await ok('GET', base, { token })).files.length, 1);
+
+  // Another business cannot read this brand kit.
+  const other = await call('GET', base, { token: fx.a.user.token });
+  assert.equal(other.status, 403);
+
+  // Delete asks first; Keep it leaves the file, and Yes deletes it.
+  await row.getByTestId('brand-file-delete').click();
+  await tid('brand-delete-confirm').filter({ hasText: `Delete Primary logo ${fx.tag}? This cannot be undone.` }).waitFor();
+  await row.getByTestId('brand-file-keep').click();
+  assert.equal(await tid('brand-delete-confirm').count(), 0);
+  assert.equal((await ok('GET', base, { token })).files.length, 1);
+  await row.getByTestId('brand-file-delete').click();
+  await row.getByTestId('brand-file-delete-yes').click();
+  await tid('brand-msg').filter({ hasText: 'The file was deleted.' }).waitFor();
+  await tid('brand-no-files').waitFor();
+  assert.deepEqual((await ok('GET', base, { token })).files, []);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

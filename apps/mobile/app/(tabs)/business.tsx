@@ -64,6 +64,7 @@ export default function BusinessTab() {
         <ListItem testID="menu-bring-three" title={t.bringThree} onPress={() => router.push('/business/bring-three')} />
         <ListItem testID="menu-hosting" title={t.hosting} onPress={() => router.push('/business/hosting')} />
         <ListItem testID="menu-card" title={t.businessCard} onPress={() => router.push('/business/card')} />
+        <ListItem testID="menu-brand-kit" title={t.bkTitle} onPress={() => router.push('/business/brand-kit')} />
       </> : null}
       <ListItem testID="menu-agents" title={t.aiAssistants} onPress={() => router.push('/business/agents')} />
       <ListItem testID="menu-scan" title={t.scanQr} onPress={() => router.push('/business/scan')} />

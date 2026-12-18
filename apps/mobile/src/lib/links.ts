@@ -38,6 +38,7 @@ export type Target =
   | { screen: 'interviews' }
   | { screen: 'workflows'; id?: string }
   | { screen: 'shareKit' }
+  | { screen: 'brandKit' }
   | { screen: 'members'; tab: 'members' | 'map' | 'chapters' }
   | { screen: 'publishing' }
   | { screen: 'scoreboard' }
@@ -172,6 +173,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'portal' && b === 'publishing' && !c) return { screen: 'publishing' };
   // Share Kit (/portal/share).
   if (a === 'portal' && b === 'share' && !c) return { screen: 'shareKit' };
+  // Brand Kit (/portal/brand-kit).
+  if (a === 'portal' && b === 'brand-kit' && !c) return { screen: 'brandKit' };
   // CRM automations (/portal/workflows?id=<workflow>).
   if (a === 'portal' && b === 'workflows' && !c) {
     const id = new URLSearchParams(query).get('id');
@@ -247,6 +250,7 @@ export function routeFor(t: Target): string {
     case 'publicPage': return t.path;
     case 'shares': return '/business/shares';
     case 'shareKit': return '/business/share-kit';
+    case 'brandKit': return '/business/brand-kit';
     case 'members': return `/business/members?tab=${t.tab}`;
     case 'publishing': return '/business/publishing';
     case 'workflows': return t.id ? `/business/workflows?id=${t.id}` : '/business/workflows';

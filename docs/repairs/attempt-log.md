@@ -123,5 +123,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-111 | PROMPT 18 S25-0600 "Provide centralized management of: Referral activity" (Partly built: referral credits by source, office revoke and monthly leader pick; no central referral activity console) | 1 | fa20646, 421cdcb | READY FOR VERIFICATION |
 | RR-112 | S25-0364 to S25-0372 campaign types (Product launch, Grand opening, Business introduction, Educational video, Event promotion, Business anniversary, Community initiative, Special offer, New service announcement), matching member app repair R-118 | 1 | add88ee | READY FOR VERIFICATION |
 | RR-113 | Verifier finding W-05 (18 December 2026 03:05 UTC): the crawl test reached "404 /m/null from /feed"; apps/web/app/feed/page.tsx linked p.business.slug without checking it exists | 1 | 10e5395 | READY FOR VERIFICATION |
+| RR-114 | C21-0286, C21-0292, C21-0299, C21-0301, C21-0302 CRM appointments and the member record on a contact linked to a member, matching member app repair R-119 | 1 | d205f80, dd33621 | READY FOR VERIFICATION |
+| RR-115 | Full-run failure in apps/api/test/grants-complete.test.ts "fails closed when a scanner is required and missing" (seen in full runs since RR-46; passed alone) | 1 | debeef5 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

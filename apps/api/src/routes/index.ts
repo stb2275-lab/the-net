@@ -13,6 +13,7 @@ import { privacyRoutes } from './v1/privacy.js';
 import { brandKitRoutes } from './v1/brand-kit.js';
 import { promotionRoutes } from './v1/promotions.js';
 import { crossPromotionRoutes } from './v1/cross-promotions.js';
+import { networkingRoutes } from './v1/networking.js';
 import { cardRoutes } from './v1/cards.js';
 import { shareKitRoutes } from './v1/share-kit.js';
 import { eventPartnerRoutes } from './v1/event-partners.js';
@@ -96,6 +97,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(brandKitRoutes, { prefix: '/brand-kit' });
     await v1.register(promotionRoutes, { prefix: '/promotions' });
     await v1.register(crossPromotionRoutes, { prefix: '/cross-promotions' });
+    await v1.register(networkingRoutes, { prefix: '/networking' });
     await v1.register(cardRoutes, { prefix: '/cards' });
     await v1.register(shareKitRoutes, { prefix: '/share-kit' });
     await v1.register(eventPartnerRoutes, { prefix: '/event-partners' });

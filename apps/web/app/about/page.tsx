@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Feature, PageHead } from '@/components/Bits';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'About' };
+export const metadata = pageMeta('About', "Members place each other on their own platforms and in front of each other's audiences. THE NET connects them through story pages, shared features, referrals and events.", '/about');
 
 export default function About() {
   return (

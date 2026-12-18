@@ -1,7 +1,8 @@
 import { Empty, PageHead } from '@/components/Bits';
 import { Icon } from '@/components/Icon';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Academy' };
+export const metadata = pageMeta('Academy', 'Courses taught by approved members and partners. Education here is not legal, tax, investment or lending advice.', '/academy');
 const CATS = ['Starting a business', 'Business funding education', 'Business credit', 'Government contracting', 'Grant writing', 'Sales and marketing', 'Artificial intelligence',
   'Social media growth', 'Real estate', 'Construction', 'Leadership', 'Business compliance', 'Accounting and financial literacy', 'Business operations'];
 

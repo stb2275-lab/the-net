@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Feature, PageHead } from '@/components/Bits';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Community' };
+export const metadata = pageMeta('Community', 'Discussions, a member calendar, a member map, courses and levels. Points come only from real activity and never carry cash value.', '/community');
 
 const LEVELS = ['New Member', 'Active Member', 'Connector', 'Collaborator', 'Business Builder', 'Network Leader', 'Business Mentor', 'Executive Ambassador', 'Founders Circle'];
 

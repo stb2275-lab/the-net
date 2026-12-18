@@ -3,10 +3,11 @@ import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { SponsoredSlot } from '@/components/SponsoredSlot';
+import { pageMeta } from '@/lib/seo';
 
 // RR-124 (S25-0789, S25-0343): the public Products and Services page. Lists published products and services from member businesses in
 // good standing, with search and a products or services choice, and the products page sponsored placement.
-export const metadata = { title: 'Products and Services', description: 'Products and services offered by THE NET member businesses in Dallas–Fort Worth.' };
+export const metadata = pageMeta('Products and Services', 'Products and services offered by THE NET member businesses in Dallas–Fort Worth.', '/products');
 export const dynamic = 'force-dynamic';
 
 const GROUPS: Record<string, { label: string; kinds: string }> = {

@@ -3,6 +3,7 @@ import { api, currentUser } from '@/lib/api';
 import { dateParts } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Flash } from '@/components/portal/Kit';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: P) {
   if (!r.ok) return { title: 'Event' };
   const e = r.data.event; const d = dateParts(e.startsAt, e.timeZone);
   const desc = `${d.long} ${d.time} · ${e.venueName ?? (e.hasVirtualLink ? 'Online' : '')} · Hosted by ${e.organizerName}`;
-  return { title: e.title, description: desc, openGraph: { title: e.title, description: desc, type: 'website' }, twitter: { card: 'summary', title: e.title, description: desc } };
+  return pageMeta(e.title, desc, `/events/${id}`);
 }
 
 export default async function EventPage({ params, searchParams }: P) {

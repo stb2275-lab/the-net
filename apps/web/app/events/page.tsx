@@ -2,8 +2,9 @@ import { api } from '@/lib/api';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { EventRow } from '@/components/EventRow';
 import { SponsoredSlot } from '@/components/SponsoredSlot';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Events' };
+export const metadata = pageMeta('Events', 'Mixers, showcases, ribbon cuttings, grand openings and workshops hosted by THE NET and its member businesses.', '/events');
 export const dynamic = 'force-dynamic';
 
 export default async function Events() {

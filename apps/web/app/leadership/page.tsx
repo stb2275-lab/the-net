@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/api';
 import { LoginForm } from '../login/LoginForm';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Leadership portal sign in' };
+export const metadata = pageMeta('Leadership portal sign in', 'For THE NET board members, association administrators and leaders the office has added.', '/leadership');
 // The leadership portal's own sign-in page. Leaders use their THE NET account; the portal itself checks that the account is a leader.
 export default async function LeadershipLogin() {
   if (await currentUser()) redirect('/portal/leadership');

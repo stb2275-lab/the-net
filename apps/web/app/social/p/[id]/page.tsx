@@ -4,6 +4,7 @@ import { api, currentUser } from '@/lib/api';
 import { dateParts } from '@/lib/format';
 import { Act, Btn, Field, Flash } from '@/components/portal/Kit';
 import { PostImpressions } from '@/components/PostImpressions';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -15,8 +16,8 @@ export async function generateMetadata({ params }: P) {
   const r = await api<any>(`/v1/social/posts/${id}`, { auth: false });
   if (!r.ok) return { title: 'THE NET post', robots: { index: false, follow: false } };
   const m = r.data.meta;
-  return { title: m.title, description: m.description, alternates: { canonical: m.canonical }, robots: m.indexable ? undefined : { index: false, follow: false },
-    openGraph: { title: m.title, description: m.description, type: 'article' } };
+  const base = pageMeta(m.title, m.description ?? '', `/social/p/${id}`, { robots: m.indexable ? undefined : { index: false, follow: false } });
+  return { ...base, alternates: { canonical: m.canonical ?? `/social/p/${id}` }, openGraph: { ...base.openGraph, type: 'article' } };
 }
 
 // The permalink for a post: notices for mentions and comments, and every post's permalink, open here.

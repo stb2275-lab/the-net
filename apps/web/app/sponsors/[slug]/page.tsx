@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
 import { dateParts, initials, money } from '@/lib/format';
 import { AskBusiness, AskSent } from '@/components/AskBusiness';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ ad?: string; asked?: string; err?: string }> };
@@ -10,7 +11,9 @@ type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ ad?: stri
 export async function generateMetadata({ params }: P) {
   const { slug } = await params;
   const r = await api<any>(`/v1/spotlight/sponsors/profile/${encodeURIComponent(slug)}`, { auth: false });
-  return { title: r.ok ? `${r.data.sponsor.name}, sponsor` : 'Sponsor' };
+  if (!r.ok) return { title: 'Sponsor', robots: { index: false, follow: false } };
+  const sp = r.data.sponsor;
+  return pageMeta(`${sp.name}, sponsor`, r.data.business?.summary || `${sp.name} sponsors THE NET.`, `/sponsors/${slug}`);
 }
 
 const price = (l: any) => l.pricingMode === 'fixed' && l.priceCents != null ? money(l.priceCents)

@@ -3,8 +3,9 @@ import { api } from '@/lib/api';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { Icon } from '@/components/Icon';
 import { clipPlayer } from '@/lib/clips';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Event Gallery' };
+export const metadata = pageMeta('Event Gallery', 'Clips from THE NET events and member businesses, newest first. Each clip is shown only after it is approved for public viewing.', '/media');
 export const dynamic = 'force-dynamic';
 
 export default async function Media() {

@@ -5,6 +5,7 @@ import { Footer } from '@/components/Footer';
 import { SponsorBand } from '@/components/SponsorBand';
 import { InstallApp } from '@/components/InstallApp';
 import { token, api } from '@/lib/api';
+import { SHARE_IMAGE } from '@/lib/seo';
 import './globals.css';
 
 const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500', '600'], style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
   title: { default: 'THE NET | The Dallas–Fort Worth business network ecosystem', template: '%s | THE NET' },
   description: 'A business network ecosystem where Dallas–Fort Worth members place each other on their platforms and in front of each other\'s audiences.',
   icons: { icon: '/app-icon-192.png', apple: '/app-icon-192.png' },
+  openGraph: { siteName: 'THE NET', type: 'website', locale: 'en_US', images: [SHARE_IMAGE] },
+  twitter: { card: 'summary_large_image', images: ['/twitter-image'] },
   robots: process.env.PUBLIC_INDEXING === 'on' ? undefined : { index: false, follow: false },
 };
 export const viewport: Viewport = { themeColor: '#04140f', width: 'device-width', initialScale: 1 };

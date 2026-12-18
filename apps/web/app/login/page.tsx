@@ -1,5 +1,6 @@
 import { LoginForm } from './LoginForm';
-export const metadata = { title: 'Member login' };
+import { pageMeta } from '@/lib/seo';
+export const metadata = pageMeta('Member login', 'Sign in to the THE NET member portal.', '/login');
 export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
   const safe = next && (next.startsWith('/portal') || next.startsWith('/like-this?')) ? next : '/portal';

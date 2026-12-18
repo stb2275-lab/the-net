@@ -18,7 +18,7 @@ export default function Agents() {
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data && !ready ? <Notice testID="agents-off">{t.agentsOff}</Notice> : null}
       {data ? <AiPermission /> : null}
-      {data?.agents.map(a => <ListItem key={a.key} testID="agent-row" title={a.name} subtitle={a.enabled ? a.role : t.agentTurnedOff} onPress={() => router.push(`/business/agent/${a.key}`)} />)}
+      {data?.agents.map(a => <ListItem key={a.key} testID="agent-row" title={a.name} subtitle={a.enabled ? a.role : t.agentTurnedOff} note={(t as unknown as Record<string, string>)[`agAsk_${a.key}`]} noteTestID="agent-ask" onPress={() => router.push(`/business/agent/${a.key}`)} />)}
       {data ? <P muted style={{ fontSize: 13, marginTop: 12 }}>{t.agentDraft}</P> : null}
     </Screen>
   );

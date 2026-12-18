@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Screen, P, H1, H2, LoadState, Card, Button, Field, Notice } from '../../../src/components/ui';
+import { Screen, P, H1, H2, LoadState, Card, Button, Field, Notice, ListItem } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { useLoad } from '../../../src/lib/useLoad';
 import { useI18n } from '../../../src/lib/i18n';
@@ -49,6 +49,7 @@ export default function RoomScreen() {
           <Button title={t.rmPost} disabled={!body.trim()} onPress={post} testID="room-post-send" />
         </Card>
         <RoomPlans key={id} room={id} />
+        <RoomBoards room={id} />
         <H2>{t.rmMembersH}</H2>
         {data!.members.map((m, i) => <Card key={i} testID="room-member">
           <P style={{ fontWeight: '700', fontSize: 14 }}>{m.name}</P>
@@ -58,4 +59,17 @@ export default function RoomScreen() {
       </> : null}
     </Screen>
   );
+}
+
+// Website RR-169 (audit N-08): the room's own whiteboards sit inside the room. New boards start from the Whiteboard screen.
+function RoomBoards({ room }: { room: string }) {
+  const { t } = useI18n();
+  const wb = useLoad(() => api<{ boards: { id: string; title: string; roomId: string | null; notes: number }[] }>('/v1/ecosystem/whiteboards').then(r => r.boards.filter(b => b.roomId === room)), [room], `room-boards-${room}`);
+  return <Card testID="room-boards">
+    <H2>{t.rbTitle}</H2>
+    {wb.data ? (wb.data.length ? wb.data.map(b => <ListItem key={b.id} testID="room-board" title={b.title} subtitle={`${b.notes} ${t.wbNotes}`} onPress={() => router.push({ pathname: '/business/whiteboard', params: { id: b.id } })} />)
+      : <P muted testID="room-boards-none">{t.rbNone}</P>) : null}
+    <P style={{ fontSize: 13 }} testID="room-boards-start">{t.rbStart}</P>
+    <Button small kind="line" title={t.wbTitle} onPress={() => router.push('/business/whiteboard')} testID="room-boards-open" />
+  </Card>;
 }

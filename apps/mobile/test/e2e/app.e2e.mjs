@@ -6442,7 +6442,7 @@ test('Purpose lines on the phone: each member screen the website explains (RR-16
     ['/business/store', 'Products and services shown on your member page. Checkout stays off until payment terms are approved, so buyers request a quote, book or contact you.', ['Add a product or service.', 'Choose whether buyers ask for a quote, book a time or contact you.', 'Requests arrive in Inquiries and Bookings.']],
     ['/business/workflows', null, ['Pick a ready-made flow or start blank.', 'Choose what starts it, such as a new contact.', 'Choose what happens, such as a task or a drafted email.', 'Turn it on.']],
     ['/business/weekly', "Each week the office features up to five member businesses on everyone's Home page, with a ready post members can share. Ask for a week here. Only your business and the office see your requests.", []],
-    ['/business/whiteboard', 'Plan together on a shared board. Business boards are private to your team; room boards are shared with the members of that collaboration room.', []],
+    ['/business/whiteboard', 'Plan together on a shared board. Business boards are private to your team; room boards are shared with the members of that collaboration room. Room boards are also inside each room.', []],
   ];
   for (const [route, purpose, steps] of screens) {
     await go(route);
@@ -6567,6 +6567,57 @@ test('Member Database and shared Members line on the phone: members to support t
   await tid('points-rules').click();
   await tid('levels').waitFor();
   assert.equal(await tid('points-line').count(), 0);
+});
+
+test('Invites, agents and room boards on the phone: Members I choose adds members as removable chips and invites only them, each assistant says what to ask it, and a room lists its own whiteboards (website RR-169)', async () => {
+  const tk = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const start = new Date(Date.now() + 9 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
+  const ev = (await ok('POST', '/v1/events', { token: tk, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Chosen guests ${fx.tag}`, description: 'A small table for chosen members.',
+    startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Bakery', address: '200 Elm St, Dallas, TX', visibility: 'members', guestEligibility: 'members_only' } })).id;
+  await ok('POST', `/v1/events/${ev}/publish`, { token: tk });
+  await go(`/business/host/${ev}`);
+  await tid('host-invites').waitFor();
+  await tid('aud-selected').click();
+  await tid('member-chips').waitFor();
+  assert.equal((await tid('member-chips').innerText()).includes('Type a name or business and press Add.'), true);
+  assert.equal(await tid('invite-send').isDisabled(), true, 'nothing to send before a member is chosen');
+  await tid('invite-find').fill(fx.a.name);
+  await tid('chip-match').first().waitFor();
+  const label = (await tid('chip-match').first().innerText()).trim();
+  assert.ok(label.endsWith(`, ${fx.a.name}`), label);
+  await tid('invite-add').click();
+  await tid('chosen-chip').filter({ hasText: label }).waitFor();
+  assert.equal(await tid('chip-match').count(), 0);
+  await tid('chosen-chip').first().click();
+  assert.equal(await tid('chosen-chip').count(), 0, 'pressing a chosen chip removes it');
+  await tid('invite-find').fill(fx.a.name);
+  await tid('chip-match').first().click();
+  assert.equal(await tid('chosen-chip').count(), 1);
+  await tid('invite-send').click();
+  const sentMsg = (await tid('host-msg').filter({ hasText: 'Invites sent:' }).innerText()).trim();
+  const sum = (await call('GET', `/v1/events/${ev}/invites/summary`, { token: tk })).json;
+  assert.equal(sum.invited, 1, 'only the chosen member is invited');
+  assert.equal(sentMsg, 'Invites sent: 1. Already invited or opted out: 0.');
+
+  const agents = (await call('GET', '/v1/agents', { token: tk })).json.agents;
+  const known = ['exec', 'membership', 'match', 'marketing', 'social', 'events', 'funding', 'contracts', 'sponsor', 'coach', 'retention', 'validator', 'attrib', 'revver', 'refintel', 'growth', 'econ', 'finint', 'eirpt', 'eisv',
+    'grantresearch', 'granteligibility', 'grantprep', 'grantbudget', 'grantnarrative', 'grantdocs', 'grantdeadlines', 'grantcompliance', 'grantqa', 'legalinfo'];
+  await go('/business/agents');
+  await tid('agent-row').first().waitFor();
+  assert.equal(await tid('agent-ask').count(), agents.filter(a => known.includes(a.key)).length);
+  const mk = agents.findIndex(a => a.key === 'marketing');
+  if (mk >= 0) assert.equal((await tid('agent-row').nth(mk).getByTestId('agent-ask').innerText()).trim(), 'Ask it for a marketing plan for your next offer.');
+
+  const room = (await ok('POST', '/v1/spotlight/rooms', { token: tk, body: { name: `Board room ${fx.tag}`.slice(0, 120), kind: 'project', openToJoin: false, businessId: fx.b.business.id } })).id;
+  await go(`/business/room/${room}`);
+  await tid('room-boards').waitFor();
+  await tid('room-boards-none').filter({ hasText: 'No board for this room yet.' }).waitFor();
+  assert.equal((await tid('room-boards-start').innerText()).trim(), 'Start a board for this room from the Whiteboard page; boards for your own business stay there.');
+  const board = (await ok('POST', '/v1/ecosystem/whiteboards', { token: tk, body: { roomId: room, title: `Room plan ${fx.tag}` } })).id;
+  await go(`/business/room/${room}`);
+  await tid('room-board').filter({ hasText: `Room plan ${fx.tag}` }).click();
+  await page.waitForURL(new RegExp(`/business/whiteboard\\?id=${board}`));
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

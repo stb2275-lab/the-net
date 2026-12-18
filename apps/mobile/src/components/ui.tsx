@@ -50,9 +50,9 @@ export function Field({ label, testID, ...rest }: TextInputProps & { label: stri
   );
 }
 
-export function Chip({ label, active, onPress, testID }: { label: string; active?: boolean; onPress: () => void; testID?: string }) {
+export function Chip({ label, active, onPress, testID, hint }: { label: string; active?: boolean; onPress: () => void; testID?: string; hint?: string }) {
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityHint={hint} accessibilityState={{ selected: !!active }} onPress={onPress}
       style={[s.chip, active && { backgroundColor: color.emerald950, borderColor: color.emerald950 }]}>
       <Text style={{ color: active ? color.gold300 : color.emerald900, fontSize: 13, fontWeight: '600' }}>{label}</Text>
     </Pressable>
@@ -81,12 +81,13 @@ export function LoadState({ loading, error, offline, onRetry, hasData }: { loadi
 export const Row = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space(2) }, style]}>{children}</View>;
 export const Divider = () => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: color.line, marginVertical: space(3) }} />;
 
-export function ListItem({ title, subtitle, onPress, testID, right }: { title: string; subtitle?: string | null; onPress?: () => void; testID?: string; right?: React.ReactNode }) {
+export function ListItem({ title, subtitle, note, noteTestID, onPress, testID, right }: { title: string; subtitle?: string | null; note?: string | null; noteTestID?: string; onPress?: () => void; testID?: string; right?: React.ReactNode }) {
   return (
     <Pressable testID={testID} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: color.ivory200 }]}>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 16, color: color.ink, fontWeight: '600' }}>{title}</Text>
         {subtitle ? <Text style={{ fontSize: 13, color: color.inkSoft, marginTop: 2 }} numberOfLines={2}>{subtitle}</Text> : null}
+        {note ? <Text style={{ fontSize: 13, color: color.ink, marginTop: 4 }} testID={noteTestID}>{note}</Text> : null}
       </View>
       {right ?? (onPress ? <Text style={{ color: color.gold700, fontSize: 18 }}>›</Text> : null)}
     </Pressable>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, H1, H2, Chip, Row, LoadState, Card, Button, Field, Notice, Eyebrow, ListItem } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
@@ -19,7 +20,7 @@ type Summary = { invited: number; going: number; maybe: number; declined: number
 type Attendee = HostAttendee & { waitlistPosition: number | null };
 type PartnerRow = { status: string; links: { registrations: number }[] };
 type Industry = { id: number; name: string; parentId: number | null };
-const AUD = ['network', 'industry', 'city', 'followers', 'attendees_of_past'] as const;
+const AUD = ['network', 'industry', 'city', 'followers', 'attendees_of_past', 'selected'] as const;
 
 // Manage an event I host: publish, invite, remind, see the RSVP list and cancel. Mirrors the website's portal Events manage view
 // (apps/web/app/portal/events/page.tsx Manage) on the same endpoints; the API checks that the member is a host for every call.
@@ -31,6 +32,13 @@ export default function HostEvent() {
   const [aud, setAud] = useState<(typeof AUD)[number]>('network');
   const [city, setCity] = useState(''); const [industryId, setIndustryId] = useState<number | null>(null); const [note, setNote] = useState('');
   const [reason, setReason] = useState(''); const [series, setSeries] = useState(false);
+  // Website RR-169 (audit E-09): Members I choose finds members by name or business and adds them as removable chips.
+  const [find, setFind] = useState(''); const [chosen, setChosen] = useState<{ userId: string; label: string }[]>([]);
+  const people = useLoad(() => api<{ members: { userId: string; name: string; business: string }[] }>('/v1/classroom/members').then(r => {
+    const seen = new Set<string>(); return r.members.filter(m => !seen.has(m.userId) && seen.add(m.userId)).map(m => ({ userId: m.userId, label: `${m.name}, ${m.business}` }));
+  }), [], 'invite-people');
+  const matches = find.trim().length < 2 ? [] : (people.data ?? []).filter(p => p.label.toLowerCase().includes(find.trim().toLowerCase()) && !chosen.some(c => c.userId === p.userId)).slice(0, 8);
+  const addPerson = (p: { userId: string; label: string }) => { setChosen([...chosen, p]); setFind(''); };
   const { data, error, loading, offline, reload } = useLoad(async () => {
     const [ev, sum, att, prt] = await Promise.all([api<{ event: EventRow & EditableEvent & { seriesId: string | null } }>(`/v1/events/${id}`),
       api<Summary>(`/v1/events/${id}/invites/summary`), api<{ attendees: Attendee[] }>(`/v1/events/${id}/attendees`),
@@ -44,8 +52,8 @@ export default function HostEvent() {
   const publish = act(async () => (await api<{ status: string }>(`/v1/events/${id}/publish`, { body: {} })).status === 'published' ? t.eventPublished : t.submittedForApproval);
   const invite = act(async () => {
     const r = await api<{ sent: number; alreadyInvitedOrOptedOut: number }>(`/v1/events/${id}/invites`, { body: { audience: aud, city: aud === 'city' ? city.trim() : undefined,
-      industryId: aud === 'industry' ? industryId ?? undefined : undefined, note: note.trim() || undefined } });
-    setNote('');
+      industryId: aud === 'industry' ? industryId ?? undefined : undefined, userIds: aud === 'selected' ? chosen.map(c => c.userId) : undefined, note: note.trim() || undefined } });
+    setNote(''); setChosen([]);
     return t.invitesResult.replace('{sent}', String(r.sent)).replace('{skipped}', String(r.alreadyInvitedOrOptedOut));
   });
   // Door check-in by name (website RR-162, POST /v1/events/:id/attendees/:regId/check-in): no ticket scan needed.
@@ -77,13 +85,20 @@ export default function HostEvent() {
         {e.status === 'published' ? <Card testID="host-invites">
           <H2>{t.sendInvites}</H2>
           <P muted style={{ fontSize: 13 }}>{t.inviteWho}</P>
-          <Row style={{ marginBottom: 8 }}>{AUD.map(a => <Chip key={a} label={{ network: t.audNetwork, industry: t.audIndustry, city: t.audCity, followers: t.audFollowers, attendees_of_past: t.audPast }[a]}
+          <Row style={{ marginBottom: 8 }}>{AUD.map(a => <Chip key={a} label={{ network: t.audNetwork, industry: t.audIndustry, city: t.audCity, followers: t.audFollowers, attendees_of_past: t.audPast, selected: t.audSelected }[a]}
             active={aud === a} onPress={() => setAud(a)} testID={`aud-${a}`} />)}</Row>
           {aud === 'city' ? <Field label={t.inviteCity} value={city} onChangeText={setCity} maxLength={80} testID="invite-city" /> : null}
           {aud === 'industry' ? <Row style={{ marginBottom: 8 }}>{ind.data?.map(x => <Chip key={x.id} label={x.name} active={industryId === x.id} onPress={() => setIndustryId(x.id)} testID="invite-industry" />)}</Row> : null}
+          {aud === 'selected' ? <View testID="member-chips" style={{ marginBottom: 8 }}>
+            <Field label={t.inviteFind} value={find} onChangeText={setFind} onSubmitEditing={() => { if (matches[0]) addPerson(matches[0]); }} maxLength={80} testID="invite-find" />
+            <P muted style={{ fontSize: 13 }}>{t.inviteFindHelp}</P>
+            <Button small kind="line" title={t.inviteAdd} disabled={!matches.length} onPress={() => addPerson(matches[0])} testID="invite-add" />
+            {matches.length ? <Row style={{ marginTop: 6 }}>{matches.map(m => <Chip key={m.userId} label={m.label} onPress={() => addPerson(m)} testID="chip-match" />)}</Row> : null}
+            {chosen.length ? <Row style={{ marginTop: 6 }}>{chosen.map(m => <Chip key={m.userId} label={`${m.label} ×`} hint={t.inviteRemove.replace('{name}', m.label)} active onPress={() => setChosen(chosen.filter(c => c.userId !== m.userId))} testID="chosen-chip" />)}</Row> : null}
+          </View> : null}
           <Field label={t.inviteNote} value={note} onChangeText={setNote} maxLength={280} testID="invite-note" />
           <P muted style={{ fontSize: 13 }}>{t.invitesNote}</P>
-          <Button title={t.sendInvites} disabled={(aud === 'city' && !city.trim()) || (aud === 'industry' && !industryId)} onPress={invite} testID="invite-send" />
+          <Button title={t.sendInvites} disabled={(aud === 'city' && !city.trim()) || (aud === 'industry' && !industryId) || (aud === 'selected' && !chosen.length)} onPress={invite} testID="invite-send" />
           {data!.sum.noResponse > 0 ? <>
             <Button kind="line" title={`${t.remindWaiting} (${data!.sum.noResponse})`} onPress={remind} testID="invite-remind" />
             <P muted style={{ fontSize: 13 }}>{t.remindNote}</P>

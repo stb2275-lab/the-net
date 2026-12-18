@@ -92,7 +92,6 @@ function BoardList() {
   return (
     <>
       <PageIntro k="whiteboard" />
-      <P muted style={{ fontSize: 13 }}>{t.wbNoteList}</P>
       {msg ? <Notice tone={msg.tone} testID="wb-msg">{msg.text}</Notice> : null}
       <H2>{business ? `${business.name} · ${t.wbBoards}` : t.wbBizBoards}</H2>
       {!business ? <P muted>{t.wbAddBusiness}</P> : mine.loading || mine.error ? <LoadState loading={mine.loading} error={mine.error} onRetry={mine.reload} hasData={false} />

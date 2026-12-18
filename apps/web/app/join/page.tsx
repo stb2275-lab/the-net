@@ -2,8 +2,9 @@ import { api } from '@/lib/api';
 import { dateParts, money } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 import { JoinForm } from './JoinForm';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Apply for membership' };
+export const metadata = pageMeta('Apply for membership', 'Apply to join THE NET, the Dallas–Fort Worth business network ecosystem.', '/join');
 export const dynamic = 'force-dynamic';
 
 export default async function Join({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {

@@ -4,9 +4,10 @@ import { api } from '@/lib/api';
 import { initials } from '@/lib/format';
 import { formAction } from '@/lib/act';
 import { SIZE_LABELS, AVAIL_LABELS, label } from '@/lib/match-profile';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Find me someone like this' };
+export const metadata = pageMeta('Find me someone like this', 'Find THE NET member businesses like a business you know.', '/like-this');
 
 const KINDS = ['post', 'business', 'listing', 'spotlight', 'event'];
 const REFINE: [string, string][] = [['local', 'Local'], ['national', 'National'], ['industry', 'Same industry'], ['product', 'Products'], ['service', 'Services'],

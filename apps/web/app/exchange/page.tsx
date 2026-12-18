@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { ApiNotice, Empty, Feature, PageHead } from '@/components/Bits';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Business Exchange' };
+export const metadata = pageMeta('Business Exchange', 'Products and services from member storefronts, the Business Wanted board and bartering between member businesses.', '/exchange');
 export const dynamic = 'force-dynamic';
 
 const price = (l: any) => l.pricingMode === 'fixed' && l.priceCents != null ? money(l.priceCents, l.currency)

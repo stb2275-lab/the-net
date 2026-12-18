@@ -6,7 +6,7 @@ import { Act, Btn, Check, Field, Pick, Tag, human } from './Kit';
 type Agreement = {id:string;applicationId:string;businessId:string;business:string;tier:string;startsOn:string;endsOn:string;amountCents:number;currency:string;slot:string;exclusive:boolean;terms:string;status:string;acceptedAt:string|null;paidAt:string|null;paidReference:string|null;activatedAt:string|null;endedAt:string|null;endReason:string|null;renewalDue:boolean;applicationStatus:string;deliverables:{id:string;label:string;completedAt:string|null;evidence:string|null}[]};
 type AgreementList = {agreements:Agreement[];nextOffset:number|null};
 const base='/v1/spotlight/sponsors/agreements';
-const slots:[string,string][]=[['network','Network-wide recognition'],['home','Home page'],['feed','Community feed'],['events','Events'],['directory_footer','Directory footer'],['newsletter','Newsletter']];
+const slots:[string,string][]=[['network','Network-wide recognition'],['home','Home page'],['feed','Community feed'],['events','Events'],['directory_footer','Directory footer'],['newsletter','Newsletter'],['spotlight','Spotlight pages'],['communities','Industry community pages'],['products','Products and services page']];
 
 export async function SponsorAgreements({businessId,canAccept=false,offset=0,back}:{businessId?:string;canAccept?:boolean;offset?:number;back:string}) {
  const admin=!businessId;

@@ -8,8 +8,12 @@ import { EventRow } from '@/components/EventRow';
 import { currentUser } from '@/lib/api';
 import { HeroJoin } from './HeroJoin';
 import { HomeFind, HomeProducts, HomePosts, HomeStories, HomeCommunities } from '@/components/HomeDiscover';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
+const HOME_TITLE = 'THE NET | The Dallas–Fort Worth business network ecosystem';
+export const metadata = pageMeta(HOME_TITLE, "A business network ecosystem where Dallas–Fort Worth members place each other on their platforms and in front of each other's audiences.", '/', { title: { absolute: HOME_TITLE } });
 
 export default async function Home() {
   const [events, members, inds, me, refs, hlR, secR] = await Promise.all([
@@ -154,6 +158,7 @@ export default async function Home() {
         </div>
       </section>
       {sections.filter(x => x.visible && blocks[x.key]).map(x => <Fragment key={x.key}>{blocks[x.key]}</Fragment>)}
+      <SponsoredSlot slot="home" />
     </>
   );
 }

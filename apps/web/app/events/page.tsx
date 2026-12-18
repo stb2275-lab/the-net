@@ -1,8 +1,10 @@
 import { api } from '@/lib/api';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { EventRow } from '@/components/EventRow';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Events' };
+export const metadata = pageMeta('Events', 'Mixers, showcases, ribbon cuttings, grand openings and workshops hosted by THE NET and its member businesses.', '/events');
 export const dynamic = 'force-dynamic';
 
 export default async function Events() {
@@ -18,6 +20,7 @@ export default async function Events() {
           <div className="notice" style={{ marginTop: 12 }}>At every event, 45 seconds on camera for every member, a filming spot at every table, and everyone posts before they leave.</div>
         </div>
       </section>
+      <SponsoredSlot slot="events" />
     </>
   );
 }

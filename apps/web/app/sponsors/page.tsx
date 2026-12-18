@@ -1,7 +1,8 @@
 import { PageHead } from '@/components/Bits';
 import { api } from '@/lib/api';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Sponsors' };
+export const metadata = pageMeta('Sponsors', 'Sponsors are recognized at every event and in every podcast interview.', '/sponsors');
 
 const STEPS: [string, string][] = [
   ['Apply', 'A member business chooses a sponsor tier in the member portal and sends its application.'],

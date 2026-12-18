@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { PageHead, Empty, ApiNotice } from '@/components/Bits';
 import { api } from '@/lib/api';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Industry Communities' };
+export const metadata = pageMeta('Industry Communities', 'Each community gathers member businesses in related industries around their own feed, directory, events, opportunities, discussions, resources, government bids and grants.', '/communities');
 
 // RR-100 (S25-0792): the public page for industry communities. Members join, post and message inside the member portal.
 export default async function Communities() {
@@ -29,6 +31,7 @@ export default async function Communities() {
           <p className="small muted" style={{ marginTop: 24 }}>Joining a community is open to active members. <Link href="/join">Apply for membership</Link></p>
         </div>
       </section>
+      <SponsoredSlot slot="communities" />
     </>
   );
 }

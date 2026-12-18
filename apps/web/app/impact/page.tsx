@@ -1,10 +1,11 @@
 import { Feature, PageHead } from '@/components/Bits';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: 'Economic impact' };
+export const metadata = pageMeta('Economic impact', 'When members do business together, both sides confirm it. Estimates are labeled as estimates and never added to completed revenue.', '/impact');
 
 export default async function Impact() {
   const r = await api<{ stats: any }>('/v1/economic/public-stats', { auth: false });

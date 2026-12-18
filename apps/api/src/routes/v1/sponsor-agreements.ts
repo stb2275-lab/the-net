@@ -8,7 +8,7 @@ import { bad, conflict, notFound } from '../../lib/errors.js';
 
 const uuid = z.string().uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s => { const d = new Date(s+'T00:00:00Z'); return Number.isFinite(+d) && d.toISOString().slice(0,10)===s; });
-const slot = z.enum(['network','home','feed','events','directory_footer','newsletter']);
+const slot = z.enum(['network','home','feed','events','directory_footer','newsletter','spotlight','communities','products']);
 const text = z.string().trim();
 const fields = { applicationId: uuid, startsOn:date, endsOn:date, amountCents:z.number().int().min(0).max(100000000000), slot, exclusive:z.boolean().default(false), terms:text.min(10).max(10000), deliverables:z.array(text.min(1).max(200)).min(1).max(20) };
 async function appLock(t:Tx,id:string) {

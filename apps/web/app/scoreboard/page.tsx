@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { PageHead } from '@/components/Bits';
 import { ShareExplained } from '@/components/ShareExplained';
 import { api } from '@/lib/api';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Share Scoreboard' };
+export const metadata = pageMeta('Share Scoreboard', 'Who shared the most fellow member businesses this month.', '/scoreboard');
 
 const monthName = (m: string) => new Date(`${m.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 

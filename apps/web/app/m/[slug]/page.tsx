@@ -8,6 +8,7 @@ import { AskBusiness, AskSent } from '@/components/AskBusiness';
 import { ViewBeacon } from '@/components/ViewBeacon';
 import { StoryVideo } from '@/components/StoryVideo';
 import { ShareBusiness } from '@/components/ShareBusiness';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 const BASE = process.env.SITE_URL ?? 'https://thenetdfw.com';
@@ -15,7 +16,10 @@ const BASE = process.env.SITE_URL ?? 'https://thenetdfw.com';
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const r = await api<any>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`, { auth: false });
-  return { title: r.ok ? r.data.business.name : 'Member' };
+  if (!r.ok) return { title: 'Member', robots: { index: false, follow: false } };
+  const b = r.data.business;
+  const where = [b.city, b.region].filter(Boolean).join(', ');
+  return pageMeta(b.name, b.summary || `${b.name}${where ? ` in ${where}` : ''}, a member business of THE NET.`, `/m/${slug}`);
 }
 
 export default async function MemberPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | undefined>> }) {

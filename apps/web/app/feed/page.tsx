@@ -3,9 +3,11 @@ import { PageHead, Empty, ApiNotice } from '@/components/Bits';
 import { api } from '@/lib/api';
 import { dateParts } from '@/lib/format';
 import { PostImpressions } from '@/components/PostImpressions';
+import { SponsoredSlot } from '@/components/SponsoredSlot';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Social Feed' };
+export const metadata = pageMeta('Social Feed', 'Posts member businesses published for everyone to see.', '/feed');
 
 type Post = { id: string; body: string; publishedAt: string; author: { name: string }; business: { name: string; slug: string } | null };
 
@@ -37,6 +39,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ q
           <PostImpressions />
         </div>
       </section>
+      <SponsoredSlot slot="feed" />
     </>
   );
 }

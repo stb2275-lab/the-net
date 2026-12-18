@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { PageHead } from '@/components/Bits';
+import { pageMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Contact THE NET' };
+export const metadata = pageMeta('Contact THE NET', 'Questions about membership, events, sponsorship or a Spotlight feature come straight to the membership office.', '/contact');
 const TOPICS: [string, string][] = [['membership', 'Membership'], ['events', 'Events'], ['sponsorship', 'Sponsorship'], ['spotlight', 'Spotlight and interviews'], ['media', 'Media'], ['support', 'Member support'], ['other', 'Something else']];
 
 async function send(form: FormData) {

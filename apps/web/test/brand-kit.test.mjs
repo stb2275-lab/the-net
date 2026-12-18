@@ -41,7 +41,7 @@ test('a business keeps its brand kit: colors, fonts, voice, checked files, downl
     await o.goto(WEB + '/portal');
     await o.getByRole('link', { name: 'Brand Kit' }).first().click();
     await o.waitForURL(/\/portal\/brand-kit/);
-    assert.match(await o.getByTestId('brand-files').textContent(), /No brand files yet/);
+    assert.match(await o.getByTestId('brand-files').textContent(), /No logo yet\. Upload your logo so your posts, card and page use it\./);
 
     const form = o.getByTestId('brand-kit-form');
     await form.locator('input[name=tagline]').fill('Built to last in Dallas');

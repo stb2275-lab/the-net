@@ -30,7 +30,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const back = lang === 'es' ? '/portal/profile?lang=es' : '/portal/profile';
   return (
     <>
-      <Title sub="Saving updates your public member page.">My Profile</Title>
+      <Title sub="This is what members and visitors see about your business. Saving updates your public member page at once." steps={['Fill in your business details.', 'Add a logo or photo.', 'Press Preview my page to see it as visitors do.']}>My Profile</Title>
+      <p><Link className="btn btn-line" href="/portal/profile/preview" data-testid="preview-top">Preview my page</Link></p>
       <Flash sp={sp} />
       {!b.ok ? <ApiNotice error={b} /> : (
         <form action={save} className="panel">

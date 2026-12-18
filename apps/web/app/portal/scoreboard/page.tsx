@@ -15,7 +15,7 @@ export default async function Scoreboard({ searchParams }: { searchParams: SP })
     biz ? api<{ shares: any[] }>(`/v1/spotlight/shares?businessId=${biz.id}`) : Promise.resolve(null)]);
   return (
     <>
-      <Title sub="Counts only shares that were recorded with a link, plus reposts in THE NET feed. Sharing your own business does not count.">Share Scoreboard</Title>
+      <Title sub="Businesses ranked by how many times they shared other members this month. Counts only shares that were recorded with a link, plus reposts in THE NET feed. Sharing your own business does not count.">Share Scoreboard</Title>
       <Flash sp={sp} />
       <ShareExplained />
       <p className="small" style={{ marginBottom: 16 }}>The ranking is also shown to everyone on the website at <a href="/scoreboard">Share Scoreboard</a>. Your own figures, links and reach stay here in the portal.</p>

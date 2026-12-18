@@ -72,7 +72,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
   const filters = [['all', 'All'], ['following', 'Following'], ['opportunities', 'Opportunities'], ['events', 'Events'], ['questions', 'Questions and answers'], ['products', 'Products'], ['spotlights', 'Spotlights'], ['stories', 'Success stories'], ['trending', 'Trending']];
   return (
     <>
-      <Title sub="Posts from members of THE NET.">THE NET Feed</Title>
+      <Title sub="Share news, offers and wins with the whole network. Members can like, comment and repost." steps={['Write a post or choose a type such as Promotion or Success story.', 'Choose who sees it.', 'Post now or schedule it.']}>THE NET Feed</Title>
       {err ? <div className="flash bad" role="alert">{err}</div> : null}
       {ok ? <div className="flash ok">{pin ? 'Saved. Pinned posts show at the top of the feed for every member.' : 'Muted. Undo it any time in Settings, Account, Muted.'}</div> : null}
       {held ? <div className="flash ok" role="status">Your post is waiting for review. It contains words a moderator reviews before it appears.</div> : null}

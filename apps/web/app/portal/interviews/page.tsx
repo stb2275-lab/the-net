@@ -12,7 +12,7 @@ export default async function Interviews({ searchParams }: { searchParams: SP })
   const [iv, ft] = await Promise.all([api<{ interviews: any[] }>(`/v1/spotlight/interviews?businessId=${biz.id}`), api<{ features: any[] }>('/v1/spotlight/features?limit=12')]);
   return (
     <>
-      <Title sub="Ask to be interviewed for Spotlight of the Month. Nothing is published until you give consent.">Interviews</Title>
+      <Title sub="Ask to be interviewed for Spotlight of the Month. Nothing is published until you give consent." steps={['Request an interview.', 'The office schedules it.', 'You approve the finished feature before it is published.']}>Interviews</Title>
       <Flash sp={sp} />
       <div className="grid g2">
         <div className="panel"><h2>Your interview requests</h2>{!iv.ok ? <ApiNotice error={iv} /> : iv.data.interviews.length ? iv.data.interviews.map(i => (

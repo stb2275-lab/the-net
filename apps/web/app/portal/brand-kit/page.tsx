@@ -45,7 +45,7 @@ export default async function BrandKitPage({ searchParams }: { searchParams: SP 
           <span><b>{f.title}</b> <span className="small muted">{KIND[f.contentType] ?? f.contentType}, {size(f.sizeBytes)}, added {dateParts(f.createdAt).full}{f.uploadedBy ? ` by ${f.uploadedBy}` : ''}</span></span>
           <span className="btns"><a className="btn btn-line" href={`/api/brand-kit/${biz.id}/${f.id}`}>Download</a>
             {k.canEdit ? <Link className="btn btn-quiet" href={`/portal/brand-kit?id=${f.id}`}>Delete</Link> : null}</span></div>)
-          : <p className="muted">No brand files yet.</p>}
+          : <p className="muted" data-testid="brand-empty">No logo yet. Upload your logo so your posts, card and page use it.</p>}
         {k.canEdit ? k.files.length < k.maxFiles ? <form action="/api/brand-kit/upload" method="post" encType="multipart/form-data" style={{ marginTop: 10 }}>
           <input type="hidden" name="businessId" value={biz.id} />
           <input name="title" placeholder="Title (the file name if left blank)" aria-label="File title" maxLength={200} />

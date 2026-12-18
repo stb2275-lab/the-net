@@ -48,7 +48,7 @@ async function Calendar({ back }: { back: string }) {
         <div key={e.id} className="row">
           <div><b>{d.long} · {e.title}</b> <Tag>{human(e.kind)}</Tag><div className="small muted">{e.organizerName ?? ''} · {e.venueName ?? 'Online'} · {d.time}{e.spotsLeft != null ? ` · ${e.spotsLeft} spots left` : ''}{e.waitlisted ? ` · ${e.waitlisted} on the waitlist` : ''}</div>
             <a className="small" href={`/api/events/${e.id}/ics`}>Add to my calendar</a></div>
-          {mineIds.has(e.id) ? <div style={{ textAlign: 'right' }}><Tag gold>Signed up</Tag>{myReg.get(e.id) ? <Act path={`/v1/events/registrations/${myReg.get(e.id)}/cancel`} back={back}><Btn kind="line">Cancel</Btn></Act> : null}</div> : e.status === 'canceled' ? <Tag>Canceled</Tag>
+          {mineIds.has(e.id) ? <div style={{ textAlign: 'right' }}><Tag gold>Signed up</Tag> <a className="small" href={`/events/${e.id}#ticket`}>My ticket</a>{myReg.get(e.id) ? <Act path={`/v1/events/registrations/${myReg.get(e.id)}/cancel`} back={back}><Btn kind="line">Cancel</Btn></Act> : null}</div> : e.status === 'canceled' ? <Tag>Canceled</Tag>
             : <a className="btn btn-gold" href={`/events/${e.id}`}>Register</a>}
         </div>);
     })}<p className="small muted">This list shows the next 60 days. Later events are in the <a href="/portal/events?tab=calendar&view=month">month view</a>.</p></div>
@@ -139,6 +139,28 @@ function DoorList({ id, att, back }: { id: string; att: any[]; back: string }) {
     </div>
   );
 }
+// RR-165 (E-22): once the event has ended, three steps: thank the guests who came, send the two-question survey, follow up.
+async function AfterEvent({ id, back }: { id: string; back: string }) {
+  const r = await api<any>(`/v1/events/${id}/after`);
+  if (!r.ok || !r.data.ended) return null;
+  const a = r.data; const res = a.results;
+  return (
+    <div className="panel" id="after-event" data-testid="after-event" style={{ marginTop: 20 }}><h2>After the event</h2>
+      <p className="small muted">{a.came} came. 1 Thank your guests. 2 Send the two-question survey. 3 Follow up with the guests who agreed.</p>
+      <div className="row" data-testid="after-thanks"><div><b>1. Thank your guests</b><div className="small muted">An in-app note to everyone checked in at the door. It goes once.</div></div>
+        {a.thanks ? <Tag gold>Sent to {a.thanks.count}</Tag> : null}</div>
+      {a.thanks ? <p className="small">{a.thanks.message}</p> : a.came ? <Act path={`/v1/events/${id}/after/thank-you`} back={back} ok="thanksSent"><Field label="Your note" name="message" type="textarea" rows={3} required defaultValue="Thank you for coming. It was good to see you, and I hope you met someone worth knowing. See you at the next one." /><Btn>Send thank-you note</Btn></Act>
+        : <p className="small muted">Nobody was checked in at the door, so there is no one to thank yet.</p>}
+      <div className="row" data-testid="after-survey"><div><b>2. Send the survey</b><div className="small muted">How useful it was (1 to 5), whether they would come again, and an optional comment. Only you see the answers.</div></div>
+        {a.survey ? <Tag gold>Sent to {a.survey.count}</Tag> : null}</div>
+      {a.survey ? <p className="small" data-testid="survey-results">{res.responses} answered{res.averageRating != null ? ` · average ${res.averageRating} of 5` : ''} · {res.wouldComeAgain} would come again · {res.wouldNotComeAgain} would not</p>
+        : a.came ? <Act path={`/v1/events/${id}/after/survey`} back={back} ok="surveySent"><Btn kind="line">Send survey</Btn></Act> : null}
+      {a.survey && res.comments.length ? <div className="small">{res.comments.map((c: string, i: number) => <p key={i} style={{ margin: '4px 0' }}>"{c}"</p>)}</div> : null}
+      <div className="row"><div><b>3. Follow up</b><div className="small muted">{a.agreedToFollowUp} of the guests who came agreed to follow-up. They are in your CRM.</div></div>
+        {a.agreedToFollowUp ? <a className="btn btn-line" href="#follow-up">Open the follow-up list</a> : null}</div>
+    </div>);
+}
+
 function FollowUp({ att }: { att: any[] }) {
   const came = att.filter(a => a.status === 'confirmed' && a.checkedInAt);
   const yes = came.filter(a => a.followupConsent);
@@ -207,6 +229,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
             <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>
           </div>
           {att.ok ? <div className="grid g2"><DoorList id={id} att={att.data.attendees} back={back} /><FollowUp att={att.data.attendees} /></div> : null}
+          <AfterEvent id={id} back={back} />
           {['canceled', 'completed'].includes(e.status) ? null : <EditDetails e={e} back={back} />}
           <EventResults id={id} />
           <EventSponsors id={id} e={e} back={back} />

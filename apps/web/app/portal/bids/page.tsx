@@ -28,7 +28,7 @@ export default async function Bids({ searchParams }: { searchParams: SP }) {
   const won = r.data.bids.filter(b => b.status === 'awarded');
   return (
     <>
-      <Title sub={`Private to ${biz.name}. Track public contract opportunities from first look to award. Opportunities are entered by you from the official sources below.`}>Government bids</Title>
+      <Title sub={`Private to your business. Track public contract opportunities from first look to award. Opportunities are entered by you from the official sources below.`}>Government bids</Title>
       <Flash sp={sp} />
       <div className="grid g4" style={{ marginBottom: 18 }}>
         <Stat n={open.length} label="Open pursuits" gold />

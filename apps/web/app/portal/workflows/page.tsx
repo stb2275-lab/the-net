@@ -35,7 +35,7 @@ export default async function Workflows({ searchParams }: { searchParams: Promis
   ]);
   return (
     <>
-      <Title sub="Triggers and actions that run on your CRM. Email and texts go only to contacts who gave permission.">Automations</Title>
+      <Title sub="Set THE NET to do routine follow-up for you. Email and texts go only to contacts who gave permission." steps={['Pick a ready-made flow or start blank.', 'Choose what starts it, such as a new contact.', 'Choose what happens, such as a task or a drafted email.', 'Turn it on.']}>Automations</Title>
       <Flash sp={sp} />
       <div className="panel">
         <h2>Your automations</h2>

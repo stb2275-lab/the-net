@@ -191,7 +191,7 @@ export const AGENTS: AgentDef[] = [
  },
  {
   "key": "validator",
-  "name": "Supervisory Validator",
+  "name": "Second check",
   "role": "Independently checks another agent's output for unsupported claims, arithmetic, dates, privacy and missing approvals, then routes exceptions to a person. It never approves its own work.",
   "web": false,
   "tasks": [],

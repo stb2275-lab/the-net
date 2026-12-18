@@ -25,7 +25,7 @@ export default async function Storefront({ searchParams }: { searchParams: SP })
   const back = sp.id ? `/portal/storefront?id=${sp.id}` : '/portal/storefront';
   return (
     <>
-      <Title sub="Products and services shown on your member page. Checkout stays off until payment terms are approved, so buyers request a quote, book or contact you.">Storefront</Title>
+      <Title sub="Products and services shown on your member page. Checkout stays off until payment terms are approved, so buyers request a quote, book or contact you." steps={['Add a product or service.', 'Choose whether buyers ask for a quote, book a time or contact you.', 'Requests arrive in Inquiries and Bookings.']}>Storefront</Title>
       <Flash sp={sp} />
       <div className="grid g2">
         <div className="panel"><h2>Your listings</h2>

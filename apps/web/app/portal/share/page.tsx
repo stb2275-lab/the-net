@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import { tagList } from '@/lib/handles';
 import { portalContext, type SP } from '@/lib/portal';
@@ -19,6 +20,7 @@ export default async function Share({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <Title sub="Approved spotlight material about member businesses. Copy the caption or link, download the asset, or share it on your own account. THE NET never posts for you and never asks for social passwords. Sharing is always your choice.">Share Kit</Title>
+      <p className="small" data-testid="share-scoreboard-link">Shares you make here count on the <Link href="/portal/scoreboard">Share Scoreboard</Link>.</p>
       <Flash sp={sp} />
       {!r.ok ? <ApiNotice error={r} /> : r.data.items.length ? r.data.items.map(i => (
         <div key={i.id} className="panel"><h2>{i.title}</h2>

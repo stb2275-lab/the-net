@@ -37,7 +37,7 @@ export default async function Networking({ searchParams }: { searchParams: Promi
   const tab = sp.tab === 'weekly' ? 'weekly' : 'overview';
   return (
     <>
-      <Title sub="Your introductions, relationships, referrals and collaboration in one place, and who to meet this week.">Networking</Title>
+      <Title sub="Your introductions, relationships, referrals and collaboration in one place, and who to meet this week." steps={['Check This week for the members suggested for you.', 'Ask for an introduction or send a message.', 'Your numbers update as you meet and refer.']}>Networking</Title>
       <Tabs base={sp.biz ? `/portal/networking?biz=${sp.biz}` : '/portal/networking'} current={tab} tabs={[['overview', 'Networking dashboard'], ['weekly', 'This week']]} />
       {tab === 'overview' ? <Dashboard bizId={biz.id} /> : <ThisWeek bizId={biz.id} />}
     </>

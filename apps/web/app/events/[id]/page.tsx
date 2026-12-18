@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { api, currentUser } from '@/lib/api';
 import { dateParts } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
-import { Act, Btn, Field, Flash, Check } from '@/components/portal/Kit';
+import { Act, Btn, Field, Flash, Check, Pick } from '@/components/portal/Kit';
 import { pageMeta } from '@/lib/seo';
 import { ViewBeacon } from '@/components/ViewBeacon';
 
@@ -32,6 +32,11 @@ export default async function EventPage({ params, searchParams }: P) {
   // RR-162: when the visitor came through a partner business's link, name that business and offer its own follow-up box.
   const via = ref ? await api<{ partner: { name: string; slug: string }; consentText: string }>(`/v1/event-partners/link/${ref}/partner?eventId=${id}`, { auth: false }) : null;
   const partner = via && via.ok ? via.data : null;
+  // RR-165 (E-19, E-22): the member's ticket to show at the door, and the host's survey once it is sent.
+  const ticket = me && mine?.status === 'confirmed' ? await api<{ ticket: any }>(`/v1/events/${id}/my-ticket`) : null;
+  const tk = ticket && ticket.ok ? ticket.data.ticket : null;
+  const sv = me && mine?.checked_in_at ? await api<{ survey: { questions: any[]; answered: boolean } | null }>(`/v1/events/${id}/survey`) : null;
+  const survey = sv && sv.ok ? sv.data.survey : null;
   return (
     <section className="section">
       <div className="wrap" style={{ maxWidth: 820 }}>
@@ -53,10 +58,20 @@ export default async function EventPage({ params, searchParams }: P) {
           ) : e.guestEligibility === 'public' ? (
             <Act path={`/v1/events/${id}/register-guest`} back={back} className="panel"><h2>Register</h2>
               <div className="grid g2"><Field label="Name" name="name" required /><Field label="Email" name="email" type="email" required /></div>
-              <input type="hidden" name="policyAccepted:b" value="true" />{ref ? <input type="hidden" name="ref" value={ref} /> : null}
-              {e.cancellationPolicy ? <p className="small muted">Cancellation policy: {e.cancellationPolicy}</p> : null}
+              {e.cancellationPolicy ? <><p className="small" data-testid="guest-cancel-policy">Cancellation policy: {e.cancellationPolicy}</p><label className="small" style={{ display: 'block', marginBottom: 8 }}><input type="checkbox" name="policyAccepted:b" required /> I have read the cancellation policy</label></> : <input type="hidden" name="policyAccepted:b" value="true" />}{ref ? <input type="hidden" name="ref" value={ref} /> : null}
               <Btn>Register</Btn></Act>
           ) : <p><Link className="btn btn-gold" href={`/login?next=${encodeURIComponent(back)}`}>Sign in to register</Link></p>}
+        {tk ? <div className="panel" id="ticket" data-testid="my-ticket" style={{ textAlign: 'center' }}><h2>My ticket</h2>
+          {tk.checkedInAt ? <p data-testid="ticket-checked-in"><b>Checked in.</b> Enjoy the event.</p> : <p>Show this at the door. The host scans it to check you in.</p>}
+          <div style={{ display: 'inline-block', width: 240, maxWidth: '100%' }} dangerouslySetInnerHTML={{ __html: tk.qrSvg }} />
+          <p style={{ fontSize: 28, letterSpacing: 2, margin: '8px 0' }} data-testid="ticket-number">{tk.number}</p>
+          <p className="small muted">Ticket number{tk.quantity > 1 ? ` · admits ${tk.quantity}` : ''}. If the scan does not work, give your name at the door.</p></div> : null}
+        {survey && !survey.answered ? <Act path={`/v1/events/${id}/survey/responses`} back={back} className="panel" ok="surveyAnswered"><span id="survey" /><h2>Two quick questions</h2><p className="small muted">Your answers go to the host and help make the next event better.</p>
+          <div data-testid="event-survey">{survey.questions.map((q: any) => q.type === 'rating'
+            ? <Pick key={q.id} label={q.text} name={`answers.${q.id}:n`} required options={[['', 'Choose'], ['5', '5, very useful'], ['4', '4'], ['3', '3'], ['2', '2'], ['1', '1, not useful']]} />
+            : q.type === 'choice' ? <Pick key={q.id} label={q.text} name={`answers.${q.id}`} required options={[['', 'Choose'], ...(q.options ?? []).map((o: string) => [o, o])]} />
+            : <Field key={q.id} label={`${q.text} (optional)`} name={`answers.${q.id}`} type="textarea" rows={3} />)}</div>
+          <Btn>Send answers</Btn></Act> : survey?.answered ? <p className="small muted" data-testid="survey-answered">You answered the host's survey. Thank you.</p> : null}
         <p className="small"><Link href="/events">All events</Link></p>
       </div>
     </section>

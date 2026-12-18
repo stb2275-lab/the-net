@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { useLoad } from '../lib/useLoad';
 import { useI18n } from '../lib/i18n';
 import { errorText } from '../lib/errors';
-import { money, day } from '../lib/format';
+import { money, day, monthLabel } from '../lib/format';
 import { useSession } from '../lib/session';
 
 // The rest of the website's /portal/governance for members: credentials, government affairs, group buying and sponsored placements.
@@ -168,6 +168,36 @@ function AdResults({ biz }: { biz: string }) {
   </Card>;
 }
 
+type MonthRep = { business: { id: string; name: string }; month: string; from: string; to: string; months: string[]; partial: boolean;
+  totals: { impressions: number; clicks: number; inquiries: number; sponsorPageVisits: number; sponsorPageQuestions: number; memberPageVisits: number; productViews: number; productInquiries: number; conversions: number; conversionValueCents: number };
+  placements: Results['placements']; definitions: Record<string, string> };
+
+// Website RR-145 (EIE-0467 and others): one Central month of the business's sponsor results, any of the last 12 months (GET /v1/governance/ads/report).
+function MonthReport({ biz }: { biz: string }) {
+  const { t, locale } = useI18n();
+  const tx = t as unknown as Record<string, string>;
+  const [month, setMonth] = useState<string | null>(null);
+  const { data, error } = useLoad(() => api<MonthRep>(`/v1/governance/ads/report?businessId=${biz}${month ? `&month=${month}` : ''}`), [biz, month]);
+  if (error) return null;
+  if (!data) return null;
+  const T = data.totals;
+  const figs: [string, string][] = [[t.smrSeen, String(T.impressions)], [t.smrClicks, String(T.clicks)], [t.smrPlacementQs, String(T.inquiries)], [t.smrSponsorVisits, String(T.sponsorPageVisits)],
+    [t.smrSponsorQs, String(T.sponsorPageQuestions)], [t.smrMemberVisits, String(T.memberPageVisits)], [t.smrProductViews, String(T.productViews)], [t.smrProductQs, String(T.productInquiries)],
+    [t.smrWon, `${T.conversions} · ${money(T.conversionValueCents, locale)}`]];
+  return <Card testID="sponsor-month-report">
+    <H2>{t.smrTitle.replace('{name}', data.business.name)}</H2>
+    <Row style={{ marginBottom: 8 }}>{data.months.map(m => <Chip key={m} label={monthLabel(m, locale)} active={data.month === m} onPress={() => setMonth(m)} testID={`smr-month-${m}`} />)}</Row>
+    <P muted style={{ fontSize: 13 }} testID="smr-period">{`${monthLabel(data.month, locale)}, ${day(data.from, locale)} ${t.gvTo} ${day(data.to, locale)}${data.partial ? `, ${t.smrToDate}` : ''}.`}</P>
+    {figs.map(([l, v]) => <P key={l} testID="smr-fig">{`${l}: ${v}`}</P>)}
+    {data.placements.length ? data.placements.map(p => <View key={p.id} testID="smr-placement" style={{ marginTop: 8 }}>
+      <P style={{ fontWeight: '700' }}>{`${p.headline} · ${tx[`gvSlot_${p.slot}`] ?? p.slot}`}</P>
+      <P muted style={{ fontSize: 13 }}>{`${p.startsOn} ${t.gvTo} ${p.endsOn} · ${tx[`gvAdSt_${p.status}`] ?? p.status}`}</P>
+      <P style={{ fontSize: 13 }}>{`${p.impressions} ${t.saSeenL} · ${p.clicks} ${t.gvClicks}${p.clickRatePct != null ? ` (${p.clickRatePct}%)` : ''} · ${p.inquiries} ${t.saQuestionsL} · ${p.conversions} ${t.saWonL}${p.conversionValueCents ? `, ${money(p.conversionValueCents, locale)}` : ''}`}</P>
+    </View>) : <P muted testID="smr-none">{t.smrNone}</P>}
+    {Object.values(data.definitions).map(d => <P key={d} muted style={{ fontSize: 12, marginTop: 4 }}>{d}</P>)}
+  </Card>;
+}
+
 export function AdsTab({ setMsg }: { setMsg: SetMsg }) {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
@@ -185,6 +215,7 @@ export function AdsTab({ setMsg }: { setMsg: SetMsg }) {
   return (
     <>
       <AdResults key={business.id} biz={business.id} />
+      {mine.length ? <MonthReport key={'m' + business.id} biz={business.id} /> : null}
       <H2>{t.gvMyPlacements}</H2>
       <P muted style={{ fontSize: 13 }}>{t.gvClicksNote}</P>
       {mine.length ? mine.map(a => <Card key={a.id} testID="placement">

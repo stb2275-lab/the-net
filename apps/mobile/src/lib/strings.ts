@@ -1046,6 +1046,18 @@ export const en = {
   xaTitle: "Ask about this",
   xaFrom: "From {name}. They reply to you directly.",
   xaAbout: "About {name}",
+  smrTitle: "Monthly sponsor report: {name}",
+  smrToDate: "month to date",
+  smrSeen: "Seen",
+  smrClicks: "Clicks",
+  smrPlacementQs: "Questions from placements",
+  smrSponsorVisits: "Sponsor page visits",
+  smrSponsorQs: "Questions on the sponsor page",
+  smrMemberVisits: "Member page visits",
+  smrProductViews: "Product views",
+  smrProductQs: "Product inquiries",
+  smrWon: "Won deals",
+  smrNone: "No placements ran this month.",
 };
 
 export type Strings = typeof en;
@@ -2096,6 +2108,18 @@ export const es: Strings = {
   xaTitle: "Preguntar sobre esto",
   xaFrom: "De {name}. Le responden directamente.",
   xaAbout: "Acerca de {name}",
+  smrTitle: "Informe mensual del patrocinador: {name}",
+  smrToDate: "en lo que va del mes",
+  smrSeen: "Vistos",
+  smrClicks: "Clics",
+  smrPlacementQs: "Preguntas desde los anuncios",
+  smrSponsorVisits: "Visitas a la página del patrocinador",
+  smrSponsorQs: "Preguntas en la página del patrocinador",
+  smrMemberVisits: "Visitas a la página del miembro",
+  smrProductViews: "Vistas de productos",
+  smrProductQs: "Consultas de productos",
+  smrWon: "Negocios ganados",
+  smrNone: "Ningún anuncio estuvo activo este mes.",
 };
 
 export const dictionaries = { en, es };

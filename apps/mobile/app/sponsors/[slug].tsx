@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Linking } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Screen, H1, H2, P, Eyebrow, Card, Button, LoadState } from '../../src/components/ui';
@@ -27,6 +27,9 @@ export default function SponsorScreen() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const { data, error, loading, offline, reload } = useLoad(() => api<Profile>(`/v1/spotlight/sponsors/profile/${encodeURIComponent(slug)}`), [slug, me?.user.id], 'sponsor-' + slug);
+  // Website RR-145: one visit to a current sponsor's page for its monthly report (POST /v1/pages/views kind sponsor); the sponsor's own people are not counted.
+  const loaded = data?.sponsor.slug;
+  useEffect(() => { if (loaded) api('/v1/pages/views', { body: { kind: 'sponsor', slug: loaded } }).catch(() => {}); }, [loaded]);
   const b = data?.business;
   const c = data?.contact;
   return (

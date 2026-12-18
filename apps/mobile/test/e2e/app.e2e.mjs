@@ -1091,6 +1091,12 @@ test('sponsor profile: the home sponsor strip opens the sponsor page with the sa
   assert.equal(await tid('sponsor-event').count(), api.events.length);
   if (api.contact && (api.contact.personName || api.contact.phone || api.contact.email)) await tid('sponsor-contact').waitFor();
   else assert.equal(await tid('sponsor-contact').count(), 0);
+  // Website RR-145: opening a current sponsor's page counts one sponsor page visit for its business today (a member of another business).
+  const OWNER = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sv = () => execFileSync('psql', [OWNER, '-qtAX', '-c', `select count(*) from page_views where business_id = '${c.business.id}' and kind = 'sponsor'`], { encoding: 'utf8' }).trim();
+  for (let i = 0; i < 50 && sv() !== '1'; i++) await page.waitForTimeout(100);
+  assert.equal(sv(), '1');
+  assert.equal((await call('POST', '/v1/pages/views', { body: { kind: 'sponsor', slug: 'not-a-sponsor-' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) } })).status, 404);
   // The sponsored event opens from the sponsor page, and the member page button opens the business page.
   await tid('sponsor-event').filter({ hasText: api.events.find(e => e.id === fx.eventId).title }).click();
   await page.waitForURL(`**/events/${fx.eventId}`);
@@ -4711,6 +4717,23 @@ test('products page and sponsored placements: the public Products and Services p
       await tid('sponsor-totals').filter({ hasText: `Seen ${an.totals.impressions} · Clicks ${an.totals.clicks}` }).waitFor();
       assert.equal(await tid('sponsor-result').count(), an.placements.length);
       await tid('sponsor-result').filter({ hasText: `Gamma products ad ${fx.tag.slice(0, 20)}` }).filter({ hasText: '1 seen · 1 clicks (100%) · 0 questions · 0 won deals' }).waitFor();
+      // Website RR-145: the monthly sponsor report for this Central month, then the month before, matching the API.
+      const rep = await ok('GET', `/v1/governance/ads/report?businessId=${c.business.id}`, { token: c.user.token });
+      assert.equal(rep.months.length, 12);
+      const R = tid('sponsor-month-report');
+      await R.getByText(`Monthly sponsor report: ${rep.business.name}`).waitFor();
+      const figs = (T) => [`Seen: ${T.impressions}`, `Clicks: ${T.clicks}`, `Questions from placements: ${T.inquiries}`, `Sponsor page visits: ${T.sponsorPageVisits}`, `Questions on the sponsor page: ${T.sponsorPageQuestions}`,
+        `Member page visits: ${T.memberPageVisits}`, `Product views: ${T.productViews}`, `Product inquiries: ${T.productInquiries}`];
+      assert.deepEqual((await R.getByTestId('smr-fig').allInnerTexts()).slice(0, 8), figs(rep.totals));
+      assert.equal(await R.getByTestId('smr-placement').count(), rep.placements.length);
+      assert.equal(await R.getByTestId(`smr-month-${rep.month}`).count(), 1);
+      const prev = rep.months.find(m => m < rep.month);
+      const old = await ok('GET', `/v1/governance/ads/report?businessId=${c.business.id}&month=${prev}`, { token: c.user.token });
+      await R.getByTestId(`smr-month-${prev}`).click();
+      await R.getByTestId('smr-period').filter({ hasText: new Date(prev + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }).waitFor();
+      assert.deepEqual((await R.getByTestId('smr-fig').allInnerTexts()).slice(0, 8), figs(old.totals));
+      assert.equal(await R.getByTestId('smr-placement').count(), old.placements.length);
+      assert.equal((await call('GET', `/v1/governance/ads/report?businessId=${c.business.id}`, { token: back })).status, 403, 'another business cannot read it');
     } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), back); }
   } finally {
     for (const a of [pAd, sAd]) await call('POST', `/v1/governance/ads/${a.id}/review`, { token: admin, body: { decision: 'ended' } });

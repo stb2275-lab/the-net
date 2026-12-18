@@ -168,5 +168,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-157 | S25-0202 a dedicated page titled THE NET Social (S25-0201, the public feed on the website, was already built in RR-100) | 1 | 7af4157 | READY FOR VERIFICATION |
 | RR-158 | S25-0093 allow members to preview desktop and mobile layouts before publishing | 1 | 7d10a43 | READY FOR VERIFICATION |
 | RR-159 | C21-0204 integrate attendance and engagement information into the CRM | 1 | ceffb0f | READY FOR VERIFICATION |
+| RR-160 | LP-0022 members who gave the most shares sort to the top of their industry, with a note saying so | 1 | 5215149 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

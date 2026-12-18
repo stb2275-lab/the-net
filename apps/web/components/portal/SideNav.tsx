@@ -11,7 +11,7 @@ export const PORTAL: { group: string; links: { href: string; label: string; icon
     { href: '/portal', label: 'Home', icon: 'home' }, { href: '/portal/notifications', label: 'Notifications', icon: 'bell' },
     { href: '/portal/messages', label: 'Messages', icon: 'mail' }, { href: '/portal/saved', label: 'Saved', icon: 'check' } ] },
   { group: 'My page', links: [
-    { href: '/portal/profile', label: 'My Profile', icon: 'user' }, { href: '/portal/card', label: 'Business Card', icon: 'share' }, { href: '/portal/storefront', label: 'Storefront', icon: 'store' },
+    { href: '/portal/profile', label: 'My Profile', icon: 'user' }, { href: '/portal/card', label: 'Business Card', icon: 'share' }, { href: '/portal/brand-kit', label: 'Brand Kit', icon: 'library' }, { href: '/portal/storefront', label: 'Storefront', icon: 'store' },
     { href: '/portal/inquiries', label: 'Inquiries and Bookings', icon: 'exchange' }, { href: '/portal/feed', label: 'THE NET Feed', icon: 'feed' },
     { href: '/portal/publishing', label: 'Publishing Calendar', icon: 'calendar' } ] },
   { group: 'Members', links: [

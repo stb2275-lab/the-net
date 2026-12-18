@@ -34,6 +34,10 @@ export default async function PostPage({ params, searchParams }: P) {
   const back = `/social/p/${id}`;
   const total = p.poll ? p.poll.options.reduce((n: number, o: any) => n + o.votes, 0) : 0;
   const o = r.data.original;
+  // RR-142 (C21-0029): a question lists answers, the marked answer first; the member who asked marks another member's answer.
+  const q = p.question as null | { answered: boolean; statusLabel: string; answers: number; answerId: string | null };
+  const asker = !!me && me.user.id === p.author.id;
+  const list = c.ok ? (q?.answerId ? [...c.data.comments.filter(x => x.id === q.answerId), ...c.data.comments.filter(x => x.id !== q.answerId)] : c.data.comments) : [];
   return (
     <section className="section">
       <div className="wrap" style={{ maxWidth: 760 }}>
@@ -43,6 +47,7 @@ export default async function PostPage({ params, searchParams }: P) {
           <PostImpressions />
           <div className="small muted">{p.author.name}{p.business ? <> · {p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name}</> : null}
             {p.publishedAt ? ` · ${dateParts(p.publishedAt).long}` : ''}{p.category ? ` · ${p.category.name}` : ''}{p.sponsored ? ` · ${p.sponsored.label ?? 'Sponsored'}` : ''}</div>
+          {q ? <div className="small" data-testid="question-status" style={{ marginTop: 6 }}><span className={`tag${q.answered ? ' gold' : ''}`}>{q.statusLabel}</span> {q.answers} {q.answers === 1 ? 'answer' : 'answers'}</div> : null}
           {p.body ? <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{p.body}</p> : null}
           {o ? <div className="panel" style={{ margin: '8px 0' }}><div className="small muted">{o.author.name}{o.business ? ` · ${o.business.name}` : ''}</div><p style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{o.body}</p>
             <Link className="small" href={`/social/p/${o.id}`}>Open the original post</Link></div> : null}
@@ -59,12 +64,15 @@ export default async function PostPage({ params, searchParams }: P) {
             </div>) : null}
           <div className="small muted" style={{ marginTop: 8 }}>{p.counts.reactions} likes · {p.counts.comments} comments · {p.counts.reposts} reposts</div>
         </article>
-        <div className="panel" data-testid="comments"><h2>Comments</h2>
-          {!c.ok ? <p className="muted">Comments cannot be loaded right now.</p> : c.data.comments.length ? c.data.comments.map(x => (
-            <div key={x.id} className="row" style={{ display: 'block', marginLeft: x.parentId ? 24 : 0 }}><b className="small">{x.author.name}</b> <span className="small muted">{dateParts(x.createdAt).long}</span>
-              <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{x.body ?? <span className="muted">This comment was removed.</span>}</p></div>)) : <p className="muted">No comments yet.</p>}
-          {me ? (p.status === 'published' ? <Act path={`/v1/social/posts/${id}/comments`} back={back}><Field label="Add a comment" name="body" type="textarea" rows={3} required /><Btn>Comment</Btn></Act> : null)
-            : <p className="small"><Link href={`/login?next=${encodeURIComponent(back)}`}>Sign in to comment</Link></p>}
+        <div className="panel" data-testid="comments" id="answer"><h2>{q ? 'Answers' : 'Comments'}</h2>
+          {!c.ok ? <p className="muted">{q ? 'Answers' : 'Comments'} cannot be loaded right now.</p> : list.length ? list.map(x => (
+            <div key={x.id} className="row" data-testid={q && !x.parentId ? 'answer' : undefined} data-answer={q && !x.parentId ? (x.body ?? '') : undefined} style={{ display: 'block', marginLeft: x.parentId ? 24 : 0 }}><b className="small">{x.author.name}</b> <span className="small muted">{dateParts(x.createdAt).long}</span>
+              {q && x.id === q.answerId ? <> <span className="tag gold" data-testid="marked-answer">Marked as the answer</span></> : null}
+              <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{x.body ?? <span className="muted">This comment was removed.</span>}</p>
+              {q && asker && !x.parentId && x.body && x.author.id !== me!.user.id && p.status === 'published' ? <Act path={`/v1/social/posts/${id}/answer`} back={back} inline>
+                {x.id === q.answerId ? <><input type="hidden" name="commentId" value="" /><Btn kind="quiet">Take off the mark</Btn></> : <><input type="hidden" name="commentId" value={x.id} /><Btn kind="line">Mark as the answer</Btn></>}</Act> : null}</div>)) : <p className="muted">{q ? 'No answers yet.' : 'No comments yet.'}</p>}
+          {me ? (p.status === 'published' ? <Act path={`/v1/social/posts/${id}/comments`} back={back}><Field label={q ? 'Your answer' : 'Add a comment'} name="body" type="textarea" rows={3} required /><Btn>{q ? 'Post answer' : 'Comment'}</Btn></Act> : null)
+            : <p className="small"><Link href={`/login?next=${encodeURIComponent(back)}`}>{q ? 'Sign in to answer' : 'Sign in to comment'}</Link></p>}
         </div>
         <p className="small"><Link href={me ? '/portal/feed' : '/'}>{me ? 'Back to the feed' : 'THE NET home'}</Link></p>
       </div>

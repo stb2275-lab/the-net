@@ -153,10 +153,11 @@ export async function generateMonthly(t: Tx, assoc: string, period: string, by: 
   const sponsors = (await t.query(`select s.id, s.business_id, b.display_name from sponsor_applications s join businesses b on b.id = s.business_id
     where s.association_id = $1 and s.status = 'approved' and s.reports_authorized`, [assoc])).rows;
   for (const s of sponsors) {
-    const ads = (await t.query(`select a.headline, a.slot, (select count(*)::int from ad_clicks c where c.ad_id = a.id and c.day >= $2 and c.day < $3) clicks from ad_placements a
+    const ads = (await t.query(`select a.headline, a.slot, (select count(*)::int from ad_clicks c where c.ad_id = a.id and c.day >= $2 and c.day < $3) clicks,
+      (select count(*)::int from ad_impressions i where i.ad_id = a.id and i.day >= $2 and i.day < $3) seen from ad_placements a
       where a.business_id = $1 and a.status in ('approved','ended','paused') and a.starts_on < $3 and a.ends_on >= $2 order by a.starts_on`, [s.business_id, from, to])).rows;
-    const rows: [string, string][] = ads.length ? ads.map(a => [`${a.headline} (${a.slot.replace('_', ' ')})`, `${a.clicks} clicks`]) : [['Placements running this month', '0']];
-    await save('sponsor', s.id, s.display_name, { ...base(`${s.display_name}: monthly sponsor report`, 'Sponsor'), sections: [{ title: 'Sponsor performance', rows, note: 'Clicks are counted once per visitor per day. Impressions are not measured.' }],
+    const rows: [string, string][] = ads.length ? ads.map(a => [`${a.headline} (${a.slot.replace('_', ' ')})`, `${a.seen} seen, ${a.clicks} clicks`]) : [['Placements running this month', '0']];
+    await save('sponsor', s.id, s.display_name, { ...base(`${s.display_name}: monthly sponsor report`, 'Sponsor'), sections: [{ title: 'Sponsor performance', rows, note: 'Seen and clicks are counted once per visitor per day. Seen means at least half of the placement was on screen for one second.' }],
       actions: ['Talk with the sponsorship office about next month\'s placements.'] }, await leadsOf(t, s.business_id));
   }
 

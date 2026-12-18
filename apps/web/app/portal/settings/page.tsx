@@ -38,7 +38,7 @@ export default async function Settings({ searchParams }: { searchParams: SP }) {
       <Flash sp={sp} />
       <Tabs base="/portal/settings" current={tab} tabs={[['membership', 'Membership'], ['notifications', 'Notifications'], ['texts', 'Member texts'], ['account', 'Account']]} />
       {tab === 'membership' && (biz ? <Membership bizId={biz.id} bizName={biz.name} back={back} isOwner={biz.role === 'owner'} canPay={biz.role === 'owner' || biz.role === 'manager'} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Membership belongs to a business.</Empty>)}
-      {tab === 'notifications' && <Notifications />}
+      {tab === 'notifications' && <><Notifications /><BidDeadlineRule /></>}
       {tab === 'texts' && <MemberTexts />}
       {tab === 'account' && (
         <div className="panel"><h2>Account</h2>
@@ -131,6 +131,21 @@ async function Notifications() {
               {(c === 'in_app' ? ['immediate', 'off'] : ['immediate', 'daily', 'weekly', 'off']).map(o => <option key={o} value={o}>{human(o)}</option>)}</select></td>))}</tr>)}</tbody></table></div>
       <button className="btn btn-gold" style={{ marginTop: 12 }}>Save preferences</button>
     </form>
+  );
+}
+
+// RR-133 (S25-0634): the member's own rule for government bid deadline notices.
+async function BidDeadlineRule() {
+  const r = await api<{ enabled: boolean; daysBefore: number }>('/v1/notifications/bid-deadlines');
+  if (!r.ok) return <ApiNotice error={r} />;
+  return (
+    <div data-testid="bid-deadline-rule"><Act path="/v1/notifications/bid-deadlines" method="PUT" back="/portal/settings?tab=notifications" bools={['enabled']} className="panel">
+      <h2>Bid deadlines</h2>
+      <p className="small muted" data-testid="bid-deadline-summary">{r.data.enabled ? `On. You get a notice ${r.data.daysBefore === 0 ? 'on the due date' : `${r.data.daysBefore} day${r.data.daysBefore === 1 ? '' : 's'} before the due date`} of each government bid your business is watching or preparing.` : 'Off. You get no bid deadline notices.'} Owners, managers and sales reps get these notices.</p>
+      <Check label="Tell me about bid deadlines" name="enabled:b" checked={r.data.enabled} />
+      <Field label="Days before the due date (0 to 60)" name="daysBefore:n" type="number" min={0} max={60} defaultValue={r.data.daysBefore} required />
+      <Btn>Save bid deadline notices</Btn>
+    </Act></div>
   );
 }
 

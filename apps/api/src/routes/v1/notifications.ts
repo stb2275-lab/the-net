@@ -42,6 +42,18 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return { ok: true };
   });
+  // RR-133 (S25-0634): the member's own bid deadline rule. On by default, 3 days before the due date.
+  app.get('/bid-deadlines', { schema: { tags: ['notifications'] } }, async (req) => {
+    const a = req.requireUser();
+    const r = (await app.db.tx(req.ctx(), t => t.query('select enabled, days_before from bid_deadline_alerts where user_id = $1', [a.userId]))).rows[0];
+    return { enabled: r?.enabled ?? true, daysBefore: r?.days_before ?? 3 };
+  });
+  app.put('/bid-deadlines', { schema: { tags: ['notifications'], body: z.object({ enabled: z.boolean(), daysBefore: z.number().int().min(0).max(60) }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    await app.db.tx(req.ctx(), t => t.query(`insert into bid_deadline_alerts(user_id, enabled, days_before) values ($1,$2,$3)
+      on conflict (user_id) do update set enabled = excluded.enabled, days_before = excluded.days_before, updated_at = now()`, [a.userId, b.enabled, b.daysBefore]));
+    return { enabled: b.enabled, daysBefore: b.daysBefore };
+  });
   app.post('/devices', { schema: { tags: ['notifications'], body: z.object({ expoPushToken: z.string().regex(/^Expo(nent)?PushToken\[[\w-]+\]$/), platform: z.enum(['ios', 'android']) }) } }, async (req) => {
     const a = req.requireUser();
     await app.db.system(t => t.query(`insert into push_devices(user_id, expo_push_token, platform) values ($1,$2,$3) on conflict (expo_push_token) do update set user_id = excluded.user_id, platform = excluded.platform, revoked_at = null`,

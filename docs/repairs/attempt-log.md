@@ -170,5 +170,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-159 | C21-0204 integrate attendance and engagement information into the CRM | 1 | ceffb0f | READY FOR VERIFICATION |
 | RR-160 | LP-0022 members who gave the most shares sort to the top of their industry, with a note saying so | 1 | 5215149 | READY FOR VERIFICATION |
 | RR-161 | LP-0028 member page panel Featured by: every post other members made about this business, pills with avatar and first name and a + more count | 1 | 4909b06, f91b2a6 | READY FOR VERIFICATION |
+| RR-162 | Owner request 18 December 2026: member-hosted events (workshops members put on and invite other members to) must be clear without explanation, with a real working model, and members must be able to work together on an event | 1 | fa4bdb4 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -248,5 +248,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M90 | Mobile room shared documents | 1 | d3d354b | READY FOR VERIFICATION |
 | RR-M91 | Mobile public website links | 1 | cc6be79 | READY FOR VERIFICATION |
 | RR-M92 | Mobile monthly sponsor report | 1 | 3e13173 | READY FOR VERIFICATION |
+| RR-M93 | Events on partner websites on the phone | 1 | ac858c4 | READY FOR VERIFICATION |
+| RR-M94 | Remaining notice links on the phone | 1 | ac858c4 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

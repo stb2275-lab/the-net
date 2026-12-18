@@ -6,7 +6,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -36,6 +36,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'homepage' && <HomepageSections back={back} />}
+      {tab === 'communities' && <CommunitiesAdmin back={back} kind={(sp as any).kind === 'grant' ? 'grant' : 'bid'} status={['open', 'closed', 'withdrawn', 'all'].includes(sp.status ?? '') ? sp.status! : 'open'} />}
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
       {tab === 'deletions' && <Deletions back={back} status={sp.status ?? 'requested'} />}
       {tab === 'privacy' && <PrivacyReview back={back} />}
@@ -597,6 +598,42 @@ async function HomepageSections({ back }: { back: string }) {
         </div>))}
       <Btn>Save homepage sections</Btn>
     </Act>
+  );
+}
+
+// RR-103 (S25-0599, S25-0602, S25-0603): every industry community, and the government bids and grant opportunities posted in them, in one place.
+async function CommunitiesAdmin({ back, kind, status }: { back: string; kind: 'bid' | 'grant'; status: string }) {
+  const [ov, op] = await Promise.all([api<{ communities: any[] }>('/v1/communities/admin/overview'), api<{ opportunities: any[] }>(`/v1/communities/admin/opportunities?kind=${kind}&status=${status}`)]);
+  const here = `/portal/admin?tab=communities&kind=${kind}&status=${status}`;
+  const when = (d: string | null) => d ? dateParts(d).full : 'Never';
+  return (
+    <>
+      {guard(ov) ? <Denied /> : !ov.ok ? <ApiNotice error={ov} /> : (
+        <div className="panel"><h2>Industry communities</h2>
+          <p className="small muted">Create a community and name its moderators and sponsors from <a href="/portal/communities">Industry Communities</a>. Archiving hides a community and its messaging room from members; nothing is deleted.</p>
+          {ov.data.communities.length ? ov.data.communities.map(c => (
+            <div key={c.id} className="row" data-testid="admin-community"><div><b><a href={`/portal/communities/${c.slug}`}>{c.name}</a></b> <Tag gold={c.status === 'active'}>{human(c.status)}</Tag>
+              <div className="small muted">{c.members} members · {c.moderators.length ? `moderators ${c.moderators.join(', ')}` : 'no moderator named'} · {c.sponsors} sponsors · {c.resources} resources</div>
+              <div className="small muted">{c.topics} topics ({c.lockedTopics} locked) · removed by moderators: {c.removedTopics} topics, {c.removedReplies} replies · open: {c.openBids} bids, {c.openGrants} grants{c.uncheckedSources ? ` · ${c.uncheckedSources} sources not checked in 30 days` : ''} · last activity {when(c.lastActivity)}</div></div>
+              <Act path={`/v1/communities/${c.id}`} method="PATCH" back={here}><input type="hidden" name="status" value={c.status === 'active' ? 'archived' : 'active'} /><Btn kind="quiet">{c.status === 'active' ? 'Archive' : 'Restore'}</Btn></Act></div>
+          )) : <p className="muted">No communities yet.</p>}
+        </div>)}
+      <div className="panel"><h2>Government bids and grant opportunities</h2>
+        <p className="small muted">Posted by community moderators, each with its official source. Tracking counts are how many member businesses saved it to their bidding portal or grant leads; their own records stay private.</p>
+        <div className="btns">
+          {([['bid', 'Government bids'], ['grant', 'Grant opportunities']] as const).map(([k, l]) => <a key={k} className={`btn ${k === kind ? '' : 'line'}`} href={`/portal/admin?tab=communities&kind=${k}&status=${status}`}>{l}</a>)}
+          {(['open', 'closed', 'withdrawn', 'all'] as const).map(s => <a key={s} className={`btn ${s === status ? '' : 'quiet'}`} href={`/portal/admin?tab=communities&kind=${kind}&status=${s}`}>{human(s)}</a>)}
+        </div>
+        {guard(op) ? <Denied /> : !op.ok ? <ApiNotice error={op} /> : op.data.opportunities.length ? op.data.opportunities.map(o => (
+          <div key={o.id} className="row" data-testid="admin-opportunity"><div><b>{o.title}</b> <Tag gold={o.status === 'open'}>{human(o.status)}</Tag>{o.sourceStale ? <> <Tag>Source check due</Tag></> : null}
+            <div className="small muted">{o.issuer}{o.level ? ` · ${human(o.level)}` : ''}{o.number ? ` · ${o.number}` : ''} · {o.community}{o.dueAt ? ` · due ${dateParts(o.dueAt).full}` : ''}{o.estValueCents !== null ? ` · estimated ${money(o.estValueCents)}` : ''}</div>
+            <div className="small muted"><a href={o.sourceUrl} rel="noopener noreferrer" target="_blank">Official source</a> · checked {when(o.sourceCheckedAt)}{o.checkedBy ? ` by ${o.checkedBy}` : ''} · posted by {o.postedBy ?? 'a moderator'} · tracked by {o.tracked} {o.tracked === 1 ? 'business' : 'businesses'}</div></div>
+            <div className="btns">
+              <Act path={`/v1/communities/${o.communityId}/opportunities/${o.id}`} back={here}><input type="hidden" name="sourceChecked:b" value="true" /><Btn kind="line">I checked the source today</Btn></Act>
+              <Act path={`/v1/communities/${o.communityId}/opportunities/${o.id}`} back={here}><select name="status" defaultValue={o.status} aria-label={`Status for ${o.title}`}>{['open', 'closed', 'withdrawn'].map(s => <option key={s} value={s}>{human(s)}</option>)}</select> <Btn kind="quiet">Update</Btn></Act></div></div>
+        )) : <p className="muted">Nothing here for this view.</p>}
+      </div>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHmac } from 'node:crypto';
 import { z } from 'zod';
 import QRCode from 'qrcode';
 import { audit } from '../../lib/audit.js';
@@ -8,7 +8,7 @@ import { requireActiveMember, requireBizRole, requirePerm } from '../../lib/guar
 import { notify } from '../../lib/notify.js';
 import { notifyChange } from '../../lib/realtime.js';
 import { enqueue } from '../../lib/outbox.js';
-import { newToken, hashToken } from '../../security/tokens.js';
+import { hashToken } from '../../security/tokens.js';
 import { eventIcs, expandRecurrence } from '../../lib/ics.js';
 import type { Tx } from '../../db.js';
 import { approvalStep, clearApprovals } from '../../lib/approvals.js';
@@ -92,6 +92,7 @@ const PUBLIC_GUESTS = 'Choose The public site so non-members can find the event.
 export function partnerConsentText(partner: string) { return `Share my name and email with ${partner}, the member business that shared this event, so they can follow up with me.`; }
 
 export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
+  const ticketToken = (regId: string) => createHmac('sha256', app.cfg.FIELD_ENCRYPTION_KEY).update(`event-ticket|${regId}`).digest('base64url').slice(0, 24);
   app.post('/', { schema: { tags: ['events'], body: eventBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (!validTz(b.timeZone)) throw bad('bad_time_zone');
@@ -321,7 +322,10 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     const used = (await t.query(`select app.event_seats_used($1) as n`, [eventId])).rows[0].n;
     const ttUsed = (await t.query(`select app.ticket_seats_used($1) as n`, [tt.id])).rows[0].n;
     const full = (e.capacity && used + quantity > e.capacity) || (tt.quantity && ttUsed + quantity > tt.quantity);
-    const qr = newToken(18);
+    // RR-165 (E-19): the ticket code is worked out from the registration id with the server key, so the member can open
+    // My ticket any time (and a waitlisted member gets a working ticket once promoted). Only its hash is stored, as before.
+    const regId = randomUUID();
+    const qr = ticketToken(regId);
     let consentId: number | null = null;
     if (followupConsent && userId) {
       const c = await t.query(`insert into consent_records(user_id, channel, purpose, granted, source, text_shown, ip) values ($1,'crm_followup',$2,true,'event_registration',$3,$4) returning id`,
@@ -340,9 +344,9 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     }
     const status = full ? 'waitlisted' : tt.price_cents > 0 ? 'pending_payment' : 'confirmed';
     const pos = full ? (await t.query(`select app.event_waitlist_count($1) + 1 as n`, [eventId])).rows[0].n : null;
-    const r = await t.query(`insert into event_registrations(event_id, ticket_type_id, user_id, guest_name, guest_email, status, quantity, qr_token_hash, followup_consent, consent_record_id, waitlist_position, idempotency_key, partner_link_id, partner_followup_consent)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id, status`,
-      [eventId, tt.id, userId, guest?.name ?? null, guest?.email ?? null, status, quantity, hashToken(qr), followupConsent, consentId, pos, idem, partnerLinkId, partnerConsent]);
+    const r = await t.query(`insert into event_registrations(event_id, ticket_type_id, user_id, guest_name, guest_email, status, quantity, qr_token_hash, followup_consent, consent_record_id, waitlist_position, idempotency_key, partner_link_id, partner_followup_consent, id)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id, status`,
+      [eventId, tt.id, userId, guest?.name ?? null, guest?.email ?? null, status, quantity, hashToken(qr), followupConsent, consentId, pos, idem, partnerLinkId, partnerConsent, regId]);
     return { ...r.rows[0], qrToken: status === 'confirmed' ? qr : null, waitlistPosition: pos, priceCents: tt.price_cents, title: e.title, event: e };
   }
 
@@ -389,6 +393,103 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       await notifyChange(t, 'event', r.event_id, { public: true });
       return { ok: true, refundRequested: !!r.order_id };
     });
+  });
+
+  // RR-165 (E-22): after the event. Once it has ended the host thanks the guests who came and sends the short survey; each goes
+  // once, as an in-app notice to members who were checked in. Results are counts and comments only, shown to the host.
+  const STANDARD_SURVEY = [
+    { id: 'useful', text: 'How useful was this event for your business?', type: 'rating' },
+    { id: 'again', text: 'Would you come to this host\'s next event?', type: 'choice', options: ['Yes', 'No'] },
+    { id: 'comment', text: 'Anything the host should know?', type: 'text' },
+  ];
+  async function hostEvent(t: Tx, id: string) {
+    const e = (await t.query('select id, title, status, starts_at, ends_at, organizer_business_id from events where id = $1', [id])).rows[0];
+    if (!e) throw notFound('event');
+    if (!(await t.query('select app.event_owner($1) as o', [id])).rows[0].o) throw forbidden();
+    return e;
+  }
+  const ended = (e: any) => e.status === 'completed' || (e.status === 'published' && new Date(e.ends_at ?? e.starts_at).getTime() < Date.now());
+  const cameUsers = async (t: Tx, id: string) => (await t.query(`select distinct user_id from event_registrations where event_id = $1 and status = 'confirmed' and checked_in_at is not null and user_id is not null`, [id])).rows.map(r => r.user_id as string);
+
+  app.get('/:id/after', { schema: { tags: ['events'], params: z.object({ id: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const e = await hostEvent(t, req.params.id);
+      const f = (await t.query('select * from event_followups where event_id = $1', [e.id])).rows[0];
+      const c = (await t.query(`select count(*) filter (where checked_in_at is not null)::int as came, count(*) filter (where checked_in_at is not null and followup_consent)::int as agreed
+        from event_registrations where event_id = $1 and status = 'confirmed'`, [e.id])).rows[0];
+      const rs = (await t.query('select answers from event_survey_responses where event_id = $1 order by submitted_at desc', [e.id])).rows.map(r => r.answers);
+      const ratings = rs.map(a => Number(a.useful)).filter(n => n >= 1 && n <= 5);
+      return { ended: ended(e), came: c.came, agreedToFollowUp: c.agreed,
+        thanks: f?.thanks_sent_at ? { sentAt: f.thanks_sent_at, count: f.thanks_count, message: f.thanks_message } : null,
+        survey: f?.survey_sent_at ? { sentAt: f.survey_sent_at, count: f.survey_count } : null,
+        results: { responses: rs.length, averageRating: ratings.length ? Math.round(ratings.reduce((x, y) => x + y, 0) / ratings.length * 10) / 10 : null,
+          wouldComeAgain: rs.filter(a => a.again === 'Yes').length, wouldNotComeAgain: rs.filter(a => a.again === 'No').length,
+          comments: rs.map(a => typeof a.comment === 'string' ? a.comment.trim() : '').filter(Boolean).slice(0, 50) } };
+    });
+  });
+
+  app.post('/:id/after/thank-you', { schema: { tags: ['events'], params: z.object({ id: uuid }), body: z.object({ message: z.string().trim().min(3).max(600) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const e = await hostEvent(t, req.params.id);
+      if (!ended(e)) throw bad('event_not_ended', 'The thank-you note opens once the event has ended.');
+      const f = (await t.query('select thanks_sent_at from event_followups where event_id = $1 for update', [e.id])).rows[0];
+      if (f?.thanks_sent_at) throw conflict('already_sent', 'The thank-you note was already sent.');
+      const users = await cameUsers(t, e.id);
+      if (!users.length) throw bad('nobody_checked_in', 'Nobody was checked in at the door, so there is no one to thank yet.');
+      for (const u of users) await notify(t, { userId: u, event: 'event.followup', title: `Thank you for coming to ${e.title}`, body: req.body.message, link: `/events/${e.id}`, dedupeKey: `ev-thanks:${e.id}:${u}` });
+      await t.query(`insert into event_followups(event_id, thanks_message, thanks_sent_at, thanks_count) values ($1,$2,now(),$3)
+        on conflict (event_id) do update set thanks_message = excluded.thanks_message, thanks_sent_at = excluded.thanks_sent_at, thanks_count = excluded.thanks_count`, [e.id, req.body.message, users.length]);
+      await audit(t, { actor: a.userId, action: 'event.thank_you', targetType: 'event', targetId: e.id, businessId: e.organizer_business_id, detail: { count: users.length } });
+      return { ok: true, sent: users.length };
+    });
+  });
+
+  app.post('/:id/after/survey', { schema: { tags: ['events'], params: z.object({ id: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const e = await hostEvent(t, req.params.id);
+      if (!ended(e)) throw bad('event_not_ended', 'The survey opens once the event has ended.');
+      const f = (await t.query('select survey_sent_at from event_followups where event_id = $1 for update', [e.id])).rows[0];
+      if (f?.survey_sent_at) throw conflict('already_sent', 'The survey was already sent.');
+      const users = await cameUsers(t, e.id);
+      if (!users.length) throw bad('nobody_checked_in', 'Nobody was checked in at the door, so there is no one to ask yet.');
+      await t.query(`insert into event_surveys(event_id, questions) values ($1,$2) on conflict (event_id) do nothing`, [e.id, JSON.stringify(STANDARD_SURVEY)]);
+      for (const u of users) await notify(t, { userId: u, event: 'event.followup', title: `Two quick questions about ${e.title}`, body: 'Your answers go to the host and help make the next event better.', link: `/events/${e.id}#survey`, dedupeKey: `ev-survey:${e.id}:${u}` });
+      await t.query(`insert into event_followups(event_id, survey_sent_at, survey_count) values ($1,now(),$2)
+        on conflict (event_id) do update set survey_sent_at = excluded.survey_sent_at, survey_count = excluded.survey_count`, [e.id, users.length]);
+      await audit(t, { actor: a.userId, action: 'event.survey_sent', targetType: 'event', targetId: e.id, businessId: e.organizer_business_id, detail: { count: users.length } });
+      return { ok: true, sent: users.length };
+    });
+  });
+
+  // The member's view of the survey: the questions when the host has sent it, and whether this member already answered.
+  app.get('/:id/survey', { schema: { tags: ['events'], params: z.object({ id: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const s = (await t.query('select questions from event_surveys where event_id = $1', [req.params.id])).rows[0];
+      const reg = (await t.query(`select id from event_registrations where event_id = $1 and user_id = $2 and status = 'confirmed' and checked_in_at is not null`, [req.params.id, a.userId])).rows[0];
+      if (!s || !reg) return { survey: null };
+      const done = (await t.query('select 1 from event_survey_responses where event_id = $1 and registration_id = $2', [req.params.id, reg.id])).rowCount;
+      return { survey: { questions: s.questions, answered: !!done } };
+    });
+  });
+
+  // RR-165 (E-19): My ticket. The signed-in member's confirmed registration for this event, with the QR picture, the full code
+  // the host's scanner reads and a short ticket number. A registration made before RR-165 gets its code moved to the worked-out one.
+  app.get('/:id/my-ticket', { schema: { tags: ['events'], params: z.object({ id: uuid }) } }, async (req) => {
+    const a = req.requireUser();
+    const regs = await app.db.tx(req.ctx(), t => t.query(`select r.id, r.status, r.quantity, r.checked_in_at, r.qr_token_hash, e.title, e.starts_at, e.time_zone
+      from event_registrations r join events e on e.id = r.event_id where r.event_id = $1 and r.user_id = $2 and r.status <> 'canceled' order by r.created_at desc limit 1`, [req.params.id, a.userId]));
+    const r = regs.rows[0];
+    if (!r) throw notFound('registration');
+    if (r.status !== 'confirmed') return { ticket: null, status: r.status };
+    const tok = ticketToken(r.id);
+    if (r.qr_token_hash !== hashToken(tok)) await app.db.system(t => t.query('update event_registrations set qr_token_hash = $3 where id = $1 and user_id = $2', [r.id, a.userId, hashToken(tok)]));
+    const code = `thenet:ticket:${r.id}:${tok}`;
+    return { status: r.status, ticket: { registrationId: r.id, number: r.id.slice(0, 8).toUpperCase(), quantity: r.quantity, checkedInAt: r.checked_in_at, title: r.title, startsAt: r.starts_at, timeZone: r.time_zone,
+      code, qrSvg: await QRCode.toString(code, { type: 'svg', margin: 2, width: 280 }) } };
   });
 
   app.get('/registrations/:id/ticket.png', { schema: { tags: ['events'], params: z.object({ id: uuid }), querystring: z.object({ token: z.string().min(10).max(60) }) } }, async (req, reply) => {
@@ -577,9 +678,12 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post('/:id/survey/responses', { schema: { tags: ['events'], params: z.object({ id: uuid }), body: z.object({ answers: z.record(z.string(), z.union([z.string().max(2000), z.number().min(1).max(5)])) }) } }, async (req) => {
     const a = req.requireUser();
     await app.db.tx(req.ctx(), async t => {
-      const reg = (await t.query(`select id from event_registrations where event_id = $1 and user_id = $2 and status = 'confirmed'`, [req.params.id, a.userId])).rows[0];
+      // RR-165: answers come from guests who were checked in, once each, to a survey the host sent.
+      if (!(await t.query('select 1 from event_surveys where event_id = $1', [req.params.id])).rowCount) throw notFound('survey');
+      const reg = (await t.query(`select id from event_registrations where event_id = $1 and user_id = $2 and status = 'confirmed' and checked_in_at is not null`, [req.params.id, a.userId])).rows[0];
       if (!reg) throw forbidden('attendees_only');
-      await t.query(`insert into event_survey_responses(event_id, registration_id, answers) values ($1,$2,$3) on conflict (event_id, registration_id) do update set answers = excluded.answers, submitted_at = now()`, [req.params.id, reg.id, JSON.stringify(req.body.answers)]);
+      const ins = await t.query(`insert into event_survey_responses(event_id, registration_id, answers) values ($1,$2,$3) on conflict (event_id, registration_id) do nothing`, [req.params.id, reg.id, JSON.stringify(req.body.answers)]);
+      if (!ins.rowCount) throw conflict('already_answered', 'You already answered this survey. Thank you.');
     });
     return { ok: true };
   });

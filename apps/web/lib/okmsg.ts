@@ -7,6 +7,9 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   eventSaved: { text: 'Changes saved. Anyone registered is told about a new date, time or place.', fields: [] },
   checkedIn: { text: 'Checked in.', fields: [] },
   registered: { text: 'You are registered.', fields: [] },
+  thanksSent: { text: 'Thank-you note sent to {0} guests who came.', fields: ['sent'] },
+  surveySent: { text: 'Survey sent to {0} guests who came. Answers show here as they come in.', fields: ['sent'] },
+  surveyAnswered: { text: 'Thank you. Your answers went to the host.', fields: [] },
 };
 export function okText(key: string | undefined, vals: string | undefined) {
   const m = key ? OK_MSGS[key] : undefined;

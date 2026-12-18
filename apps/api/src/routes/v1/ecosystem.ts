@@ -371,7 +371,8 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
     dueAt: iso.optional(), questionsDueAt: iso.optional(), estValueCents: z.number().int().min(0).optional(), notes: z.string().max(4000).optional() });
   const bidView = (r: any) => ({ id: r.id, title: r.title, agency: r.agency, level: r.level, solicitationNo: r.solicitation_no, sourceUrl: r.source_url, naics: r.naics, setAside: r.set_aside,
     dueAt: r.due_at, questionsDueAt: r.questions_due_at, estValueCents: r.est_value_cents == null ? null : Number(r.est_value_cents), status: r.status,
-    awardValueCents: r.award_value_cents == null ? null : Number(r.award_value_cents), notes: r.notes, checklist: r.checklist, updatedAt: r.updated_at });
+    awardValueCents: r.award_value_cents == null ? null : Number(r.award_value_cents), notes: r.notes, checklist: r.checklist, updatedAt: r.updated_at,
+    sourceCheckedAt: r.source_checked_at, communityOpportunityId: r.community_opportunity_id });
   app.get('/bids', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -385,23 +386,27 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t); await requireBizRole(t, b.businessId, ANY_ROLE);
       const id = randomUUID();
-      await t.query(`insert into gov_bids(id, business_id, user_id, title, agency, level, solicitation_no, source_url, naics, set_aside, due_at, questions_due_at, est_value_cents, notes, checklist)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [id, b.businessId, a.userId, b.title, b.agency, b.level, b.solicitationNo ?? null, b.sourceUrl ?? null, b.naics ?? null,
+      await t.query(`insert into gov_bids(id, business_id, user_id, title, agency, level, solicitation_no, source_url, naics, set_aside, due_at, questions_due_at, est_value_cents, notes, checklist, source_checked_at)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, case when $8::text is null then null else now() end)`, [id, b.businessId, a.userId, b.title, b.agency, b.level, b.solicitationNo ?? null, b.sourceUrl ?? null, b.naics ?? null,
         b.setAside ?? null, b.dueAt ?? null, b.questionsDueAt ?? null, b.estValueCents ?? null, b.notes ?? null, JSON.stringify(BID_CHECKLIST.map(label => ({ label, done: false })))]);
       return { id };
     });
     return reply.code(201).send(out);
   });
   app.post('/bids/:id', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['watching', 'preparing', 'submitted', 'awarded', 'not_awarded', 'no_bid', 'canceled']).optional(),
-    awardValueCents: z.number().int().min(0).optional(), notes: z.string().max(4000).optional(), done: z.array(z.string()).max(20).optional(), dueAt: iso.optional() }) } }, async (req) => {
+    awardValueCents: z.number().int().min(0).optional(), notes: z.string().max(4000).optional(), done: z.array(z.string()).max(20).optional(), dueAt: iso.optional(),
+    sourceChecked: z.literal(true).optional() }) } }, async (req) => {
     req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       const r = (await t.query('select * from gov_bids where id = $1 for update', [req.params.id])).rows[0];
       if (!r) throw notFound('bid');
       if (b.status === 'awarded' && b.awardValueCents == null && r.award_value_cents == null) throw bad('award_value_required', 'Enter the award amount to mark a bid awarded.');
       const checklist = b.done ? (r.checklist as { label: string; done: boolean }[]).map(c => ({ ...c, done: b.done!.includes(c.label) })) : r.checklist;
-      await t.query(`update gov_bids set status = coalesce($2, status), award_value_cents = coalesce($3, award_value_cents), notes = coalesce($4, notes), checklist = $5, due_at = coalesce($6, due_at) where id = $1`,
-        [r.id, b.status ?? null, b.awardValueCents ?? null, b.notes ?? null, JSON.stringify(checklist), b.dueAt ?? null]);
+      // S25-0528: recording that the official source was checked again needs an official source on the bid.
+      if (b.sourceChecked && !r.source_url) throw bad('source_required', 'Add the official https source before recording a check.');
+      await t.query(`update gov_bids set status = coalesce($2, status), award_value_cents = coalesce($3, award_value_cents), notes = coalesce($4, notes), checklist = $5, due_at = coalesce($6, due_at),
+          source_checked_at = case when $7 then now() else source_checked_at end where id = $1`,
+        [r.id, b.status ?? null, b.awardValueCents ?? null, b.notes ?? null, JSON.stringify(checklist), b.dueAt ?? null, !!b.sourceChecked]);
       return { ok: true };
     });
   });

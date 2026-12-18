@@ -1,0 +1,11 @@
+drop policy if exists res_d_mod on resources;
+drop policy if exists res_i_comm on resources;
+drop policy if exists dr_u_mod on discussion_replies;
+drop policy if exists disc_u_mod on discussions;
+drop policy if exists disc_i_comm on discussions;
+drop function if exists app.community_member(uuid);
+drop index if exists resources_community;
+drop index if exists discussions_community;
+alter table resources drop column if exists community_id;
+alter table discussion_replies drop column if exists removed_by, drop column if exists removed_at;
+alter table discussions drop column if exists removed_by, drop column if exists removed_at, drop column if exists community_id;

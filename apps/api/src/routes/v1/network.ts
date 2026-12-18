@@ -199,7 +199,8 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser(); const q = req.query;
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
-      const v: unknown[] = []; const w: string[] = ['true'];
+      // RR-98: community forum topics stay in their community; removed topics are not listed.
+      const v: unknown[] = []; const w: string[] = ['d.community_id is null', 'd.removed_at is null'];
       if (q.category) { v.push(q.category); w.push(`d.category = $${v.length}`); }
       if (q.q) { v.push('%' + q.q.replace(/[%_]/g, '') + '%'); w.push(`(d.title ilike $${v.length} or d.body ilike $${v.length})`); }
       const rows = (await t.query(`select d.*, p.display_name author, (select count(*)::int from discussion_replies r where r.discussion_id = d.id) replies
@@ -221,10 +222,11 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
-      const d = (await t.query('select d.*, p.display_name author from discussions d join public_people p on p.id = d.author_user_id where d.id = $1', [req.params.id])).rows[0];
+      const d = (await t.query(`select d.*, p.display_name author, c.slug community_slug from discussions d join public_people p on p.id = d.author_user_id
+        left join industry_communities c on c.id = d.community_id where d.id = $1 and d.removed_at is null and (d.community_id is null or app.community_visible(d.community_id))`, [req.params.id])).rows[0];
       if (!d) throw notFound('discussion');
-      const r = (await t.query('select r.*, p.display_name author from discussion_replies r join public_people p on p.id = r.author_user_id where r.discussion_id = $1 order by r.created_at', [d.id])).rows;
-      return { discussion: { id: d.id, category: d.category, title: d.title, body: d.body, author: d.author, locked: d.locked, createdAt: d.created_at },
+      const r = (await t.query('select r.*, p.display_name author from discussion_replies r join public_people p on p.id = r.author_user_id where r.discussion_id = $1 and r.removed_at is null order by r.created_at', [d.id])).rows;
+      return { discussion: { id: d.id, category: d.category, title: d.title, body: d.body, author: d.author, locked: d.locked, createdAt: d.created_at, community: d.community_slug ?? null },
         replies: r.map(x => ({ id: x.id, body: x.body, author: x.author, createdAt: x.created_at })) };
     });
   });
@@ -232,13 +234,14 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser();
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
-      const d = (await t.query('select * from discussions where id = $1', [req.params.id])).rows[0];
+      const d = (await t.query('select * from discussions where id = $1 and removed_at is null', [req.params.id])).rows[0];
       if (!d) throw notFound('discussion');
       if (d.locked) throw bad('discussion_locked');
+      if (d.community_id && !(await t.query('select app.community_member($1) ok', [d.community_id])).rows[0].ok) throw forbidden('community_members_only', 'Join the community to reply.');
       const r = (await t.query('insert into discussion_replies(discussion_id, author_user_id, body) values ($1,$2,$3) returning id', [d.id, a.userId, req.body.body])).rows[0];
       await t.query('update discussions set last_reply_at = now() where id = $1', [d.id]);
       if (d.author_user_id !== a.userId) await award(t, a.userId, 'discussion_reply', r.id);
-      if (d.author_user_id !== a.userId) await notify(t, { userId: d.author_user_id, event: 'discussion.reply', title: 'New reply to your discussion', body: d.title, link: '/portal/network?tab=discussions', dedupeKey: 'dr:' + r.id });
+      if (d.author_user_id !== a.userId) await notify(t, { userId: d.author_user_id, event: 'discussion.reply', title: 'New reply to your discussion', body: d.title, link: d.community_id ? `/portal/communities/${d.community_id}?topic=${d.id}` : '/portal/network?tab=discussions', dedupeKey: 'dr:' + r.id });
       return { id: r.id };
     });
     return reply.code(201).send(out);
@@ -257,7 +260,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
       await requireActiveMember(t);
       const rows = (await t.query(`select r.*, p.display_name added_by, o.display_name owner_name, (r.review_on is not null and r.review_on <= (now() at time zone 'America/Chicago')::date) review_due
         from resources r join public_people p on p.id = r.user_id left join public_people o on o.id = r.owner_user_id
-        where ($1::text is null or r.category = $1) and (not coalesce($2, false) or (r.review_on is not null and r.review_on <= (now() at time zone 'America/Chicago')::date))
+        where r.community_id is null and ($1::text is null or r.category = $1) and (not coalesce($2, false) or (r.review_on is not null and r.review_on <= (now() at time zone 'America/Chicago')::date))
         order by r.category, r.title limit 500`, [req.query.category ?? null, req.query.reviewDue ?? null])).rows;
       return { resources: rows.map(r => resView(r, a.userId)) };
     });

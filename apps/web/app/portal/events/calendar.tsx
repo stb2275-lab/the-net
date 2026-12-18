@@ -19,7 +19,7 @@ export async function EventCalendar({ view, date, mine }: { view: 'day' | 'week'
   const end = view === 'day' ? addDays(start, 1) : view === 'week' ? addDays(start, 7) : shiftMonth(start, 1);
   const prev = view === 'month' ? shiftMonth(start, -1) : addDays(start, view === 'week' ? -7 : -1);
   const href = (d: string, v: string = view, m = mine) => `${BASE}&view=${v}&date=${d}${m === 'yes' ? '&mine=yes' : ''}`;
-  const q = new URLSearchParams({ from: centralToIso(start), to: new Date(Date.parse(centralToIso(end)) - 1).toISOString(), limit: '100' });
+  const q = new URLSearchParams({ from: centralToIso(start), to: new Date(Date.parse(centralToIso(end)) - 1).toISOString(), limit: '500' });
   if (mine === 'yes') q.set('mine', 'true');
   const r = await api<{ events: Ev[] }>('/v1/events?' + q);
   const days = Math.round((Date.parse(end) - Date.parse(start)) / 864e5);

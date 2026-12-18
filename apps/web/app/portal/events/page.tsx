@@ -33,7 +33,10 @@ export default async function PortalEvents({ searchParams }: { searchParams: Pro
 }
 
 async function Calendar({ back }: { back: string }) {
-  const [all, mine] = await Promise.all([api<{ events: any[] }>('/v1/events?limit=60'), api<{ events: any[] }>('/v1/events?mine=true&limit=60')]);
+  // The list covers the next 60 days in full; later events are in the month view.
+  const until = new Date(Date.now() + 60 * 864e5).toISOString();
+  const all = await api<{ events: any[] }>(`/v1/events?limit=500&to=${encodeURIComponent(until)}`);
+  const mine = await api<{ events: any[] }>(`/v1/events?mine=true&limit=500&to=${encodeURIComponent(until)}`);
   const myReg = new Map<string, string>(mine.ok ? mine.data.events.map(e => [e.id, e.myRegistrationId]) : []);
   const mineIds = new Set(myReg.keys());
   if (!all.ok) return <ApiNotice error={all} />;
@@ -48,7 +51,7 @@ async function Calendar({ back }: { back: string }) {
           {mineIds.has(e.id) ? <div style={{ textAlign: 'right' }}><Tag gold>Signed up</Tag>{myReg.get(e.id) ? <Act path={`/v1/events/registrations/${myReg.get(e.id)}/cancel`} back={back}><Btn kind="line">Cancel</Btn></Act> : null}</div> : e.status === 'canceled' ? <Tag>Canceled</Tag>
             : <Act path={`/v1/events/${e.id}/register`} back={back}><input type="hidden" name="policyAccepted:b" value="true" /><input type="hidden" name="idempotencyKey" value={`web-${e.id}`} /><Btn>I’m in</Btn></Act>}
         </div>);
-    })}</div>
+    })}<p className="small muted">This list shows the next 60 days. Later events are in the <a href="/portal/events?tab=calendar&view=month">month view</a>.</p></div>
   );
 }
 

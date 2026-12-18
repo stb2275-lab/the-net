@@ -6,6 +6,7 @@ import { Empty, Feature } from '@/components/Bits';
 import { EventRow } from '@/components/EventRow';
 import { currentUser } from '@/lib/api';
 import { HeroJoin } from './HeroJoin';
+import { HomeDiscover } from '@/components/HomeDiscover';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,6 +83,8 @@ export default async function Home() {
           ) : <Empty title="Member stories appear here">Each approved member records a 45-second story. The newest three are shown here as soon as they are published.</Empty>}
         </div>
       </section>
+
+      <HomeDiscover />
 
       <section className="section">
         <div className="wrap">

@@ -1,4 +1,4 @@
-import { money } from '@/lib/format';
+import { dateParts, money } from '@/lib/format';
 import { Act, Btn, Field, Pick, Tag, human } from '@/components/portal/Kit';
 
 // Grant Agent V4 package, remaining parts on the website: saved opportunities with CSV import and state feeds, the jurisdiction directory,
@@ -15,7 +15,7 @@ export function Saved({ leads, bizId, back, dir, sectors, types, imp }: { leads:
       {leads.length ? leads.map(l => (
         <div key={l.id} className="row"><div><b>{l.title}</b> <Tag>{l.status}</Tag>{l.fundingType ? <Tag>{l.fundingType}</Tag> : null}
           <div className="small muted">{l.issuer}{l.number ? ` · ${l.number}` : ''}{l.closeDate ? ` · closes ${l.closeDate}` : ''} · {l.origin === 'csv' ? 'imported file' : l.origin === 'manual' ? 'added by hand' : 'state feed'}</div>
-          <a className="small" href={l.url} target="_blank" rel="noopener noreferrer">Official listing</a></div>
+          <a className="small" href={l.url} target="_blank" rel="noopener noreferrer">Official listing</a>{l.sourceCheckedAt ? <span className="small muted" data-testid="lead-source-checked"> · Official source checked {dateParts(l.sourceCheckedAt).full} {dateParts(l.sourceCheckedAt).time}</span> : null}</div>
           {l.projectId ? <a className="btn btn-line" href={`/portal/grants?id=${l.projectId}`}>Open project</a> : (
             <Act path={`/v1/grants/leads/${l.id}/acquire`} back={back} next="/portal/grants?id={id}" inline>
               <Pick label="Industry" name="sectorCode" options={sectors.map((s: any) => [s.code, s.name] as [string, string])} />

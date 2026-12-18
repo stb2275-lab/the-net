@@ -39,6 +39,7 @@ export type Target =
   | { screen: 'members'; tab: 'members' | 'map' | 'chapters' }
   | { screen: 'publishing' }
   | { screen: 'scoreboard' }
+  | { screen: 'publicPage'; path: '/communities' | '/government-bids' | '/grant-opportunities' }
   | { screen: 'shares' }
   | { screen: 'communities' }
   | { screen: 'community'; slug: string }
@@ -146,6 +147,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   }
   // Share Scoreboard: the public page, and the member portal page where shares are recorded.
   if (a === 'scoreboard' && !b) return { screen: 'scoreboard' };
+  // Website RR-100 public pages: industry communities, open government bids and grant opportunities.
+  if ((a === 'communities' || a === 'government-bids' || a === 'grant-opportunities') && !b) return { screen: 'publicPage', path: `/${a}` as '/communities' };
   if (a === 'portal' && b === 'scoreboard' && !c) return { screen: 'shares' };
   // Members and map (/portal/members?tab=members|map|chapters) and the publishing calendar (/portal/publishing).
   if (a === 'portal' && b === 'members' && !c) {
@@ -221,6 +224,7 @@ export function routeFor(t: Target): string {
     case 'communities': return '/business/communities';
     case 'community': return `/business/community/${t.slug}`;
     case 'scoreboard': return '/scoreboard';
+    case 'publicPage': return t.path;
     case 'shares': return '/business/shares';
     case 'shareKit': return '/business/share-kit';
     case 'members': return `/business/members?tab=${t.tab}`;

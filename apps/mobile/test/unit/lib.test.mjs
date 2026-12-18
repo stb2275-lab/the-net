@@ -117,6 +117,11 @@ test('website links and QR codes map to the matching app screen', () => {
   // Community forum reply notices open the topic.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/communities/0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f?topic=1b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'discussion', id: '1b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.equal(parseLink('https://thenetdfw.com/portal/communities/roofing?topic=nope'), null);
+  // Public communities, government bids and grant opportunities.
+  for (const x of ['/communities', '/government-bids', '/grant-opportunities']) {
+    assert.deepEqual(parseLink(`https://thenetdfw.com${x}`), { screen: 'publicPage', path: x });
+    assert.equal(routeFor({ screen: 'publicPage', path: x }), x);
+  }
   assert.equal(routeFor({ screen: 'publishing' }), '/business/publishing');
   // CRM automations.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/workflows'), { screen: 'workflows' });

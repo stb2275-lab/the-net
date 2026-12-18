@@ -145,5 +145,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-133 | S25-0634 bid deadline notices | 1 | df1c6dd | READY FOR VERIFICATION |
 | RR-134 | Test fix: feed composer test (found in the RR-132 full web run) | 1 | ae69b9d | READY FOR VERIFICATION |
 | RR-135 | C21-0160 brand asset storage (matching member app R-135) | 1 | 31b07b8 | READY FOR VERIFICATION |
+| RR-136 | C21-0157 social profile directory (matching member app R-136) | 1 | b559941 | READY FOR VERIFICATION |
+| RR-137 | Verifier observation on RR-126: dues grace dates on CRM member records | 1 | 77bc2aa | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -87,6 +87,8 @@ async function lockEvent(t: Tx, eventId: string) {
 }
 
 /** RR-162: the words a member agrees to when a partner business may follow up. Shown on the form and kept on the consent record. */
+const PUBLIC_GUESTS = 'Choose The public site so non-members can find the event.';
+
 export function partnerConsentText(partner: string) { return `Share my name and email with ${partner}, the member business that shared this event, so they can follow up with me.`; }
 
 export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -96,6 +98,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     if (new Date(b.endsAt) <= new Date(b.startsAt)) throw bad('end_before_start');
     if (['webinar', 'virtual_meeting'].includes(b.kind) && !b.virtualUrl) throw bad('virtual_link_required');
     if (!b.virtualUrl && !b.address) throw bad('location_required', 'Add an address or a virtual meeting link.');
+    if (b.guestEligibility === 'public' && b.visibility !== 'public') throw bad('public_guests_need_public_site', PUBLIC_GUESTS);
     if (b.tickets.some(x => x.priceCents > 0) && !b.refundPolicy.trim()) throw bad('refund_policy_required', 'Paid events must state a refund policy before tickets go on sale.');
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
@@ -130,6 +133,9 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       const e = (await t.query('select * from events where id = $1 for update', [req.params.id])).rows[0];
       if (!e || !(await t.query('select app.event_owner($1) as o', [e.id])).rows[0].o) throw notFound('event');
       if (['canceled', 'completed'].includes(e.status)) throw bad('event_closed');
+      const vis = b.visibility ?? e.visibility;
+      if ((b.guestEligibility ?? e.guest_eligibility) === 'public' && vis !== 'public') throw bad('public_guests_need_public_site', PUBLIC_GUESTS);
+      if (b.startsAt || b.endsAt) { if (new Date(b.endsAt ?? e.ends_at) <= new Date(b.startsAt ?? e.starts_at)) throw bad('end_before_start', 'The end must be after the start.'); }
       const map: Record<string, string> = { kind: 'kind', title: 'title', description: 'description', coverAssetId: 'cover_asset_id', startsAt: 'starts_at', endsAt: 'ends_at', timeZone: 'time_zone',
         venueName: 'venue_name', address: 'address', virtualUrl: 'virtual_url', capacity: 'capacity', registrationDeadline: 'registration_deadline', guestEligibility: 'guest_eligibility',
         cancellationPolicy: 'cancellation_policy', refundPolicy: 'refund_policy', sponsorsText: 'sponsors_text', accessibility: 'accessibility', industryId: 'industry_id', visibility: 'visibility', reminderOffsetsMinutes: 'reminder_offsets_minutes' };
@@ -146,6 +152,14 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
         if (b.capacity < used) throw bad('capacity_below_registrations', `${used} people are already registered.`);
       }
       if (sets.length) await t.query(`update events set ${sets.join(', ')} where id = $1`, vals);
+      // RR-164 (E-04, E-14): a live members event moved to the public site goes back to THE NET for approval; an event waiting for
+      // approval that is moved back to members goes live at once, as members events do.
+      let status = e.status;
+      if (vis !== e.visibility) {
+        if (vis === 'public' && e.status === 'published') status = 'pending_approval';
+        if (vis === 'members' && e.status === 'pending_approval') status = 'published';
+        if (status !== e.status) await t.query('update events set status = $2 where id = $1', [e.id, status]);
+      }
       if (b.capacity !== undefined) await promoteWaitlist(t, e.id);
       await syncEventPost(t, e.id);
       const timeChanged = (b.startsAt && new Date(b.startsAt).getTime() !== new Date(e.starts_at).getTime()) || (b.address && b.address !== e.address);
@@ -154,7 +168,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
         for (const r of regs) await notify(t, { userId: r.user_id, event: 'event.upcoming', title: `${e.title} has a new time or place`, link: `/events/${e.id}`, dedupeKey: `ev-change:${e.id}:${Date.now()}:${r.user_id}` });
       }
       await audit(t, { actor: a.userId, action: 'event.update', targetType: 'event', targetId: e.id, businessId: e.organizer_business_id, detail: { fields: Object.keys(b) } });
-      return { ok: true };
+      return { ok: true, status };
     });
   });
 

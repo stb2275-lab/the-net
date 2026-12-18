@@ -204,5 +204,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M70 | Mobile CRM support tickets and Classroom on the member record | 1 | c639a74 | READY FOR VERIFICATION |
 | RR-M71 | Mobile post impressions | 1 | dbe7838 | READY FOR VERIFICATION |
 | RR-M72 | Mobile connect, refer and share on member pages | 1 | 458f666 | READY FOR VERIFICATION |
+| RR-M73 | Mobile business success stories | 1 | ccd8ee8 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

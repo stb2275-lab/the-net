@@ -166,5 +166,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M53 | Mobile My Numbers lead sources: by source, each lead's result, CSV | 1 | 0e99270 | READY FOR VERIFICATION |
 | RR-M54 | Mobile matchmaker territory, capability and qualification filters; profile fields | 1 | d72d52e | READY FOR VERIFICATION |
 | RR-M55 | Mobile Share Scoreboard: public leaders, explanation, links | 1 | 27783f9 | READY FOR VERIFICATION |
+| RR-M56 | Mobile members and map, chapters, publishing calendar | 1 | 1fa0415 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

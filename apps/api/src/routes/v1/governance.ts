@@ -632,6 +632,43 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-145 (EIE-0467, 0469, 0475, 0478, 0481, 0482): one Central month of a sponsor's results, counts only. The business's owner or manager
+  // reads its own; the office (ads.manage) reads any business, to weigh a renewal on documented results. Months offered: the last twelve.
+  app.get('/ads/report', { schema: { tags: ['governance'], querystring: z.object({ businessId: uuid, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const biz = req.query.businessId;
+      const own = (await t.query('select app.biz_manage($1) x', [biz])).rows[0].x as boolean;
+      if (!own) await requirePerm(req, t, 'ads.manage');
+      const b = (await t.query('select id, display_name from businesses where id = $1 and association_id = app.cur_assoc()', [biz])).rows[0];
+      if (!b) throw notFound('business');
+      const cur = (await t.query(`select to_char((now() at time zone 'America/Chicago')::date, 'YYYY-MM') m`)).rows[0].m as string;
+      const months: string[] = []; { let y = Number(cur.slice(0, 4)), m = Number(cur.slice(5, 7)); for (let i = 0; i < 12; i++) { months.push(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } } }
+      const month = req.query.month ?? cur;
+      if (!months.includes(month)) throw bad('month_out_of_range', 'Pick one of the last twelve months.');
+      const from = `${month}-01`;
+      const to = (await t.query(`select to_char((date_trunc('month', $1::date) + interval '1 month - 1 day')::date, 'YYYY-MM-DD') d`, [from])).rows[0].d as string;
+      const r = (await t.query('select app.sponsor_month_report($1, $2::date, $3::date) j', [biz, from, to])).rows[0].j;
+      const placements = (r.placements as any[]).map(p => ({ ...p, clickRatePct: p.impressions > 0 ? Math.round((p.clicks / p.impressions) * 1000) / 10 : null, conversionValueCents: Number(p.conversionValueCents) }));
+      const sum = (k: string) => placements.reduce((n, x) => n + Number(x[k]), 0);
+      return {
+        business: { id: b.id, name: b.display_name }, month, from, to, months, partial: month === cur,
+        totals: { impressions: sum('impressions'), clicks: sum('clicks'), inquiries: sum('inquiries'), sponsorPageVisits: r.sponsorPageVisits, sponsorPageQuestions: r.sponsorPageQuestions,
+          memberPageVisits: r.memberPageVisits, productViews: r.productViews, productInquiries: r.productInquiries, conversions: r.wonDeals, conversionValueCents: Number(r.wonValueCents) },
+        placements,
+        definitions: {
+          impressions: 'Seen: at least half of a placement was on screen for one second. Each visitor counts once a day. Bots are not counted.',
+          clicks: 'Clicks: each visitor who followed a placement link counts once a day.',
+          inquiries: 'Questions from placements: questions asked on your sponsor page after arriving from a placement.',
+          sponsorPageVisits: 'Sponsor page visits: visitors to your sponsor profile page, once a day each. Your own people are not counted.',
+          productInquiries: 'Product inquiries: questions guests sent from your product and service pages.',
+          conversions: 'Won deals: deals won this month in your CRM with a person who asked through a placement first. Each deal counts once, for the placement they first asked through.',
+          dates: 'Months run on Central time. Only counts are shown, never names or email addresses.',
+        },
+      };
+    });
+  });
+
   // ================================================================ association revenue ledger and statements
   app.get('/ledger/basis', { schema: { tags: ['governance'] } }, async (req) => {
     req.requireUser();

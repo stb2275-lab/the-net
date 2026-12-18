@@ -4,6 +4,7 @@ import { api, currentUser } from '@/lib/api';
 import { dateParts, initials, money } from '@/lib/format';
 import { AskBusiness, AskSent } from '@/components/AskBusiness';
 import { pageMeta } from '@/lib/seo';
+import { ViewBeacon } from '@/components/ViewBeacon';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ ad?: string; asked?: string; err?: string }> };
@@ -34,6 +35,7 @@ export default async function SponsorProfile({ params, searchParams }: P) {
   const hasContact = c.personName || c.phone || c.email || c.address;
   return (
     <section className="section" data-testid="sponsor-profile">
+      <ViewBeacon kind="sponsor" slug={slug} />
       <div className="wrap profile">
         <div>
           <p className="eyebrow">Sponsor of THE NET · {s.sponsor.tier}</p>

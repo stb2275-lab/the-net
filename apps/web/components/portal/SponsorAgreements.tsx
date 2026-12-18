@@ -56,14 +56,14 @@ export async function SponsorAgreements({businessId,canAccept=false,offset=0,bac
 }
 
 const STAGE_NAMES:Record<string,string>={prospecting:'Applied',agreement:'Agreement and signature',offer:'Terms offered',accepted:'Accepted, awaiting activation',active:'Active',renewal:'Renewal due',ended:'Ended',declined:'Declined'};
-type Pipeline={renewalDays?:number;stages:{key:string;items:{applicationId:string;business:string;tier:string;agreementStatus:string|null;amountCents:number|null;paid:boolean;endsOn:string|null}[]}[]};
+type Pipeline={renewalDays?:number;stages:{key:string;items:{applicationId:string;businessId:string;business:string;tier:string;agreementStatus:string|null;amountCents:number|null;paid:boolean;endsOn:string|null}[]}[]};
 /** Staff pipeline: every sponsor application in exactly one stage. */
 export async function SponsorPipeline({office}:{office:string}) {
  const r=await api<Pipeline>('/v1/spotlight/sponsors/pipeline');
  if(!r.ok)return <ApiNotice error={r}/>;
  return <section className="panel" style={{marginTop:20}} aria-label="Sponsor pipeline"><h2>Sponsor pipeline</h2>
   <div className="grid g4">{r.data.stages.map(s=><div key={s.key} data-stage={s.key}><h3 className="small">{s.key==='renewal'?`Renewal due in ${r.data.renewalDays??60} days`:STAGE_NAMES[s.key]??human(s.key)} <Tag>{String(s.items.length)}</Tag></h3>
-   {s.items.length?s.items.map(i=><div key={i.applicationId} className="small"><a href={office+'&app='+i.applicationId}>{i.business}</a> · {i.tier}{i.amountCents!=null?' · '+money(i.amountCents):''}{i.endsOn?' · ends '+i.endsOn:''}</div>):<p className="small muted">None</p>}</div>)}</div>
+   {s.items.length?s.items.map(i=><div key={i.applicationId} className="small"><a href={office+'&app='+i.applicationId}>{i.business}</a> · {i.tier}{i.amountCents!=null?' · '+money(i.amountCents):''}{i.endsOn?' · ends '+i.endsOn:''}{s.key!=='prospecting'&&s.key!=='declined'?<> · <a href={'/portal/governance?tab=ads&report='+i.businessId} data-testid="sponsor-results-link">Results</a></>:null}</div>):<p className="small muted">None</p>}</div>)}</div>
  </section>;
 }
 

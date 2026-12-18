@@ -154,6 +154,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-142 | C21-0029 questions and answers in the feed (matching member app R-140) | 1 | 4b597d8 | READY FOR VERIFICATION |
 | RR-143 | C21-0033 pinned announcements | 1 | b42aa43 | READY FOR VERIFICATION |
 | RR-144 | C21-0212 shared documents in collaboration rooms | 1 | 3888bcd | READY FOR VERIFICATION |
+| RR-145 | EIE-0467, EIE-0469, EIE-0475, EIE-0478, EIE-0481, EIE-0482 monthly sponsor performance report | 1 | 3a8da05 | READY FOR VERIFICATION |
+| RR-146 | Verifier note on RR-139: cross-promotion partner can change only the answer | 1 | bff2e3d | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

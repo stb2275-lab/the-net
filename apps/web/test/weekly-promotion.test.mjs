@@ -21,7 +21,10 @@ async function memberBusiness(h, name) {
   const ap = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications.find(a => a.business.name === name);
   assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve' }) })).status < 300);
   assert.ok((await fetch(API + `/v1/admin/membership/complimentary/${ap.business.id}`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Weekly promotion website test' }) })).status < 300);
-  const login = await (await fetch(API + '/v1/auth/login', { method: 'POST', headers: base, body: JSON.stringify({ email, password, client: 'mobile' }) })).json();
+  const lr = await fetch(API + '/v1/auth/login', { method: 'POST', headers: base, body: JSON.stringify({ email, password, client: 'mobile' }) });
+  assert.equal(lr.status, 200, `member login: ${lr.status} ${await lr.clone().text()}`);
+  const login = await lr.json();
+  assert.ok(login.token, 'member login returned a token');
   return { name, token: login.token, businessId: ap.business.id };
 }
 

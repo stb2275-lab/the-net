@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHead, Empty, ApiNotice } from '@/components/Bits';
 import { api } from '@/lib/api';
 import { dateParts } from '@/lib/format';
+import { PostImpressions } from '@/components/PostImpressions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Social Feed' };
@@ -27,12 +28,13 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ q
             <button className="btn btn-dark" type="submit">Search</button>
           </form>
           {!r.ok ? <ApiNotice error={r} /> : posts.length ? posts.map(p => (
-            <article key={p.id} className="card" style={{ marginBottom: 16 }} data-testid="public-post">
+            <article key={p.id} className="card" style={{ marginBottom: 16 }} data-testid="public-post" data-post-impression={p.id}>
               <p className="small muted" style={{ margin: 0 }}>{p.business ? (p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name) : p.author.name} · <Link href={`/social/p/${p.id}`}>{dateParts(p.publishedAt).full}</Link></p>
               <p style={{ whiteSpace: 'pre-line' }}>{p.body.length > 600 ? `${p.body.slice(0, 600)}…` : p.body}</p>
             </article>
           )) : <Empty title={sp.q ? 'No posts match that search' : 'No public posts yet'}>Members publish posts from the member portal.</Empty>}
           {more ? <Link className="btn btn-line" href={more}>Older posts</Link> : null}
+          <PostImpressions />
         </div>
       </section>
     </>

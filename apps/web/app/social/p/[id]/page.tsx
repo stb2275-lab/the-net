@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { api, currentUser } from '@/lib/api';
 import { dateParts } from '@/lib/format';
 import { Act, Btn, Field, Flash } from '@/components/portal/Kit';
+import { PostImpressions } from '@/components/PostImpressions';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -37,7 +38,8 @@ export default async function PostPage({ params, searchParams }: P) {
       <div className="wrap" style={{ maxWidth: 760 }}>
         <p className="eyebrow">THE NET community</p>
         <Flash sp={sp as any} />
-        <article className="panel" data-testid="post">
+        <article className="panel" data-testid="post" data-post-impression={p.status === 'published' ? p.id : undefined}>
+          <PostImpressions />
           <div className="small muted">{p.author.name}{p.business ? <> · {p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name}</> : null}
             {p.publishedAt ? ` · ${dateParts(p.publishedAt).long}` : ''}{p.category ? ` · ${p.category.name}` : ''}{p.sponsored ? ` · ${p.sponsored.label ?? 'Sponsored'}` : ''}</div>
           {p.body ? <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{p.body}</p> : null}

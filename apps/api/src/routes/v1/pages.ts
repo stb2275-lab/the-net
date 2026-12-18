@@ -196,25 +196,48 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(202).send({ ok: true, message: `Your question was sent to ${r.businessName}. They may contact you about this question only.` });
   });
   // RR-89 (S25-0480, 0481, 0486): a view of a public member page or a showcase item. One row per visitor per Central day; bots and the business's own people are not counted.
+  // RR-121 (S25-0482, S25-0483): story_video when a visitor starts the member page's story video, story_video_complete when they watch it to the end.
+  const isBot = (ua: string) => !ua || /bot|crawl|spider|preview|facebookexternalhit|slackbot|twitterbot|linkedinbot|whatsapp|discordbot|embedly|curl|wget|python-requests/i.test(ua);
+  const visitorDay = async (t: Tx, req: any, ua: string) => {
+    const { createHash } = await import('node:crypto');
+    const today = (await t.query(`select (now() at time zone 'America/Chicago')::date::text d`)).rows[0].d as string;
+    return { today, vh: createHash('sha256').update(`${app.cfg.FIELD_ENCRYPTION_KEY}|${today}|${req.ip}|${ua}`).digest('hex').slice(0, 32) };
+  };
   app.post('/views', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['pages'], body: z.object({
-    kind: z.enum(['profile', 'listing']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional() })
-    .refine(b => (b.kind === 'profile' ? !!b.slug && !b.listingId : !!b.listingId && !b.slug), { message: 'Give a page slug for a profile or a listing id for a listing.' }) } }, async (req, reply) => {
+    kind: z.enum(['profile', 'listing', 'story_video', 'story_video_complete']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional() })
+    .refine(b => (b.kind === 'listing' ? !!b.listingId && !b.slug : !!b.slug && !b.listingId), { message: 'Give a page slug for a profile or story video, or a listing id for a listing.' }) } }, async (req, reply) => {
     const b = req.body;
     const ua = String(req.headers['user-agent'] ?? '');
-    if (!ua || /bot|crawl|spider|preview|facebookexternalhit|slackbot|twitterbot|linkedinbot|whatsapp|discordbot|embedly|curl|wget|python-requests/i.test(ua)) return reply.code(204).send();
+    if (isBot(ua)) return reply.code(204).send();
     const hit = await app.db.tx(req.ctx(), async t => {
       const row = b.kind === 'profile'
         ? (await t.query(`select b.id biz, b.id ref, b.association_id a, app.in_biz(b.id) own from businesses b where b.slug = $1 and b.status = 'active' and app.biz_listed(b.id)`, [b.slug])).rows[0]
-        : (await t.query(`select l.business_id biz, l.id ref, l.association_id a, app.in_biz(l.business_id) own from listings l where l.id = $1 and l.status = 'published'`, [b.listingId])).rows[0];
+        : b.kind === 'listing'
+          ? (await t.query(`select l.business_id biz, l.id ref, l.association_id a, app.in_biz(l.business_id) own from listings l where l.id = $1 and l.status = 'published'`, [b.listingId])).rows[0]
+          : (await t.query(`select b.id biz, p.intro_video_asset_id ref, b.association_id a, app.in_biz(b.id) own from businesses b join business_pages p on p.business_id = b.id
+              join media_assets m on m.id = p.intro_video_asset_id and m.status = 'ready'
+              where b.slug = $1 and b.status = 'active' and app.biz_listed(b.id) and p.status = 'published'`, [b.slug])).rows[0];
       return row ?? null;
     });
-    if (!hit) throw notFound(b.kind === 'profile' ? 'member page' : 'listing');
+    if (!hit) throw notFound(b.kind === 'listing' ? 'listing' : b.kind === 'profile' ? 'member page' : 'story video');
     if (hit.own) return reply.code(204).send();
-    const { createHash } = await import('node:crypto');
     await app.db.system(async t => {
-      const today = (await t.query(`select (now() at time zone 'America/Chicago')::date::text d`)).rows[0].d as string;
-      const vh = createHash('sha256').update(`${app.cfg.FIELD_ENCRYPTION_KEY}|${today}|${req.ip}|${ua}`).digest('hex').slice(0, 32);
+      const { today, vh } = await visitorDay(t, req, ua);
       await t.query(`insert into page_views (association_id, business_id, kind, ref_id, visitor_day_hash, day) values ($1,$2,$3,$4,$5,$6) on conflict do nothing`, [hit.a, hit.biz, b.kind, hit.ref, vh, today]);
+    });
+    return reply.code(204).send();
+  });
+  // RR-121 (S25-0484): posts shown on screen in the public feed, the member feed or a post page. Up to 50 at a time; each visitor counts once a day per post.
+  // Posts the viewer may not see, and posts by the viewer's own business, are skipped.
+  app.post('/impressions', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['pages'], body: z.object({ postIds: z.array(uuid).min(1).max(50) }) } }, async (req, reply) => {
+    const ua = String(req.headers['user-agent'] ?? '');
+    if (isBot(ua)) return reply.code(204).send();
+    const ids = [...new Set(req.body.postIds)];
+    const seen = await app.db.tx(req.ctx(), async t => (await t.query(`select p.id, p.business_id biz, b.association_id a from posts p join businesses b on b.id = p.business_id
+      where p.id = any($1::uuid[]) and p.status = 'published' and p.deleted_at is null and not app.in_biz(p.business_id)`, [ids])).rows);
+    if (seen.length) await app.db.system(async t => {
+      const { today, vh } = await visitorDay(t, req, ua);
+      for (const s of seen) await t.query(`insert into page_views (association_id, business_id, kind, ref_id, visitor_day_hash, day) values ($1,$2,'post',$3,$4,$5) on conflict do nothing`, [s.a, s.biz, s.id, vh, today]);
     });
     return reply.code(204).send();
   });

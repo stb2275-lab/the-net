@@ -87,7 +87,7 @@ describe('Activity figures by period', () => {
     const r = (await t.app.inject({ method: 'GET', url: '/v1/revenue-reports/metrics' + q, headers: c.user.auth })).json();
     const v = (k: string) => r.metrics.find((m: any) => m.key === k);
     expect(r.metrics.filter((m: any) => m.group === 'activity').map((m: any) => m.key)).toEqual(['profile_views', 'unique_visitors', 'product_views', 'inquiries', 'website_clicks',
-      'event_registrations', 'event_attendance', 'crm_leads', 'qualified_opportunities', 'post_engagement']);
+      'event_registrations', 'event_attendance', 'crm_leads', 'qualified_opportunities', 'post_engagement', 'story_video_views', 'video_completion', 'post_impressions', 'membership_activity']);
     expect(v('profile_views').value).toBe(2); expect(v('product_views').value).toBe(2); expect(v('unique_visitors').value).toBe(3);
     expect(v('inquiries')).toMatchObject({ value: 2, detail: '1 from members, 0 from guests, 1 from your pages' });
     expect(v('website_clicks').value).toBe(2);

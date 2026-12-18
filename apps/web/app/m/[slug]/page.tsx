@@ -6,6 +6,7 @@ import { initials } from '@/lib/format';
 import { Icon } from '@/components/Icon';
 import { AskBusiness, AskSent } from '@/components/AskBusiness';
 import { ViewBeacon } from '@/components/ViewBeacon';
+import { StoryVideo } from '@/components/StoryVideo';
 
 export const dynamic = 'force-dynamic';
 const BASE = process.env.SITE_URL ?? 'https://thenetdfw.com';
@@ -31,15 +32,16 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const following = fs.ok && fs.data.following; const followers = fs.ok ? fs.data.followers : null;
   const back = `/m/${slug}`;
   const qr = sp.src === 'qr'; const mine = !!me?.businesses.some(x => x.id === biz.id);
+  // RR-121: the story video uploaded in the Storytelling Studio, when the page has one. No stand-in is shown without one.
+  const videoId = page?.page?.introVideoAssetId as string | undefined;
+  const video = videoId ? await api<any>(`/v1/media/${videoId}`, { auth: false }) : null;
+  const videoUrl = video?.ok && video.data.kind === 'video' && video.data.url ? video.data.url as string : null;
   return (
     <section className="section">
       {mine ? null : <ViewBeacon kind="profile" slug={slug} />}
       <div className="wrap profile">
         <div>
-          <div className="frame" style={{ marginBottom: 20 }}>
-            <div className="play"><Icon name="play" size={28} /></div>
-            <div className="cap">{biz.name} · My 45-second story</div>
-          </div>
+          {videoUrl ? <StoryVideo src={videoUrl} slug={mine ? undefined : slug} name={biz.name} poster={video?.ok ? video.data.thumbnailUrl : null} /> : null}
           {page?.sections?.filter((s: any) => s.key !== 'story').map((s: any) => (
             <div key={s.key} className="panel"><h2 style={{ textTransform: 'capitalize' }}>{s.key.replace(/_/g, ' ')}</h2><p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{typeof s.body === 'string' ? s.body : s.body?.text ?? ''}</p></div>
           ))}

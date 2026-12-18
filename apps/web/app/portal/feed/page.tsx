@@ -8,6 +8,7 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn } from '@/components/portal/Kit';
 import { centralToIso } from '@/lib/central-time';
+import { PostImpressions } from '@/components/PostImpressions';
 
 // RR-72: the post types members can write here; photo and video types need an upload, which needs a storage service that is not active yet.
 const KINDS: [string, string][] = [['text', 'Update'], ['announcement', 'Announcement'], ['success_story', 'Success story'], ['opportunity', 'Business opportunity'], ['collaboration', 'Collaboration'],
@@ -80,7 +81,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
         {categories.map(c => <Link key={c.key} className="chip" aria-current={category === c.key ? 'true' : undefined} href={`/portal/feed?category=${c.key}`}>{c.name}</Link>)}
       </div> : null}
       {!feed.ok ? <ApiNotice error={feed} /> : feed.data.posts.length ? feed.data.posts.map(p => (
-        <article key={p.id} className="panel">
+        <article key={p.id} className="panel" data-post-impression={p.id}>
           <div className="small muted">{p.author.name}{p.business ? <> · {p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name}</> : null} · <Link href={`/social/p/${p.id}`}>{dateParts(p.publishedAt).long}</Link>{p.category ? <> · <Link href={`/portal/feed?category=${p.category.key}`}>{p.category.name}</Link></> : null}</div>
           <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{p.body}</p>
           {p.hashtags.length ? <div className="small">{p.hashtags.map((h: string) => <span key={h} className="tag" style={{ marginRight: 6 }}>#{h}</span>)}</div> : null}
@@ -92,6 +93,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ f
           </div> : null}
         </article>
       )) : <Empty title="No posts yet">Be the first member to share an update.</Empty>}
+      <PostImpressions />
     </>
   );
 }

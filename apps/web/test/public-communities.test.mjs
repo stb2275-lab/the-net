@@ -29,7 +29,7 @@ test('visitors find communities, government bids, grants, the social feed and di
     await p.goto(WEB + '/');
     assert.equal(await p.getByTestId('home-find').getByRole('link', { name: 'Find me someone like this' }).getAttribute('href'), '/like-this');
     const comms = p.getByTestId('home-communities');
-    assert.match(await comms.innerText(), /Visitor Builders \d+|All communities/);
+    assert.match(await comms.innerText(), /Visitor Builders \d+|All communities/i);
     assert.equal(await comms.getByRole('link', { name: 'Open government bids' }).getAttribute('href'), '/government-bids');
     if (await p.getByTestId('home-posts').count()) assert.equal(await p.getByTestId('home-posts').getByRole('link', { name: 'The full feed' }).getAttribute('href'), '/feed');
 

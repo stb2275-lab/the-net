@@ -18,18 +18,20 @@ test('an administrator hides, reorders and renames homepage sections and the hom
   try {
     const c = await b.newContext(); await c.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await c.newPage();
     await p.goto(WEB + '/portal/admin?tab=homepage');
-    await p.getByTestId('homepage-section-how').getByLabel('Show How it works').uncheck();
+    // Hides Inside the network, which no other web test reads: web test files run at the same time, and how-it-works.test.mjs reads How it works.
+    await p.getByTestId('homepage-section-features').getByLabel('Show Inside the network').uncheck();
     await p.getByTestId('homepage-section-events').getByLabel('Order for Upcoming events').fill('2');
     await p.getByTestId('homepage-section-events').getByLabel('Heading for Upcoming events').fill('Coming up at THE NET');
     await p.getByRole('button', { name: 'Save homepage sections' }).click();
     await p.waitForURL(/ok=1/);
-    assert.equal(await p.getByTestId('homepage-section-how').getByLabel('Show How it works').isChecked(), false);
+    assert.equal(await p.getByTestId('homepage-section-features').getByLabel('Show Inside the network').isChecked(), false);
 
     const v = await (await b.newContext()).newPage();
     await v.goto(WEB + '/');
     const html = await v.content();
     assert.ok(html.includes('Coming up at THE NET'));
-    assert.ok(!html.includes('Membership, by design'));
+    assert.ok(!html.includes('Everything a member uses, in one place'));
+    assert.ok(html.includes('Membership, by design'));
     assert.ok(html.indexOf('Coming up at THE NET') < html.indexOf('Our members'), 'events now come before the member directory');
     assert.ok(html.indexOf('revenue-tally') < html.indexOf('Coming up at THE NET'), 'the revenue total stays first');
   } finally {

@@ -801,6 +801,11 @@ export const en = {
   cmrCourse: "Course",
   cmrCertificate: "certificate",
   rtQrAlt: "QR code for your invitation link",
+  mpgConnect: "Connect With This Business",
+  mpgRefer: "Refer My Business",
+  mpgShare: "Share My Business",
+  mpgShareCopied: "Link copied. Paste it anywhere to share this business.",
+  mpgShareBlocked: "Copying is blocked here. Share this link:",
 };
 
 export type Strings = typeof en;
@@ -1606,6 +1611,11 @@ export const es: Strings = {
   cmrCourse: "Curso",
   cmrCertificate: "certificado",
   rtQrAlt: "Código QR de su enlace de invitación",
+  mpgConnect: "Conectar con este negocio",
+  mpgRefer: "Referir mi negocio",
+  mpgShare: "Compartir mi negocio",
+  mpgShareCopied: "Enlace copiado. Péguelo donde quiera para compartir este negocio.",
+  mpgShareBlocked: "Aquí no se puede copiar. Comparta este enlace:",
 };
 
 export const dictionaries = { en, es };

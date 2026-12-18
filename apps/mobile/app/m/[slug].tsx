@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { WEB_URL } from '../../src/lib/config';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Screen, H1, H2, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
@@ -34,6 +36,16 @@ export default function MemberScreen() {
     setErr(null);
     try { await api('/v1/social/follow', { body: { targetType: 'business', targetId: b!.id, follow: !fol.data?.following } }); fol.reload(); } catch (e) { setErr(errorText(e, t)); }
   };
+  const [shareNote, setShareNote] = useState('');
+  const shareBiz = async (x: Business) => {
+    const link = `${WEB_URL}/m/${x.slug}`;
+    try {
+      const r = await Share.share({ title: x.name, message: `${x.name} on THE NET ${link}`, url: link });
+      if (r.action === Share.sharedAction || r.action === Share.dismissedAction) { setShareNote(''); return; }
+    } catch { /* no share sheet here: copy the link */ }
+    try { await Clipboard.setStringAsync(link); setShareNote(t.mpgShareCopied); }
+    catch { setShareNote(`${t.mpgShareBlocked} ${link}`); }
+  };
   const message = async () => {
     setErr(null);
     try {
@@ -64,7 +76,11 @@ export default function MemberScreen() {
         {b.website?.startsWith('https://') ? <Button kind="line" title={t.website} onPress={() => Linking.openURL(b.website!)} /> : null}
         {me ? <Button kind="dark" title={t.messageMember} onPress={message} testID="member-message" /> : null}
         {me && !own && me.businesses.length ? <Button kind="line" title={t.nwRequestMeeting} testID="member-request-o2o" onPress={() => router.push({ pathname: '/business/network', params: { tab: 'meetings', to: b.id, toName: b.name } })} /> : null}
-        {me && !own && me.businesses.length ? <Button kind="line" title={t.inAsk} testID="member-ask-intro" onPress={() => router.push({ pathname: '/business/introductions', params: { to: b.id, toName: b.name } })} /> : null}
+        {/* Website RR-123 (S25-0100, 0101, 0211): connect, refer and share. A signed-out visitor signs in first. */}
+        {!own && (!me || me.businesses.length) ? <Button kind="gold" title={t.mpgConnect} testID="member-ask-intro" onPress={() => me ? router.push({ pathname: '/business/introductions', params: { to: b.id, toName: b.name } }) : router.push('/sign-in')} /> : null}
+        {!own && (!me || me.businesses.length) ? <Button kind="line" title={t.mpgRefer} testID="member-refer" onPress={() => me ? router.push({ pathname: '/business/referrals', params: { to: b.id, toName: b.name } }) : router.push('/sign-in')} /> : null}
+        <Button kind="line" title={t.mpgShare} testID="member-share" onPress={() => shareBiz(b)} />
+        {shareNote ? <P muted style={{ fontSize: 13 }} testID="member-share-note" accessibilityRole="alert">{shareNote}</P> : null}
         <Button kind="line" title={t.likeThis} testID="member-like-this" onPress={() => router.push({ pathname: '/like-this', params: { kind: 'business', id: b.id } })} />
         {me ? <Button kind="line" small title={t.report} testID="member-report" onPress={() => router.push({ pathname: '/report', params: { type: 'business', id: b.id, name: b.name } })} /> : null}
       </> : null}

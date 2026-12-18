@@ -4549,6 +4549,40 @@ test('post impressions from the phone: a post by another business that stays on 
   assert.ok(m.value >= 1, `post impressions ${m.value}`);
 });
 
+test('member page connect, refer and share: Connect With This Business and Refer My Business open the filled in forms, the own page hides both, Share My Business copies the page link, and a signed out visitor is sent to sign in first', async () => {
+  const a = fx.a, b = fx.b;
+  await go(`/m/${a.business.slug}`);
+  await tid('member-ask-intro').filter({ hasText: 'Connect With This Business' }).click();
+  await page.waitForURL('**/business/introductions**');
+  await tid('intro-target-picked').filter({ hasText: a.name }).waitFor();
+  await go(`/m/${a.business.slug}`);
+  await tid('member-refer').filter({ hasText: 'Refer My Business' }).click();
+  await page.waitForURL(/\/business\/referrals\?/);
+  await tid('referral-to').filter({ hasText: a.name }).waitFor();
+  // Share copies the page link where the browser has no share sheet.
+  await go(`/m/${a.business.slug}`);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await page.evaluate(() => { try { delete Object.getPrototypeOf(navigator).share; } catch {} });
+  await tid('member-share').click();
+  await tid('member-share-note').filter({ hasText: 'Link copied. Paste it anywhere to share this business.' }).waitFor();
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).endsWith(`/m/${a.business.slug}`));
+  // The own page has share but not connect or refer.
+  await go(`/m/${b.business.slug}`);
+  await tid('member-share').waitFor();
+  assert.equal(await tid('member-ask-intro').count(), 0);
+  assert.equal(await tid('member-refer').count(), 0);
+  // A signed out visitor sees all three and is sent to sign in.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  try {
+    await g.goto(`${APP}/m/${a.business.slug}`); await g.waitForLoadState('networkidle');
+    await g.getByTestId('member-share').waitFor();
+    assert.equal(await g.getByTestId('member-refer').count(), 1);
+    await g.getByTestId('member-ask-intro').click();
+    await g.waitForURL('**/sign-in**');
+  } finally { await gctx.close(); }
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

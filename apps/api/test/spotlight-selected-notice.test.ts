@@ -16,11 +16,11 @@ beforeAll(async () => {
   a = await makeActiveMember(t, admin, `Spot Sel ${n}`); other = await makeActiveMember(t, admin, `Spot Other ${n}`);
   mgr = await register(t, 'Spot Manager');
   await sys(`insert into business_members(business_id, user_id, role, status) values ($1,$2,'manager','active')`, [a.business.id, mgr.id]);
-  iv = (await inj(a.user, 'POST', '/interviews', { businessId: a.business.id, preferredMonth: monthAhead(20), topics: 'Our story in Dallas' })).json().id;
+  iv = (await inj(a.user, 'POST', '/interviews', { businessId: a.business.id, preferredMonth: monthAhead(17), topics: 'Our story in Dallas' })).json().id;
   await inj(admin, 'POST', `/interviews/${iv}`, { action: 'schedule', scheduledAt: new Date(Date.now() + 864e5).toISOString(), location: 'Studio' });
   await inj(admin, 'POST', `/interviews/${iv}`, { action: 'recorded' });
   await inj(a.user, 'POST', `/interviews/${iv}`, { action: 'consent' });
-  const r = await inj(admin, 'POST', '/features', { month: monthAhead(20), businessId: a.business.id, interviewId: iv, headline: `Spot Sel ${n} keeps Dallas building`,
+  const r = await inj(admin, 'POST', '/features', { month: monthAhead(17), businessId: a.business.id, interviewId: iv, headline: `Spot Sel ${n} keeps Dallas building`,
     story: 'A family business that has served Dallas homes and offices for three decades.', submit: false, allowMultiple: true });
   expect(r.statusCode, r.body).toBe(201); f = r.json().id;
 });
@@ -31,7 +31,7 @@ describe('Spotlight selected notice', () => {
     expect(await notes(a.user, 'spotlight.selected')).toEqual([]);
     expect((await inj(admin, 'POST', `/features/${f}/status`, { action: 'approve' })).statusCode).toBe(200);
     const pub = (await sys('select publish_at from spotlight_features where id = $1', [f])).rows[0].publish_at as Date;
-    const month = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(monthAhead(20) + '-15T12:00:00Z'));
+    const month = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(monthAhead(17) + '-15T12:00:00Z'));
     const when = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(pub) + ' Central';
     for (const u of [a.user, mgr]) expect(await notes(u, 'spotlight.selected')).toEqual([{ title: `Your business is Spotlight of the Month for ${month}`,
       body: `It publishes on ${when}. Headline: Spot Sel ${n} keeps Dallas building`, link: '/portal/interviews' }]);

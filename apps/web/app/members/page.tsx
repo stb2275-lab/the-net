@@ -13,7 +13,9 @@ export default async function Members({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const qs = new URLSearchParams({ limit: '48' });
   if (sp.q) qs.set('q', sp.q.slice(0, 120));
-  if (sp.industry && /^\d+$/.test(sp.industry)) qs.set('industryId', sp.industry);
+  // RR-160 (LP-0022): inside one industry, members who gave the most shares this month come first.
+  const byShares = !!(sp.industry && /^\d+$/.test(sp.industry));
+  if (byShares) { qs.set('industryId', sp.industry!); qs.set('sort', 'shares'); }
   if (sp.city) qs.set('city', sp.city.slice(0, 80)); // RR-147 (S25-0204): search by location (city or service area).
   const [list, inds] = await Promise.all([api<{ businesses: any[] }>(`/v1/businesses?${qs}`, { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
   const top = inds.ok ? inds.data.industries.filter(i => !i.parentId) : [];
@@ -39,6 +41,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
               Only approved, active members are listed. Try a broader word or another industry.
             </Empty>
           ) : (
+            <>{byShares ? <p className="small" data-testid="share-sort-note">Members who gave the most shares this month come first in this industry. A share is a post about another member, on THE NET or on social media. <Link href="/scoreboard">See the Share Scoreboard</Link></p> : null}
             <div className="grid g2">
               {list.data.businesses.map(b => (
                 <Link key={b.id} href={`/m/${b.slug}`} className="card member">
@@ -49,14 +52,15 @@ export default async function Members({ searchParams }: { searchParams: Promise<
                     <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {indName(b.primaryIndustryId) ? <span className="tag">{indName(b.primaryIndustryId)}</span> : null}
                       {b.verified ? <span className="tag gold">Verified</span> : null}
+                      {byShares && b.sharesGiven > 0 ? <span className="tag" data-testid="shares-given">{b.sharesGiven === 1 ? '1 share' : `${b.sharesGiven} shares`} given this month</span> : null}
                     </div>
                   </div>
                   <span className="avatar" style={{ width: 40, height: 40, background: 'transparent', color: 'var(--gold-700)' }}><Icon name="play" size={16} /></span>
                 </Link>
               ))}
-            </div>
+            </div></>
           )}
-          <p className="small muted" style={{ marginTop: 24 }}>Members who give the most shares sort to the top of their industry.</p>
+          {byShares ? null : <p className="small muted" style={{ marginTop: 24 }}>Pick an industry to see the members who gave the most shares this month first.</p>}
         </div>
       </section>
       <SponsoredSlot slot="directory_footer" />

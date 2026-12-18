@@ -17,7 +17,7 @@ export default async function Events() {
         <div className="wrap" style={{ display: 'grid', gap: 14 }}>
           {!r.ok ? <ApiNotice error={r} /> : r.data.events.length ? r.data.events.map(e => <EventRow key={e.id} e={e} highlight={hl[e.id]} />)
             : <Empty title="No events are scheduled yet">Published events from THE NET and from member hosts appear here, with one-tap RSVP for members.</Empty>}
-          <div className="notice" style={{ marginTop: 12 }}>At every event, 45 seconds on camera for every member, a filming spot at every table, and everyone posts before they leave.</div>
+          <div className="notice" style={{ marginTop: 12 }}>At every event, 45 seconds on camera for every member, a filming spot at every table, and everyone posts before they leave. Every member gets a short video spot at THE NET events to share on their own pages, so the network's audience meets each business.</div>
         </div>
       </section>
       <SponsoredSlot slot="events" />

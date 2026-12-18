@@ -1,12 +1,14 @@
 import Link from 'next/link';
+import { okText } from '@/lib/okmsg';
 import { formAction } from '@/lib/act';
 
 // Building blocks for portal pages. Forms post through formAction to the live API.
-export function Act({ path, method = 'POST', back, next, bools, children, className, inline, id }: { path: string; method?: string; back: string; next?: string; bools?: string[]; children: React.ReactNode; className?: string; inline?: boolean; id?: string }) {
+export function Act({ path, method = 'POST', back, next, bools, children, className, inline, id, ok }: { path: string; method?: string; back: string; next?: string; bools?: string[]; children: React.ReactNode; className?: string; inline?: boolean; id?: string; ok?: string }) {
   return (
     <form action={formAction} className={className} id={id} style={inline ? { display: 'inline' } : undefined}>
       <input type="hidden" name="_path" value={path} /><input type="hidden" name="_method" value={method} /><input type="hidden" name="_back" value={back} />
       {next ? <input type="hidden" name="_next" value={next} /> : null}
+      {ok ? <input type="hidden" name="_ok" value={ok} /> : null}
       {bools?.length ? <input type="hidden" name="_bools" value={bools.join(',')} /> : null}
       {children}
     </form>
@@ -37,9 +39,9 @@ export function Check({ label, name, checked }: { label: string; name: string; c
   return <label className="small chk"><input type="checkbox" name={name} defaultChecked={checked} /> {label}</label>;
 }
 export function Hidden({ name, value }: { name: string; value: string | number }) { return <input type="hidden" name={name} value={value} />; }
-export function Flash({ sp }: { sp: { err?: string; ok?: string } }) {
+export function Flash({ sp }: { sp: { err?: string; ok?: string; okm?: string; okv?: string } }) {
   if (sp.err) return <div className="flash bad" role="alert">{sp.err}</div>;
-  if (sp.ok) return <div className="flash ok" role="status">Saved.</div>;
+  if (sp.ok) return <div className="flash ok" role="status">{okText(sp.okm, sp.okv) ?? 'Saved.'}</div>;
   return null;
 }
 export function Tag({ children, gold }: { children: React.ReactNode; gold?: boolean }) { return <span className={`tag${gold ? ' gold' : ''}`}>{children}</span>; }

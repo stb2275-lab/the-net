@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { api } from './api';
+import { OK_MSGS } from './okmsg';
 
 // One form handler for portal pages. Hidden fields name the API call; other fields become the JSON body.
 // Field suffixes: :n number, :c dollars to cents, :b checkbox, :a comma list, :dt local date and time (Central), :j JSON.
@@ -50,5 +51,9 @@ export async function formAction(form: FormData) {
   const sep = back.includes('?') ? '&' : '?';
   if (!r.ok) redirect(`${back}${sep}err=${encodeURIComponent(r.message ?? r.error)}`);
   const dest = next ? next.replace('{id}', String(r.data?.id ?? r.data?.workflow?.id ?? r.data?.call?.id ?? r.data?.runId ?? r.data?.contactId ?? '')) : back;
-  redirect(`${dest}${dest.includes('?') ? '&' : '?'}ok=1`);
+  const okKey = String(form.get('_ok') ?? '');
+  let okQ = 'ok=1';
+  const msg = OK_MSGS[okKey === 'publish' ? (r.data?.status === 'pending_approval' ? 'submitted' : 'published') : okKey];
+  if (msg) okQ += `&okm=${okKey === 'publish' ? (r.data?.status === 'pending_approval' ? 'submitted' : 'published') : okKey}&okv=${msg.fields.map(f => Number(r.data?.[f] ?? 0)).join(',')}`;
+  redirect(`${dest}${dest.includes('?') ? '&' : '?'}${okQ}`);
 }

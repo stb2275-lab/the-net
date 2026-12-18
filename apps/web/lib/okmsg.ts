@@ -1,0 +1,16 @@
+// RR-164 (N-10, E-11): a success message that says what happened. A form names a message key; numbers come from the API answer.
+// Only these fixed sentences can show, so a link cannot put its own words on the page.
+export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
+  invites: { text: 'Invites sent: {0}. Already invited or opted out: {1}.', fields: ['sent', 'alreadyInvitedOrOptedOut'] },
+  published: { text: 'Published. Members can now see it and register. Next, send invites.', fields: [] },
+  submitted: { text: 'Sent to THE NET for approval. You will get a notification when it is approved.', fields: [] },
+  eventSaved: { text: 'Changes saved. Anyone registered is told about a new date, time or place.', fields: [] },
+  checkedIn: { text: 'Checked in.', fields: [] },
+  registered: { text: 'You are registered.', fields: [] },
+};
+export function okText(key: string | undefined, vals: string | undefined) {
+  const m = key ? OK_MSGS[key] : undefined;
+  if (!m) return null;
+  const v = (vals ?? '').split(',').map(x => (/^\d{1,7}$/.test(x) ? x : '0'));
+  return m.text.replace(/\{(\d)\}/g, (_x, i: string) => v[Number(i)] ?? '0');
+}

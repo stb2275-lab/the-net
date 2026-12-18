@@ -49,7 +49,7 @@ async function Calendar({ back }: { back: string }) {
           <div><b>{d.long} · {e.title}</b> <Tag>{human(e.kind)}</Tag><div className="small muted">{e.organizerName ?? ''} · {e.venueName ?? 'Online'} · {d.time}{e.spotsLeft != null ? ` · ${e.spotsLeft} spots left` : ''}{e.waitlisted ? ` · ${e.waitlisted} on the waitlist` : ''}</div>
             <a className="small" href={`/api/events/${e.id}/ics`}>Add to my calendar</a></div>
           {mineIds.has(e.id) ? <div style={{ textAlign: 'right' }}><Tag gold>Signed up</Tag>{myReg.get(e.id) ? <Act path={`/v1/events/registrations/${myReg.get(e.id)}/cancel`} back={back}><Btn kind="line">Cancel</Btn></Act> : null}</div> : e.status === 'canceled' ? <Tag>Canceled</Tag>
-            : <Act path={`/v1/events/${e.id}/register`} back={back}><input type="hidden" name="policyAccepted:b" value="true" /><input type="hidden" name="idempotencyKey" value={`web-${e.id}`} /><Btn>I’m in</Btn></Act>}
+            : <a className="btn btn-gold" href={`/events/${e.id}`}>Register</a>}
         </div>);
     })}<p className="small muted">This list shows the next 60 days. Later events are in the <a href="/portal/events?tab=calendar&view=month">month view</a>.</p></div>
   );
@@ -83,8 +83,9 @@ function Host({ back, bizId }: { back: string; bizId: string }) {
       <div className="grid g3"><Field label="Venue" name="venueName" /><Field label="Address" name="address" /><Field label="Online link" name="virtualUrl" type="url" placeholder="https://" /></div>
       <div className="grid g2"><Pick label="Who can come" name="guestEligibility" options={[['members_only', 'Members only'], ['members_and_guests', 'Members and guests'], ['public', 'Anyone']]} required defaultValue="members_and_guests" />
         <Pick label="Who can see it" name="visibility" options={[['members', 'Members'], ['public', 'The public site']]} required defaultValue="members" /></div>
+      <WhoHelp />
       <Field label="Cancellation policy" name="cancellationPolicy" type="textarea" rows={2} /><Field label="Accessibility details" name="accessibility" />
-      <p className="small muted">The event is saved as a draft that only you can see. The next screen walks you through publishing, inviting, checking people in and following up. Tickets are free; paid tickets stay off until payments are approved.</p><Btn>Save draft</Btn></Act></>
+      <p className="small muted">The event is saved as a draft that only you can see. The next screen walks you through publishing, inviting, checking people in and following up. Registration is free. Each person registers one seat. Set Capacity to cap the number of seats; when it is full, new sign-ups join a waitlist and move up automatically if someone cancels.</p><Btn>Save draft</Btn></Act></>
   );
 }
 
@@ -158,10 +159,10 @@ async function EventSponsors({ id, e, back }: { id: string; e: any; back: string
   return (
     <Act path={`/v1/events/${id}`} method="PATCH" back={back} className="panel"><h2>Event sponsors</h2>
       <input type="hidden" name="sponsorBusinessIds:j" value="[]" />
-      {list.length ? <label className="fld"><span>Current sponsors of THE NET</span><select name="sponsorBusinessIds:a" multiple size={Math.min(6, list.length)} defaultValue={[...chosen]}>
+      {list.length ? <label className="fld"><span>THE NET sponsors backing this event</span><select name="sponsorBusinessIds:a" multiple size={Math.min(6, list.length)} defaultValue={[...chosen]}>
         {list.map(s => <option key={s.businessId} value={s.businessId}>{s.name}, {s.tier}</option>)}</select></label>
         : <p className="muted">THE NET has no current sponsors to name yet.</p>}
-      <p className="small muted">Named sponsors show this event on their sponsor profile while their sponsorship is active.</p><Btn kind="line">Save sponsors</Btn></Act>
+      <p className="small muted">Choose THE NET sponsors who are backing this event. Your event then appears on their sponsor page while their sponsorship is active. Your own business sponsors go in the description.</p><Btn kind="line">Save sponsors</Btn></Act>
   );
 }
 
@@ -190,20 +191,23 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
       {e.description ? <p>{e.description}</p> : null}
       {!owner ? (r.data.myInvite && !r.data.myInvite.response ? <div className="btns"><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="going" /><Check label="The host may follow up with me after the event (shares my name and email with the host)." name="followupConsent:b" /><Btn>I’m in</Btn></Act><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="declined" /><Btn kind="quiet">Can’t make it</Btn></Act></div> : null)
         : (<>
+          <StatusBox e={e} />
           <HostSteps e={e} sum={sum.data} att={att.ok ? att.data.attendees : []} partners={partnerSum} />
           <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={sum.data.invited} label="Invited" /><Stat n={sum.data.going} label="Going" gold /><Stat n={sum.data.declined} label="Can’t make it" /><Stat n={sum.data.noResponse} label="No answer yet" /></div>
-          <div className="btns">{e.status === 'draft' ? <Act path={`/v1/events/${id}/publish`} back={back}><Btn>Publish</Btn></Act> : null}
+          <div className="btns">{e.status === 'draft' ? <Act path={`/v1/events/${id}/publish`} back={back} ok="publish"><Btn>Publish</Btn></Act> : null}
             {att.ok && att.data.attendees.length ? <a className="btn btn-line" href={`/api/events/${id}/attendees`}>Download RSVP list, CSV</a> : null}
             {e.status === 'published' && sum.data.noResponse > 0 ? <Act path={`/v1/ecosystem/events/${id}/remind`} back={back}><Btn kind="line">Remind the {sum.data.noResponse} who have not answered</Btn></Act> : null}</div>
           {e.status === 'published' && sum.data.noResponse > 0 ? <p className="small muted">Reminders go to members' notifications. One a day, three per event at most.</p> : null}
           <div className="grid g2">
-            <Act path={`/v1/events/${id}/invites`} back={back} className="panel" id="invite"><h2>Send instant invites</h2><Pick label="Invite" name="audience" options={AUD} required />
+            {e.status !== 'published' ? <div className="panel" id="invite" data-testid="invite-closed" style={{ opacity: 0.6 }}><h2>Send instant invites</h2><p className="muted">Invites open once the event is published.</p></div> :
+            <Act path={`/v1/events/${id}/invites`} back={back} className="panel" id="invite" ok="invites"><h2>Send instant invites</h2><Pick label="Invite" name="audience" options={AUD} required />
               <div className="grid g2"><Field label="City, when inviting one city" name="city" /><Pick label="Industry, when inviting one industry" name="industryId:n" options={ind.ok ? ind.data.industries.filter((x: any) => !x.parentId).map((x: any) => [String(x.id), x.name] as [string, string]) : []} /></div>
               <label className="fld"><span>Members, when choosing members</span><select name="userIds:a" multiple size={6}>{ppl.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-              <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>
+              <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>}
             <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>
           </div>
           {att.ok ? <div className="grid g2"><DoorList id={id} att={att.data.attendees} back={back} /><FollowUp att={att.data.attendees} /></div> : null}
+          {['canceled', 'completed'].includes(e.status) ? null : <EditDetails e={e} back={back} />}
           <EventResults id={id} />
           <EventSponsors id={id} e={e} back={back} />
           <WebsitePartners id={id} e={e} back={back} bizId={bizId} pq={typeof sp.pq === 'string' ? sp.pq.slice(0, 120) : ''} />
@@ -221,7 +225,7 @@ async function WebsitePartners({ id, e, back, bizId, pq }: { id: string; e: any;
   const taken = new Set(r.data.partners.filter(p => ['invited', 'approved'].includes(p.status)).map(p => p.business.id));
   return (
     <div className="panel" id="partners" data-testid="website-partners"><h2>Partner businesses</h2>
-      <p className="small muted">A partner is another member business that helps fill the room. Invite one below. It accepts on its own Events screen, then shares its own links {e.visibility === 'public' ? 'by email, social posts, print and an embed or link card on its website' : 'by email and social posts (this event is for members, so it is not placed on public websites)'}. Everyone who signs up through a partner link lands on this one list, so capacity, the waitlist and duplicate checks apply once. You see how many each partner brought. A member who signs up through a partner link can agree to let that partner follow up too, and then also lands in the partner's CRM. {r.data.directRegistrations} registered directly on THE NET.</p>
+      <p className="small muted">Ask other member businesses to promote your event to their own customers and followers. Every sign-up they bring lands on your one list, and you see how many each partner brought in. Invite one below. It accepts on its own Events screen, then shares its own links {e.visibility === 'public' ? 'by email, social posts, print and an embed or link card on its website' : 'by email and social posts (this event is for members, so it is not placed on public websites)'}. Everyone who signs up through a partner link lands on this one list, so capacity, the waitlist and duplicate checks apply once. You see how many each partner brought. A member who signs up through a partner link can agree to let that partner follow up too, and then also lands in the partner's CRM. {r.data.directRegistrations} registered directly on THE NET.</p>
       {r.data.partners.length ? r.data.partners.map(p => (
         <div key={p.id} className="row"><div><b>{p.business.name}</b> <Tag gold={p.status === 'approved'}>{human(p.status)}</Tag>
           <div className="small muted">{p.links.length ? p.links.map((l: any) => `${human(l.channel)}: ${l.clicks} clicks, ${l.registrations} registered`).join(' · ') : 'No links yet'}</div></div>
@@ -251,8 +255,9 @@ async function OnMySite({ bizId, back }: { bizId: string; back: string }) {
           <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="approve" /><Btn>Accept and partner</Btn></Act>
           <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="decline" /><Btn kind="quiet">Decline</Btn></Act></div> : null}
         {p.status === 'approved' ? (<>
+          {p.eventVisibility === 'public' ? <p className="small muted" data-testid="embed-explain">Embed code is a box you paste into your website so the event shows there with a Register button. Link card is a ready-made button-style link. Type your website address below so the box is allowed to show on it.</p> : null}
           {p.eventVisibility === 'public' ? <Act path={`/v1/event-partners/${p.id}/origins`} method="PUT" back={back}>
-            <Field label="Websites allowed to show the embed, separated by commas, like https://www.example.com" name="origins:a" type="textarea" rows={2} defaultValue={p.allowedOrigins.join(', ')} /><Btn kind="line">Save websites</Btn></Act> : null}
+            <Field label="Your website address, like https://www.example.com (separate several with commas)" name="origins:a" type="textarea" rows={2} defaultValue={p.allowedOrigins.join(', ')} /><Btn kind="line">Save websites</Btn></Act> : null}
           <div className="btns">{(p.eventVisibility === 'public' ? ['embed', 'link_card', 'website', 'email', 'social', 'print'] : ['email', 'social', 'other']).filter(c => !p.links.some((l: any) => l.channel === c)).map(c => (
             <Act key={c} path={`/v1/event-partners/${p.id}/links`} back={back}><input type="hidden" name="channel" value={c} /><Btn kind="line">{`Get ${human(c)} link`}</Btn></Act>))}</div>
           {p.links.map((l: any) => <div key={l.id} className="row small"><span>{human(l.channel)}: <code>{l.url}</code></span><span>{l.clicks} clicks · {l.registrations} registered</span></div>)}
@@ -278,8 +283,51 @@ async function EventResults({ id }: { id: string }) {
         <div data-fig="checkedIn"><Stat n={a.checkedIn} label="Checked in" /></div>
         <div data-fig="attendancePct"><Stat n={pc(a.attendancePct)} label="Attendance" /></div>
       </div>
-      <p className="small" data-testid="event-results-detail">{a.visitsLast7Days} visits in the last 7 days · {pc(a.registeredFromVisitsPct)} of visits registered · {a.waitlisted} on the waitlist · {a.pendingPayment} waiting for payment · {a.canceled} canceled · {a.followUpConsent} agreed to follow-up · {a.fromPartners} through partner websites · {a.guests} guests</p>
-      <p className="small muted">{a.definitions.visits} {a.definitions.attendancePct}</p>
+      <details><summary className="small">More detail</summary>
+      <p className="small" data-testid="event-results-detail">{a.visitsLast7Days} visits in the last 7 days · {pc(a.registeredFromVisitsPct)} of visits registered · {a.waitlisted} on the waitlist{a.pendingPayment ? ` · ${a.pendingPayment} waiting for payment` : ''} · {a.canceled} canceled · {a.followUpConsent} agreed to follow-up · {a.fromPartners} through partner websites · {a.guests} guests</p>
+      <p className="small muted">{a.definitions.visits} {a.definitions.attendancePct}</p></details>
     </div>
+  );
+}
+
+// RR-164 (E-03): what the two audience choices mean together.
+function WhoHelp() {
+  return <p className="small muted" data-testid="who-help">Who can come: who may register. Guests are people who are not members. Who can see it: Members shows the event inside THE NET only and it goes live when you publish. The public site also lists it on thenetdfw.com for anyone, after THE NET approves it. To let anyone come, choose The public site.</p>;
+}
+
+// RR-164 (E-06, E-07): where the event stands and what the host can do next.
+function StatusBox({ e }: { e: any }) {
+  const t: Record<string, string> = {
+    draft: 'Draft. Only you can see this event. Press Publish when the details are right.',
+    pending_approval: 'Waiting for approval. THE NET reviews public events before they go live. You will get a notification when it is approved. Meanwhile you can line up partner businesses and sponsors.',
+    published: 'Live. Members can see it and register. Next, send invites.',
+    canceled: 'Canceled. Everyone registered was told.',
+    completed: 'Finished. See your results and follow up below.',
+  };
+  return t[e.status] ? <div className="notice" data-testid="event-status" style={{ marginBottom: 16 }}>{t[e.status]}</div> : null;
+}
+
+// RR-164 (E-04, E-14): the host changes the details after saving. Date or place changes are sent to everyone registered.
+function centralLocal(iso: string | null) {
+  if (!iso) return '';
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso));
+  const g = (k: string) => p.find(x => x.type === k)?.value ?? '';
+  return `${g('year')}-${g('month')}-${g('day')}T${g('hour')}:${g('minute')}`;
+}
+function EditDetails({ e, back }: { e: any; back: string }) {
+  return (
+    <details className="panel" data-testid="edit-details"><summary><b>Edit details</b></summary>
+      <Act path={`/v1/events/${e.id}`} method="PATCH" back={back} ok="eventSaved">
+        <p className="small muted">Changes to the date, time or place are sent to everyone registered.{e.visibility === 'members' && e.status === 'published' ? ' Changing Who can see it to The public site sends the event to THE NET for approval; it stays off the public site until approved.' : ''}</p>
+        <Field label="Title" name="title" required defaultValue={e.title} />
+        <Field label="Description" name="description" type="textarea" rows={4} defaultValue={e.description ?? ''} />
+        <div className="grid g3"><Field label="Starts, Central" name="startsAt:dt" type="datetime-local" required defaultValue={centralLocal(e.startsAt)} /><Field label="Ends, Central" name="endsAt:dt" type="datetime-local" required defaultValue={centralLocal(e.endsAt)} /><Field label="Capacity" name="capacity:n" type="number" min={1} defaultValue={e.capacity ?? ''} /></div>
+        <div className="grid g3"><Field label="Venue" name="venueName" defaultValue={e.venueName ?? ''} /><Field label="Address" name="address" defaultValue={e.address ?? ''} /><Field label="Online link" name="virtualUrl" type="url" placeholder="https://" defaultValue={e.virtualUrl ?? ''} /></div>
+        <div className="grid g2"><Pick label="Who can come" name="guestEligibility" options={[['members_only', 'Members only'], ['members_and_guests', 'Members and guests'], ['public', 'Anyone']]} required defaultValue={e.guestEligibility} />
+          <Pick label="Who can see it" name="visibility" options={[['members', 'Members'], ['public', 'The public site']]} required defaultValue={e.visibility} /></div>
+        <WhoHelp />
+        <Field label="Cancellation policy" name="cancellationPolicy" type="textarea" rows={2} defaultValue={e.cancellationPolicy ?? ''} /><Field label="Accessibility details" name="accessibility" defaultValue={e.accessibility ?? ''} />
+        <Btn kind="line">Save changes</Btn></Act>
+    </details>
   );
 }

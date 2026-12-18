@@ -6051,6 +6051,35 @@ test('Page preview on the phone: My Profile opens the business page in preview w
   }
 });
 
+test('Directory by industry on the phone: picking an industry lists its members with the most shares given this month first, in the order and with the counts the API reports', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const top = (await call('GET', '/v1/industries?locale=en', {})).json.industries.filter(x => !x.parentId);
+  let pick = null, list = null;
+  for (const i of top) {
+    const r = (await call('GET', `/v1/businesses?limit=30&industryId=${i.id}&sort=shares`, { token })).json;
+    if (r.businesses.length && (!pick || r.businesses.some(b => b.sharesGiven > 0))) { pick = i; list = r; if (r.businesses.some(b => b.sharesGiven > 0)) break; }
+  }
+  assert.ok(pick, 'some industry has members');
+  assert.equal((await call('GET', '/v1/businesses?sort=shares', { token })).status, 400);
+  await go('/discover');
+  await tid('share-sort-hint').waitFor();
+  assert.equal(await tid('share-sort-note').count(), 0);
+  await Promise.all([page.waitForResponse(r => r.url().includes(`industryId=${pick.id}&sort=shares`)), tid(`dir-ind-${pick.id}`).click()]);
+  await tid('share-sort-note').filter({ hasText: 'Members who gave the most shares this month come first in this industry.' }).waitFor();
+  await page.waitForFunction(n => document.querySelectorAll('[data-testid="directory-row"]').length === n, list.businesses.length);
+  const rows = await tid('directory-row').allInnerTexts();
+  list.businesses.forEach((b, i) => {
+    assert.ok(rows[i].startsWith(b.name), `row ${i} is ${b.name}`);
+    if (b.sharesGiven > 0) assert.ok(rows[i].includes(b.sharesGiven === 1 ? '1 share given this month' : `${b.sharesGiven} shares given this month`), rows[i]);
+    else assert.ok(!rows[i].includes('given this month'), rows[i]);
+  });
+  await tid('share-sort-scoreboard').click();
+  await page.waitForURL(/\/scoreboard$/);
+  await go('/discover');
+  await tid('dir-ind-all').click();
+  await tid('share-sort-hint').waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

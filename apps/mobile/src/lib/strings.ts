@@ -1263,6 +1263,10 @@ export const en = {
   actKind_quote: "Quote",
   actKind_reply: "Reply",
   actKind_file: "File",
+  dirShareNote: "Members who gave the most shares this month come first in this industry. A share is a post about another member, on THE NET or on social media.",
+  dirPickIndustry: "Pick an industry to see the members who gave the most shares this month first.",
+  dirSharesOne: "1 share given this month",
+  dirSharesMany: "{n} shares given this month",
 };
 
 export type Strings = typeof en;
@@ -2530,6 +2534,10 @@ export const es: Strings = {
   actKind_quote: "Cotización",
   actKind_reply: "Respuesta",
   actKind_file: "Archivo",
+  dirShareNote: "Los miembros que hicieron más publicaciones sobre otros miembros este mes aparecen primero en esta industria. Una publicación cuenta cuando trata de otro miembro, en THE NET o en redes sociales.",
+  dirPickIndustry: "Elija una industria para ver primero a los miembros que hicieron más publicaciones sobre otros miembros este mes.",
+  dirSharesOne: "1 publicación hecha este mes",
+  dirSharesMany: "{n} publicaciones hechas este mes",
 };
 
 export const dictionaries = { en, es };

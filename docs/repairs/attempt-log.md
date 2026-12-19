@@ -209,5 +209,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-198 | Verifier note on RR-187 (visitor preview not enforced by the API) | 1 | 9c29c03 | READY FOR VERIFICATION |
 | RR-199 | Sponsor plan Section 9 item 9 (acknowledgment wording check) | 1 | 457dbfd | READY FOR VERIFICATION |
 | RR-200 | Found in the full website run at 1f7cd05 (no register line) | 1 | dedd945 | READY FOR VERIFICATION |
+| RR-201 | Found while checking RR-196 office controls (no register line) | 1 | 6b315bc | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

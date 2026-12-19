@@ -21,7 +21,7 @@ function Rooms() {
   const { business } = useSession();
   const tx = t as unknown as Record<string, string>;
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const [f, setF] = useState({ name: '', kind: 'project' as 'project' | 'industry' | 'local', city: '', description: '', open: true });
+  const [f, setF] = useState({ name: '', kind: 'project' as 'project' | 'industry' | 'local', city: '', description: '', open: false });
   // Website RR-219: local rooms for one city (?city= filters, nearMe marks the member's own cities).
   const [cityQ, setCityQ] = useState(''); const [city, setCity] = useState('');
   const params = useLocalSearchParams<{ invite?: string }>();
@@ -68,7 +68,7 @@ function Rooms() {
     try {
       if (f.kind === 'local' && f.city.trim().length < 2) { setMsg({ tone: 'error', text: t.lrCityNeeded }); return; }
       const r = await api<{ id: string }>('/v1/spotlight/rooms', { body: { name: f.name.trim(), kind: f.kind, ...(f.kind === 'local' ? { city: f.city.trim() } : {}), openToJoin: f.open, ...(f.description.trim() ? { description: f.description.trim() } : {}), ...(business ? { businessId: business.id } : {}) } });
-      setF({ name: '', kind: 'project', city: '', description: '', open: true }); router.push(`/business/room/${r.id}`);
+      setF({ name: '', kind: 'project', city: '', description: '', open: false }); router.push(`/business/room/${r.id}`);
     } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
   return (

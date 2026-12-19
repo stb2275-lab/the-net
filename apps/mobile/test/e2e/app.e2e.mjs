@@ -2077,6 +2077,8 @@ test('collaboration rooms: a project room opened on the phone, a post kept encry
   await tid('room-name').fill(name);
   await tid('room-kind-project').click();
   await tid('room-purpose').fill('Joint bid on a county building project.');
+  // Click test P3-M02: Any member can join starts off, as on the website, so this open room is chosen on purpose.
+  await tid('room-open').click();
   await tid('room-create').click();
   await page.waitForURL(/\/business\/room\//);
   const roomId = page.url().split('/business/room/')[1].split(/[?#]/)[0];
@@ -2124,7 +2126,6 @@ test('collaboration rooms: a project room opened on the phone, a post kept encry
   // A member opens an invite-only room from the phone (website RR-78 fix): Beta is its host and other members cannot see or join it.
   await go('/business/rooms');
   await tid('room-name').fill(`Invite only ${fx.tag}`);
-  await tid('room-open').click();
   await tid('room-create').click();
   await page.waitForURL(/\/business\/room\//);
   const closedId = page.url().split('/business/room/')[1].split(/[?#]/)[0];
@@ -2774,6 +2775,8 @@ test('governance on the phone: a board member votes on an open motion by secret 
   // Before Beta holds a seat, the board portal is closed to Beta, on the phone and in the API.
   await go('/business/governance?tab=board');
   await tid('board-only').waitFor();
+  // Click test P3-M03: the subtitle names every governance tab, as on the website.
+  await page.getByText('How the association is run: the board, committees, recognition, verified credentials, government affairs, group purchasing and advertising.').waitFor();
   assert.equal((await call('GET', '/v1/governance/board', { token })).status, 403);
 
   // The administrator seats Beta and opens a secret-ballot motion with Beta as the voter.
@@ -8394,6 +8397,7 @@ test('local rooms on the phone (website RR-219): a member sees local rooms for t
   const list = (await call('GET', '/v1/spotlight/rooms?city=dallas', { token })).json;
   const room = list.rooms.find(r => r.name === name);
   assert.ok(room, 'the city filter lists the new room'); assert.equal(room.kind, 'local'); assert.equal(room.city, 'Dallas'); assert.equal(room.nearMe, true);
+  assert.equal(room.openToJoin, false, 'click test P3-M02: a room is private unless the member chooses Any member can join');
   assert.equal((await call('POST', '/v1/spotlight/rooms', { token, body: { name: `No city ${fx.tag}`, kind: 'local' } })).json.error, 'city_required');
   await go('/business/rooms');
   const row = tid('local-room').filter({ hasText: name });

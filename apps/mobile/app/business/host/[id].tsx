@@ -17,6 +17,7 @@ import { AfterEvent } from '../../../src/components/eventafter';
 import { StatusBox, EditDetails, type EditableEvent } from '../../../src/components/eventedit';
 import { TicketScan } from '../../../src/components/ticketscan';
 import { withMember } from '../../../src/components/membergate';
+import { MeetingBoardPanel } from '../../../src/components/meetingboard';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
 type Attendee = HostAttendee & { waitlistPosition: number | null };
@@ -113,6 +114,7 @@ function HostEvent() {
         </Card> : null}
         {live ? <EditDetails key={`${e.id}-${e.status}-${e.visibility}-${e.startsAt}`} e={e} onSaved={reload} onMsg={setMsg} /> : null}
         {member ? <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} member /> : null}
+        <MeetingBoardPanel eventId={e.id} status={e.status} />
         {member ? null : <><Card testID="host-rsvps">
           <H2>{t.rsvpList}</H2>
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}

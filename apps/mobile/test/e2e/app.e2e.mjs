@@ -7845,6 +7845,85 @@ test('testimonial requests on the phone (website RR-204): from a CRM contact the
   assert.deepEqual((await ok('GET', `/v1/crm/${b.business.id}/contacts/${ct.id}/testimonial-requests`, { token: me })).requests.map(r => r.status), ['in_review']);
 });
 
+test('meeting board for an event on the phone (website RR-206): the host starts the private board, a registered guest sends an offer with consent, the note lands in Offers with the guest name, the host turns it into a CRM follow-up for a lead with a Central due time, completes it, and archives the board', async () => {
+  const a = fx.a;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const start = new Date(Date.now() + 9 * 864e5);
+  const ev = (await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'networking', title: `Board night ${fx.tag}`, startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX' } }));
+  await asNet(ev.id, 20);
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
+  // Beta registers. With no board yet there is nothing to send.
+  await go(`/events/${ev.id}`);
+  await tid('rsvp').waitFor(); if (await tid('policy-accept').count()) await tid('policy-accept').click();
+  await tid('rsvp').click();
+  await tid('rsvp-status').waitFor();
+  assert.equal(await tid('meeting-contribute').count(), 0);
+  // Alpha, the host, starts the board from the host screen.
+  const info = await ok('GET', `/v1/ecosystem/whiteboards/event/${ev.id}`, { token: a.user.token });
+  assert.equal(info.host, true, JSON.stringify(info));
+  let boardId;
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go(`/business/host/${ev.id}`);
+    await tid('meeting-board').getByText('A private board for your team to plan this event and capture what came out of it. Registered guests can send you an offer, a need or an idea, and it lands here. Turn any note into a follow-up task in your CRM.').waitFor();
+    await tid('meeting-board-start').click();
+    await page.waitForURL(/\/business\/whiteboard\?id=/);
+    boardId = new URL(page.url()).searchParams.get('id');
+    await tid('wb-col-offers').waitFor(); await tid('wb-col-needs').waitFor();
+    await go(`/business/host/${ev.id}`);
+    await tid('meeting-board-open').waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  // Beta sends an offer; Send stays off until the consent is ticked.
+  await go(`/events/${ev.id}`);
+  const mc = tid('meeting-contribute');
+  await mc.getByText("The host sees your note and your name on their private meeting board. You won't see the board or anyone else's notes.").waitFor();
+  const offer = `We can bring the sound system ${fx.tag}`;
+  await tid('mc-kind-offers').click();
+  await tid('mc-body').fill(offer);
+  assert.equal(await tid('mc-send').isDisabled(), true);
+  await tid('mc-share').getByText('Share this note and my name with the host').click();
+  await tid('mc-send').click();
+  await tid('mc-result').getByText('Sent. The host sees your note on their meeting board.').waitFor();
+  assert.equal((await call('GET', `/v1/ecosystem/whiteboards/${boardId}`, { token: me })).status >= 400, true, 'the guest cannot open the board');
+  // Alpha reads the offer with Beta's name and turns it into a CRM follow-up.
+  const due = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(Date.now() + 3 * 864e5));
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go(`/business/whiteboard?id=${boardId}`);
+    const st = tid('wb-col-offers').getByTestId('wb-sticky').filter({ hasText: offer });
+    await st.filter({ hasText: fx.b.user.name }).waitFor();
+    await st.getByTestId('wb-fu-open').click();
+    assert.equal(await st.getByTestId('wb-fu-title').inputValue(), offer);
+    await st.getByTestId('wb-fu-lead').filter({ hasText: a.user.name }).click();
+    await st.getByTestId('wb-fu-date').fill(due);
+    await st.getByTestId('wb-fu-time').fill('10:30');
+    await st.getByTestId('wb-fu-assign').click();
+    await tid('wb-msg').getByText('Follow-up assigned. The lead gets a notice.').waitFor();
+    const doing = tid('wb-col-doing').getByTestId('wb-sticky').filter({ hasText: offer });
+    await doing.getByTestId('note-followup-status').getByText('CRM follow-up: Open').waitFor();
+    await doing.getByTestId('note-followup-status').getByText(new RegExp(`^Lead: ${a.user.name} · Due .+10:30`)).waitFor();
+    assert.equal(await doing.getByTestId('wb-move').count(), 0);
+    const b = (await ok('GET', `/v1/ecosystem/whiteboards/${boardId}`, { token: a.user.token }));
+    const fu = b.notes.find(n => n.body === offer).followup;
+    const task = (await ok('GET', `/v1/crm/${a.business.id}/tasks?status=open`, { token: a.user.token })).tasks.find(x => x.id === fu.id);
+    assert.equal(task.title, offer);
+    assert.equal(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(task.dueAt)).replace(',', ''), `${due} 10:30`);
+    await doing.getByTestId('wb-fu-complete').click();
+    // Completing the CRM task moves the note to Done.
+    await tid('wb-col-done').getByTestId('wb-sticky').filter({ hasText: offer }).getByTestId('note-followup-status').getByText('CRM follow-up: Done').waitFor();
+    assert.equal(await tid('wb-col-done').getByTestId('wb-fu-complete').count(), 0);
+    // Original event link, then archive closes contributions.
+    await tid('wb-event').getByText('Original event').waitFor();
+    await tid('wb-archive').getByText('Archive board and close contributions').click();
+    await tid('wb-archived').getByText('This board is archived. Existing CRM follow-ups remain available.').waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  await go(`/events/${ev.id}`);
+  await tid('rsvp-status').waitFor();
+  assert.equal(await tid('meeting-contribute').count(), 0);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

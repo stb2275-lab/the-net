@@ -238,5 +238,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-227 | Spotlight views, inquiries and conversions (C21-0186) | 1 | 877cde0, 7df2aef | READY FOR VERIFICATION |
 | RR-228 | Full audit website fixes (A-W01, A-W02) | 1 | f8e0b16 | READY FOR VERIFICATION |
 | RR-229 | Automation message limit per contact (V30I-0418) | 1 | d8a1090 | READY FOR VERIFICATION |
+| RR-230 | Outside service inventory (V30I-0679, V30I-0729, S25-0873) | 1 | 6d42825 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

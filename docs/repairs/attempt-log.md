@@ -202,6 +202,159 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-191 | Verifier finding W-07: member prices shown to visitors on related and featured-on listings | 1 | 5fd505b | READY FOR VERIFICATION |
 | RR-192 | Owner direction, 19 December 2026 03:30 UTC (sponsor plan Section 9 items 3 and 4) | 1 | 8c616af | READY FOR VERIFICATION |
 | RR-193 | Owner direction, 19 December 2026 03:30 UTC (sponsor plan Section 9 item 5, and item 7 notice link) | 1 | 8c616af, 42debe0 | READY FOR VERIFICATION |
+| RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
+| RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
+| RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |
+| RR-M04 | Grant agent in the mobile app (RR-45 mobile side) | 1 | 2db00c0 | VERIFIED |
+| RR-M05 | M-01 canceled events on mobile home and events list | 1 | 2db00c0 | VERIFIED |
+| RR-M06 | Grant funding sources in the mobile app (54d9af4 mobile side) | 1 | ce46cc4 | VERIFIED |
+| RR-M07 | Mobile accessibility check, S25-0549 | 1 | 5d146e7 | VERIFIED |
+| RR-M08 | Mobile report and block controls (store user content rules) | 1 | 6e1730a | VERIFIED |
+| RR-M09 | Mobile office inbox, daily dashboard and weekly report | 1 | 6257681 | VERIFIED |
+| RR-M10 | Mobile blocked members list, find me someone like this, polls and reposts | 1 | a801c49, 2dc9ac7 | VERIFIED |
+| RR-M11 | Mobile notification settings and member text consent | 1 | c1ec8ac | VERIFIED |
+| RR-M12 | Mobile referrals actions, storefront inquiries and comment replies | 1 | 9438358 | VERIFIED |
+| RR-M13 | Mobile host events and event invites | 1 | 889a260 | VERIFIED |
+| RR-M14 | Mobile Bring Three | 1 | a84e2f8 | VERIFIED |
+| RR-M15 | Mobile content filter messages and RSVP names | 1 | 378d8fe | VERIFIED |
+| RR-M16 | Mobile storefront booking requests | 1 | 18f4fd2 | VERIFIED |
+| RR-M17 | Mobile cancel my event registration | 1 | 686be48 | READY FOR VERIFICATION |
+| RR-M18 | Mobile AI permission step | 1 | 3a728ab | READY FOR VERIFICATION |
+| RR-M19 | Mobile follow a member business | 1 | 8c7b3f0 | READY FOR VERIFICATION |
+| RR-M20 | Mobile shares of members | 1 | e007754 | READY FOR VERIFICATION |
+| RR-M21 | Mobile sponsor profile, follower notice check | 1 | 2af1708 | READY FOR VERIFICATION |
+| RR-M22 | Mobile Member Offers | 1 | d96b36e | READY FOR VERIFICATION |
+| RR-M23 | Mobile mute from the feed, Following and Muted in Settings | 1 | 5df96b2 | READY FOR VERIFICATION |
+| RR-M24 | Mobile Saved list, Save on member and event pages | 1 | 8fc1e73 | READY FOR VERIFICATION |
+| RR-M25 | Mobile privacy requests; wrong confirmation password no longer signs out | 1 | f6fe99a | READY FOR VERIFICATION |
+| RR-M26 | Mobile visitor questions, From visitors in Storefront inquiries | 1 | 3855b49 | READY FOR VERIFICATION |
+| RR-M27 | Mobile Introductions | 1 | 3bd282c | READY FOR VERIFICATION |
+| RR-M28 | Mobile one-to-ones, quotes and jobs | 1 | 4891b89 | READY FOR VERIFICATION |
+| RR-M29 | Mobile discussions, resources, Business Wanted and bartering | 1 | 78cefc7 | READY FOR VERIFICATION |
+| RR-M30 | Mobile corrected notice links and moderation appeals | 1 | 1e76fd7 | READY FOR VERIFICATION |
+| RR-M31 | Mobile Classroom and mentorship | 1 | c2dff76 | READY FOR VERIFICATION |
+| RR-M32 | Mobile government bids | 1 | b5c87ad | READY FOR VERIFICATION |
+| RR-M33 | Mobile My posts | 1 | 1789db0 | READY FOR VERIFICATION |
+| RR-M34 | Mobile Collaboration Rooms and monthly pairings | 1 | 856344b | READY FOR VERIFICATION |
+| RR-M35 | Mobile CRM deals pipeline, saved segments and CRM links | 1 | 94a09f5 | READY FOR VERIFICATION |
+| RR-M36 | Mobile CRM documents and Add to my CRM from matchmaking | 1 | 421937c | READY FOR VERIFICATION |
+| RR-M37 | Mobile Content Library | 1 | 36b450b | READY FOR VERIFICATION |
+| RR-M38 | Mobile My Profile, story page, sections and publishing | 1 | ff17697 | READY FOR VERIFICATION |
+| RR-M39 | Mobile testimonials, portfolio projects and team on My Profile | 1 | 0c03bcd | READY FOR VERIFICATION |
+| RR-M40 | Mobile questions from member pages, Spotlight pages and page QR scans | 1 | 82ed673 | READY FOR VERIFICATION |
+| RR-M41 | Mobile CRM reports with retention, bid and grant deals follow their record | 1 | d6f2c3e | READY FOR VERIFICATION |
+| RR-M42 | Mobile matchmaker filters, match profile and invitations to collaborate | 1 | 0d510fb | READY FOR VERIFICATION |
+| RR-M43 | Mobile governance: board portal, committees and recognition awards | 1 | b785704 | READY FOR VERIFICATION |
+| RR-M44 | Mobile governance: credentials, government affairs, group buying and sponsored placements | 1 | 404bc94 | READY FOR VERIFICATION |
+| RR-M45 | Mobile My Numbers activity figures and member page and product view counting | 1 | 5ec22f8 | READY FOR VERIFICATION |
+| RR-M46 | Mobile leadership portal: leadership mail, replies, archive, leaders and email buttons | 1 | 887e320 | READY FOR VERIFICATION |
+| RR-M47 | Mobile payments: history, Stripe test mode notice, tickets owed and the return page | 1 | fd2b2d2 | READY FOR VERIFICATION |
+| RR-M48 | Mobile whiteboard: business and room boards, notes, columns and archive | 1 | 684f7c0 | READY FOR VERIFICATION |
+| RR-M49 | Mobile Spotlight interview requests: request, consent, cancel and published Spotlights | 1 | f1f6d5a | READY FOR VERIFICATION |
+| RR-M50 | Mobile CRM automations: list, create, editor, publish, pause and catalog | 1 | 0c52703 | READY FOR VERIFICATION |
+| RR-M51 | Mobile Share Kit: tracked link, copy, download, share, record a post, withdraw | 1 | aea7d6f | READY FOR VERIFICATION |
+| RR-M52 | Mobile industry communities: list, join and leave, community page, moderator remove | 1 | f93540b | READY FOR VERIFICATION |
+| RR-M53 | Mobile My Numbers lead sources: by source, each lead's result, CSV | 1 | 0e99270 | READY FOR VERIFICATION |
+| RR-M54 | Mobile matchmaker territory, capability and qualification filters; profile fields | 1 | d72d52e | READY FOR VERIFICATION |
+| RR-M55 | Mobile Share Scoreboard: public leaders, explanation, links | 1 | 27783f9 | READY FOR VERIFICATION |
+| RR-M56 | Mobile members and map, chapters, publishing calendar | 1 | 1fa0415 | READY FOR VERIFICATION |
+| RR-M57 | Mobile community forum, resources, government bids and grants | 1 | 601ce18 | READY FOR VERIFICATION |
+| RR-M58 | Mobile public communities, government bids and grant opportunities | 1 | e3d77b8 | READY FOR VERIFICATION |
+| RR-M59 | Mobile Event Gallery and membership office contact form | 1 | c9f7847 | READY FOR VERIFICATION |
+| RR-M60 | Mobile About THE NET | 1 | 2affe05 | READY FOR VERIFICATION |
+| RR-M61 | Mobile Ask a question on sponsor pages and sponsor campaigns | 1 | 4757fe4 | READY FOR VERIFICATION |
+| RR-M62 | Mobile sponsorship steps (apply, agreement, signature, 501(c)(3) documents, terms) | 1 | 9332264 | READY FOR VERIFICATION |
+| RR-M63 | Mobile CRM lead forms and public form page | 1 | 72f1318 | READY FOR VERIFICATION |
+| RR-M64 | Mobile CRM Social and Marketing tabs | 1 | a052fe9 | READY FOR VERIFICATION |
+| RR-M65 | Mobile CRM campaign types | 1 | 727d95d | READY FOR VERIFICATION |
+| RR-M66 | Mobile CRM appointments and member record | 1 | 727d95d | READY FOR VERIFICATION |
+| RR-M67 | Mobile CRM referral tracking | 1 | 727d95d | READY FOR VERIFICATION |
+| RR-M68 | Mobile CRM Texas businesses tab | 1 | 0fe6f3e | READY FOR VERIFICATION |
+| RR-M69 | Mobile invitation link, getting started, social links | 1 | c639a74 | READY FOR VERIFICATION |
+| RR-M70 | Mobile CRM support tickets and Classroom on the member record | 1 | c639a74 | READY FOR VERIFICATION |
+| RR-M71 | Mobile post impressions | 1 | dbe7838 | READY FOR VERIFICATION |
+| RR-M72 | Mobile connect, refer and share on member pages | 1 | 458f666 | READY FOR VERIFICATION |
+| RR-M73 | Mobile business success stories | 1 | ccd8ee8 | READY FOR VERIFICATION |
+| RR-M74 | Mobile products page and sponsored placements | 1 | 2ed74be | READY FOR VERIFICATION |
+| RR-M75 | Mobile dues grace period and membership details | 1 | 6120033 | READY FOR VERIFICATION |
+| RR-M76 | Mobile sponsor placement results and calendar test fix | 1 | 3f1272b | READY FOR VERIFICATION |
+| RR-M77 | Mobile Academy and Community pages | 1 | baa54c3 | READY FOR VERIFICATION |
+| RR-M78 | Mobile invitation messages | 1 | 3d8a007 | READY FOR VERIFICATION |
+| RR-M79 | Mobile room milestones, meetings and ended-membership download | 1 | 1387cc5 | READY FOR VERIFICATION |
+| RR-M80 | Mobile sponsor renewal notices and bid deadline rule | 1 | d9d9822 | READY FOR VERIFICATION |
+| RR-M81 | Mobile Brand Kit | 1 | 2836f84 | READY FOR VERIFICATION |
+| RR-M82 | Mobile Social profiles and member record grace privacy | 1 | 088d3df | READY FOR VERIFICATION |
+| RR-M83 | Mobile Weekly Promotion | 1 | d6ff9c0 | READY FOR VERIFICATION |
+| RR-M84 | Mobile cross-promotion requests | 1 | 918dd40 | READY FOR VERIFICATION |
+| RR-M85 | Mobile room tasks | 1 | ddbf58b | READY FOR VERIFICATION |
+| RR-M86 | Mobile reset password and email confirmation links | 1 | c018c6d | READY FOR VERIFICATION |
+| RR-M87 | Mobile industry reports | 1 | c018c6d | READY FOR VERIFICATION |
+| RR-M88 | Mobile questions and answers | 1 | c018c6d | READY FOR VERIFICATION |
+| RR-M89 | Mobile pinned announcements | 1 | c018c6d | READY FOR VERIFICATION |
+| RR-M90 | Mobile room shared documents | 1 | d3d354b | READY FOR VERIFICATION |
+| RR-M91 | Mobile public website links | 1 | cc6be79 | READY FOR VERIFICATION |
+| RR-M92 | Mobile monthly sponsor report | 1 | 3e13173 | READY FOR VERIFICATION |
+| RR-M93 | Events on partner websites on the phone | 1 | ac858c4 | READY FOR VERIFICATION |
+| RR-M94 | Remaining notice links on the phone | 1 | ac858c4 | READY FOR VERIFICATION |
+| RR-M95 | Event calendar, host Manage button and shared links on the phone | 1 | d2351b7 | READY FOR VERIFICATION |
+| RR-M96 | Search on the phone | 1 | d2351b7 | READY FOR VERIFICATION |
+| RR-M97 | CRM deal totals from the API on the phone | 1 | d2351b7 | READY FOR VERIFICATION |
+| RR-M98 | Networking dashboard and weekly plan on the phone | 1 | e404288 | READY FOR VERIFICATION |
+| RR-M99 | Grant deadline notice rule on the phone | 1 | e404288 | READY FOR VERIFICATION |
+| RR-M100 | Account panel and AI permission in Settings | 1 | 76c650a | READY FOR VERIFICATION |
+| RR-M101 | Event results for hosts on the phone | 1 | eb5fb6b | READY FOR VERIFICATION |
+| RR-M102 | THE NET Social links on the phone | 1 | dbaff64 | READY FOR VERIFICATION |
+| RR-M103 | Story page and page preview on the phone | 1 | b297a4e | READY FOR VERIFICATION |
+| RR-M104 | CRM activity kinds on the phone | 1 | b04e6f3 | READY FOR VERIFICATION |
+| RR-M105 | Directory by industry with share sort on the phone | 1 | 82e69c9 | READY FOR VERIFICATION |
+| RR-M106 | Featured by on member pages on the phone | 1 | c24d353 | READY FOR VERIFICATION |
+| RR-M107 | Member-hosted events made self-explanatory on the phone | 1 | 0b8da0c | READY FOR VERIFICATION |
+| RR-M108 | Social handles on the phone | 1 | f520af2 | READY FOR VERIFICATION |
+| RR-M109 | Event screens match website RR-164 on the phone | 1 | 3454d16 | READY FOR VERIFICATION |
+| RR-M110 | Door ticket and after the event on the phone | 1 | a467801 | READY FOR VERIFICATION |
+| RR-M111 | Purpose lines and numbered steps on the phone | 1 | a648598 | READY FOR VERIFICATION |
+| RR-M112 | Business tab grouped like the website member menu | 1 | 36edda4 | READY FOR VERIFICATION |
+| RR-M113 | Member Database, shared Members line, CRM list line and how points work | 1 | 3660d81 | READY FOR VERIFICATION |
+| RR-M114 | Members I choose invites, what to ask each assistant, room whiteboards | 1 | 1d6fdb1 | READY FOR VERIFICATION |
+| RR-M115 | Status lines with a one-line meaning | 1 | 049111a | READY FOR VERIFICATION |
+| RR-M116 | CRM tabs grouped like the website | 1 | bdceb9a | READY FOR VERIFICATION |
+| RR-M117 | Event date and time pickers and ticket check-in at the door | 1 | 8375ab3 | READY FOR VERIFICATION |
+| RR-M118 | Sponsor vendor details and member page cards | 1 | 8bef724 | READY FOR VERIFICATION |
+| RR-M119 | Academy on the phone: categories, instructors, live class and quiz builder | 1 | acaa92b | READY FOR VERIFICATION |
+| RR-M120 | Find business relationships on the phone | 1 | acaa92b | READY FOR VERIFICATION |
+| RR-M121 | Membership drive, change your membership and what it includes on the phone | 1 | 1458b2f | READY FOR VERIFICATION |
+| RR-M122 | Visibility from other members on My Numbers | 1 | 1458b2f | READY FOR VERIFICATION |
+| RR-M123 | No links to members' own websites | 1 | 1458b2f | READY FOR VERIFICATION |
+| RR-M124 | Storefront showcase on the phone | 1 | 1a734b9 | READY FOR VERIFICATION |
+| RR-M125 | CRM campaign rehearsals on the phone | 1 | afa84c0 | READY FOR VERIFICATION |
+| RR-M126 | Member events: announce, invite and co-host only | 1 | 9027342 | READY FOR VERIFICATION |
+| RR-M127 | Paid membership and the limited visitor preview | 1 | 86d79af | READY FOR VERIFICATION |
+| RR-M128 | THE NET Incubator and the Tax Credit Workforce page | 1 | 1530a6e | READY FOR VERIFICATION |
+| RR-M129 | Click test pass 1: signed-out My Business screens and the event row dot | 1 | a5ed19c | READY FOR VERIFICATION |
+| RR-M130 | Reworked sponsor program on the phone | 1 | 32b9a43 | READY FOR VERIFICATION |
+| RR-M131 | Website click test fixes, the paid member gate and visitor list caps on the phone, and the ticket line | 1 | 2a375c6 | READY FOR VERIFICATION |
+| RR-M132 | Program underwriting and named refused fields on the phone (website RR-196, RR-197) | 1 | 3cd9bf4 | READY FOR VERIFICATION |
+| RR-M133 | CRM Conversation inbox and the website catalog and report wording on the phone (website RR-202, RR-203) | 1 | 8ae98fc | READY FOR VERIFICATION |
+| RR-M134 | Testimonial requests on the phone (website RR-204) | 1 | f08043b | READY FOR VERIFICATION |
+| RR-M135 | Event meeting board with guest notes and CRM follow-ups on the phone (website RR-206) | 1 | 04722b8 | READY FOR VERIFICATION |
+| RR-M136 | Business launch requests and Collaborations on the phone (website RR-207, RR-208) | 1 | 5113164 | READY FOR VERIFICATION |
+| RR-M137 | Event recap from the business media library on the phone (website RR-210) | 1 | 7e00fed | READY FOR VERIFICATION |
+| RR-M138 | Verification center and office inbox signed out on the phone (website RR-211, click test P2-M02) | 1 | 258fe9f | READY FOR VERIFICATION |
+| RR-M139 | Click test pass 2 fixes from the website on the phone (website RR-213, RR-214) | 1 | 6680581 | READY FOR VERIFICATION |
+| RR-M140 | Messages waiting to send on the phone CRM marketing tab (website RR-216) | 1 | b987af8 | READY FOR VERIFICATION |
+| RR-M141 | An ended THE NET event shows no Register button on the phone (click test P2-M03) | 1 | 0a716a8 | READY FOR VERIFICATION |
+| RR-M142 | The owner approves the Spotlight wording on the phone (website RR-217) | 1 | 75c6e4a | READY FOR VERIFICATION |
+| RR-M143 | Link a CRM contact to a member business on the phone (website RR-218) | 1 | 57ddbba | READY FOR VERIFICATION |
+| RR-M144 | Local rooms for one city on the phone (website RR-219) | 1 | 6ca4c78 | READY FOR VERIFICATION |
+| RR-M145 | New rooms start private and the Governance subtitle names every tab (click test P3-M02, P3-M03) | 1 | 02c2323 | READY FOR VERIFICATION |
+| RR-M146 | Spotlight owner status, business verification renewal window and checked-only credential dates on the phone (website RR-221, click test P3-M01) | 1 | 7f4bacd | READY FOR VERIFICATION |
+| RR-M147 | Mark a collaboration done on the phone (website RR-222) | 1 | 17ca59c | READY FOR VERIFICATION |
+| RR-M148 | Sponsorship includes membership on the phone (website RR-223) | 1 | 6db7e39 | READY FOR VERIFICATION |
+| RR-M149 | Monthly dues and ended memberships on the phone (website RR-224, RR-225, click P4-M01, P4-M02) | 1 | 92273af | READY FOR VERIFICATION |
+| RR-M150 | Sponsored membership and card level note on the phone (website RR-226, click P4-M03) | 1 | 4b332fc | READY FOR VERIFICATION |
+| RR-M151 | Spotlight results on the phone (website RR-227) | 1 | 8186644 | READY FOR VERIFICATION |
+| RR-M152 | Ended event notice on the phone (website RR-228) | 1 | 6dae286 | READY FOR VERIFICATION |
+| RR-M153 | Automation message limit on the phone (website RR-229) | 1 | 2ea3522 | READY FOR VERIFICATION |
 | RR-194 | Click test pass 1, findings W-03 to W-06 and W-08 to W-14 (no register line) | 1 | a50a4e3 | READY FOR VERIFICATION |
 | RR-195 | Click test pass 1, finding W-01, and the menu part of W-02 (no register line) | 1 | b544a75 | READY FOR VERIFICATION |
 | RR-196 | Click test pass 1, findings W-02 (tabs) and W-07 (no register line) | 1 | 457dbfd | READY FOR VERIFICATION |

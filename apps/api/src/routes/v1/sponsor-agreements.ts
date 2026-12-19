@@ -25,6 +25,22 @@ async function tellOwners(t:Tx,businessId:string,id:string,event:string,title:st
 }
 const view=(g:any)=>({id:g.id,applicationId:g.application_id,businessId:g.business_id,business:g.display_name,tier:g.tier_name,startsOn:g.starts_on_s,endsOn:g.ends_on_s,amountCents:Number(g.amount_cents),currency:g.currency,slot:g.slot,exclusive:g.exclusive,terms:g.terms,status:g.status,createdAt:g.created_at,acceptedAt:g.accepted_at,paidAt:g.paid_at,paidReference:g.paid_reference,activatedAt:g.activated_at,endedAt:g.ended_at,endReason:g.end_reason,renewalDue:g.renewal_due,deliverables:g.items,applicationStatus:g.application_status});
 
+// RR-223 (Steven, 19 December 2026 12:06 UTC): every sponsor package includes a paid membership. On activation, a sponsor business without
+// an active membership gets one, covered by the agreement through its end date: a waiting membership application is approved with the
+// note that dues come with the sponsorship. A business already paying dues keeps its own membership unchanged.
+export async function coverMembership(t:Tx,g:any,actor:string){
+ const r=(await t.query('select app.sponsor_cover_membership($1,$2) r',[g.id,actor])).rows[0].r as string;
+ if(r==='covered')await audit(t,{actor,action:'membership.sponsor_covered',targetType:'sponsor_agreement',targetId:g.id,businessId:g.business_id});
+ return r;
+}
+// When the agreement that carries a membership ends, the membership ends with it unless dues were paid separately past that day.
+export async function uncoverMembership(t:Tx,agreementId:string,businessId:string){
+ const r=(await t.query('select app.sponsor_uncover_membership($1) r',[agreementId])).rows[0].r as string;
+ if(r==='expired')for(const {u} of (await t.query('select * from app.biz_leads($1) as u',[businessId])).rows)
+  await notify(t,{userId:u,event:'sponsor.ended',title:'The membership that came with your sponsorship has ended',body:'Renew the sponsorship or pay membership dues to keep using the member tools.',link:'/join/pay',dedupeKey:'spmem-end:'+agreementId+':'+u});
+ return r;
+}
+
 export const sponsorAgreementRoutes: FastifyPluginAsyncZod = async app => {
  app.get('/sponsors/agreements',{schema:{tags:['sponsors'],querystring:z.object({businessId:uuid.optional(),offset:z.coerce.number().int().min(0).max(100000).default(0)})}},async req=>{
   req.requireUser();
@@ -104,8 +120,9 @@ export const sponsorAgreementRoutes: FastifyPluginAsyncZod = async app => {
      and (business_id=$4 or ((exclusive or $5) and (slot=$6 or slot='network' or $6='network')))`,[g.id,g.starts_on,g.ends_on,g.business_id,g.exclusive,g.slot])).rowCount)throw conflict('placement_unavailable','A sponsorship or exclusive placement overlaps this term.');
    await t.query("update sponsor_agreements set status='active',activated_at=now() where id=$1",[g.id]);
    await audit(t,{actor:actor.userId,action:'sponsorship.activate',targetType:'sponsor_agreement',targetId:g.id,businessId:g.business_id});
-   await tellOwners(t,g.business_id,g.id,'sponsor.active','Your sponsorship has been activated');
-   return {ok:true};
+   const membership=await coverMembership(t,g,actor.userId);
+   await tellOwners(t,g.business_id,g.id,'sponsor.active',membership==='covered'?'Your sponsorship has been activated, and your membership with it':'Your sponsorship has been activated');
+   return {ok:true,membership};
   });
  });
  app.post('/sponsors/agreements/:id/end',{schema:{tags:['sponsors'],params:z.object({id:uuid}),body:z.object({reason:text.min(5).max(500)})}},async req=>{
@@ -115,6 +132,7 @@ export const sponsorAgreementRoutes: FastifyPluginAsyncZod = async app => {
    if(!['offered','accepted','active'].includes(g.status))throw conflict('agreement_not_open');
    const status=g.status==='active'?'ended':'canceled';
    await t.query('update sponsor_agreements set status=$2,ended_at=now(),end_reason=$3 where id=$1',[g.id,status,req.body.reason]);
+   if(status==='ended')await uncoverMembership(t,g.id,g.business_id);
    await audit(t,{actor:actor.userId,action:'sponsorship.'+status,targetType:'sponsor_agreement',targetId:g.id,businessId:g.business_id,detail:{reason:req.body.reason}});
    await tellOwners(t,g.business_id,g.id,'sponsor.'+status,'Your sponsorship agreement was '+status);
    return {ok:true};
@@ -140,6 +158,7 @@ export async function endExpiredSponsorships(t:Tx) {
  for(const g of rows){
   await audit(t,{actor:null,kind:'system',action:'sponsorship.ended',targetType:'sponsor_agreement',targetId:g.id,businessId:g.business_id,associationId:g.association_id,detail:{reason:'Term ended'}});
   await tellOwners(t,g.business_id,g.id,'sponsor.ended','Your sponsorship term has ended');
+  await uncoverMembership(t,g.id,g.business_id);
  }
  return rows.length;
 }

@@ -39,7 +39,7 @@ export const PORTAL: { group: string; links: { href: string; label: string; icon
 ];
 
 // Click test W-01: an applicant who has not paid sees only these pages. W-02: Admin Console and Moderation show only to office staff.
-export const UNPAID_OPEN = ['/portal', '/portal/notifications', '/portal/profile', '/portal/incubator', '/portal/settings', '/portal/payments', '/portal/team-accept', '/portal/appeal'];
+export const UNPAID_OPEN = ['/portal', '/portal/notifications', '/portal/profile', '/portal/incubator', '/portal/settings', '/portal/payments', '/portal/team-accept', '/portal/appeal', '/portal/sponsors'];
 const STAFF_ONLY = ['/portal/admin', '/portal/moderation'];
 // The leadership portal checks its own access (only leaders the office named), so it is not closed by the dues gate; it is not added to the menu.
 const GATE_OPEN = [...UNPAID_OPEN, '/portal/leadership'];

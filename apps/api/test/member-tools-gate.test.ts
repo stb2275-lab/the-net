@@ -1,7 +1,7 @@
 // RR-195, click test W-01 (Steven, 19 December 2026 03:07 UTC): membership is paid. An applicant the office approved but who has not paid
 // can look around but cannot save anything in the member tools. The click test found these still saved: Make my card, Save opportunity
 // (Grant agent), Add clip (Content Library), Add listing (Storefront draft), Ask for this week (Weekly Promotion), sponsor Apply and
-// Automations create. Paying (or a free membership from the office) opens them. Applying and the applicant's own profile stay open.
+// Automations create. Paying (or a free membership from the office) opens them. Applying and the applicant's own profile stay open. RR-223: applying to sponsor is open too, since every sponsor package includes membership.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeApp, makeAdmin, register, makeBusiness, ensurePlan, type TestApp, type User } from './helpers.js';
 
@@ -9,7 +9,7 @@ let t: TestApp; let admin: User; let u: User; let biz: { id: string };
 const go = (method: string, url: string, payload?: unknown) => t.app.inject({ method: method as any, url, headers: u.auth, payload: (payload ?? (method === 'GET' ? undefined : {})) as any });
 const CLOSED = (b: string): [string, string][] => [
   ['PUT', '/v1/cards/mine'], ['POST', '/v1/grants/projects'], ['POST', '/v1/spotlight/library'], ['POST', '/v1/listings'], ['POST', '/v1/promotions/requests'],
-  ['POST', '/v1/spotlight/sponsors/applications'], ['POST', `/v1/crm/${b}/workflows`], ['POST', '/v1/events'], ['POST', '/v1/social/posts'], ['POST', '/v1/referrals'],
+  ['POST', `/v1/crm/${b}/workflows`], ['POST', '/v1/events'], ['POST', '/v1/social/posts'], ['POST', '/v1/referrals'],
 ];
 
 beforeAll(async () => {

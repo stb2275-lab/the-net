@@ -30,6 +30,7 @@ export default async function JoinPay({ searchParams }: { searchParams: Promise<
         <div className="eyebrow">Membership</div>
         <h1>Pay your first dues</h1>
         {sp.err ? <p className="err" role="alert">{sp.err}</p> : null}
+        {app && !app.paidAt && !sp.paid ? <p className="small" data-testid="pay-sponsor-instead">Joining as a sponsor? Every sponsor package includes membership, so you can skip this step and <a href="/portal/sponsors">apply to sponsor</a> instead.</p> : null}
         {!app ? (
           <div className="panel" data-testid="pay-no-application">
             <p>{last?.status === 'rejected' ? 'Your application was not approved. If you paid, the membership office refunds your card payment to the same card.' : last?.status === 'approved' ? 'Your application is approved. Your membership page has the next step.' : 'There is no open application for your business.'}</p>

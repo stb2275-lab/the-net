@@ -48,7 +48,7 @@ export async function SponsorAgreements({businessId,canAccept=false,offset=0,bac
    </>}
    {admin&&g.status==='accepted'&&g.applicationStatus==='approved'&&<>
     {g.amountCents>0&&!g.paidAt?<Act path={base+'/'+g.id+'/receipt'} back={back}><h4>Record external receipt</h4><Field label="Receipt reference (not card information)" name="reference" required/><input type="hidden" name="amountCents:n" value={g.amountCents}/><label className="small chk"><input type="checkbox" name="confirmed:b" required/> I verified receipt of exactly {money(g.amountCents)} outside THE NET.</label><Btn kind="line">Record verified receipt</Btn></Act>:
-    <Act path={base+'/'+g.id+'/activate'} back={back}><label className="small chk"><input type="checkbox" name="confirmed:b" required/> Authorize publication during the agreed dates.</label><Btn>Activate sponsorship</Btn></Act>}
+    <Act path={base+'/'+g.id+'/activate'} back={back} ok="sponsorActivated"><label className="small chk"><input type="checkbox" name="confirmed:b" required/> Authorize publication during the agreed dates.</label><p className="small muted" data-testid="sp-activate-membership">The package includes membership. If this business has no paid membership, activating starts one that runs through the last day of the agreement.</p><Btn>Activate sponsorship</Btn></Act>}
    </>}
    {admin&&['offered','accepted','active'].includes(g.status)&&<Act path={base+'/'+g.id+'/end'} back={back}><Field label="Reason for closing this agreement" name="reason" required/><p className="muted small">Closing removes this agreement from public recognition. It does not make a refund or move funds.</p><Btn kind="line">{g.status==='active'?'End agreement':'Cancel agreement'}</Btn></Act>}
   </article>)}

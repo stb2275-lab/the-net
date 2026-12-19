@@ -99,9 +99,12 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'spotlight.manage');
-      const rows = (await t.query(`${FSEL} order by f.month desc, f.publish_at desc limit 200`)).rows;
+      const rows = (await t.query(`select f.*, b.display_name, b.slug, b.city, cs.crm_business_id, cs.contact_id crm_contact_id, cb.display_name crm_business_name
+        from spotlight_features f join businesses b on b.id = f.business_id left join spotlight_crm_sources cs on cs.feature_id = f.id left join businesses cb on cb.id = cs.crm_business_id
+        order by f.month desc, f.publish_at desc limit 200`)).rows;
+      const src = new Map(rows.filter(r => r.crm_business_id).map(r => [r.id, { businessId: r.crm_business_id, businessName: r.crm_business_name, contactId: r.crm_contact_id }]));
       const canPublish = (await t.query(`select app.has_perm('spotlight.publish') x`)).rows[0].x;
-      return { features: await withListings(t, rows), canPublish, horizonMonths: 24 };
+      return { features: (await withListings(t, rows)).map(f => ({ ...f, crmSource: src.get(f.id) ?? null })), canPublish, horizonMonths: 24 };
     });
   });
   app.get('/features/can', { schema: { tags: ['spotlight'] } }, async (req) => {
@@ -119,7 +122,9 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   const fBody = z.object({ month, businessId: uuid, interviewId: uuid.optional(), headline: z.string().trim().min(5).max(160), story: z.string().trim().min(20).max(8000),
     videoUrl: https.optional(), coverUrl: https.optional(), listingIds: z.array(uuid).max(12).default([]), publishAt: z.string().datetime({ offset: true }).optional(), expiresAt: z.string().datetime({ offset: true }).optional(),
     showWeb: z.boolean().default(true), showApp: z.boolean().default(true), socialChannels: z.array(z.enum(['facebook', 'instagram', 'linkedin', 'x', 'tiktok', 'youtube', 'threads'])).max(7).default([]),
-    socialMessage: z.string().trim().max(500).optional(), allowMultiple: z.boolean().default(false), submit: z.boolean().default(false) });
+    socialMessage: z.string().trim().max(500).optional(), allowMultiple: z.boolean().default(false), submit: z.boolean().default(false),
+    // RR-218 (V30 0054): the CRM contact this spotlight came from. Kept for the office only; never shown publicly.
+    crmBusinessId: uuid.optional(), crmContactId: uuid.optional() });
   async function checkFeature(t: Tx, b: z.infer<typeof fBody>, selfId: string | null) {
     if (!(await t.query('select app.biz_listed($1) x', [b.businessId])).rows[0].x) throw bad('not_active_member', 'Spotlight of the Month goes to an active member business.');
     const h = (await t.query(`select $1::date > (date_trunc('month', now() at time zone 'America/Chicago') + interval '24 months')::date far, $1::date < date_trunc('month', now() at time zone 'America/Chicago')::date past`, [b.month])).rows[0];
@@ -141,10 +146,18 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     const out = await app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'spotlight.manage');
       await t.query(`select pg_advisory_xact_lock(hashtext('spotlight:' || $1))`, [b.month]);
+      if (!!b.crmBusinessId !== !!b.crmContactId) throw bad('crm_source_incomplete', 'Pick both the CRM and the contact, or neither.');
+      if (b.crmBusinessId) {
+        const c = (await t.query(`select c.linked_business_id, app.biz_role($1) r from crm_contacts c where c.id = $2 and c.business_id = $1 and c.archived_at is null and c.merged_into is null`, [b.crmBusinessId, b.crmContactId])).rows[0];
+        if (!c || !['owner', 'manager'].includes(c.r ?? '')) throw notFound('contact');
+        if (c.linked_business_id !== b.businessId) throw bad('spotlight_member_mismatch', 'That CRM contact is linked to a different member business.');
+      }
       await checkFeature(t, b, null);
-      return (await t.query(`insert into spotlight_features(month, business_id, interview_id, headline, story, video_url, cover_url, featured_listing_ids, publish_at, expires_at, show_web, show_app, social_channels, social_message, allow_multiple, created_by, status, submitted_by, submitted_at)
+      const made = (await t.query(`insert into spotlight_features(month, business_id, interview_id, headline, story, video_url, cover_url, featured_listing_ids, publish_at, expires_at, show_web, show_app, social_channels, social_message, allow_multiple, created_by, status, submitted_by, submitted_at)
         values ($1,$2,$3,$4,$5,$6,$7,$8, ${winSql}, $11,$12,$13,$14,$15,$16, $17, case when $17 = 'pending_approval' then $16::uuid end, case when $17 = 'pending_approval' then now() end) returning id, status`,
         [...params(b), a.userId, b.submit ? 'pending_approval' : 'draft'])).rows[0];
+      if (b.crmBusinessId) await t.query('insert into spotlight_crm_sources(feature_id, crm_business_id, contact_id) values ($1, $2, $3)', [made.id, b.crmBusinessId, b.crmContactId]);
+      return made;
     });
     return reply.code(201).send(out);
   });

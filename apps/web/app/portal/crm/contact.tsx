@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { MemberLink } from './member-link';
 import { redirect } from 'next/navigation';
 import { errorText } from '@/lib/api';
 import { api } from '@/lib/api';
@@ -23,7 +24,7 @@ async function askTestimonial(form: FormData) {
   redirect(r.ok ? `/portal/crm?contact=${c}&tlink=1#testimonial` : `/portal/crm?contact=${c}&err=${encodeURIComponent((r as any).error ? (errorText(r as any) ?? 'That did not go through.') : 'That did not go through.')}`);
 }
 
-export async function ContactDetail({ bizId, id, tlink }: { bizId: string; id: string; tlink?: string }) {
+export async function ContactDetail({ bizId, id, tlink, mlq }: { bizId: string; id: string; tlink?: string; mlq?: string }) {
   const jar = tlink === '1' ? (await cookies()).get('thenet_tlink')?.value ?? '' : '';
   tlink = jar.startsWith(id + '|') ? jar.slice(id.length + 1) : undefined;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <div className="panel"><p>This contact link is not complete.</p><Link href="/portal/crm">All contacts</Link></div>;
@@ -75,6 +76,7 @@ export async function ContactDetail({ bizId, id, tlink }: { bizId: string; id: s
       <MemberRecord bizId={bizId} contactId={id} />
       <div className="grid g2">
         <NewAppointment bizId={bizId} contactId={id} back={back} />
+        <MemberLink bizId={bizId} contact={c} q={mlq} />
         <div className="panel" data-testid="contact-appointments"><h3>Appointments</h3>
           {!appts.ok ? <ApiNotice error={appts} /> : appts.data.appointments.length ? appts.data.appointments.map((a: any) => <AppointmentRow key={a.id} a={a} bizId={bizId} back={back} />)
             : <p className="muted">No appointments with this contact.</p>}

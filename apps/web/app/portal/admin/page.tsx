@@ -43,7 +43,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'ledger' && <Ledger back={back} month={sp.month ?? thisMonth()} />}
       {tab === 'agents' && <Agents back={back} />}
       {tab === 'calls' && <Calls back={back} call={sp.call} />}
-      {tab === 'spotlight' && <Spotlight back={back} business={(sp as any).business} />}
+      {tab === 'spotlight' && <Spotlight back={back} business={(sp as any).business} crmBiz={(sp as any).crmBiz} crmContact={(sp as any).crmContact} />}
       {tab === 'contact' && <ContactInbox back={back} status={sp.status ?? 'new'} />}
       {tab === 'branding' && <Branding back={back} />}
       {tab === 'homepage' && <HomepageSections back={back} />}
@@ -251,8 +251,10 @@ async function Calls({ back, call }: { back: string; call?: string }) {
 
 const SOCIAL_CH: [string, string][] = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn'], ['x', 'X'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['threads', 'Threads']];
 const SP_STATUS: Record<string, string> = { draft: 'Draft', pending_approval: 'Pending approval', scheduled: 'Scheduled', published: 'Published', expired: 'Expired', archived: 'Archived', withdrawn: 'Withdrawn' };
-async function Spotlight({ back, business }: { back: string; business?: string }) {
+async function Spotlight({ back, business, crmBiz, crmContact }: { back: string; business?: string; crmBiz?: string; crmContact?: string }) {
   const sel = business && /^[0-9a-f-]{36}$/.test(business) ? business : undefined;
+  const uid = /^[0-9a-f-]{36}$/;
+  const crm = sel && crmBiz && crmContact && uid.test(crmBiz) && uid.test(crmContact) ? { biz: crmBiz, contact: crmContact } : null;
   const interviews = await api<{interviews:any[]}>('/v1/spotlight/interviews?status=approved');
   const approved: [string,string][] = interviews.ok ? interviews.data.interviews.filter((i: any) => !sel || i.business.id === sel).map((i):[string,string]=>[i.id, i.business.name+' · '+String(i.preferredMonth).slice(0,7)]) : [];
   const [apps, tiers, biz, sched, lst] = await Promise.all([api<{ applications: any[] }>('/v1/spotlight/sponsors/applications'), api<{ tiers: any[] }>('/v1/spotlight/sponsors/tiers'), directory(null),
@@ -268,6 +270,7 @@ async function Spotlight({ back, business }: { back: string; business?: string }
         : <Act path="/v1/spotlight/features" back={here} className="panel" bools={['showWeb', 'showApp', 'submit']}><h2 data-testid="spotlight-panel">Make Spotlight of the Month</h2>
           <p className="small muted">Schedule up to 24 months ahead. A spotlight publishes on the website and in the app at its publication time once it is approved, and the one before it moves to Spotlight History with its content kept.</p>
           <><input type="hidden" name="businessId" value={sel} />
+            {crm ? <><input type="hidden" name="crmBusinessId" value={crm.biz} /><input type="hidden" name="crmContactId" value={crm.contact} /><p className="small" data-testid="spotlight-from-crm">Started from a CRM contact. The office keeps where it came from; it is never shown publicly.</p></> : null}
             <p className="small">Featured member: <b>{biz.find(x => x[0] === sel)?.[1] ?? 'Selected member'}</b> · <a href={`${back}`}>Choose another</a></p>
             <div className="grid g2"><Field label="Spotlight month" name="month" type="month" required min={new Date().toISOString().slice(0, 7)} max={horizon} /><Pick label="Approved interview" name="interviewId" options={approved} required /></div>
             <Field label="Spotlight title" name="headline" required /><Field label="Business story" name="story" type="textarea" rows={5} required />
@@ -288,7 +291,7 @@ async function Spotlight({ back, business }: { back: string; business?: string }
         <div className="panel" data-testid="spotlight-schedule"><h2>Spotlight schedule</h2>
           {!sched.ok ? <ApiNotice error={sched} /> : sched.data.features.length ? sched.data.features.map((f: any) => (
             <div key={f.id} className="row small" data-testid="spotlight-row" style={{ display: 'block', padding: '8px 0' }}>
-              <div><b>{String(f.month).slice(0, 7)}</b> · {f.business.name} · {f.headline} <Tag gold={f.status === 'published' || f.status === 'scheduled'}>{SP_STATUS[f.status] ?? f.status}</Tag> {['draft', 'pending_approval'].includes(f.status) ? <span className="small" data-testid="spotlight-wording">{f.wordingApproved ? 'The owner approved this wording.' : 'Waiting for the owner to approve this wording.'}</span> : null}</div>
+              <div><b>{String(f.month).slice(0, 7)}</b> · {f.business.name} · {f.headline} <Tag gold={f.status === 'published' || f.status === 'scheduled'}>{SP_STATUS[f.status] ?? f.status}</Tag> {f.crmSource ? <span className="small" data-testid="spotlight-crm-source">From the CRM of {f.crmSource.businessName}. </span> : null}{['draft', 'pending_approval'].includes(f.status) ? <span className="small" data-testid="spotlight-wording">{f.wordingApproved ? 'The owner approved this wording.' : 'Waiting for the owner to approve this wording.'}</span> : null}</div>
               <div className="muted">Publishes {f.publishAt ? new Date(f.publishAt).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }) : 'not set'} · expires {f.expiresAt ? new Date(f.expiresAt).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }) : 'not set'} · {[f.showWeb && 'website', f.showApp && 'app'].filter(Boolean).join(' and ') || 'hidden'}{f.socialChannels.length ? ` · share on ${f.socialChannels.join(', ')}` : ''}</div>
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 {f.status === 'draft' ? <Act path={`/v1/spotlight/features/${f.id}/status`} back={here} inline><input type="hidden" name="action" value="submit" /><Btn kind="line">Send for approval</Btn></Act> : null}

@@ -64,7 +64,7 @@ const contactPatch = z.object({
 
 const contactView = (c: any) => ({ id: c.id, firstName: c.first_name, lastName: c.last_name, email: c.email, phone: c.phone, title: c.title, companyId: c.company_id,
   companyName: c.company_name ?? null, source: c.source, sourceDetail: c.source_detail, ownerUserId: c.owner_user_id, tags: c.tags, custom: c.custom,
-  emailOk: c.email_ok, smsOk: c.sms_ok, doNotContact: c.do_not_contact, birthDate: c.birth_date ? new Date(c.birth_date).toISOString().slice(0, 10) : null, timeZone: c.time_zone ?? null, engagementScore: c.engagement_score, linkedUserId: c.linked_user_id, linkedBusinessId: c.linked_business_id,
+  emailOk: c.email_ok, smsOk: c.sms_ok, doNotContact: c.do_not_contact, birthDate: c.birth_date ? new Date(c.birth_date).toISOString().slice(0, 10) : null, timeZone: c.time_zone ?? null, engagementScore: c.engagement_score, linkedUserId: c.linked_user_id, linkedBusinessId: c.linked_business_id, manualMemberLink: !!c.manual_member_link,
   archivedAt: c.archived_at, createdAt: c.created_at, updatedAt: c.updated_at });
 
 const normPhone = (p?: string | null) => p ? p.replace(/[^0-9+]/g, '').replace(/^\+?1(?=\d{10}$)/, '') : null;
@@ -281,6 +281,32 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       await emitContactChanges(t, req.params.businessId, cur, r.rows[0]);
       return { contact: contactView(r.rows[0]) };
+    });
+  });
+
+  // RR-218 (V30 0054): an owner or manager says which member business a contact belongs to. Never matched by name or email; a link the
+  // system made (an account, a card exchange, matchmaking) is not overwritten, and only a link made here can be removed here.
+  app.put('/:businessId/contacts/:id/member-link', { schema: { tags: ['crm'], params: P.extend({ id: uuid }), body: z.object({ memberBusinessId: uuid.nullable() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = await role(t, req.params.businessId);
+      if (!['owner', 'manager'].includes(r ?? '')) throw forbidden('crm_owner_manager', 'Owners and managers link contacts to member businesses.');
+      const c = (await t.query('select * from crm_contacts where id = $1 and business_id = $2 and archived_at is null and merged_into is null for update', [req.params.id, req.params.businessId])).rows[0];
+      if (!c) throw notFound('contact');
+      const target = req.body.memberBusinessId;
+      if (target === null) {
+        if (!c.manual_member_link || c.linked_user_id) throw bad('verified_link_immutable', 'This link was made by THE NET, not by hand, so it stays.');
+        const removed = (await t.query('update crm_contacts set linked_business_id = null, manual_member_link = false where id = $1 and business_id = $2 returning *', [c.id, req.params.businessId])).rows[0];
+        await audit(t, { actor: a.userId, action: 'crm.contact.member_unlink', targetType: 'crm_contact', targetId: c.id, businessId: req.params.businessId });
+        return { contact: contactView(removed) };
+      }
+      if (target === req.params.businessId) throw bad('own_business', 'Pick another member business, not your own.');
+      if (!(await t.query('select app.biz_listed($1) ok', [target])).rows[0]?.ok) throw bad('not_active_member', 'Pick an active member business.');
+      if (c.linked_business_id === target) return { contact: contactView(c) };
+      if (c.linked_user_id || c.linked_business_id) throw bad('member_link_exists', 'This contact is already linked to a member business.');
+      const added = (await t.query('update crm_contacts set linked_business_id = $3, manual_member_link = true where id = $1 and business_id = $2 returning *', [c.id, req.params.businessId, target])).rows[0];
+      await audit(t, { actor: a.userId, action: 'crm.contact.member_link', targetType: 'crm_contact', targetId: c.id, businessId: req.params.businessId });
+      return { contact: contactView(added) };
     });
   });
 

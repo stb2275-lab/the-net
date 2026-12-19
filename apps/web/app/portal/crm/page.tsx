@@ -79,7 +79,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const { q = '' } = sp;
   const tab = sp.tab ?? 'contacts';
   const tabs = <CrmTabs current={tab} extra={[...officeTab, ...leaderTab]} />;
-  if (sp.contact && tab === 'contacts') return <><Title sub={`Your private customer list for ${biz.name}. One contact, everything logged with them, and their follow-ups.`}>CRM</Title><Flash sp={sp} />{tabs}<ContactDetail bizId={biz.id} id={sp.contact} tlink={(sp as any).tlink} /></>;
+  if (sp.contact && tab === 'contacts') return <><Title sub={`Your private customer list for ${biz.name}. One contact, everything logged with them, and their follow-ups.`}>CRM</Title><Flash sp={sp} />{tabs}<ContactDetail bizId={biz.id} id={sp.contact} tlink={(sp as any).tlink} mlq={(sp as any).mlq} /></>;
   if (tab === 'inbox') return <><Title sub={`Your private customer list for ${biz.name}. Member conversations linked to your contacts, with private team notes.`}>CRM</Title><Flash sp={sp} />{tabs}<InboxTab bizId={biz.id} role={biz.role} userId={me.user.id} sp={sp} /></>;
   if (tab === 'deals') return <><Title sub={`Your private customer list for ${biz.name}. Deals by stage: add one, move it along, and see open value.`}>CRM</Title><Flash sp={sp} />{tabs}<DealsTab bizId={biz.id} pipelineId={sp.pipelineId} /></>;
   if (tab === 'tickets') return <><Title sub={`Your private customer list for ${biz.name}. Customer support tickets on your contacts.`}>CRM</Title><Flash sp={sp} />{tabs}<TicketsTab bizId={biz.id} view={(sp as any).view} /></>;

@@ -58,6 +58,8 @@ describe('sponsor report measures',()=>{
   expect(r.program.memberReportedCents).toBe(250000);
   expect(r.yearToDate.program).toMatchObject({offersClaimed:2,eventRegistrations:2,acceptedIntroductions:1,memberReportedCents:250000});
   expect(r.priorMonth.program.offersClaimed).toBe(0);
+  // Leave no revenue reports behind: revenue-reports.test.ts reads the network total, which hides under three businesses.
+  await t.db.system(x=>x.query('delete from revenue_reports where from_business_id=$1',[s.business.id]));
   expect(r.definitions.memberReported).toMatch(/three or more/);
   // The office reads it too; another member cannot.
   expect((await report(admin)).statusCode).toBe(200);

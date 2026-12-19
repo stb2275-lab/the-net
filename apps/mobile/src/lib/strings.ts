@@ -2721,6 +2721,11 @@ export const en = {
   evWasRegistered: "You were registered.",
   evWasCheckedIn: "You were checked in.",
   evSeeComing: "See what's coming up on the events calendar",
+  wfLimitTitle: "Message limit",
+  wfLimitNote: "This automation sends at most this many emails and texts to one contact in total. Leaving and coming back into the automation, or a new published version, does not start the count again. Steps past the limit are skipped and marked blocked.",
+  wfLimitLabel: "Most emails and texts to one contact",
+  wfLimitSave: "Save limit",
+  wfLimitBad: "Enter a whole number from 1 to 200.",
 };
 
 export type Strings = typeof en;
@@ -5446,6 +5451,11 @@ export const es: Strings = {
   evWasRegistered: "Usted estaba inscrito.",
   evWasCheckedIn: "Usted registró su llegada.",
   evSeeComing: "Vea lo que viene en el calendario de eventos",
+  wfLimitTitle: "Límite de mensajes",
+  wfLimitNote: "Esta automatización envía como máximo esta cantidad de correos y textos a un contacto en total. Salir y volver a entrar en la automatización, o una nueva versión publicada, no reinicia la cuenta. Los pasos que pasan el límite se omiten y se marcan como bloqueados.",
+  wfLimitLabel: "Máximo de correos y textos a un contacto",
+  wfLimitSave: "Guardar límite",
+  wfLimitBad: "Escriba un número entero del 1 al 200.",
 };
 
 export const dictionaries = { en, es };

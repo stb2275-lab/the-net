@@ -3272,7 +3272,7 @@ test('Spotlight interviews on the phone: the owner asks for an interview, the Sp
   if (fs.length) await tid('iv-feature').first().filter({ hasText: fs[0].headline }).waitFor();
 });
 
-test('CRM automations on the phone: the catalog matches the API, an owner creates an automation, adds a trigger and two steps, sees what blocks publishing, edits and reorders a step, publishes and pauses it, and every change is the definition the API holds; a bad settings entry is refused', async () => {
+test('CRM automations on the phone: the catalog matches the API, an owner creates an automation, adds a trigger and two steps, sees what blocks publishing, edits and reorders a step, publishes and pauses it, sets the message limit (website RR-229), and every change is the definition the API holds; a bad settings entry is refused', async () => {
   const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
   const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
   const msg = (text) => tid('wf-msg').filter({ hasText: text }).waitFor();
@@ -3318,11 +3318,25 @@ test('CRM automations on the phone: the catalog matches the API, an owner create
   await msg('Saved.');
   await tid('wf-step-s2').waitFor();
   let d = (await get()).workflow.definition;
-  assert.deepEqual(d, { triggers: [{ type: 'contact.tag', config: {} }], start: 's1', steps: [
+  // Website RR-229: the API fills in the message limit (20 by default).
+  assert.deepEqual(d, { triggers: [{ type: 'contact.tag', config: {} }], start: 's1', maxSendsPerContact: 20, steps: [
     { id: 's1', type: 'add_tag', name: 'Tag them', config: { tag: 'welcomed' }, next: 's2' },
     { id: 's2', type: 'add_note', config: { body: 'Welcome to THE NET network' }, next: null }] });
   await tid('wf-step-s1').filter({ hasText: 'First step' }).filter({ hasText: 'then s2' }).waitFor();
   await tid('wf-check').filter({ hasText: 'Ready to publish' }).waitFor();
+
+  // Message limit (website RR-229, V30I-0418): shows the saved limit, refuses a number outside 1 to 200, and saves a new one into the definition.
+  await tid('wf-send-limit').getByText('This automation sends at most this many emails and texts to one contact in total.', { exact: false }).waitFor();
+  assert.equal(await tid('wf-limit').inputValue(), '20');
+  await tid('wf-limit').fill('500');
+  await tid('wf-limit-save').click();
+  await msg('Enter a whole number from 1 to 200.');
+  assert.equal((await get()).workflow.definition.maxSendsPerContact, 20);
+  await tid('wf-limit').fill('5');
+  await tid('wf-limit-save').click();
+  await msg('Saved.');
+  assert.equal((await get()).workflow.definition.maxSendsPerContact, 5);
+  assert.equal(await tid('wf-limit').inputValue(), '5');
 
   // Edit step 2 and make it the first step, pointing at step 1; step 1 then ends.
   await tid('wf-step-open-s2').click();

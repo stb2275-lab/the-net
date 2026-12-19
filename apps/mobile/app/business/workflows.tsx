@@ -14,7 +14,7 @@ import { withMember } from '../../src/components/membergate';
 // CRM automations, the same as the website's /portal/workflows (/v1/crm/:biz/workflows and /v1/crm/workflow-catalog).
 // Each edit reads the saved definition, applies one change and saves it back; publishing checks the whole definition on the server.
 type Step = { id: string; type: string; name?: string; config: Record<string, unknown>; next?: string | null; branches?: unknown[]; else?: string | null };
-type Def = { triggers: { type: string; filters?: unknown; config: Record<string, unknown> }[]; steps: Step[]; start: string | null };
+type Def = { triggers: { type: string; filters?: unknown; config: Record<string, unknown> }[]; steps: Step[]; start: string | null; maxSendsPerContact?: number };
 type Entry = { key: string; ghl: string; ghlCategory: string; status: 'built' | 'partial' | 'planned' | 'external'; note: string };
 type Catalog = { triggers: Entry[]; actions: Entry[] };
 type Flow = { id: string; name: string; status: string; definition: Def; publishedVersion: number | null; updatedAt: string; activeEnrollments?: number; completedEnrollments?: number };
@@ -87,6 +87,7 @@ function Editor({ id }: { id: string }) {
   const [trig, setTrig] = useState(''); const [act, setAct] = useState('');
   const [add, setAdd] = useState({ name: '', next: '', config: '' });
   const [raw, setRaw] = useState<string | null>(null);
+  const [limit, setLimit] = useState<string | null>(null);
   const run = async (fn: () => Promise<unknown>, after?: () => void) => {
     setMsg(null); setBusy(true);
     try { await fn(); after?.(); setMsg({ tone: 'ok', text: t.gvDone }); reload(); }
@@ -153,6 +154,19 @@ function Editor({ id }: { id: string }) {
           return null;
         }, () => { setAct(''); setAdd({ name: '', next: '', config: '' }); })} testID="wf-step-add" />
       </Card> : null}
+      {/* Website RR-229 (V30I-0418): the most emails and texts this automation sends one contact, counted across re-entry and new versions. */}
+      <Card testID="wf-send-limit">
+        <H2>{t.wfLimitTitle}</H2>
+        <P muted style={{ fontSize: 13 }}>{t.wfLimitNote}</P>
+        {canEdit ? <>
+          <Field label={t.wfLimitLabel} value={limit ?? String(def.maxSendsPerContact ?? 20)} onChangeText={setLimit} keyboardType="number-pad" maxLength={3} testID="wf-limit" />
+          <Button small kind="line" title={t.wfLimitSave} busy={busy} onPress={() => save(d => {
+            const n = Number((limit ?? String(def.maxSendsPerContact ?? 20)).trim());
+            if (!Number.isInteger(n) || n < 1 || n > 200) return t.wfLimitBad;
+            d.maxSendsPerContact = n; return null;
+          }, () => setLimit(null))} testID="wf-limit-save" />
+        </> : <P testID="wf-limit-value">{`${t.wfLimitLabel}: ${def.maxSendsPerContact ?? 20}`}</P>}
+      </Card>
       {canEdit ? <Card testID="wf-advanced">
         <Button small kind="line" title={t.wfAdvanced} onPress={() => setRaw(raw === null ? JSON.stringify(def, null, 2) : null)} testID="wf-raw-open" />
         {raw !== null ? <>

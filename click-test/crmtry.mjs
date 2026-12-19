@@ -1,0 +1,14 @@
+import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium } = pw;
+import { readFileSync } from 'node:fs';
+const tokens=JSON.parse(readFileSync('/tmp/audit/tokens.json','utf8'));
+const b=await chromium.launch(); const ctx=await b.newContext(); await ctx.addCookies([{name:'thenet_session',value:tokens.realtor,url:'http://localhost:3000'}]);
+const p=await ctx.newPage(); const bad=[]; p.on('response',r=>{if(r.status()>=400)bad.push(r.status()+' '+r.url())});
+await p.goto('http://localhost:3000/portal/crm',{waitUntil:'networkidle'});
+const form=p.locator('main form').filter({hasText:'Save contact'});
+console.log(await form.evaluate(f=>[...f.elements].map(e=>e.name+':'+e.type+(e.required?'*':'')).join(' ')));
+await form.locator('[name=firstName]').fill('Dana').catch(e=>console.log('nofirst'));
+await form.locator('[name=lastName]').fill('Reyes').catch(()=>{}); await form.locator('[name=email]').fill('dana2@example.org').catch(()=>{}); await form.locator('[name=phone]').fill('Audit check');
+await form.getByRole('button',{name:/save contact/i}).click(); await p.waitForLoadState('networkidle'); await p.waitForTimeout(1000);
+console.log(p.url(), bad); console.log((await p.locator('main').innerText()).slice(0,600).replace(/\n/g,' | '));
+const v=await form.evaluate(f=>[...f.elements].filter(e=>!e.checkValidity()).map(e=>e.name+': '+e.validationMessage)).catch(()=>'gone'); console.log('invalid',v);
+await b.close();

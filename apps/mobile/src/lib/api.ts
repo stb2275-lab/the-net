@@ -2,7 +2,7 @@ import { API_URL, ASSOCIATION } from './config';
 import { getToken } from './storage';
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message?: string) { super(message ?? code); }
+  constructor(public status: number, public code: string, message?: string, public fields?: { path: string; message?: string }[]) { super(message ?? code); }
 }
 
 type Opts = { method?: string; body?: unknown; auth?: boolean; timeoutMs?: number };
@@ -29,7 +29,7 @@ export async function api<T>(path: string, o: Opts = {}): Promise<T> {
   if (!r.ok) {
     // A wrong password typed to confirm a step (privacy requests) is a 401 too, but the session is still good: only other 401s end it.
     if (r.status === 401 && o.auth !== false && headers.authorization && json.error !== 'password_invalid') onUnauthorized?.();
-    throw new ApiError(r.status, json.error ?? 'request_failed', json.message);
+    throw new ApiError(r.status, json.error ?? 'request_failed', json.message, Array.isArray(json.fields) ? json.fields : undefined);
   }
   return json as T;
 }

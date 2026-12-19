@@ -5060,7 +5060,7 @@ test('brand kit on the phone: the owner saves the tagline, colors, fonts, voice 
   await tid('brand-color-hex-0').fill('#0b3d2e');
   await tid('brand-color-hex-1').fill('zz');
   await tid('brand-save').click();
-  await tid('brand-msg').filter({ hasText: 'Write each color as #RRGGBB.' }).waitFor();
+  await tid('brand-msg').filter({ hasText: 'Write the color as # and six letters or numbers, such as #1F6F50.' }).waitFor();
   assert.equal((await ok('GET', base, { token })).updatedAt, null);
   await tid('brand-color-hex-1').fill('c9a96e');
   await tid('brand-fonts-input').fill('Playfair Display, Inter');
@@ -7662,6 +7662,75 @@ test('click test fixes from the website on the phone (website RR-194, click test
     const live = apps.some(x => x.status === 'approved');
     await tid('sponsor-live-status').filter({ hasText: live && terms.length && !terms.some(g => g.status === 'active') ? 'Your sponsorship is not showing publicly right now: your latest terms are not active.'
       : live ? 'Your sponsorship is live on the Sponsors page.' : 'Your sponsorship is not showing publicly right now.' }).waitFor();
+  }
+});
+
+test('program underwriting and save messages on the phone (website RR-196, RR-197): the Incubator, the Workforce page and an Academy category name the underwriter while a term runs, the sponsor reads Programs you underwrite with the term report, and a refused field is named', async () => {
+  const c = fx.c; const admin = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+  const ends = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  const long = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(ends + 'T12:00:00Z'));
+  const cat = (await ok('GET', '/v1/classroom/catalog')).courses[0].category;
+  const terms = [];
+  try {
+    for (const program of ['incubator', 'workforce', 'academy']) {
+      const r = await ok('POST', '/v1/spotlight/sponsors/underwritings', { token: admin, body: { businessId: c.business.id, program, ...(program === 'academy' ? { academyCategory: cat } : {}), startsOn: today, endsOn: ends } });
+      terms.push(r.underwriting.id);
+    }
+    const pub = (await ok('GET', '/v1/spotlight/sponsors/underwriters')).underwriters;
+    assert.equal(pub.filter(u => u.name === c.name).length, 3);
+    // A visitor reads the line on each program page; the name opens the sponsor's member page.
+    const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+    const g = await gctx.newPage();
+    try {
+      const line = async (path, what) => {
+        await g.goto(APP + path); await g.waitForLoadState('networkidle');
+        const l = g.getByTestId('program-underwriter').filter({ hasText: c.name });
+        await l.waitFor();
+        assert.equal((await l.innerText()).trim(), `${what} is underwritten by ${c.name} through ${long}.`);
+        return l;
+      };
+      await line('/incubator', 'The Incubator');
+      await line('/workforce', 'The Tax Credit Workforce program');
+      await g.goto(APP + '/academy'); await g.waitForLoadState('networkidle');
+      const al = g.getByTestId('program-underwriter').filter({ hasText: c.name });
+      await al.waitFor();
+      assert.match((await al.innerText()).trim(), new RegExp(`^The .+ category is underwritten by ${c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} through ${long}\\.$`));
+      assert.equal(await g.getByTestId('program-underwriter').count(), 1);
+      await al.getByTestId('program-underwriter-name').click();
+      await g.waitForURL(new RegExp(`/m/${c.business.slug}$`));
+    } finally { await gctx.close(); }
+    // Gamma's owner reads Programs you underwrite, each term with its report counted from THE NET records.
+    const back = fx.b.user.token;
+    await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), c.user.token);
+    try {
+      await go('/business/sponsorship');
+      await tid('uw-mine').getByText('Programs you underwrite').waitFor();
+      await tid('uw-mine').getByText('The program page names you while each term runs. Here is what the program did, counted from THE NET records.').waitFor();
+      assert.equal(await tid('uw-term').count(), 3);
+      const inc = tid('uw-term').filter({ hasText: 'Incubator ·' });
+      await inc.getByText(/ · Active$/).waitFor();
+      const rep = (await ok('GET', `/v1/spotlight/sponsors/underwritings/${terms[0]}/report`, { token: c.user.token })).report;
+      await inc.getByTestId('uw-report').getByText(/^So far this term \(.+\), counted from THE NET records:$/).waitFor();
+      assert.equal(await inc.getByTestId('uw-measure').count(), Object.keys(rep.measures).length);
+      await inc.getByTestId('uw-measure').filter({ hasText: `Incubator applications: ${rep.measures.applications}` }).waitFor();
+      await tid('uw-term').filter({ hasText: 'Tax Credit Workforce ·' }).getByTestId('uw-measure').filter({ hasText: 'Hiring partner organizations listed now:' }).waitFor();
+      await tid('uw-term').filter({ hasText: 'Academy: ' }).getByTestId('uw-measure').filter({ hasText: 'Published courses in the category:' }).waitFor();
+    } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), back); }
+    // A member without a term sees no panel.
+    await go('/business/sponsorship');
+    await tid('sponsorship').waitFor();
+    assert.equal(await tid('uw-mine').count(), 0);
+    // A field the API refuses is named in words.
+    await go('/business/crm');
+    await tid('crm-add-open').click();
+    await tid('contact-first').fill('Field check');
+    await tid('contact-email').fill('not an email');
+    await tid('contact-save').click();
+    await tid('crm-result').getByText('Some fields are missing or invalid. Check these: email.').waitFor();
+  } finally {
+    for (const id of terms) await call('POST', `/v1/spotlight/sponsors/underwritings/${id}/withdraw`, { token: admin });
   }
 });
 

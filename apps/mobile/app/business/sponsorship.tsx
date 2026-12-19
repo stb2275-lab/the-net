@@ -13,6 +13,7 @@ import { statusMeaning } from '../../src/lib/statusmeaning';
 import { SponsorVendors, SponsorVendorForm } from '../../src/components/sponsorvendors';
 import { withMember } from '../../src/components/membergate';
 import { MemberIntros, SponsorSide } from '../../src/components/sponsorrelations';
+import { UnderwritingSide } from '../../src/components/underwriting';
 
 // Becoming a sponsor of THE NET, the same steps as the website's /portal/sponsors: apply for a tier, open the agreement the network office
 // uploads, sign it with full name and title, and after approval download the 501(c)(3) documents and accept the term agreement.
@@ -150,6 +151,7 @@ function Sponsorship() {
         </Card>) : <P muted>{t.sxNoTiers}</P>}
 
         {business && apps.some(x => x.status === 'approved' || x.status === 'ended') ? <SponsorSide key={'ss' + business.id} businessId={business.id} /> : null}
+        {business ? <UnderwritingSide key={'uw' + business.id} businessId={business.id} /> : null}
         {hasTerms ? <>
           <H2>{t.sxTerms}</H2>
           {(() => { const live = apps.some(x => x.status === 'approved'); const list = ag.data ?? [];

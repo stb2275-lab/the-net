@@ -27,6 +27,11 @@ export function day(iso: string, locale: Locale = 'en') {
   return new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso).toLocaleDateString(locale === 'es' ? 'es-US' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
+/** A day written out, such as December 31, 2027 (the website's long date). */
+export function longDay(iso: string, locale: Locale = 'en') {
+  return new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso).toLocaleDateString(locale === 'es' ? 'es-US' : 'en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
 export function todayIso(now = new Date(), timeZone = 'America/Chicago') {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }

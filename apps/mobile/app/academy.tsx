@@ -6,6 +6,7 @@ import { useLoad } from '../src/lib/useLoad';
 import { useI18n } from '../src/lib/i18n';
 import { useSession } from '../src/lib/session';
 import { ACADEMY_CATS, catLabel, teacherLine, type Teacher } from '../src/lib/academy';
+import { UnderwriterLine, useUnderwriters } from '../src/components/underwriting';
 
 // The public Academy page, the same records and wording as the website's /academy (website RR-179): published courses by category, each
 // with who teaches it ("Taught by ... of ..." or "Presented by THE NET"), the education-only line, and Teach in the Academy.
@@ -16,6 +17,7 @@ export default function Academy() {
   const { me } = useSession();
   const { data, error, loading, offline, reload } = useLoad(() => api<{ courses: Course[] }>('/v1/classroom/catalog', { auth: false }), [], 'academy-courses');
   const courses = data?.courses ?? [];
+  const uw = useUnderwriters('academy').data ?? [];
   const groups = ACADEMY_CATS.map(k => ({ k, list: courses.filter(c => c.category === k) })).filter(g => g.list.length);
   const take = (id: string) => router.push(me ? `/business/course/${id}` : '/sign-in');
   return (
@@ -28,6 +30,7 @@ export default function Academy() {
       {data && !courses.length ? <Card testID="ac-empty"><H2>{t.acEmptyTitle}</H2><P muted>{t.acEmptyBody}</P></Card> : null}
       {groups.map(g => <React.Fragment key={g.k}>
         <H2>{catLabel(t, g.k)}</H2>
+        <UnderwriterLine u={uw.find(u => u.academyCategory === g.k)} what={t.uwCategory.replace('{c}', catLabel(t, g.k))} />
         {g.list.map(c => <Card key={c.id} testID="ac-course" onPress={() => take(c.id)} label={c.title}>
           <P style={{ fontWeight: '700' }}>{c.title}</P>
           {c.access !== 'free' ? <P style={{ fontSize: 12, fontWeight: '700' }} testID="course-members">{t.acForMembers}</P> : null}

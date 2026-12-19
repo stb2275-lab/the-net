@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { day } from '../../src/lib/format';
 import { cohortStatus, type Overview } from '../../src/lib/incubator';
+import { ProgramUnderwriter } from '../../src/components/underwriting';
 
 // Website RR-188: the public Incubator page, the same records and wording as the website's /incubator (GET /v1/incubator/overview).
 // Applying happens on the member's Incubator page so it is tied to an account; a visitor signs in or creates an account first.
@@ -22,6 +23,7 @@ export default function Incubator() {
       <Eyebrow>{t.inEyebrow}</Eyebrow>
       <H1>{t.inTitle}</H1>
       <P muted>{t.inLede}</P>
+      <ProgramUnderwriter program="incubator" />
       <View testID="incubator-how">{steps.map(([h, d]) => <Card key={h} testID="incubator-step"><P style={{ fontWeight: '700' }}>{h}</P><P style={{ fontSize: 14 }}>{d}</P></Card>)}</View>
       <P muted style={{ fontSize: 13 }} testID="incubator-free">{t.inFree}</P>
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />

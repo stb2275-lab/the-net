@@ -5,6 +5,7 @@ import { api } from '../src/lib/api';
 import { useLoad } from '../src/lib/useLoad';
 import { useI18n } from '../src/lib/i18n';
 import { day } from '../src/lib/format';
+import { ProgramUnderwriter } from '../src/components/underwriting';
 
 // Website RR-189 (Steven, 19 December 2026, 03:13 UTC): the Tax Credit Workforce page, in the website's words (checked by the website thread
 // against the IRS, the Texas Workforce Commission, Congress.gov and the Texas statutes on 19 December 2026), and the office's list of
@@ -23,6 +24,7 @@ export default function Workforce() {
       <Eyebrow>{t.wkEyebrow}</Eyebrow>
       <H1>{t.wkTitle}</H1>
       <P muted>{t.wkLede}</P>
+      <ProgramUnderwriter program="workforce" />
       <Card testID="wf-wotc">
         <H2>{t.wkWotcH}</H2>
         <B l={t.wkWotcNowL}>{t.wkWotcNow}</B>

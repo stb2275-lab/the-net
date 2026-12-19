@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, register, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, register, type TestApp, type User, approveInstructor } from './helpers.js';
 
 type M = { user: User; business: { id: string } };
 let t: TestApp; let admin: User; let a: M; let b: M; let c: M;
@@ -11,6 +11,7 @@ beforeAll(async () => {
   a = await makeActiveMember(t, admin, 'Alpha Teaching');
   b = await makeActiveMember(t, admin, 'Beta Learning');
   c = await makeActiveMember(t, admin, 'Gamma Liking');
+  await approveInstructor(t, admin, a.user, ['govcon']);
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 

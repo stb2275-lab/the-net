@@ -3,7 +3,7 @@
 // sets the resolved date and reopening clears it. Notes are dated. Every change goes on the contact's timeline. Lists filter by Open and
 // waiting, Resolved, Closed and All, with counts, sorted by priority and then oldest first.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User, approveInstructor } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let a: M; let b: M; let contact: string; let other: string;
@@ -14,6 +14,7 @@ const crm = () => `/v1/crm/${a.business.id}`;
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
   a = await makeActiveMember(t, admin, `Tix Alpha ${n}`); b = await makeActiveMember(t, admin, `Tix Beta ${n}`);
+  await approveInstructor(t, admin, a.user, ['sales_marketing']);
   const mk = async (body: any) => { const r = (await go(a.user, 'POST', `${crm()}/contacts`, body)).json(); return (r.contact?.id ?? r.id) as string; };
   contact = await mk({ firstName: 'Tia', lastName: 'Customer', email: `tia-${n}@example.org` });
   other = await mk({ firstName: 'Omar', lastName: 'Other' });

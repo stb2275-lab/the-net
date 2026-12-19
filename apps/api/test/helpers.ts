@@ -91,3 +91,13 @@ export async function ensurePlan(t: TestApp, admin: User) {
   await t.app.inject({ method: 'POST', url: `/v1/admin/plans/${planId}/activate`, headers: admin.auth, payload: { active: true } });
   return planId!;
 }
+
+/** RR-179: the member applies to teach and the education office approves the categories, through the real endpoints. */
+export async function approveInstructor(t: TestApp, admin: User, u: User, categories: string[]) {
+  const ap = await t.app.inject({ method: 'POST', url: '/v1/classroom/instructor/apply', headers: u.auth, payload: { teachingAs: 'self', displayName: 'Test Instructor',
+    bio: 'Teaches members the practical steps from years of running a business.', experience: 'Ran a contracting business for twelve years and taught workshops.', categories } });
+  if (ap.statusCode !== 201) throw new Error('instructor apply failed ' + ap.body);
+  const r = await t.app.inject({ method: 'POST', url: `/v1/classroom/instructors/${ap.json().id}/review`, headers: admin.auth, payload: { decision: 'approve', categories } });
+  if (r.statusCode !== 200) throw new Error('instructor approve failed ' + r.body);
+  return ap.json().id as string;
+}

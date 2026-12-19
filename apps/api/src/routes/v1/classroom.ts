@@ -30,7 +30,8 @@ function socialLinks(urls: string[], website: string | null) {
   return out;
 }
 
-export const CATEGORIES = ['starting', 'funding', 'credit', 'govcon', 'grants', 'sales_marketing', 'ai', 'social', 'real_estate', 'construction', 'leadership', 'compliance', 'accounting', 'operations'] as const;
+export const CATEGORIES = ['starting', 'funding', 'credit', 'personal_credit', 'govcon', 'grants', 'sales_marketing', 'ai', 'social', 'real_estate', 'construction', 'leadership', 'compliance', 'accounting', 'operations',
+  'personal_finance', 'education', 'personal_development', 'coaching', 'wellbeing'] as const;
 const PASS = 70;
 
 /** Awards points through the database rule (cap, one award per record). Returns the points given. */
@@ -46,30 +47,70 @@ export async function standing(t: Tx, userId: string) {
   return { points: total, level: cur?.level ?? 1, levelName: cur?.name ?? 'New Member', next: next ? { level: next.level, name: next.name, pointsNeeded: next.min_points - total } : null };
 }
 
+export function parseQuizText(text: string) {
+  const blocks = text.replace(/\r/g, '').split(/\n\s*\n/).map(b => b.split('\n').map(l => l.trim()).filter(Boolean)).filter(b => b.length);
+  return blocks.map((b, i) => {
+    const [prompt, ...opts] = b as [string, ...string[]];
+    const correct = opts.filter(o => o.startsWith('*'));
+    if (opts.length < 2 || opts.length > 6) throw bad('quiz_format', `Question ${i + 1} needs two to six answers, one per line.`);
+    if (correct.length !== 1) throw bad('quiz_format', `Question ${i + 1} needs exactly one answer marked with a * in front.`);
+    return { prompt, options: opts.map(o => o.replace(/^\*\s*/, '')), correctIndex: opts.findIndex(o => o.startsWith('*')) };
+  });
+}
+
 export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- courses
   app.get('/courses', { schema: { tags: ['classroom'], querystring: z.object({ category: z.enum(CATEGORIES).optional(), mine: z.coerce.boolean().default(false), pending: z.coerce.boolean().default(false) }) } }, async (req) => {
     const q = req.query; const uid = req.auth?.userId ?? null;
     return app.db.tx(req.ctx(), async t => {
       if (q.pending) await requirePerm(req, t, 'courses.approve');
-      const rows = (await t.query(`select c.*, p.display_name instructor,
+      const rows = (await t.query(`select c.*, coalesce(case when c.presented_by = 'network' then 'THE NET' end, ip.display_name, p.display_name) instructor, app.course_teacher(c.id) teacher,
           (select count(*)::int from course_lessons l join course_modules m on m.id = l.module_id where m.course_id = c.id) lessons,
           (select count(*)::int from lesson_progress lp join course_lessons l on l.id = lp.lesson_id join course_modules m on m.id = l.module_id where m.course_id = c.id and lp.user_id = $2) done
-        from courses c join public_people p on p.id = c.instructor_user_id
+        from courses c left join public_people p on p.id = c.instructor_user_id left join instructor_profiles ip on ip.id = c.instructor_profile_id
         where ($1::text is null or c.category = $1) and (case when $3 then c.instructor_user_id = $2 when $4 then c.status = 'pending' else c.status = 'published' end)
         order by c.created_at desc limit 200`, [q.category ?? null, uid, q.mine, q.pending])).rows;
-      return { courses: rows.map(c => ({ id: c.id, title: c.title, summary: c.summary, category: c.category, instructor: c.instructor, access: c.access, minLevel: c.min_level, status: c.status, lessons: c.lessons, completedLessons: c.done })) };
+      return { courses: rows.map(c => ({ id: c.id, title: c.title, summary: c.summary, category: c.category, instructor: c.instructor, teacher: c.teacher, access: c.access, minLevel: c.min_level, status: c.status, officeNote: c.office_note, lessons: c.lessons, completedLessons: c.done })) };
     });
   });
+  // RR-179: only an approved instructor writes a course, in a category the office approved; the office may also write one presented by
+  // THE NET or for a partner instructor. The database rule app.course_instructor_guard enforces the same.
   app.post('/courses', { schema: { tags: ['classroom'], body: z.object({ title: z.string().trim().min(3).max(160), summary: z.string().trim().min(10).max(2000), category: z.enum(CATEGORIES),
-    access: z.enum(['free', 'member', 'premium']).default('member'), minLevel: z.number().int().min(1).max(9).default(1) }) } }, async (req, reply) => {
+    access: z.enum(['free', 'member', 'premium']).default('member'), minLevel: z.number().int().min(1).max(9).default(1),
+    presentedBy: z.enum(['instructor', 'network']).default('instructor'), instructorProfileId: uuid.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
-      const ok = (await t.query(`select app.active_member() or app.has_perm('courses.manage') x`)).rows[0].x;
-      if (!ok) throw forbidden('membership_required');
-      return (await t.query('insert into courses(title, summary, category, instructor_user_id, access, min_level) values ($1,$2,$3,$4,$5,$6) returning id', [b.title, b.summary, b.category, a.userId, b.access, b.minLevel])).rows[0];
+      const office = (await t.query(`select app.has_perm('courses.manage') x`)).rows[0].x;
+      if ((b.presentedBy === 'network' || b.instructorProfileId) && !office) throw forbidden('office_only', 'Only the education office writes courses presented by THE NET or for a partner.');
+      if (b.presentedBy === 'network' || b.instructorProfileId) {
+        if (b.presentedBy === 'network' || b.instructorProfileId) await requirePerm(req, t, 'courses.manage');
+        if (b.instructorProfileId) {
+          const p = (await t.query(`select status, approved_categories from instructor_profiles where id = $1`, [b.instructorProfileId])).rows[0];
+          if (!p) throw notFound('instructor');
+          if (p.status === 'suspended' || !p.approved_categories.includes(b.category)) throw bad('instructor_category', 'That instructor is not approved for this category.');
+        }
+        return (await t.query('insert into courses(title, summary, category, instructor_user_id, access, min_level, presented_by, instructor_profile_id) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id',
+          [b.title, b.summary, b.category, a.userId, b.access, b.minLevel, b.instructorProfileId ? 'instructor' : 'network', b.instructorProfileId ?? null])).rows[0];
+      }
+      const p = (await t.query(`select id, status, approved_categories from instructor_profiles where user_id = $1`, [a.userId])).rows[0];
+      if (!p || !p.approved_categories.length) throw forbidden('instructor_required', 'Apply to teach first. The education office approves each instructor before their first course.');
+      if (p.status === 'suspended') throw forbidden('instructor_suspended', 'Your teaching is suspended. Contact the education office.');
+      if (!p.approved_categories.includes(b.category)) throw bad('instructor_category', 'You are not approved to teach in this category yet. Ask the office to add it to your instructor profile.');
+      return (await t.query('insert into courses(title, summary, category, instructor_user_id, access, min_level, instructor_profile_id) values ($1,$2,$3,$4,$5,$6,$7) returning id',
+        [b.title, b.summary, b.category, a.userId, b.access, b.minLevel, p.id])).rows[0];
     });
     return reply.code(201).send(out);
+  });
+  // A live class: the course shows a published THE NET event (a workshop or training session) with its date and sign up link.
+  app.post('/courses/:id/live', { schema: { tags: ['classroom'], params: z.object({ id: uuid }), body: z.object({ eventId: uuid.nullable() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (!(await t.query('select app.course_editor($1) x', [req.params.id])).rows[0].x) throw forbidden();
+      if (req.body.eventId && !(await t.query(`select 1 from events where id = $1 and status in ('published','pending_approval','draft') and ends_at > now()`, [req.body.eventId])).rowCount)
+        throw bad('event_not_open', 'Pick an event that is not canceled or over.');
+      await t.query('select app.course_set_live($1, $2)', [req.params.id, req.body.eventId]);
+      return { ok: true };
+    });
   });
   app.post('/courses/:id/modules', { schema: { tags: ['classroom'], params: z.object({ id: uuid }), body: z.object({ title: z.string().trim().min(2).max(160), position: z.number().int().default(0) }) } }, async (req, reply) => {
     req.requireUser();
@@ -81,8 +122,12 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.post('/modules/:id/lessons', { schema: { tags: ['classroom'], params: z.object({ id: uuid }), body: z.object({ title: z.string().trim().min(2).max(160), kind: z.enum(['text', 'video', 'document', 'audio', 'quiz']),
     body: z.string().max(20000).optional(), mediaUrl: https.optional(), position: z.number().int().default(0), releaseAt: z.string().datetime({ offset: true }).optional(),
-    questions: z.array(z.object({ prompt: z.string().min(3).max(500), options: z.array(z.string().min(1).max(200)).min(2).max(6), correctIndex: z.number().int().min(0) })).max(30).default([]) }) } }, async (req, reply) => {
+    questions: z.array(z.object({ prompt: z.string().min(3).max(500), options: z.array(z.string().min(1).max(200)).min(2).max(6), correctIndex: z.number().int().min(0) })).max(30).default([]),
+    quizText: z.string().max(20000).optional() }) } }, async (req, reply) => {
     req.requireUser(); const b = req.body;
+    // RR-179 on-screen quiz builder: one question per block, a blank line between blocks, the question on the first line, then one answer per
+    // line with a * in front of the right one.
+    if (b.kind === 'quiz' && !b.questions.length && b.quizText) b.questions = parseQuizText(b.quizText);
     if (b.kind === 'quiz' && !b.questions.length) throw bad('questions_required');
     if (b.questions.some(q => q.correctIndex >= q.options.length)) throw bad('bad_answer_index');
     if (['video', 'document', 'audio'].includes(b.kind) && !b.mediaUrl) throw bad('media_required', 'Add the link to the video, document or audio.');
@@ -96,11 +141,24 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(201).send(out);
   });
-  app.post('/courses/:id/status', { schema: { tags: ['classroom'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['pending', 'published', 'archived', 'draft']) }) } }, async (req) => {
+  app.post('/courses/:id/status', { schema: { tags: ['classroom'], params: z.object({ id: uuid }), body: z.object({ status: z.enum(['pending', 'published', 'archived', 'draft']),
+    note: z.string().trim().max(1000).optional(),
+    confirm: z.object({ ownMaterial: z.boolean(), educationOnly: z.boolean(), noPromises: z.boolean(), disclosureCurrent: z.boolean() }).partial().optional() }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const c = (await t.query('select * from courses where id = $1', [req.params.id])).rows[0];
       if (!c) throw notFound('course');
+      // RR-179: an instructor sends a course in only after confirming the four statements; the time is kept on the course.
+      if (req.body.status === 'pending' && c.presented_by === 'instructor' && c.instructor_user_id === a.userId) {
+        const f = req.body.confirm ?? {};
+        if (!(f.ownMaterial && f.educationOnly && f.noPromises && f.disclosureCurrent)) throw bad('confirm_required', 'Confirm all four statements before sending the course in.');
+        await t.query('update courses set attested_at = now(), office_note = null where id = $1', [c.id]);
+      }
+      if (req.body.status === 'draft' && c.instructor_user_id !== a.userId && req.body.note) {
+        await requirePerm(req, t, 'courses.manage');
+        await t.query('update courses set office_note = $2 where id = $1', [c.id, req.body.note]);
+        if (c.instructor_user_id) await notify(t, { userId: c.instructor_user_id, event: 'classroom.update', title: `Your course "${c.title}" was returned with a note`, body: req.body.note, link: `/portal/classroom?id=${c.id}`, dedupeKey: `cret:${c.id}:${Date.now()}` });
+      }
       if (req.body.status === 'published') {
         await requirePerm(req, t, 'courses.approve');
         const n = (await t.query('select count(*)::int n from course_lessons l join course_modules m on m.id = l.module_id where m.course_id = $1', [c.id])).rows[0].n;
@@ -121,7 +179,8 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/courses/:id', { schema: { tags: ['classroom'], params: z.object({ id: uuid }) } }, async (req) => {
     const uid = req.auth?.userId ?? null;
     return app.db.tx(req.ctx(), async t => {
-      const c = (await t.query('select c.*, p.display_name instructor, app.course_editor(c.id) editor from courses c join public_people p on p.id = c.instructor_user_id where c.id = $1', [req.params.id])).rows[0];
+      const c = (await t.query(`select c.*, coalesce(case when c.presented_by = 'network' then 'THE NET' end, ip.display_name, p.display_name) instructor, app.course_teacher(c.id) teacher,
+          app.course_editor(c.id) editor from courses c left join public_people p on p.id = c.instructor_user_id left join instructor_profiles ip on ip.id = c.instructor_profile_id where c.id = $1`, [req.params.id])).rows[0];
       if (!c) throw notFound('course');
       const me = uid ? await standing(t, uid) : null;
       const locked = !c.editor && (me?.level ?? 1) < c.min_level;
@@ -131,7 +190,10 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
       const qs = (await t.query('select q.* from quiz_questions q join course_lessons l on l.id = q.lesson_id join course_modules m on m.id = l.module_id where m.course_id = $1 order by q.position', [c.id])).rows;
       const cert = uid ? (await t.query('select certificate_no, issued_at from certificates where course_id = $1 and user_id = $2', [c.id, uid])).rows[0] : null;
       const now = Date.now();
-      return { course: { id: c.id, title: c.title, summary: c.summary, category: c.category, instructor: c.instructor, access: c.access, minLevel: c.min_level, status: c.status, editor: c.editor, locked },
+      const live = c.live_event_id ? (await t.query(`select id, title, starts_at, ends_at, status from events where id = $1`, [c.live_event_id])).rows[0] : null;
+      return { course: { id: c.id, title: c.title, summary: c.summary, category: c.category, instructor: c.instructor, teacher: c.teacher, access: c.access, minLevel: c.min_level, status: c.status, editor: c.editor, locked,
+          officeNote: c.editor ? c.office_note : null, attestedAt: c.editor ? c.attested_at : null,
+          liveClass: live ? { eventId: live.id, title: live.title, startsAt: live.starts_at, endsAt: live.ends_at, status: live.status, link: `/events/${live.id}` } : null },
         modules: mods.map(m => ({ id: m.id, title: m.title, lessons: lessons.filter(l => l.module_id === m.id).map(l => {
           const open = !locked && (!l.release_at || new Date(l.release_at).getTime() <= now || c.editor);
           return { id: l.id, title: l.title, kind: l.kind, completed: !!l.completed_at, quizScore: l.quiz_score, releaseAt: l.release_at, open,
@@ -141,6 +203,105 @@ export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
         }) })),
         certificate: cert ? { number: cert.certificate_no, issuedAt: cert.issued_at } : null, me };
     });
+  });
+  // ---------------------------------------------------------------- instructors (RR-179)
+  const credIn = z.object({ label: z.string().trim().min(3).max(160), issuer: z.string().trim().max(160).optional(), number: z.string().trim().max(80).optional(), documentUrl: https.optional() });
+  const profOut = (p: any, creds: any[]) => ({ id: p.id, kind: p.kind, teachingAs: p.teaching_as, businessId: p.business_id, businessName: p.business_name ?? null, displayName: p.display_name, bio: p.bio,
+    experience: p.experience, website: p.website, categories: p.categories, approvedCategories: p.approved_categories, disclosure: p.disclosure, status: p.status, officeNote: p.office_note,
+    reviewedAt: p.reviewed_at, updatedAt: p.updated_at, userId: p.user_id,
+    credentials: creds.filter(c => c.profile_id === p.id).map(c => ({ id: c.id, label: c.label, issuer: c.issuer, number: c.number, documentUrl: c.document_url, status: c.status, checkedAt: c.checked_at })) });
+  const PROF_SQL = `select ip.*, b.display_name business_name from instructor_profiles ip left join businesses b on b.id = ip.business_id`;
+  app.get('/instructor/me', { schema: { tags: ['classroom'] } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const p = (await t.query(`${PROF_SQL} where ip.user_id = $1`, [a.userId])).rows[0];
+      const creds = p ? (await t.query('select * from instructor_credentials where profile_id = $1 order by created_at', [p.id])).rows : [];
+      const biz = (await t.query(`select b.id, b.display_name from business_members bm join businesses b on b.id = bm.business_id
+        where bm.user_id = $1 and bm.status = 'active' and app.biz_manage(b.id) order by b.display_name`, [a.userId])).rows;
+      const courses = p ? (await t.query(`select id, title, category, status from courses where instructor_profile_id = $1 order by created_at desc`, [p.id])).rows : [];
+      return { profile: p ? profOut(p, creds) : null, businesses: biz.map(b => ({ id: b.id, name: b.display_name })), courses };
+    });
+  });
+  // Apply once, or change the application. Any change goes back to the office as submitted; categories already approved stay approved.
+  app.post('/instructor/apply', { schema: { tags: ['classroom'], body: z.object({ teachingAs: z.enum(['self', 'business']), businessId: uuid.optional(),
+    displayName: z.string().trim().min(2).max(120), bio: z.string().trim().min(20).max(1500), experience: z.string().trim().min(20).max(2000), website: https.optional(),
+    categories: z.array(z.enum(CATEGORIES)).min(1).max(20), disclosure: z.string().trim().max(500).optional(), credentials: z.array(credIn).max(10).default([]) }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    if (b.teachingAs === 'business' && !b.businessId) throw bad('business_required', 'Pick the member business you teach for.');
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t);
+      if (b.teachingAs === 'business' && !(await t.query('select app.biz_manage($1) x', [b.businessId])).rows[0].x) throw forbidden('business_role', 'Only an owner or manager may teach for that business.');
+      const old = (await t.query('select * from instructor_profiles where user_id = $1', [a.userId])).rows[0];
+      if (old?.status === 'suspended') throw forbidden('instructor_suspended', 'Your teaching is suspended. Contact the education office.');
+      const v = [b.teachingAs, b.teachingAs === 'business' ? b.businessId : null, b.displayName, b.bio, b.experience, b.website ?? null, [...new Set(b.categories)], b.disclosure || null];
+      const p = old
+        ? (await t.query(`update instructor_profiles set teaching_as = $2, business_id = $3, display_name = $4, bio = $5, experience = $6, website = $7, categories = $8, disclosure = $9,
+            status = 'submitted', updated_at = now() where id = $1 returning id`, [old.id, ...v])).rows[0]
+        : (await t.query(`insert into instructor_profiles(user_id, teaching_as, business_id, display_name, bio, experience, website, categories, disclosure)
+            values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`, [a.userId, ...v])).rows[0];
+      // Credentials: kept as listed; a credential whose text did not change keeps its office check.
+      const have = (await t.query('select * from instructor_credentials where profile_id = $1', [p.id])).rows;
+      const key = (c: any) => [c.label, c.issuer ?? '', c.number ?? '', c.document_url ?? c.documentUrl ?? ''].join('|');
+      const want = new Set(b.credentials.map(key));
+      const gone = have.filter(c => !want.has(key(c))).map(c => c.id);
+      if (gone.length) await t.query('delete from instructor_credentials where id = any($1)', [gone]);
+      const kept = new Set(have.filter(c => want.has(key(c))).map(key));
+      for (const c of b.credentials) if (!kept.has(key(c))) await t.query('insert into instructor_credentials(profile_id, label, issuer, number, document_url) values ($1,$2,$3,$4,$5)',
+        [p.id, c.label, c.issuer || null, c.number || null, c.documentUrl ?? null]);
+      return { id: p.id, status: 'submitted' };
+    });
+    return reply.code(201).send(out);
+  });
+  app.get('/instructors', { schema: { tags: ['classroom'], querystring: z.object({ status: z.enum(['submitted', 'approved', 'returned', 'suspended']).optional() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'courses.approve');
+      const ps = (await t.query(`${PROF_SQL} where ($1::text is null or ip.status = $1) order by ip.status = 'submitted' desc, ip.updated_at desc limit 200`, [req.query.status ?? null])).rows;
+      const creds = ps.length ? (await t.query('select * from instructor_credentials where profile_id = any($1) order by created_at', [ps.map(p => p.id)])).rows : [];
+      return { instructors: ps.map(p => profOut(p, creds)) };
+    });
+  });
+  app.post('/instructors/:id/review', { schema: { tags: ['classroom'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['approve', 'return', 'suspend', 'reinstate']),
+    categories: z.array(z.enum(CATEGORIES)).max(20).default([]), note: z.string().trim().max(1000).optional(),
+    credentialChecks: z.record(z.string(), z.enum(['listed', 'checked', 'not_confirmed'])).default({}) }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'courses.approve');
+      const p = (await t.query('select * from instructor_profiles where id = $1 for update', [req.params.id])).rows[0];
+      if (!p) throw notFound('instructor');
+      if (b.decision === 'approve' && !b.categories.length) throw bad('categories_required', 'Pick at least one category to approve.');
+      if (['return', 'suspend'].includes(b.decision) && !b.note) throw bad('note_required', 'Say why, so the instructor knows what to change.');
+      if (b.decision === 'reinstate' && p.status !== 'suspended') throw bad('not_suspended');
+      const status = b.decision === 'approve' ? 'approved' : b.decision === 'return' ? 'returned' : b.decision === 'suspend' ? 'suspended' : 'submitted';
+      const cats = b.decision === 'approve' ? [...new Set(b.categories)] : b.decision === 'suspend' ? p.approved_categories : b.decision === 'reinstate' ? [] : p.approved_categories;
+      await t.query(`update instructor_profiles set status = $2, approved_categories = $3, office_note = $4, reviewed_by = $5, reviewed_at = now(), updated_at = now() where id = $1`,
+        [p.id, status, cats, b.note ?? null, a.userId]);
+      for (const [cid, st] of Object.entries(b.credentialChecks)) {
+        if (!/^[0-9a-f-]{36}$/.test(cid)) throw bad('credential_id');
+        await t.query(`update instructor_credentials set status = $3, checked_by = case when $3 = 'listed' then null else $4::uuid end, checked_at = case when $3 = 'listed' then null else now() end
+          where id = $1 and profile_id = $2`, [cid, p.id, st, a.userId]);
+      }
+      // A suspension takes the instructor's courses down. The courses and every learner record stay.
+      let archived = 0;
+      if (b.decision === 'suspend') archived = (await t.query(`update courses set status = 'archived' where instructor_profile_id = $1 and status in ('published','pending') returning id`, [p.id])).rowCount ?? 0;
+      if (p.user_id) {
+        const title = b.decision === 'approve' ? 'You are approved to teach in the Academy' : b.decision === 'return' ? 'Your application to teach was returned with a note'
+          : b.decision === 'suspend' ? 'Your teaching in the Academy is suspended' : 'Your instructor profile is back with the education office';
+        await notify(t, { userId: p.user_id, event: 'classroom.instructor', title, body: b.note, link: '/portal/classroom?tab=teach', dedupeKey: `instr:${p.id}:${status}:${Date.now()}` });
+      }
+      return { ok: true, status, approvedCategories: cats, archivedCourses: archived };
+    });
+  });
+  // A partner who is not a member, added by the office, for courses the office writes on the partner's behalf.
+  app.post('/instructors/partner', { schema: { tags: ['classroom'], body: z.object({ displayName: z.string().trim().min(2).max(120), bio: z.string().trim().min(20).max(1500),
+    experience: z.string().trim().min(20).max(2000), website: https.optional(), categories: z.array(z.enum(CATEGORIES)).min(1).max(20), disclosure: z.string().trim().max(500).optional() }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'courses.manage');
+      return (await t.query(`insert into instructor_profiles(kind, display_name, bio, experience, website, categories, approved_categories, disclosure, status, reviewed_by, reviewed_at)
+        values ('partner',$1,$2,$3,$4,$5,$5,$6,'approved',$7,now()) returning id`, [b.displayName, b.bio, b.experience, b.website ?? null, [...new Set(b.categories)], b.disclosure || null, a.userId])).rows[0];
+    });
+    return reply.code(201).send(out);
   });
   app.post('/lessons/:id/complete', { schema: { tags: ['classroom'], params: z.object({ id: uuid }), body: z.object({ answers: z.record(z.string(), z.number().int().min(0)).default({}) }) } }, async (req) => {
     const a = req.requireUser();

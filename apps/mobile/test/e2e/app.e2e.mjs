@@ -8284,6 +8284,29 @@ test('waiting messages on the phone CRM marketing tab (website RR-216): the busi
   assert.equal((await call('GET', `/v1/crm/${a.business.id}/marketing/delivery-readiness`, { token: me })).status, 403);
 });
 
+test('click test P2-M03 on the phone: an ended THE NET event shows no Register button, no follow-up box and no invite answer buttons', async () => {
+  const a = fx.a, b = fx.b;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const OWN = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const start = new Date(Date.now() + 6 * 864e5);
+  const ev = await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'networking', title: `Ended mixer ${fx.tag}`, description: 'Used by the P2-M03 test.',
+    startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX' } });
+  await asNet(ev.id, 30);
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
+  await ok('POST', `/v1/events/${ev.id}/invites`, { token: a.user.token, body: { audience: 'selected', userIds: [b.user.id] } });
+  // Before it ends, the member sees the sign-up block and the invite.
+  await go(`/events/${ev.id}`);
+  await tid('rsvp').waitFor();
+  await tid('followup-consent').first().waitFor();
+  await tid('event-invite').waitFor();
+  assert.equal(await tid('event-ended').count(), 0);
+  execFileSync('psql', [OWN, '-qtAX', '-c', `update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = '${ev.id}'`]);
+  await go(`/events/${ev.id}`);
+  await tid('event-ended').getByText('The event has ended.').waitFor();
+  for (const x of ['rsvp', 'followup-consent', 'policy-accept', 'cancel-policy', 'event-invite', 'event-invite-going', 'invite-followup']) assert.equal(await tid(x).count(), 0, x);
+  await page.getByText(`Ended mixer ${fx.tag}`).first().waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

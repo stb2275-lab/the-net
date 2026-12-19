@@ -221,5 +221,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-210 | V30 0058 event recaps, on-site media only | 1 | 1dfaf40 | READY FOR VERIFICATION |
 | RR-211 | V30 0065 verification center | 1 | 7320975 | READY FOR VERIFICATION |
 | RR-212 | V30 0068 membership office CRM | 1 | 7d4ae67 | READY FOR VERIFICATION |
+| RR-213 | Click test pass 2 P2-W01 to P2-W06 | 1 | 3b2c83d | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

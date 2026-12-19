@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
+import { ViewBeacon } from '@/components/ViewBeacon';
 
 type Item = { id: string; name: string; priceCents: number | null; pricingMode: string };
 type Story = { id: string; month: string; headline: string; story: string; videoUrl: string | null; coverUrl: string | null; status: string; products: Item[]; services: Item[]; business: { name: string; slug: string } };
@@ -10,6 +11,7 @@ const price = (i: Item) => i.pricingMode === 'fixed' && i.priceCents != null ? `
 function Feature({ x, home }: { x: Story; home: boolean }) {
   return (
     <article className="panel" data-testid="spotlight-feature">
+      <ViewBeacon kind="spotlight" featureId={x.id} />
       {x.coverUrl ? <img src={x.coverUrl} alt={`${x.business.name}, Spotlight of the Month`} style={{ width: '100%', maxHeight: 360, objectFit: 'cover', borderRadius: 4, marginBottom: 12 }} /> : null}
       <div className="eyebrow">{monthName(x.month)} · {x.business.name}</div>
       <h2>{x.headline}</h2>

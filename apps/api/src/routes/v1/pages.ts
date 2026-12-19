@@ -204,9 +204,10 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     return { today, vh: createHash('sha256').update(`${app.cfg.FIELD_ENCRYPTION_KEY}|${today}|${req.ip}|${ua}`).digest('hex').slice(0, 32) };
   };
   app.post('/views', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { tags: ['pages'], body: z.object({
-    kind: z.enum(['profile', 'listing', 'story_video', 'story_video_complete', 'sponsor', 'event']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional(), eventId: uuid.optional() })
-    .refine(b => (b.kind === 'listing' ? !!b.listingId && !b.slug && !b.eventId : b.kind === 'event' ? !!b.eventId && !b.slug && !b.listingId : !!b.slug && !b.listingId && !b.eventId),
-      { message: 'Give a page slug for a profile or story video, a listing id for a listing, or an event id for an event.' }) } }, async (req, reply) => {
+    kind: z.enum(['profile', 'listing', 'story_video', 'story_video_complete', 'sponsor', 'event', 'spotlight']), slug: z.string().regex(/^[a-z0-9-]{3,80}$/).optional(), listingId: uuid.optional(), eventId: uuid.optional(), featureId: uuid.optional() })
+    .refine(b => (b.kind === 'listing' ? !!b.listingId && !b.slug && !b.eventId && !b.featureId : b.kind === 'event' ? !!b.eventId && !b.slug && !b.listingId && !b.featureId
+      : b.kind === 'spotlight' ? !!b.featureId && !b.slug && !b.listingId && !b.eventId : !!b.slug && !b.listingId && !b.eventId && !b.featureId),
+      { message: 'Give a page slug for a profile or story video, a listing id for a listing, an event id for an event, or a feature id for a Spotlight story.' }) } }, async (req, reply) => {
     const b = req.body;
     const ua = String(req.headers['user-agent'] ?? '');
     if (isBot(ua)) return reply.code(204).send();
@@ -215,6 +216,9 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
       // RR-156 (S25-0305): a visit to a published event page, counted for the organizer business.
       if (b.kind === 'event') return (await t.query(`select e.organizer_business_id biz, e.id ref, b.association_id a, app.in_biz(e.organizer_business_id) own from events e
         join businesses b on b.id = e.organizer_business_id where e.id = $1 and e.status in ('published', 'completed')`, [b.eventId])).rows[0] ?? null;
+      // RR-227 (C21-0186): a Spotlight story shown on the website (current or past, shown on the web).
+      if (b.kind === 'spotlight') return (await t.query(`select f.business_id biz, f.id ref, f.association_id a, app.in_biz(f.business_id) own from spotlight_features f
+        where f.id = $1 and f.status in ('published', 'expired', 'archived') and f.interview_id is not null and f.show_web`, [b.featureId])).rows[0] ?? null;
       if (b.kind === 'sponsor') return (await t.query(`select s.business_id biz, s.business_id ref, b.association_id a, app.in_biz(s.business_id) own from app.current_sponsor_rows() s
         join businesses b on b.id = s.business_id where s.slug = $1 limit 1`, [b.slug])).rows[0] ?? null;
       const row = b.kind === 'profile'
@@ -226,7 +230,7 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
               where b.slug = $1 and b.status = 'active' and app.biz_listed(b.id) and p.status = 'published'`, [b.slug])).rows[0];
       return row ?? null;
     });
-    if (!hit) throw notFound(b.kind === 'event' ? 'event' : b.kind === 'listing' ? 'listing' : b.kind === 'profile' ? 'member page' : b.kind === 'sponsor' ? 'sponsor' : 'story video');
+    if (!hit) throw notFound(b.kind === 'spotlight' ? 'spotlight' : b.kind === 'event' ? 'event' : b.kind === 'listing' ? 'listing' : b.kind === 'profile' ? 'member page' : b.kind === 'sponsor' ? 'sponsor' : 'story video');
     if (hit.own) return reply.code(204).send();
     await app.db.system(async t => {
       const { today, vh } = await visitorDay(t, req, ua);

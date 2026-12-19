@@ -128,6 +128,10 @@ export async function buildApp(cfg: Config, db: Db, jobs: JobQueue): Promise<Fas
     if (pgCode === '23502' && /association_required/.test((err as Error).message)) return reply.code(400).send({ error: 'association_required', message: 'Choose a network first.' });
     if (pgCode === '23505') return reply.code(409).send({ error: 'duplicate', message: 'That record already exists.' });
     if (pgCode === '23514' || pgCode === '22P02' || pgCode === '23503') return reply.code(400).send({ error: 'invalid_input', message: 'Some fields are invalid.' });
+    // RR-177: a request Fastify cannot read (an empty JSON body, a body that is not JSON, the wrong content type, a body that is too large)
+    // is the caller's mistake, so it answers with Fastify's own 4xx status and not as a server error.
+    const sc = (err as { statusCode?: number }).statusCode; const fc = (err as { code?: string }).code ?? '';
+    if (sc && sc >= 400 && sc < 500 && sc !== 429 && fc.startsWith('FST_')) return reply.code(sc).send({ error: 'bad_request', message: 'The request could not be read. Send a JSON body, or no content type when there is no body.' });
     if ((err as { statusCode?: number }).statusCode === 429) return reply.code(429).send({ error: 'rate_limited', message: 'Too many requests. Wait a moment and try again.' });
     req.log.error(err);
     return reply.code(500).send({ error: 'server_error', message: 'Something went wrong on our side.' });

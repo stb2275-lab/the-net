@@ -6,13 +6,13 @@ import { WEB_URL } from '../lib/config';
 import { api } from '../lib/api';
 import { useLoad } from '../lib/useLoad';
 import { useI18n } from '../lib/i18n';
-import { day, money } from '../lib/format';
+import { day, longDay, money } from '../lib/format';
 import { color } from '../theme';
 import { statusMeaning } from '../lib/statusmeaning';
 
 type Grace = { pastDueSince: string; lastDay: string };
 export type Membership = { status: string; plan: { name: string; priceCents: number | null; interval: string | null } | null; paidThrough: string | null;
-  currentPeriodEnd: string | null; grace: Grace | null; cancelAtPeriodEnd: boolean; autoRenew?: boolean; onCardSubscription?: boolean; complimentary: { until: string | null } | null };
+  currentPeriodEnd: string | null; grace: Grace | null; cancelAtPeriodEnd: boolean; autoRenew?: boolean; onCardSubscription?: boolean; complimentary: { until: string | null } | null; sponsorship?: { tier: string; endsOn: string } | null };
 
 export const useMembership = (biz: string | undefined) =>
   useLoad(() => biz ? api<{ membership: Membership | null }>(`/v1/membership/status?businessId=${biz}`).then(r => r.membership) : Promise.resolve(null), [biz]);
@@ -36,7 +36,7 @@ export function MembershipCard({ biz, name }: { biz: string; name: string }) {
   const apps = useApplications(biz).data ?? [];
   if (loading && !m) return null;
   const amt = (c: number | null, i: string | null) => c == null ? t.mbsAmountTbd : `${money(c, locale)} ${i === 'year' ? t.mbsPerYear : i === 'month' ? t.mbsPerMonth : t.mbsOneTime}`;
-  const d = (s: string) => day(s.slice(0, 10), locale);
+  const d = (s: string) => longDay(s.slice(0, 10), locale);
   return (
     <Card testID="membership">
       <Eyebrow>{t.mbsTitle}</Eyebrow>
@@ -44,10 +44,11 @@ export function MembershipCard({ biz, name }: { biz: string; name: string }) {
       {m ? <>
         <P testID="mbs-status">{`${t.mbsStatus}: ${tx[`mbsSt_${m.status}`] ?? m.status.replace(/_/g, ' ')}`}</P>
         {statusMeaning(t, 'membership', m.status) ? <P muted style={{ fontSize: 13 }} testID="status-meaning">{statusMeaning(t, 'membership', m.status)}</P> : null}
-        <P>{`${t.mbsType}: ${m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : t.mbsNotChosen}`}</P>
+        {/* Website RR-226: a membership that comes with a sponsorship says so instead of a level. */}
+        {m.sponsorship ? <P testID="membership-sponsored">{`${t.mbsSponsoredLabel}: ${t.mbsSponsored.replace('{tier}', m.sponsorship.tier).replace('{d}', longDay(m.sponsorship.endsOn, locale))}`}</P>
+          : <P>{`${t.mbsType}: ${m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : t.mbsNotChosen}`}</P>}
         {m.paidThrough ? <P>{`${t.mbsPaidThrough}: ${d(m.paidThrough)}`}</P> : null}
         {m.grace ? <P testID="dues-grace" style={{ color: color.emerald950 }}>{`${t.mbsGrace}: ${t.mbsGraceRow.replace('{since}', day(m.grace.pastDueSince, locale)).replace('{last}', day(m.grace.lastDay, locale))}`}</P> : null}
-        {m.currentPeriodEnd ? <P>{`${t.mbsPeriodEnds}: ${d(m.currentPeriodEnd)}`}</P> : null}
         {/* Website RR-224: monthly (or yearly) dues renew on the card through Stripe, in test mode. */}
         {m.onCardSubscription ? <P testID="dues-renewal">{`${t.mbsRenewal}: ${m.autoRenew ? (m.plan?.interval === 'year' ? t.mbsRenewYear : t.mbsRenewMonth) : t.mbsRenewStopped}`}</P> : null}
         {m.cancelAtPeriodEnd && m.status !== 'canceled' ? <P muted testID="membership-ending">{m.paidThrough ? t.mbsEndsAfter.replace('{d}', d(m.paidThrough)) : t.mbsCancelAtEnd}</P> : null}

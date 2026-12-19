@@ -44,7 +44,7 @@ export function MembershipMore({ biz, role, onChanged }: { biz: string; role: st
       <Card testID="membership-change">
         <H2>{t.mcTitle}</H2>
         {msg ? <Notice tone={msg.tone} testID="membership-change-msg">{msg.text}</Notice> : null}
-        {!owner ? <P muted testID="membership-owner-only">{t.mcOwnerOnly}</P> : !m ? null : m.status === 'canceled' ? <P style={{ fontSize: 14 }} testID="membership-ended">{t.mcEnded}</P> : m.cancelAtPeriodEnd ? <>
+        {!owner ? <P muted testID="membership-owner-only">{t.mcOwnerOnly}</P> : !m ? null : m.sponsorship ? <P style={{ fontSize: 14 }} testID="membership-sponsored-change">{t.mcSponsored}</P> : m.status === 'canceled' ? <P style={{ fontSize: 14 }} testID="membership-ended">{t.mcEnded}</P> : m.cancelAtPeriodEnd ? <>
           <P style={{ fontSize: 14 }}>{m.onCardSubscription ? t.mcResumeNoteCard : t.mcResumeNote}</P>
           <Button title={t.mcResume} onPress={done(() => api('/v1/membership/resume', { body: { businessId: biz } }), t.mcResumedOk)} testID="membership-resume" />
         </> : <>
@@ -54,7 +54,8 @@ export function MembershipMore({ biz, role, onChanged }: { biz: string; role: st
           <Button kind="line" title={t.mcCancel} disabled={!sure}
             onPress={done(() => api('/v1/membership/cancel', { body: { businessId: biz, ...(reason.trim() ? { reason: reason.trim() } : {}) } }), t.mcCanceledOk)} testID="membership-cancel" />
         </>}
-        {owner && m && !m.onCardSubscription && p?.types.length && !['canceled', 'suspended', 'expired'].includes(m.status) ? <>
+        {owner && m && m.onCardSubscription && !m.sponsorship ? <P style={{ fontSize: 14, marginTop: 12 }} testID="level-change-office">{t.mcLevelOffice}</P> : null}
+        {owner && m && !m.onCardSubscription && !m.sponsorship && p?.types.length && !['canceled', 'suspended', 'expired'].includes(m.status) ? <>
           <Eyebrow>{t.mcTypeTitle}</Eyebrow>
           <Row style={{ marginBottom: 8 }}>{p.types.map(x => <Chip key={x.id} label={`${locale === 'es' && x.nameEs ? x.nameEs : x.name}, ${amt(x.priceCents, x.interval)}`} active={chosen === x.id}
             onPress={() => setPlan(x.id)} testID="membership-type" />)}</Row>

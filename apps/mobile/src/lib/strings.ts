@@ -824,7 +824,7 @@ export const en = {
   pxNoneNote: "Member businesses publish products and services from their storefront in the member portal.",
   mbsTitle: "Membership",
   mbsStatus: "Status",
-  mbsType: "Membership type",
+  mbsType: "Membership level",
   mbsNotChosen: "Not chosen yet",
   mbsPaidThrough: "Paid through",
   mbsGrace: "Grace period",
@@ -2173,7 +2173,7 @@ export const en = {
   spgFounding: "Founding sponsor positions are open.",
   spgHow: "How to become a sponsor",
   spgS1: "Apply",
-  spgS1d: "A member business chooses a sponsor package in the member portal and sends its application. Not a member yet? Use the form to talk with the sponsorship office first.",
+  spgS1d: "Sign up your business, skip the dues step (every sponsor package includes membership), choose a sponsor package in the member portal and send the application. Questions first? Use the form to talk with the sponsorship office.",
   spgS2: "Receive your agreement",
   spgS2d: "The network office reviews the application and places the sponsorship agreement in your portal as a PDF.",
   spgS3: "Sign in the portal",
@@ -2703,6 +2703,10 @@ export const en = {
   mcResumedOk: "Resumed. Your membership continues.",
   mcCanceledOk: "Canceled. Your membership stays active until the end of the period you paid for, then ends. You can resume before then.",
   payFor_application: "First dues with your application",
+  mbsSponsoredLabel: "Membership",
+  mbsSponsored: "Included with your {tier} sponsorship through {d}",
+  mcSponsored: "This membership comes with your sponsorship and ends with it. No dues are charged. To change or end it, talk with your sponsor manager or the membership office.",
+  mcLevelOffice: "Your card renews at your current level. To move to another level, contact the membership office and they will change it for you.",
 };
 
 export type Strings = typeof en;
@@ -3531,7 +3535,7 @@ export const es: Strings = {
   pxNoneNote: "Los negocios miembros publican productos y servicios desde su tienda en el portal de miembros.",
   mbsTitle: "Membresía",
   mbsStatus: "Estado",
-  mbsType: "Tipo de membresía",
+  mbsType: "Nivel de membresía",
   mbsNotChosen: "Todavía no elegido",
   mbsPaidThrough: "Pagada hasta",
   mbsGrace: "Período de gracia",
@@ -4880,7 +4884,7 @@ export const es: Strings = {
   spgFounding: "Hay lugares abiertos para patrocinadores fundadores.",
   spgHow: "Cómo ser patrocinador",
   spgS1: "Solicite",
-  spgS1d: "Un negocio miembro elige un paquete de patrocinio en el portal de miembros y envía su solicitud. ¿Todavía no es miembro? Use el formulario para hablar primero con la oficina de patrocinios.",
+  spgS1d: "Registre su negocio, omita el paso de las cuotas (cada paquete de patrocinio incluye la membresía), elija un paquete de patrocinio en el portal de miembros y envíe la solicitud. ¿Tiene preguntas primero? Use el formulario para hablar con la oficina de patrocinios.",
   spgS2: "Reciba su acuerdo",
   spgS2d: "La oficina de la red revisa la solicitud y coloca el acuerdo de patrocinio en su portal como PDF.",
   spgS3: "Firme en el portal",
@@ -5410,6 +5414,10 @@ export const es: Strings = {
   mcResumedOk: "Reanudada. Su membresía continúa.",
   mcCanceledOk: "Cancelada. Su membresía sigue activa hasta el final del periodo que pagó y luego termina. Puede reanudarla antes de esa fecha.",
   payFor_application: "Primeras cuotas con su solicitud",
+  mbsSponsoredLabel: "Membresía",
+  mbsSponsored: "Incluida con su patrocinio {tier} hasta el {d}",
+  mcSponsored: "Esta membresía viene con su patrocinio y termina con él. No se cobran cuotas. Para cambiarla o terminarla, hable con su encargado de patrocinio o con la oficina de membresía.",
+  mcLevelOffice: "Su tarjeta se renueva en su nivel actual. Para pasar a otro nivel, comuníquese con la oficina de membresía y ellos lo cambiarán por usted.",
 };
 
 export const dictionaries = { en, es };

@@ -8466,7 +8466,7 @@ test('completed collaborations on the phone (website RR-222): an accepted collab
   } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
 });
 
-test('sponsorship includes membership on the phone (website RR-223): a company that has not paid dues is pointed to sponsoring, opens the sponsor screen and applies, and the public sponsor page says the package includes membership', async () => {
+test('sponsorship includes membership on the phone (website RR-223): a company that has not paid dues is pointed to sponsoring, opens the sponsor screen and applies, an active sponsorship shows the membership it includes with no dues, cancel or level controls (website RR-226), and the public sponsor page says the package includes membership', async () => {
   const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
   const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
   const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
@@ -8477,6 +8477,7 @@ test('sponsorship includes membership on the phone (website RR-223): a company t
   const nb = await ok('POST', '/v1/businesses', { token: u.token, body: { legalName: `Theta Builders ${fx.tag} LLC`, displayName: `Theta Builders ${fx.tag}`, primaryIndustryId: ind, city: 'Dallas', region: 'TX', servicesText: 'Building for Dallas businesses' } });
   await ok('POST', '/v1/membership/applications', { token: u.token, body: { businessId: nb.id, attest: true } });
   await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), u.token);
+  let ag = null;
   try {
     await go('/business');
     await tid('pay-sponsor-instead').getByText('Joining as a sponsor? Every sponsor package includes membership, so you can skip this step and apply to sponsor instead.').waitFor();
@@ -8490,12 +8491,33 @@ test('sponsorship includes membership on the phone (website RR-223): a company t
     await page.getByText('Your application was sent to the network office.').first().waitFor();
     const apps = (await ok('GET', `/v1/spotlight/sponsors/applications?businessId=${nb.id}`, { token: u.token })).applications.filter(x => x.tier === tierName);
     assert.equal(apps.length, 1, 'the unpaid company applied to sponsor');
-  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+    // Website RR-226 (click P4-M03): once the sponsorship is active, Settings says the membership comes with it and offers no dues, cancel or level controls.
+    const cday = dt => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(dt);
+    const endsOn = cday(new Date(Date.now() + 90 * 864e5));
+    const pdf = Buffer.from('%PDF-1.4\n% ' + apps[0].id + '\n%%EOF').toString('base64');
+    const doc = await ok('POST', `/v1/sponsorship/applications/${apps[0].id}/agreement`, { token: fx.admin.token, body: { title: 'Sponsorship agreement', fileName: 'a.pdf', contentBase64: pdf } });
+    await ok('POST', `/v1/sponsorship/applications/${apps[0].id}/sign`, { token: u.token, body: { fullName: 'Theta Owner', title: 'Owner', agreementSha256: doc.sha256, agree: true } });
+    await ok('POST', `/v1/sponsorship/applications/${apps[0].id}/decision`, { token: fx.admin.token, body: { decision: 'approved', note: 'Approved' } });
+    ag = await ok('POST', '/v1/spotlight/sponsors/agreements', { token: fx.admin.token, body: { applicationId: apps[0].id, startsOn: cday(new Date()), endsOn, amountCents: 0, slot: 'newsletter', exclusive: false, terms: `Newsletter recognition ${fx.tag}.`, deliverables: ['Name in the newsletter'] } });
+    await ok('POST', `/v1/spotlight/sponsors/agreements/${ag.id}/respond`, { token: u.token, body: { decision: 'accept', attest: true } });
+    await ok('POST', `/v1/spotlight/sponsors/agreements/${ag.id}/activate`, { token: fx.admin.token, body: { confirmed: true } });
+    const st = (await ok('GET', `/v1/membership/status?businessId=${nb.id}`, { token: u.token })).membership;
+    assert.deepEqual(st.sponsorship, { tier: tierName, endsOn });
+    const long = new Date(endsOn + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    await go('/business/settings');
+    await tid('membership-sponsored').getByText(`Membership: Included with your ${tierName} sponsorship through ${long}`).waitFor();
+    await tid('membership-sponsored-change').getByText('This membership comes with your sponsorship and ends with it. No dues are charged. To change or end it, talk with your sponsor manager or the membership office.').waitFor();
+    for (const id of ['membership-cancel', 'membership-resume', 'membership-type', 'level-change-office', 'dues-renewal']) assert.equal(await tid(id).count(), 0, id);
+  } finally {
+    if (ag) await call('POST', `/v1/spotlight/sponsors/agreements/${ag.id}/end`, { token: fx.admin.token, body: { reason: 'End of the phone test' } });
+    await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me);
+  }
   const vctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
   try {
     const v = await vctx.newPage();
     await v.goto(`${APP}/sponsors`); await v.waitForLoadState('networkidle');
     await v.getByTestId('sp-join').getByText('Not a member yet: sign up your business').waitFor();
+    await v.getByText('Sign up your business, skip the dues step (every sponsor package includes membership), choose a sponsor package in the member portal and send the application. Questions first? Use the form to talk with the sponsorship office.').waitFor();
     await v.getByTestId('sp-membership-included').getByText('Every sponsor package includes a paid membership for your business, so a company does not need to join first. Sign up your business, skip the dues step, and apply to sponsor in the portal. The membership runs as long as the sponsorship.').waitFor();
   } finally { await vctx.close(); }
 });
@@ -8524,6 +8546,7 @@ test('monthly dues on the phone (website RR-224): a card subscription shows that
     await tid('membership-change').getByText('Canceling stops the automatic renewal on your card. Your membership runs to the end of the period you paid for, and your records stay available to export.').waitFor();
     // Card subscriptions change type through the card, so the chooser is hidden (the API answers subscription_in_place).
     assert.equal(await tid('membership-type').count(), 0, 'no type chooser on a card subscription');
+    await tid('level-change-office').getByText('Your card renews at your current level. To move to another level, contact the membership office and they will change it for you.').waitFor();
     await tid('membership-cancel-sure').click();
     await tid('membership-cancel').click();
     await tid('membership-change-msg').getByText('Card payments are not turned on here, so the renewal cannot be changed right now.').waitFor();

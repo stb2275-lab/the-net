@@ -10,7 +10,7 @@ import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import { withMember } from '../../src/components/membergate';
 
-type Room = { id: string; name: string; kind: string; industry: string | null; description: string | null; members: number; joined: boolean; host?: boolean; openToJoin: boolean };
+type Room = { id: string; name: string; kind: string; industry: string | null; city?: string | null; nearMe?: boolean; description: string | null; members: number; joined: boolean; host?: boolean; openToJoin: boolean };
 type Inv = { id: string; roomId: string; roomName: string; business: { id: string; name: string }; from: { name: string; business: string | null }; note: string | null; status: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Pairing = { id: string; month: string; partner: { name: string; slug: string | null }; roomId: string | null };
@@ -21,14 +21,16 @@ function Rooms() {
   const { business } = useSession();
   const tx = t as unknown as Record<string, string>;
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const [f, setF] = useState({ name: '', kind: 'project' as 'project' | 'industry', description: '', open: true });
+  const [f, setF] = useState({ name: '', kind: 'project' as 'project' | 'industry' | 'local', city: '', description: '', open: true });
+  // Website RR-219: local rooms for one city (?city= filters, nearMe marks the member's own cities).
+  const [cityQ, setCityQ] = useState(''); const [city, setCity] = useState('');
   const params = useLocalSearchParams<{ invite?: string }>();
   const invite = params.invite && UUID.test(params.invite) ? params.invite : null;
   const { data, error, loading, offline, reload } = useLoad(async () => {
-    const [rooms, pairs, invs] = await Promise.all([api<{ rooms: Room[] }>('/v1/spotlight/rooms'), business ? api<{ pairings: Pairing[] }>(`/v1/spotlight/pairings?businessId=${business.id}`) : Promise.resolve(null),
+    const [rooms, pairs, invs] = await Promise.all([api<{ rooms: Room[]; myCities?: string[] }>(`/v1/spotlight/rooms${city ? `?city=${encodeURIComponent(city)}` : ''}`), business ? api<{ pairings: Pairing[] }>(`/v1/spotlight/pairings?businessId=${business.id}`) : Promise.resolve(null),
       api<{ received: Inv[]; sent: Inv[] }>('/v1/spotlight/room-invites')]);
-    return { rooms: rooms.rooms, pairings: pairs?.pairings ?? null, invites: invs };
-  }, [business?.id], `rooms-${business?.id}`);
+    return { rooms: rooms.rooms, myCities: rooms.myCities ?? [], pairings: pairs?.pairings ?? null, invites: invs };
+  }, [business?.id, city], `rooms-${business?.id}-${city}`);
   // Website RR-87 Invite to collaborate: the business being invited, by id (GET /v1/businesses/:id).
   const target = useLoad(() => invite ? api<{ business: { id: string; name: string } }>(`/v1/businesses/${invite}`).then(r => r.business) : Promise.resolve(null), [invite]);
   const [inv, setInv] = useState({ room: '', note: '', name: '', purpose: '' });
@@ -64,8 +66,9 @@ function Rooms() {
   const open = async () => {
     setMsg(null);
     try {
-      const r = await api<{ id: string }>('/v1/spotlight/rooms', { body: { name: f.name.trim(), kind: f.kind, openToJoin: f.open, ...(f.description.trim() ? { description: f.description.trim() } : {}), ...(business ? { businessId: business.id } : {}) } });
-      setF({ name: '', kind: 'project', description: '', open: true }); router.push(`/business/room/${r.id}`);
+      if (f.kind === 'local' && f.city.trim().length < 2) { setMsg({ tone: 'error', text: t.lrCityNeeded }); return; }
+      const r = await api<{ id: string }>('/v1/spotlight/rooms', { body: { name: f.name.trim(), kind: f.kind, ...(f.kind === 'local' ? { city: f.city.trim() } : {}), openToJoin: f.open, ...(f.description.trim() ? { description: f.description.trim() } : {}), ...(business ? { businessId: business.id } : {}) } });
+      setF({ name: '', kind: 'project', city: '', description: '', open: true }); router.push(`/business/room/${r.id}`);
     } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
   return (
@@ -104,11 +107,27 @@ function Rooms() {
             {data.invites.sent.map(x => <P key={x.id} testID="room-invite-sent" style={{ fontSize: 14 }}>{`${x.business.name} · ${x.roomName} · ${tx[`riStatus_${x.status}`] ?? x.status}`}</P>)}
           </> : null}
         </Card>
+        <Card testID="local-rooms">
+          <H2>{t.lrTitle}</H2>
+          <P muted style={{ fontSize: 13 }} testID="local-rooms-line">{`${t.lrLine} ${data.myCities.length ? t.lrMine.replace('{c}', data.myCities.join(', ')) : t.lrNoCity}`}</P>
+          {data.rooms.filter(r => r.kind === 'local').map(r => <Card key={r.id} testID="local-room" onPress={r.joined ? () => router.push(`/business/room/${r.id}`) : undefined} label={r.name}>
+            {r.nearMe || r.joined || !r.openToJoin ? <Eyebrow>{[r.nearMe ? t.lrYourCity : '', r.joined ? t.rmJoined : '', !r.joined && !r.openToJoin ? t.lrInvitation : ''].filter(Boolean).join(' · ')}</Eyebrow> : null}
+            <P style={{ fontWeight: '700' }}>{r.name}</P>
+            <P muted style={{ fontSize: 13 }} testID="local-room-detail">{`${r.city ?? ''} · ${r.members === 1 ? t.lrMember1 : t.lrMembersN.replace('{n}', String(r.members))}`}</P>
+            {!r.joined && r.openToJoin ? <Button small kind="line" title={t.rmJoin} onPress={join(r)} testID="local-room-join" /> : null}
+          </Card>)}
+          {data.rooms.some(r => r.kind === 'local') ? null : <P muted style={{ fontSize: 13 }} testID="local-rooms-none">{city ? t.lrEmptyCity.replace('{c}', city) : t.lrEmpty}</P>}
+          <Field label={t.lrFind} value={cityQ} onChangeText={setCityQ} onSubmitEditing={() => setCity(cityQ.trim())} maxLength={80} testID="local-city" />
+          <Row>
+            <Button small kind="line" title={t.lrShow} disabled={!cityQ.trim()} onPress={() => setCity(cityQ.trim())} testID="local-city-show" />
+            {city ? <Button small kind="line" title={t.lrShowAll} onPress={() => { setCity(''); setCityQ(''); }} testID="local-city-all" /> : null}
+          </Row>
+        </Card>
         <H2>{t.rmRooms}</H2>
         {data.rooms.length ? data.rooms.map(r => <Card key={r.id} testID="room-row" onPress={r.joined ? () => router.push(`/business/room/${r.id}`) : undefined} label={r.name}>
-          <Eyebrow>{[tx[`rmKind_${r.kind}`] ?? r.kind, r.joined ? t.rmJoined : ''].filter(Boolean).join(' · ')}</Eyebrow>
+          <Eyebrow>{[tx[`rmKind_${r.kind}`] ?? r.kind, r.joined ? t.rmJoined : '', r.openToJoin ? '' : t.lrInvitation].filter(Boolean).join(' · ')}</Eyebrow>
           <P style={{ fontWeight: '700' }}>{r.name}</P>
-          <P muted style={{ fontSize: 13 }}>{[r.industry, `${r.members} ${t.rmMembers}`].filter(Boolean).join(' · ')}</P>
+          <P muted style={{ fontSize: 13 }}>{[r.city ?? r.industry, r.members === 1 ? t.lrMember1 : t.lrMembersN.replace('{n}', String(r.members))].filter(Boolean).join(' · ')}</P>
           {r.description ? <P style={{ fontSize: 14 }}>{r.description}</P> : null}
           {!r.joined && r.openToJoin ? <Button small kind="line" title={t.rmJoin} onPress={join(r)} testID="room-join" /> : null}
         </Card>) : <P muted testID="rooms-none">{t.rmNone}</P>}
@@ -116,7 +135,8 @@ function Rooms() {
           <H2>{t.rmOpenRoom}</H2>
           <Field label={t.rmName} value={f.name} onChangeText={v => setF({ ...f, name: v })} maxLength={120} testID="room-name" />
           <P muted style={{ fontSize: 13 }}>{t.rmType}</P>
-          <Row style={{ marginBottom: 8 }}>{(['project', 'industry'] as const).map(k => <Chip key={k} label={tx[`rmKind_${k}`]!} active={f.kind === k} onPress={() => setF({ ...f, kind: k })} testID={`room-kind-${k}`} />)}</Row>
+          <Row style={{ marginBottom: 8 }}>{(['project', 'industry', 'local'] as const).map(k => <Chip key={k} label={tx[`rmKind_${k}`]!} active={f.kind === k} onPress={() => setF({ ...f, kind: k })} testID={`room-kind-${k}`} />)}</Row>
+          {f.kind === 'local' ? <Field label={t.lrCityField} value={f.city} onChangeText={v => setF({ ...f, city: v })} maxLength={80} testID="room-city" /> : null}
           <Field label={t.rmPurpose} value={f.description} onChangeText={v => setF({ ...f, description: v })} multiline maxLength={2000} testID="room-purpose" />
           <Row style={{ marginBottom: 8 }}><Chip label={t.rmAnyJoin} active={f.open} onPress={() => setF({ ...f, open: !f.open })} testID="room-open" /></Row>
           <Button title={t.rmOpenBtn} disabled={f.name.trim().length < 3} onPress={open} testID="room-create" />

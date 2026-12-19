@@ -141,6 +141,14 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   const winSql = `${pubSql}, ${expSql}`;
   const params = (b: z.infer<typeof fBody>) => [b.month, b.businessId, b.interviewId ?? null, b.headline, b.story, b.videoUrl ?? null, b.coverUrl ?? null, b.listingIds, b.publishAt ?? null, b.expiresAt ?? null,
     b.showWeb, b.showApp, b.socialChannels, b.socialMessage ?? null, b.allowMultiple];
+  // RR-221 (click test P3-W03): the owner gets the approval notice whenever a Spotlight waits for their approval: sent for approval from the
+  // list, created with Send for approval now, or sent back by an office edit. One notice per wording revision.
+  async function wordingNotice(t: Tx, id: string) {
+    const f = (await t.query('select * from spotlight_features where id = $1', [id])).rows[0];
+    if (!f || f.status !== 'pending_approval' || f.legacy_release || f.editorial_approved_revision === f.editorial_revision) return;
+    for (const u of await leadsOf(t, f.business_id)) await notify(t, { userId: u, event: 'spotlight.update',
+      title: `Approve the wording of your Spotlight for ${monthName(f.month)}`, body: `Headline: ${f.headline}. The owner of the business approves the headline and story before it can run.`, link: '/portal/interviews', dedupeKey: `spotlight-wording:${f.id}:${f.editorial_revision}:${u}` });
+  }
   app.post('/features', { schema: { tags: ['spotlight'], body: fBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
@@ -157,6 +165,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
         values ($1,$2,$3,$4,$5,$6,$7,$8, ${winSql}, $11,$12,$13,$14,$15,$16, $17, case when $17 = 'pending_approval' then $16::uuid end, case when $17 = 'pending_approval' then now() end) returning id, status`,
         [...params(b), a.userId, b.submit ? 'pending_approval' : 'draft'])).rows[0];
       if (b.crmBusinessId) await t.query('insert into spotlight_crm_sources(feature_id, crm_business_id, contact_id) values ($1, $2, $3)', [made.id, b.crmBusinessId, b.crmContactId]);
+      await wordingNotice(t, made.id);
       return made;
     });
     return reply.code(201).send(out);
@@ -173,6 +182,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       // An edit sends a scheduled spotlight back for approval.
       await t.query(`update spotlight_features set month=$1, business_id=$2, interview_id=$3, headline=$4, story=$5, video_url=$6, cover_url=$7, featured_listing_ids=$8, publish_at=${pubSql}, expires_at=${expSql},
         show_web=$11, show_app=$12, social_channels=$13, social_message=$14, allow_multiple=$15, updated_at=now(), status = case when status = 'scheduled' then 'pending_approval' else status end where id = $16`, [...params(b), req.params.id]);
+      await wordingNotice(t, req.params.id);
       return { ok: true };
     });
   });
@@ -232,8 +242,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       const from: Record<string, string[]> = { submit: ['draft'], approve: ['draft', 'pending_approval'], return: ['pending_approval', 'scheduled'], withdraw: ['draft', 'pending_approval', 'scheduled', 'published'] };
       if (!from[req.body.action]!.includes(f.status)) throw bad('wrong_status', `A ${f.status.replace('_', ' ')} spotlight cannot be changed that way.`);
       if (req.body.action === 'submit') await t.query(`update spotlight_features set status = 'pending_approval', submitted_by = $2, submitted_at = now(), updated_at = now() where id = $1`, [f.id, a.userId]);
-      if (req.body.action === 'submit' && !f.legacy_release && f.editorial_approved_revision !== f.editorial_revision) for (const u of await leadsOf(t, f.business_id)) await notify(t, { userId: u, event: 'spotlight.update',
-        title: `Approve the wording of your Spotlight for ${monthName(f.month)}`, body: `Headline: ${f.headline}. The owner of the business approves the headline and story before it can run.`, link: '/portal/interviews', dedupeKey: `spotlight-wording:${f.id}:${f.editorial_revision}:${u}` });
+      if (req.body.action === 'submit') await wordingNotice(t, f.id);
       if (req.body.action === 'approve') await approve(t, f, a.userId);
       if (req.body.action === 'return') await t.query(`update spotlight_features set status = 'draft', approved_by = null, approved_at = null, updated_at = now() where id = $1`, [f.id]);
       if (req.body.action === 'withdraw') { await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]); await withdrawnNotice(t, f); }

@@ -92,7 +92,7 @@ export const verificationCenterRoutes:FastifyPluginAsyncZod=async app=>{
    await t.query(`update credentials set status=$2,review_note=$3,reviewed_by=$4,reviewed_at=now(),review_method=$5,
       review_valid_until=case when $2='verified' then least(expires_on,coalesce($6::date,app.verification_day(association_id)+365)) else null end where id=$1`,[c.id,b.decision,b.note,user.userId,b.method??null,b.validUntil??null]);
    await audit(t,{actor:user.userId,action:'credential.'+b.decision,targetType:'credential',targetId:c.id,businessId:c.business_id,detail:{kind:c.kind,method:b.method??null}});
-   await notify(t,{userId:c.created_by,event:'credential.update',title:'Your '+String(c.kind).toLowerCase()+' was '+b.decision,body:'See the result in Governance, Credentials.',link:path,dedupeKey:'cr:'+c.id+':'+b.decision});
+   await notify(t,{userId:c.created_by,event:'credential.update',title:'Your '+String(c.kind).toLowerCase()+(b.decision==='verified'?' was checked':' was not accepted'),body:'See the result in Governance, Credentials.',link:path,dedupeKey:'cr:'+c.id+':'+b.decision});
    return {ok:true,status:b.decision};
   });
  });
@@ -114,16 +114,18 @@ export const verificationCenterRoutes:FastifyPluginAsyncZod=async app=>{
       from business_verification_requests r join businesses b on b.id=r.business_id
       join credentials i on i.id=r.identity_credential_id join credentials c on c.id=r.registration_credential_id
       where r.association_id=app.cur_assoc() and ($1::uuid is null or r.business_id=$1) and (not $2 or r.status='submitted') order by r.submitted_at desc,r.id limit 51 offset $3`,[q.businessId??null,q.queue,q.offset])).rows;
-   const business=q.businessId&&!q.queue?(await t.query("select app.business_verification_state(id) status,to_char(verification_expires_on,'YYYY-MM-DD') expires from businesses where id=$1",[q.businessId])).rows[0]:null;
-   return {business,requests:rows.slice(0,50).map(r=>({id:r.id,businessId:r.business_id,business:r.display_name,legalName:r.legal_name,status:r.status,submittedAt:r.submitted_at,reviewedAt:r.reviewed_at,reviewNote:r.review_note,identityCredentialId:r.identity_credential_id,registrationCredentialId:r.registration_credential_id,identityCurrent:r.identity_current,registrationCurrent:r.registration_current,identityIssuer:r.identity_issuer,identityMethod:r.identity_method,registrationIssuer:r.registration_issuer,registrationJurisdiction:r.registration_jurisdiction,registrationScope:r.registration_scope,canReview:r.can_review})),hasMore:rows.length>50};
+   const business=q.businessId&&!q.queue?(await t.query("select app.business_verification_state(id) status,to_char(verification_expires_on,'YYYY-MM-DD') expires,to_char(verification_expires_on-30,'YYYY-MM-DD') renew_from,(app.business_verification_state(id)='verified' and verification_expires_on>current_date+30) renew_later from businesses where id=$1",[q.businessId])).rows[0]:null;
+   return {business:business?{status:business.status,expires:business.expires,renewFrom:business.renew_from,canAsk:!business.renew_later}:null,requests:rows.slice(0,50).map(r=>({id:r.id,businessId:r.business_id,business:r.display_name,legalName:r.legal_name,status:r.status,submittedAt:r.submitted_at,reviewedAt:r.reviewed_at,reviewNote:r.review_note,identityCredentialId:r.identity_credential_id,registrationCredentialId:r.registration_credential_id,identityCurrent:r.identity_current,registrationCurrent:r.registration_current,identityIssuer:r.identity_issuer,identityMethod:r.identity_method,registrationIssuer:r.registration_issuer,registrationJurisdiction:r.registration_jurisdiction,registrationScope:r.registration_scope,canReview:r.can_review})),hasMore:rows.length>50};
   });
  });
  app.post('/business-verification',{schema:{tags:['governance'],body:z.object({businessId:uuid,identityCredentialId:uuid,registrationCredentialId:uuid,attest:z.literal(true)})}},async(req,reply)=>{
   const user=req.requireUser(),b=req.body;
   const r=await app.db.tx(req.ctx(),async t=>{
    await requireBizRole(t,b.businessId,['owner']);
-   const biz=(await t.query("select id,legal_name,app.business_verification_state(id) verification from businesses where id=$1 and association_id=app.cur_assoc() for update",[b.businessId])).rows[0];
+   const biz=(await t.query("select id,legal_name,app.business_verification_state(id) verification,to_char(verification_expires_on,'YYYY-MM-DD') expires,(verification_expires_on>current_date+30) early from businesses where id=$1 and association_id=app.cur_assoc() for update",[b.businessId])).rows[0];
    if(!biz)throw notFound('business');
+   // RR-221 (click test P3-W06): a verified business asks again only in the last 30 days of its check.
+   if(biz.verification==='verified'&&biz.early)throw conflict('already_verified','The business is verified through '+biz.expires+'. You can ask again in the last 30 days before that date.');
    if(!await currentCredential(t,b.businessId,b.identityCredentialId,identityKind)||!await currentCredential(t,b.businessId,b.registrationCredentialId,'Company registration'))throw conflict('verified_credentials_required','A current independently verified representative identity and company registration are required.');
    const existing=(await t.query("select id,identity_credential_id,registration_credential_id from business_verification_requests where business_id=$1 and status='submitted'",[b.businessId])).rows[0];
    if(existing){if(existing.identity_credential_id!==b.identityCredentialId||existing.registration_credential_id!==b.registrationCredentialId)throw conflict('verification_already_pending','A verification request for this business is already waiting for review.');return {id:existing.id,status:'submitted',replay:true}}
@@ -151,7 +153,7 @@ export const verificationCenterRoutes:FastifyPluginAsyncZod=async app=>{
       verification_expires_on=(select least(app.credential_valid_until(i),app.credential_valid_until(c)) from credentials i,credentials c where i.id=$4 and c.id=$5) where id=$1`,[biz.id,user.userId,r.id,r.identity_credential_id,r.registration_credential_id]);
    else if(biz.verification!=='verified')await t.query("update businesses set verification_status='rejected',verified_at=null,verified_by=null,verification_basis_request_id=null,verification_expires_on=null where id=$1",[biz.id]);
    await audit(t,{actor:user.userId,action:'business.verification_'+b.decision,targetType:'business_verification',targetId:r.id,businessId:biz.id});
-   await notify(t,{userId:r.applicant_id,event:'credential.update',title:'Your business verification was '+b.decision,body:'See the result in Governance, Credentials.',link:path,dedupeKey:'bvr:'+r.id});
+   await notify(t,{userId:r.applicant_id,event:'credential.update',title:b.decision==='verified'?'Your business was verified':'Your request to verify the business was not accepted',body:'See the result in Governance, Credentials.',link:path,dedupeKey:'bvr:'+r.id});
    return {ok:true,status:b.decision};
   });
  });

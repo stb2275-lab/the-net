@@ -256,13 +256,27 @@ async function Spotlight({ back, business, crmBiz, crmContact }: { back: string;
   const uid = /^[0-9a-f-]{36}$/;
   const crm = sel && crmBiz && crmContact && uid.test(crmBiz) && uid.test(crmContact) ? { biz: crmBiz, contact: crmContact } : null;
   const interviews = await api<{interviews:any[]}>('/v1/spotlight/interviews?status=approved');
+  const open = await api<{ interviews: any[] }>('/v1/spotlight/interviews');
+  const waiting = open.ok ? open.data.interviews.filter((i: any) => ['requested', 'scheduled', 'recorded'].includes(i.status)) : [];
   const approved: [string,string][] = interviews.ok ? interviews.data.interviews.filter((i: any) => !sel || i.business.id === sel).map((i):[string,string]=>[i.id, i.business.name+' · '+String(i.preferredMonth).slice(0,7)]) : [];
   const [apps, tiers, biz, sched, lst] = await Promise.all([api<{ applications: any[] }>('/v1/spotlight/sponsors/applications'), api<{ tiers: any[] }>('/v1/spotlight/sponsors/tiers'), directory(null),
     api<{ features: any[]; canPublish: boolean }>('/v1/spotlight/features/admin'), sel ? api<{ listings: any[] }>(`/v1/spotlight/features/listings/${sel}`) : Promise.resolve(null)]);
   const horizon = (() => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 24); return d.toISOString().slice(0, 7); })();
   const here = sel ? `${back}&business=${sel}` : back;
+  const IV: Record<string, string> = { requested: 'Requested', scheduled: 'Scheduled', recorded: 'Recorded, waiting for the owner\'s consent' };
   return (
     <>
+      <div className="panel" data-testid="interview-requests"><h2>Interview requests</h2>
+        <p className="small muted">Schedule each interview, mark it recorded once it is done, or decline it. The owner gives consent after it is recorded, and only then can a Spotlight be made from it.</p>
+        {!open.ok ? <ApiNotice error={open} /> : waiting.length ? waiting.map((i: any) => (
+          <div key={i.id} className="row" data-testid="interview-request" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}><b>{i.business.name}</b> · {String(i.preferredMonth).slice(0, 7)} <Tag gold={i.status === 'recorded'}>{IV[i.status]}</Tag>
+            <div className="small muted">{i.scheduledAt ? `${new Date(i.scheduledAt).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' })} Central${i.location ? ` · ${i.location}` : ''}` : 'Not scheduled yet'}</div><p className="small">{i.topics}</p></div>
+            <div>{['requested', 'scheduled'].includes(i.status) ? <Act path={`/v1/spotlight/interviews/${i.id}`} back={here} ok="interviewScheduled"><input type="hidden" name="action" value="schedule" />
+                <Field label="Date and time (Central)" name="scheduledAt:dt" type="datetime-local" required /><Field label="Place or call link" name="location" /><Btn kind="line">{i.status === 'scheduled' ? 'Change time' : 'Schedule'}</Btn></Act> : null}
+              <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>{i.status === 'scheduled' ? <Act path={`/v1/spotlight/interviews/${i.id}`} back={here} ok="interviewRecorded" inline><input type="hidden" name="action" value="recorded" /><Btn>Mark recorded</Btn></Act> : null}
+                {['requested', 'scheduled'].includes(i.status) ? <Act path={`/v1/spotlight/interviews/${i.id}`} back={here} ok="interviewDeclined" inline><input type="hidden" name="action" value="decline" /><Btn kind="quiet">Decline</Btn></Act> : null}</div></div></div>
+        )) : <p className="muted small">No interview requests waiting.</p>}
+      </div>
       <div className="grid g2">
         {!sel ? <div className="panel"><h2 data-testid="spotlight-panel">Make Spotlight of the Month</h2>
           <p className="small muted">Schedule up to 24 months ahead. A spotlight publishes on the website and in the app at its publication time once it is approved, and the one before it moves to Spotlight History with its content kept.</p>
@@ -272,6 +286,7 @@ async function Spotlight({ back, business, crmBiz, crmContact }: { back: string;
           <><input type="hidden" name="businessId" value={sel} />
             {crm ? <><input type="hidden" name="crmBusinessId" value={crm.biz} /><input type="hidden" name="crmContactId" value={crm.contact} /><p className="small" data-testid="spotlight-from-crm">Started from a CRM contact. The office keeps where it came from; it is never shown publicly.</p></> : null}
             <p className="small">Featured member: <b>{biz.find(x => x[0] === sel)?.[1] ?? 'Selected member'}</b> · <a href={`${back}`}>Choose another</a></p>
+            {approved.length ? null : <p className="small" data-testid="no-approved-interview">This member has no approved interview yet. Schedule and record the interview above, and the owner gives consent, before you make the Spotlight.</p>}
             <div className="grid g2"><Field label="Spotlight month" name="month" type="month" required min={new Date().toISOString().slice(0, 7)} max={horizon} /><Pick label="Approved interview" name="interviewId" options={approved} required /></div>
             <Field label="Spotlight title" name="headline" required /><Field label="Business story" name="story" type="textarea" rows={5} required />
             <div className="grid g2"><Field label="Cover photograph link" name="coverUrl" type="url" placeholder="https://" /><Field label="Introduction video link" name="videoUrl" type="url" placeholder="https://" /></div>

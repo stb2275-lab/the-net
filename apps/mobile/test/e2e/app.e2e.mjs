@@ -8377,12 +8377,12 @@ test('member business link on a phone CRM contact (website RR-218): an owner lin
 
 test('local rooms on the phone (website RR-219): a member sees local rooms for their own city first, finds a city, and opens a local room that needs a city', async () => {
   const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
-  const name = `Dallas owners ${fx.tag}`;
+  const name = `Local owners ${fx.tag}`;
   await go('/business/rooms');
   await tid('rooms').getByText('Industry rooms, local rooms for your city and project rooms for members working together, plus your monthly pairings.').waitFor();
   // An earlier test can give the member's businesses other cities, so the expected line comes from the API's myCities.
   const cities = (await call('GET', '/v1/spotlight/rooms', { token })).json.myCities;
-  assert.ok(cities.includes('Dallas'), JSON.stringify(cities));
+  assert.ok(cities.length, 'the fixture business has a city'); const city = cities[0];
   await tid('local-rooms-line').getByText(`Rooms for business owners in one city. Your businesses are in ${cities.join(', ')}.`).waitFor();
   await tid('local-city').fill(`Nowhere ${fx.tag}`); await tid('local-city-show').click();
   await tid('local-rooms-none').getByText(`No local room for Nowhere ${fx.tag} yet. Open one below.`).waitFor();
@@ -8392,18 +8392,18 @@ test('local rooms on the phone (website RR-219): a member sees local rooms for t
   await tid('room-form').getByText('Any member can join (leave unchecked for a private room you invite members into)').waitFor();
   await tid('room-create').click();
   await tid('rooms-msg').getByText('Name the city for a local room.').waitFor();
-  await tid('room-city').fill('Dallas'); await tid('room-create').click();
+  await tid('room-city').fill(city); await tid('room-create').click();
   await page.waitForURL(/\/business\/room\//);
-  const list = (await call('GET', '/v1/spotlight/rooms?city=dallas', { token })).json;
+  const list = (await call('GET', `/v1/spotlight/rooms?city=${encodeURIComponent(city.toLowerCase())}`, { token })).json;
   const room = list.rooms.find(r => r.name === name);
-  assert.ok(room, 'the city filter lists the new room'); assert.equal(room.kind, 'local'); assert.equal(room.city, 'Dallas'); assert.equal(room.nearMe, true);
+  assert.ok(room, 'the city filter lists the new room'); assert.equal(room.kind, 'local'); assert.equal(room.city, city); assert.equal(room.nearMe, true);
   assert.equal(room.openToJoin, false, 'click test P3-M02: a room is private unless the member chooses Any member can join');
   assert.equal((await call('POST', '/v1/spotlight/rooms', { token, body: { name: `No city ${fx.tag}`, kind: 'local' } })).json.error, 'city_required');
   await go('/business/rooms');
   const row = tid('local-room').filter({ hasText: name });
-  await row.getByText('Dallas · 1 member').waitFor();
+  await row.getByText(`${city} · 1 member`).waitFor();
   assert.match(await row.textContent(), /Your city/i);
-  await tid('local-city').fill('dallas'); await tid('local-city-show').click();
+  await tid('local-city').fill(city.toLowerCase()); await tid('local-city-show').click();
   await tid('local-city-all').waitFor();
   await tid('local-room').filter({ hasText: name }).waitFor();
   assert.equal(await tid('room-row').filter({ hasText: 'Project' }).count(), 0, 'the city filter lists only local rooms');

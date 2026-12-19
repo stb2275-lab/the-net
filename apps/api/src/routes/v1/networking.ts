@@ -12,6 +12,17 @@ const ANY_ROLE = ['owner', 'manager', 'sales_rep', 'assistant'];
 const CLOSED_REFERRAL = `('completed','declined','lost','withdrawn','payment_received')`;
 const WON_REFERRAL = `('contract_executed','payment_received','completed')`;
 const uuid = z.string().uuid();
+export type RelType = 'customers' | 'suppliers' | 'subcontracting' | 'joint_marketing' | 'professional_services' | 'purchasing';
+export const REL_TYPES: { key: RelType; label: string; rule: string }[] = [
+  { key: 'customers', label: 'Potential customers', rule: 'Member businesses that say they are looking for what your business offers.' },
+  { key: 'suppliers', label: 'Suppliers', rule: 'Member businesses that offer what your business says it is looking for.' },
+  { key: 'subcontracting', label: 'Subcontracting', rule: 'Member businesses that say they give or take subcontract work, or that are in your industry and list their qualifications.' },
+  { key: 'joint_marketing', label: 'Joint marketing', rule: 'Member businesses in a different industry that sell to the same customers you do.' },
+  { key: 'professional_services', label: 'Professional services', rule: 'Member businesses that offer consulting, accounting, legal, insurance or other professional services.' },
+  { key: 'purchasing', label: 'Business purchasing', rule: 'Member businesses with products or services listed that sell to other businesses.' },
+];
+const STOP = new Set(['with','that','this','from','your','their','they','have','will','what','when','about','more','also','into','other','some','than','them','then','there','these','those','very','just','like','make','help','work','need','looking','business','businesses','member','members','customers','company','companies','para','como','pero','todo','nuestro','nuestros','servicios','service','services']);
+const relWords = (s: string) => [...new Set((s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []).filter(w => !STOP.has(w)))].slice(0, 16);
 const ds = (d: Date | string) => (typeof d === 'string' ? d : d.toISOString()).slice(0, 10);
 
 // Every other business this business has dealt with: accepted introductions, one-to-ones (scheduled or held), referrals either way
@@ -159,6 +170,91 @@ export const networkingRoutes: FastifyPluginAsyncZod = async (app) => {
         suggestions, introductionsToAnswer: intros.waitingOnYou, referralFollowUps, events, reconnect,
         note: 'Built from your own records and the member directory. Suggestions change each week and never include a business you already deal with.',
       };
+    });
+  });
+
+  // RR-176 (C21-0115, C21-0116, C21-0118, C21-0119, C21-0120, C21-0122): relationship finder. Six kinds of business relationship, each with
+  // one plain rule a member can read, matched only against what member businesses wrote on their own profiles and published listings.
+  // Nothing is scored by AI. Businesses the member already deals with, its own businesses and businesses that turned matchmaking off are left out.
+  app.get('/relationships', { schema: { tags: ['networking'], querystring: z.object({ businessId: uuid, type: z.enum(REL_TYPES.map(r => r.key) as [RelType, ...RelType[]]).default('customers') }) } }, async (req) => {
+    const a = req.requireUser(); const biz = req.query.businessId; const type = req.query.type;
+    return app.db.tx(req.ctx(), async t => {
+      await requireActiveMember(t); await requireBizRole(t, biz, ANY_ROLE);
+      const me = (await t.query(`select b.city, b.primary_industry_id,
+          concat_ws(' ', b.services_text, b.summary, b.offers_to_members, (select string_agg(l.name, ' ') from listings l where l.business_id = b.id and l.status = 'published')) offers,
+          coalesce(b.seeks_from_members, '') seeks, coalesce(b.target_customers, '') target
+        from businesses b where b.id = $1`, [biz])).rows[0];
+      const offerW = relWords(me?.offers ?? ''), seekW = relWords(me?.seeks ?? ''), targetW = relWords(me?.target ?? '');
+      const need: Record<RelType, [string[], string] | null> = {
+        customers: [offerW, 'Add what your business offers in My Profile (services, summary or what you offer members) so we can find businesses looking for it.'],
+        suppliers: [seekW, 'Add what your business is looking for from members in My Profile so we can find businesses that supply it.'],
+        subcontracting: null, joint_marketing: [targetW, 'Add who your customers are in My Profile so we can find businesses that sell to the same customers.'],
+        professional_services: null, purchasing: null,
+      };
+      const n = need[type];
+      const base = REL_TYPES.find(r => r.key === type)!;
+      const types = REL_TYPES.map(r => ({ key: r.key, label: r.label, rule: r.rule }));
+      if (n && !n[0].length) return { businessId: biz, type, label: base.label, rule: base.rule, types, missing: n[1], matches: [] };
+      const rows = (await t.query(`with rel as (${RELATIONS}),
+        c as (select b.id, b.display_name, b.slug, b.city, b.verification_status, b.partnership_preferences, b.qualifications, i.name_en industry,
+            (b.primary_industry_id is not null and (b.primary_industry_id = $2 or exists (select 1 from business_industries bi where bi.business_id = b.id and bi.industry_id = $2))) same_industry,
+            ($3::text <> '' and lower(b.city) = lower($3)) same_city,
+            lower(concat_ws(' ', b.seeks_from_members, b.target_customers)) wants,
+            lower(concat_ws(' ', b.services_text, b.summary, b.offers_to_members, b.partnership_preferences, b.qualifications,
+              (select string_agg(concat_ws(' ', l.name, l.category, l.description), ' ') from listings l where l.business_id = b.id and l.status = 'published'))) offers,
+            lower(coalesce(b.target_customers, '')) target,
+            (select count(*) from listings l where l.business_id = b.id and l.status = 'published' and l.kind in ('physical','digital','subscription') and l.availability <> 'unavailable') products,
+            (select count(*) from listings l where l.business_id = b.id and l.status = 'published' and l.kind in ('service','consultation','custom_quote')) services,
+            (i.slug ~* 'professional' or i.name_en ~* 'professional') prof_industry
+          from businesses b left join industries i on i.id = b.primary_industry_id
+          where b.id <> $1 and app.biz_listed(b.id) and b.match_discovery_enabled
+            and not exists (select 1 from rel where rel.other = b.id)
+            and not exists (select 1 from business_members bm where bm.business_id = b.id and bm.user_id = $4 and bm.status = 'active'))
+        select c.*,
+          array(select w from unnest($5::text[]) w where c.wants like '%' || w || '%') wants_mine,
+          array(select w from unnest($6::text[]) w where c.offers like '%' || w || '%') offers_wanted,
+          array(select w from unnest($7::text[]) w where c.target like '%' || w || '%') same_target
+        from c limit 2000`, [biz, me?.primary_industry_id ?? null, me?.city ?? '', a.userId, offerW, seekW, targetW])).rows;
+      const sub = /(subcontract|subcontrat|sub-contract)/;
+      const supplierW = /(supplier|supply|supplies|wholesale|distribut|proveedor|suministro|mayoreo)/;
+      const profW = /(professional services|servicios profesionales|consult|accounting|bookkeep|legal|insurance|contador|seguro|abogad)/;
+      const b2bW = /(business|businesses|b2b|companies|company|contractor|offices|empresa|negocio)/;
+      const list = (w: string[]) => w.slice(0, 4).join(', ');
+      const matches = [] as any[];
+      for (const r of rows) {
+        const reasons: string[] = []; let score = 0; let ok = false;
+        if (type === 'customers' && r.wants_mine.length) { ok = true; score += 3 + r.wants_mine.length; reasons.push(`Says it is looking for: ${list(r.wants_mine)}`); }
+        if (type === 'suppliers' && r.offers_wanted.length) {
+          ok = true; score += 3 + r.offers_wanted.length; reasons.push(`Offers what you are looking for: ${list(r.offers_wanted)}`);
+          if (supplierW.test(r.offers)) { score += 1; reasons.push('Describes itself as a supplier, wholesaler or distributor'); }
+          if (Number(r.products) > 0) { score += 0.5; reasons.push(`${r.products} product${Number(r.products) === 1 ? '' : 's'} listed`); }
+        }
+        if (type === 'subcontracting') {
+          if (sub.test(r.offers)) { ok = true; score += 3; reasons.push('Says it gives or takes subcontract work'); }
+          if (r.same_industry && (r.qualifications ?? '').trim()) { ok = true; score += 2; reasons.push('Same industry and lists its qualifications'); }
+          else if (r.same_industry && ok) { score += 1; reasons.push(r.industry ? `Same industry: ${r.industry}` : 'Same industry'); }
+        }
+        if (type === 'joint_marketing' && r.same_target.length && !r.same_industry) {
+          ok = true; score += 3 + r.same_target.length; reasons.push(`Sells to the same customers: ${list(r.same_target)}`); reasons.push('Different industry, so you are not competing');
+          if ((r.partnership_preferences ?? '').trim()) { score += 1; reasons.push('Open to partnerships'); }
+        }
+        if (type === 'professional_services' && (r.prof_industry || profW.test(r.offers))) {
+          ok = true; score += 2; reasons.push(r.prof_industry && r.industry ? `Industry: ${r.industry}` : 'Offers professional services such as consulting, accounting, legal or insurance');
+          if (Number(r.services) > 0) { score += 0.5; reasons.push(`${r.services} service${Number(r.services) === 1 ? '' : 's'} listed`); }
+        }
+        if (type === 'purchasing' && Number(r.products) + Number(r.services) > 0 && b2bW.test(r.target)) {
+          ok = true; score += 2; reasons.push('Sells to other businesses');
+          reasons.push(`${Number(r.products) + Number(r.services)} product${Number(r.products) + Number(r.services) === 1 ? '' : 's'} or service${Number(r.products) + Number(r.services) === 1 ? '' : 's'} listed`);
+          if (r.offers_wanted.length) { score += 2 + r.offers_wanted.length; reasons.push(`Offers what you are looking for: ${list(r.offers_wanted)}`); }
+        }
+        if (!ok) continue;
+        if (r.same_city) { score += 1; reasons.push(`Same city: ${r.city}`); }
+        if (r.verification_status === 'verified') { score += 0.5; reasons.push('Verified business information'); }
+        matches.push({ businessId: r.id, name: r.display_name, slug: r.slug, city: r.city, industry: r.industry, score: Math.round(score * 100) / 100, reasons,
+          links: { view: `/m/${r.slug}`, introduction: `/portal/introductions?tab=ask&to=${r.id}`, referral: `/portal/referrals?tab=new&to=${r.id}` } });
+      }
+      matches.sort((x, y) => y.score - x.score || String(x.name).localeCompare(String(y.name)));
+      return { businessId: biz, type, label: base.label, rule: base.rule, types, missing: null, total: matches.length, matches: matches.slice(0, 20) };
     });
   });
 };

@@ -29,18 +29,24 @@ type Weekly = {
 const day = (iso: string | null) => (iso ? dateParts(iso).full : 'Not recorded');
 const longDay = (d: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(d + 'T12:00:00Z'));
 
-export default async function Networking({ searchParams }: { searchParams: Promise<Awaited<SP> & { biz?: string }> }) {
+type Finder = {
+  type: string; label: string; rule: string; missing: string | null; total?: number;
+  types: { key: string; label: string; rule: string }[];
+  matches: { businessId: string; name: string; slug: string; city: string | null; industry: string | null; reasons: string[]; links: { view: string; introduction: string; referral: string } }[];
+};
+
+export default async function Networking({ searchParams }: { searchParams: Promise<Awaited<SP> & { biz?: string; type?: string }> }) {
   const sp = await searchParams;
   const { me, biz: first } = await portalContext('/portal/networking');
   const biz = me.businesses.find(b => b.id === sp.biz) ?? first;
   if (!biz) return <><Title>Networking</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Networking is between member businesses.</Empty></>;
-  const tab = sp.tab === 'weekly' ? 'weekly' : 'overview';
+  const tab = sp.tab === 'weekly' ? 'weekly' : sp.tab === 'find' ? 'find' : 'overview';
   return (
     <>
-      <Title sub="Your introductions, relationships, referrals and collaboration in one place, and who to meet this week." steps={['Check This week for the members suggested for you.', 'Ask for an introduction or send a message.', 'Your numbers update as you meet and refer.']}>Networking</Title>
+      <Title sub="Your introductions, relationships, referrals and collaboration in one place, and who to meet this week." steps={['Check This week for the members suggested for you.', 'Use Find business relationships to look for customers, suppliers, subcontractors and partners.', 'Ask for an introduction or send a message.', 'Your numbers update as you meet and refer.']}>Networking</Title>
       <MembersLine />
-      <Tabs base={sp.biz ? `/portal/networking?biz=${sp.biz}` : '/portal/networking'} current={tab} tabs={[['overview', 'Networking dashboard'], ['weekly', 'This week']]} />
-      {tab === 'overview' ? <Dashboard bizId={biz.id} /> : <ThisWeek bizId={biz.id} />}
+      <Tabs base={sp.biz ? `/portal/networking?biz=${sp.biz}` : '/portal/networking'} current={tab} tabs={[['overview', 'Networking dashboard'], ['weekly', 'This week'], ['find', 'Find business relationships']]} />
+      {tab === 'overview' ? <Dashboard bizId={biz.id} /> : tab === 'weekly' ? <ThisWeek bizId={biz.id} /> : <FindRelationships bizId={biz.id} bizParam={sp.biz} type={sp.type} />}
     </>
   );
 }
@@ -120,6 +126,35 @@ async function ThisWeek({ bizId }: { bizId: string }) {
             : <p className="muted">No relationship has gone quiet for more than 60 days.</p>}</div>
       </div>
       <p className="small muted" style={{ marginTop: 12 }}>{w.note}</p>
+    </div>
+  );
+}
+
+async function FindRelationships({ bizId, bizParam, type }: { bizId: string; bizParam?: string; type?: string }) {
+  const kinds = ['customers', 'suppliers', 'subcontracting', 'joint_marketing', 'professional_services', 'purchasing'];
+  const k = kinds.includes(type ?? '') ? type! : 'customers';
+  const r = await api<Finder>(`/v1/networking/relationships?businessId=${bizId}&type=${k}`);
+  if (!r.ok) return <ApiNotice error={r} />;
+  const f = r.data;
+  const href = (key: string) => `/portal/networking?${bizParam ? `biz=${bizParam}&` : ''}tab=find&type=${key}`;
+  return (
+    <div data-testid="net-find">
+      <p className="lede">Pick the kind of business relationship you want. Each list follows one plain rule and only uses what member businesses wrote on their own profiles and listings.</p>
+      <div className="tags" data-testid="rel-kinds">{f.types.map(x => x.key === f.type
+        ? <span key={x.key} className="tag gold" data-testid={`rel-kind-${x.key}`} aria-current="true">{x.label}</span>
+        : <Link key={x.key} className="tag" href={href(x.key)} data-testid={`rel-kind-${x.key}`}>{x.label}</Link>)}</div>
+      <div className="panel" style={{ marginTop: 16 }} data-testid="rel-results">
+        <h2>{f.label}</h2>
+        <p className="small muted" data-testid="rel-rule">{f.rule}</p>
+        {f.missing ? <p data-testid="rel-missing">{f.missing} <Link href="/portal/profile">Open My Profile</Link></p>
+          : f.matches.length ? <>
+            <p className="small muted" data-testid="rel-count">{f.total === 1 ? '1 business fits.' : `${f.total} businesses fit.`}{(f.total ?? 0) > f.matches.length ? ` Showing the best ${f.matches.length}.` : ''}</p>
+            <div className="grid g3">{f.matches.map(m => (
+              <div key={m.businessId} className="panel match" data-testid="rel-match"><h3>{m.name}</h3><p className="small muted">{[m.industry, m.city].filter(Boolean).join(' · ')}</p>
+                <ul className="small">{m.reasons.map(x => <li key={x}>{x}</li>)}</ul>
+                <div className="btns"><Link className="btn btn-gold" href={m.links.introduction}>Ask for an introduction</Link><Link className="btn btn-quiet" href={m.links.view}>View</Link></div></div>))}</div></>
+          : <p className="muted" data-testid="rel-none">No member business fits this yet. Businesses you already work with are left out, and the list grows as members fill in their profiles.</p>}
+      </div>
     </div>
   );
 }

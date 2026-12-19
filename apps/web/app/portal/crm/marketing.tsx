@@ -4,6 +4,7 @@ import { money } from '@/lib/format';
 import { Act, Btn, Field, Pick, Tag } from '@/components/portal/Kit';
 import { ApiNotice } from '@/components/Bits';
 import { CampaignRehearsals } from './rehearsals';
+import { MessageReadiness } from './readiness';
 
 type Campaign = { id: string; name: string; channel: string; spentCents: number | null; impressions: number | null; adClicks: number | null; trackedClicks: number; leads: number; won: number; wonValueCents: number; costPerLeadCents: number | null; wonValueToSpend: number | null };
 type Plan = { id: string; month: string; objective: string; channel: string; budgetCents: number; leadGoal: number; status: string };
@@ -26,6 +27,7 @@ export async function MarketingTab({ bizId }: { bizId: string }) {
         <a className="btn btn-line" href={`/api/crm/${bizId}/marketing?section=plan`}>Download marketing plan CSV</a>
         <a className="btn btn-line" href={`/api/crm/${bizId}/marketing?section=sources`}>Download lead sources CSV</a>
       </div>
+      <MessageReadiness bizId={bizId} />
       <CampaignRehearsals bizId={bizId} campaigns={d.campaigns.map(c => ({ id: c.id, name: c.name }))} />
       <div className="panel" data-testid="marketing-returns"><h2>Campaign returns</h2><p className="small muted">{d.definitions}</p>
         {!d.campaigns.length ? <p className="muted">No campaigns yet. <Link href="/portal/crm?tab=social">Create a campaign link in Social</Link>.</p> : d.campaigns.map(c => (

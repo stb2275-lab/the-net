@@ -16,6 +16,7 @@ import { endExpiredSponsorships, sponsorRenewalNotices } from './routes/v1/spons
 import { bidDeadlineNotices } from './lib/bid-deadlines.js';
 import { networkingWeeklyNotices } from './lib/networking-weekly.js';
 import { grantDeadlineNotices } from './lib/grant-deadlines.js';
+import { queueNotificationDigests, evaluateOutboundReadiness } from './lib/operations/communications.js';
 
 const cfg = loadConfig();
 const db = Db.connect(cfg.DATABASE_URL, cfg.DATABASE_URL_OWNER);
@@ -44,6 +45,10 @@ await boss.work('networking.weekly', async () => { await db.system(t => networki
 await boss.work('privacy.expire_copies', async () => { await db.system(t => t.query('update privacy_requests set export_enc = null, export_expires_at = null where export_expires_at <= now() and export_enc is not null')); });
 await boss.work('membership.comp_end', async () => { await db.system(t => endExpiredComplimentary(t)); });
 await boss.work('membership.dues_grace', async () => { await db.system(t => applyDuesGrace(t)); });
+// V30 0050: daily and weekly digests go to the outbox (nothing leaves while communications are outbox only).
+await boss.work('notifications.digest', async () => { await queueNotificationDigests(db, cfg); });
+// Classification only. There is no sending service handler.
+await boss.work('outbox.readiness', async () => { await evaluateOutboundReadiness(db); });
 
 // Schedules are idempotent: pg-boss keeps one schedule per queue name.
 await boss.schedule('posts.publish_due', '* * * * *');
@@ -68,5 +73,7 @@ await boss.schedule('privacy.expire_copies', '23 * * * *');
 await boss.schedule('membership.comp_end', '7 * * * *');
 // RR-126: dues grace period and lapse after it.
 await boss.schedule('membership.dues_grace', '11 * * * *');
+await boss.schedule('notifications.digest', '*/10 * * * *');
+await boss.schedule('outbox.readiness', '*/2 * * * *');
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, async () => { await boss.stop({ graceful: true }); await db.close(); process.exit(0); });

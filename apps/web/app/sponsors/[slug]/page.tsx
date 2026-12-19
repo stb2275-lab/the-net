@@ -73,8 +73,6 @@ export default async function SponsorProfile({ params, searchParams }: P) {
               {c.address ? <p className="small" style={{ margin: '0 0 4px' }}>{c.address}</p> : null}</>
               : <p className="small muted">Contact details are shared through the sponsor's member page and messages.</p>}</div>
             <div className="contact-grid" data-testid="sponsor-actions">
-              {s.buttons.bookingUrl ? <a className="btn btn-gold btn-block" href={s.buttons.bookingUrl} rel="noopener">Book</a> : null}
-              {b.website ? <a className="btn btn-dark btn-block" href={b.website} rel="noopener">Visit website</a> : null}
               {s.memberPage ? <Link className="btn btn-line btn-block" href={s.memberPage}>Member page</Link> : null}
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/database">Message</Link>
             </div>

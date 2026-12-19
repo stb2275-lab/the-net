@@ -4,6 +4,7 @@ import { money } from '@/lib/format';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { SponsoredSlot } from '@/components/SponsoredSlot';
 import { pageMeta } from '@/lib/seo';
+import { actionLabel } from '@/lib/listing-actions';
 
 // RR-124 (S25-0789, S25-0343): the public Products and Services page. Lists published products and services from member businesses in
 // good standing, with search and a products or services choice, and the products page sponsored placement.
@@ -51,7 +52,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                     <b className="serif" style={{ fontSize: 22 }}>{price(l)}</b>
                     {l.businessSlug ? <Link className="small" href={`/m/${l.businessSlug}`}>{l.businessName}</Link> : null}
                   </div>
-                  <div className="row" style={{ borderTop: 0 }}><Link className="small" href={`/exchange/ask/${l.id}`}>Ask about this</Link>
+                  <div className="row" style={{ borderTop: 0 }}><Link className="small" data-testid="listing-action" href={`/exchange/ask/${l.id}`}>{actionLabel(l.primaryAction)}</Link>
                     <Link className="small" href={`/like-this?kind=listing&id=${l.id}`}>Find me someone like this</Link></div>
                 </div>
               ))}

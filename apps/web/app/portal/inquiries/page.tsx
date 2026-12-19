@@ -41,10 +41,12 @@ export default async function Inquiries({ searchParams }: { searchParams: Promis
                 <button className="btn btn-quiet" name="action" value="decline">Decline</button><button className="btn btn-quiet" name="action" value="close">Close</button>
                 {q.from.businessId ? <Link className="btn btn-quiet" href={`/portal/messages?biz=${q.from.businessId}`}>Message</Link> : null}</div>
             </Act> : null}
+            {q.from.businessId && q.status !== 'withdrawn' ? <p className="small"><Link data-testid="did-business" href={`/portal/numbers?fromBiz=${q.from.businessId}#report`}>We did business</Link> <span className="muted">Add what this brought in to the Member-to-Member Revenue tally. The deal itself is settled between you and {q.from.business}, not through THE NET.</span></p> : null}
           </div>)))
         : (!r.data.sent.length ? <Empty title="You have not sent any inquiries" action={{ href: '/members', label: 'Browse member storefronts' }} /> : r.data.sent.map(q => (
           <div key={q.id} className="row panel"><div><b>{q.listing.name}</b> · {q.seller.name} <Tag gold>{human(q.status)}</Tag>
-            <div className="small muted">{q.kind === 'booking' ? 'Booking request' : 'Inquiry'} · {dateParts(q.createdAt).long}</div>{q.sellerReply ? <p className="small">Reply: {q.sellerReply}</p> : null}</div>
+            <div className="small muted">{q.kind === 'booking' ? 'Booking request' : 'Inquiry'} · {dateParts(q.createdAt).long}</div>{q.sellerReply ? <p className="small">Reply: {q.sellerReply}</p> : null}
+            {biz && q.status !== 'withdrawn' ? <p className="small"><Link data-testid="did-business" href={`/portal/numbers?fromBiz=${q.seller.businessId}#report`}>We did business</Link></p> : null}</div>
             {['new', 'replied'].includes(q.status) ? <Act path={`/v1/ecosystem/inquiries/${q.id}`} back={back}><input type="hidden" name="action" value="withdraw" /><Btn kind="quiet">Withdraw</Btn></Act> : null}</div>)))}
     </>
   );

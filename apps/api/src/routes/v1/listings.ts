@@ -8,7 +8,8 @@ import { notifyChange } from '../../lib/realtime.js';
 import type { Tx } from '../../db.js';
 
 const uuid = z.string().uuid();
-const ACTIONS = ['buy_now', 'request_quote', 'book_now', 'schedule_consultation', 'request_information', 'visit_website'] as const;
+// Storefronts showcase only: no checkout and no link out to a member's own website (Steven, 19 Dec 2026). Every action becomes an inquiry on THE NET.
+const ACTIONS = ['request_quote', 'book_now', 'schedule_consultation', 'request_information'] as const;
 const body = z.object({
   kind: z.enum(['physical', 'digital', 'service', 'consultation', 'subscription', 'custom_quote']),
   name: z.string().trim().min(1).max(160), category: z.string().max(80).optional(), description: z.string().max(6000).optional(),
@@ -17,7 +18,7 @@ const body = z.object({
   availability: z.enum(['available', 'limited', 'preorder', 'unavailable', 'by_appointment']).default('available'),
   trackInventory: z.boolean().default(false), inventoryQty: z.number().int().min(0).optional(),
   shippingInfo: z.string().max(2000).optional(), serviceArea: z.string().max(500).optional(), deliveryInfo: z.string().max(2000).optional(), bookingInfo: z.string().max(2000).optional(),
-  promoText: z.string().max(300).optional(), promoEndsAt: z.string().datetime().optional(), externalUrl: z.string().regex(/^https:\/\//).max(400).optional(),
+  promoText: z.string().max(300).optional(), promoEndsAt: z.string().datetime().optional(),
   terms: z.string().max(6000).optional(), returnPolicy: z.string().max(4000).optional(),
   primaryAction: z.enum(ACTIONS), secondaryActions: z.array(z.enum(ACTIONS)).max(4).default([]),
   demoVideoAssetId: uuid.optional(), featured: z.boolean().default(false), visibility: z.enum(['public', 'members']).default('public'),
@@ -29,7 +30,7 @@ export const listingView = (l: any) => ({ id: l.id, businessId: l.business_id, b
   category: l.category, description: l.description, pricingMode: l.pricing_mode, priceCents: l.price_cents, priceMinCents: l.price_min_cents, priceMaxCents: l.price_max_cents,
   memberPriceCents: l.member_price_cents ?? null, currency: l.currency, availability: l.availability, inventoryQty: l.track_inventory ? l.inventory_qty : null,
   shippingInfo: l.shipping_info, serviceArea: l.service_area, deliveryInfo: l.delivery_info, bookingInfo: l.booking_info,
-  promoText: l.promo_ends_at && new Date(l.promo_ends_at) < new Date() ? null : l.promo_text, promoEndsAt: l.promo_ends_at, externalUrl: l.external_url,
+  promoText: l.promo_ends_at && new Date(l.promo_ends_at) < new Date() ? null : l.promo_text, promoEndsAt: l.promo_ends_at,
   terms: l.terms, returnPolicy: l.return_policy, primaryAction: l.primary_action, secondaryActions: l.secondary_actions, demoVideoAssetId: l.demo_video_asset_id,
   featured: l.featured, visibility: l.visibility, status: l.status, publishedAt: l.published_at, mediaAssetIds: l.media_ids ?? [] });
 
@@ -57,7 +58,7 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
         primary_action, secondary_actions, demo_video_asset_id, featured, visibility) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27) returning id`,
         [b.businessId, b.kind, b.name, b.category ?? null, b.description ?? null, b.pricingMode, b.priceCents ?? null, b.priceMinCents ?? null, b.priceMaxCents ?? null, b.memberPriceCents ?? null,
           b.availability, b.trackInventory, b.inventoryQty ?? null, b.shippingInfo ?? null, b.serviceArea ?? null, b.deliveryInfo ?? null, b.bookingInfo ?? null, b.promoText ?? null,
-          b.promoEndsAt ?? null, b.externalUrl ?? null, b.terms ?? null, b.returnPolicy ?? null, b.primaryAction, b.secondaryActions, b.demoVideoAssetId ?? null, b.featured, b.visibility]);
+          b.promoEndsAt ?? null, null, b.terms ?? null, b.returnPolicy ?? null, b.primaryAction, b.secondaryActions, b.demoVideoAssetId ?? null, b.featured, b.visibility]);
       await saveChildren(t, r.rows[0].id, b, b.businessId);
       await audit(t, { actor: a.userId, action: 'listing.create', targetType: 'listing', targetId: r.rows[0].id, businessId: b.businessId });
       return { id: r.rows[0].id, status: 'draft' };
@@ -78,7 +79,7 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
         status = case when status = 'published' then 'pending_review' else status end where id = $1`,
         [req.params.id, b.kind, b.name, b.category ?? null, b.description ?? null, b.pricingMode, b.priceCents ?? null, b.priceMinCents ?? null, b.priceMaxCents ?? null, b.memberPriceCents ?? null,
           b.availability, b.trackInventory, b.inventoryQty ?? null, b.shippingInfo ?? null, b.serviceArea ?? null, b.deliveryInfo ?? null, b.bookingInfo ?? null, b.promoText ?? null,
-          b.promoEndsAt ?? null, b.externalUrl ?? null, b.terms ?? null, b.returnPolicy ?? null, b.primaryAction, b.secondaryActions, b.demoVideoAssetId ?? null, b.featured, b.visibility]);
+          b.promoEndsAt ?? null, null, b.terms ?? null, b.returnPolicy ?? null, b.primaryAction, b.secondaryActions, b.demoVideoAssetId ?? null, b.featured, b.visibility]);
       await saveChildren(t, req.params.id, b, l.business_id);
       // An edited published listing is re-checked before it shows again.
       if (l.status === 'published') await publishCheck(t, req.params.id, a.userId);
@@ -138,6 +139,28 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
       const r = await t.query(`${SELECT} where ${w.join(' and ')} order by l.featured desc, l.published_at desc limit $${v.length - 1} offset $${v.length}`, v);
       const member = (await t.query('select app.active_member() as m')).rows[0].m;
       return { listings: r.rows.map(l => ({ ...listingView(l), memberPriceCents: member ? l.member_price_cents : null })) };
+    });
+  });
+
+  // Steven, 19 Dec 2026: a member features up to six fellow members' products or services on its own THE NET page.
+  // Each item only shows while the listing is published and visible to this viewer; asking about it goes to the listing's own business.
+  app.get('/featured-on/:businessId', { schema: { tags: ['storefront'], params: z.object({ businessId: uuid }) } }, async (req) => app.db.tx(req.ctx(), async t => {
+    const r = await t.query(`${SELECT} join page_featured_listings f on f.listing_id = l.id where f.business_id = $1 and l.status = 'published' and app.biz_listed(l.business_id)
+      order by f.sort, f.created_at`, [req.params.businessId]);
+    return { listings: r.rows.map(listingView) };
+  }));
+
+  app.put('/featured-on/:businessId', { schema: { tags: ['storefront'], params: z.object({ businessId: uuid }), body: z.object({ listingIds: z.array(uuid).max(6).default([]) }) } }, async (req) => {
+    const a = req.requireUser(); const ids = [...new Set(req.body.listingIds)];
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.businessId, ['owner', 'manager']);
+      const ok = (await t.query(`select id from listings l where l.id = any($1) and l.business_id <> $2 and l.status = 'published' and app.biz_listed(l.business_id)`, [ids, req.params.businessId])).rows.map(r => r.id as string);
+      if (ok.length !== ids.length) throw bad('featured_listing_invalid', "Choose published products or services from other member businesses. Your own items already show in your storefront.");
+      await t.query('delete from page_featured_listings where business_id = $1 and not (listing_id = any($2))', [req.params.businessId, ids]);
+      for (const [i, id] of ids.entries())
+        await t.query(`insert into page_featured_listings(business_id, listing_id, sort, created_by) values ($1,$2,$3,$4) on conflict (business_id, listing_id) do update set sort = excluded.sort, created_by = excluded.created_by`, [req.params.businessId, id, i, a.userId]);
+      await audit(t, { actor: a.userId, action: 'storefront.featured_members', targetType: 'business', targetId: req.params.businessId, businessId: req.params.businessId, detail: { listings: ids.length } });
+      return { ok: true, count: ids.length };
     });
   });
 

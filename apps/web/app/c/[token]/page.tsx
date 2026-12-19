@@ -22,7 +22,7 @@ export default async function Card({ params, searchParams }: { params: Promise<{
   const own = mine?.id === c.businessId;
   const canAct = !!mine && !own && ['owner', 'manager'].includes(mine.role) && ['active', 'past_due', 'grace'].includes(mine.membershipStatus ?? '');
   const rows: [string, string | null, string | null][] = [['Phone', c.phone, c.phone ? `tel:${String(c.phone).replace(/[^0-9+]/g, '')}` : null], ['Email', c.email, c.email ? `mailto:${c.email}` : null],
-    ['Website', c.website, c.website], ['Address', c.address, null]];
+    ['Website', c.website, null], ['Address', c.address, null]];
   return (
     <section className="section">
       <div className="wrap" style={{ maxWidth: 640 }}>

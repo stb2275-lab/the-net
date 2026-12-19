@@ -435,7 +435,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       business: { id: b.id, name: b.display_name, logoAssetId: b.logo_asset_id, summary: b.summary, services: b.services_text, website: b.website, city: b.city, region: b.region, verified: b.verification_status === 'verified' },
       story: story ? (typeof story.body === 'string' ? story.body : story.body?.text ?? null) : null,
       introVideoAssetId: published ? page!.page!.introVideoAssetId ?? null : null,
-      buttons: published ? { bookingUrl: page!.page!.bookingUrl ?? null, items: page!.page!.buttons ?? [] } : { bookingUrl: null, items: [] },
+      buttons: published ? { bookingUrl: null, items: page!.page!.buttons ?? [] } : { bookingUrl: null, items: [] },
       memberPage: published ? `/m/${s.slug}` : null,
       listings: listings.map(l => ({ id: l.id, kind: l.kind, name: l.name, category: l.category, description: l.description, pricingMode: l.pricing_mode, priceCents: l.price_cents, priceMinCents: l.price_min_cents, priceMaxCents: l.price_max_cents })),
       // Member Offers are for active members (B-15); guests see how many there are.

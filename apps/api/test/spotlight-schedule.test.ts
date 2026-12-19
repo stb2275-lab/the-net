@@ -30,7 +30,7 @@ describe('P-01 Spotlight scheduling', () => {
   let fA = ''; let listing = '';
   it('the scheduling panel saves every field; 24 months ahead is the limit; products and services must be the featured business\'s own', async () => {
     listing = (await t.db.system(s => s.query(`insert into listings(association_id, business_id, kind, name, pricing_mode, price_cents, status, primary_action) values ($1,$2,'service','Roof inspection','fixed',15000,'published','book_now') returning id`, [assoc, a.business.id]))).rows[0].id;
-    const other = (await t.db.system(s => s.query(`insert into listings(association_id, business_id, kind, name, pricing_mode, price_cents, status, primary_action) values ($1,$2,'physical','Sourdough loaf','fixed',900,'published','buy_now') returning id`, [assoc, b.business.id]))).rows[0].id;
+    const other = (await t.db.system(s => s.query(`insert into listings(association_id, business_id, kind, name, pricing_mode, price_cents, status, primary_action) values ($1,$2,'physical','Sourdough loaf','fixed',900,'published','request_information') returning id`, [assoc, b.business.id]))).rows[0].id;
     expect((await inj(admin, 'POST', '/features', { month: monthAhead(25), businessId: a.business.id, interviewId: ivA, headline: 'Too far ahead', story })).json().error).toBe('too_far_ahead');
     expect((await inj(admin, 'POST', '/features', { month: monthAhead(3), businessId: a.business.id, interviewId: ivA, headline: 'Wrong listing', story, listingIds: [other] })).json().error).toBe('listing_not_found');
     const r = await inj(marketer, 'POST', '/features', { month: monthAhead(24), businessId: a.business.id, interviewId: ivA, headline: 'Alpha Roofing keeps Dallas dry', story,

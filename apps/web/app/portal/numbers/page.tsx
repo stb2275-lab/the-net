@@ -128,12 +128,15 @@ function Visibility({ v, bizId, entries }: { v: any; bizId: string; entries: any
   </>);
 }
 
-export default async function Numbers({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; period?: string; from?: string; to?: string; metric?: string }> }) {
+export default async function Numbers({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; period?: string; from?: string; to?: string; metric?: string; fromBiz?: string }> }) {
   const sp = await searchParams;
   const { biz } = await portalContext('/portal/numbers');
   if (!biz) return (<><Title>Member-to-Member Revenue</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Member-to-Member Revenue adds up the revenue members report from relationships they made in THE NET.</Empty></>);
   const [r, log, dir, econ, adv] = await Promise.all([api<any>(`/v1/revenue-reports?businessId=${biz.id}`), api<{ entries: any[] }>(`/v1/economic/visibility-log?businessId=${biz.id}`), directory(biz.id),
     api<any>(`/v1/economic/my-numbers?businessId=${biz.id}`), api<any>(`/v1/growth-advisor?businessId=${biz.id}`)]);
+  // "We did business" on an inquiry opens this form with that member business chosen; the 50-name list may not hold it yet.
+  const fromBiz = sp.fromBiz && /^[0-9a-f-]{36}$/.test(sp.fromBiz) ? sp.fromBiz : undefined;
+  if (fromBiz && !dir.some(d => d[0] === fromBiz)) { const fb = await api<{ business: { id: string; displayName?: string; name?: string } }>(`/v1/businesses/${fromBiz}`); if (fb.ok) dir.unshift([fromBiz, fb.data.business.displayName ?? fb.data.business.name ?? 'Member business']); }
   const back = '/portal/numbers';
   const PER = ['today', 'week', 'month', 'quarter', 'year', 'lifetime', 'custom'];
   const per = { period: PER.includes(sp.period ?? '') ? sp.period! : 'month', from: sp.from ?? '', to: sp.to ?? '' };
@@ -151,8 +154,8 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
           <Stat n={r.data.network.amountCents == null ? 'Not shown yet' : money(r.data.network.amountCents)} label={r.data.network.amountCents == null ? 'All of THE NET, shown once three businesses have reported' : `All of THE NET, from ${r.data.network.businesses} reporting businesses`} gold />
         </div>
         <div className="grid g2" style={{ marginBottom: 28 }}>
-          <Act path="/v1/revenue-reports" back={back} className="panel"><h2>Report revenue</h2><input type="hidden" name="businessId" value={biz.id} />
-            <Pick label="Member business the relationship came from" name="fromBusinessId" options={dir} required />
+          <Act path="/v1/revenue-reports" back={back} className="panel" id="report"><h2>Report revenue</h2><input type="hidden" name="businessId" value={biz.id} />
+            <Pick label="Member business the relationship came from" name="fromBusinessId" options={dir} required defaultValue={fromBiz} />
             <div className="grid g2"><Field label="Amount, dollars" name="amountCents:c" type="number" min={0.01} step="0.01" required /><Field label="Date" name="earnedOn" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></div>
             <Field label="Note, optional" name="note" /><p className="small muted">{r.data.rule}</p><Btn>Add revenue</Btn></Act>
           <div className="panel"><h2>Your reports</h2>{r.data.reports.length ? r.data.reports.map((x: any) => (

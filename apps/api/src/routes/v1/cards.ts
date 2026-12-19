@@ -20,18 +20,18 @@ const name = async (t: Tx, b: string) => (await t.query('select display_name fro
 const cardBody = z.object({ businessId: uuid, personName: z.string().trim().max(120).optional(), personTitle: z.string().trim().max(120).optional(),
   phone: z.string().trim().max(40).optional(), email: z.string().trim().email().max(200).optional().or(z.literal('')), address: z.string().trim().max(300).optional(),
   nameLevel: level.default('public'), phoneLevel: level.default('hidden'), emailLevel: level.default('hidden'), addressLevel: level.default('hidden'), websiteLevel: level.default('public'),
-  showServices: z.boolean().default(false) });
+  showServices: z.boolean().default(false), hours: z.string().trim().max(300).optional(), hoursLevel: level.default('public'), onPage: z.boolean().default(true) });
 
 // What each audience sees, for the owner's preview. The scan itself is decided in the database by app.card_view.
 function preview(c: any, b: any, who: 'guest' | 'member' | 'exchange') {
   const lv = who === 'exchange' ? ['public', 'members', 'exchange'] : who === 'member' ? ['public', 'members'] : ['public'];
   const pick = (v: any, l: string) => (lv.includes(l) ? v ?? null : null);
   return { business: b.display_name, city: b.city, region: b.region, services: c.show_services ? b.services_text : null, personName: pick(c.person_name, c.name_level), personTitle: pick(c.person_title, c.name_level),
-    phone: pick(c.phone, c.phone_level), email: pick(c.email, c.email_level), address: pick(c.address, c.address_level), website: pick(b.website, c.website_level) };
+    phone: pick(c.phone, c.phone_level), email: pick(c.email, c.email_level), address: pick(c.address, c.address_level), hours: pick(c.hours, c.hours_level), website: pick(b.website, c.website_level) };
 }
 const cardView = (c: any, b: any, web: string) => ({ token: c.token, link: `${web}/c/${c.token}`, active: c.active, revokedAt: c.revoked_at, scans: c.scans,
   personName: c.person_name, personTitle: c.person_title, phone: c.phone, email: c.email, address: c.address, nameLevel: c.name_level, phoneLevel: c.phone_level, emailLevel: c.email_level,
-  addressLevel: c.address_level, websiteLevel: c.website_level, showServices: c.show_services, preview: { guest: preview(c, b, 'guest'), member: preview(c, b, 'member'), exchange: preview(c, b, 'exchange') } });
+  addressLevel: c.address_level, websiteLevel: c.website_level, showServices: c.show_services, hours: c.hours, hoursLevel: c.hours_level, onPage: c.on_page, preview: { guest: preview(c, b, 'guest'), member: preview(c, b, 'member'), exchange: preview(c, b, 'exchange') } });
 const vcf = (v: string) => v.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
 
 export const cardRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -51,10 +51,10 @@ export const cardRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser(); const x = req.body;
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, x.businessId, ['owner', 'manager']);
-      const v = [x.businessId, x.personName || null, x.personTitle || null, x.phone || null, x.email || null, x.address || null, x.nameLevel, x.phoneLevel, x.emailLevel, x.addressLevel, x.websiteLevel, x.showServices];
-      const r = (await t.query(`insert into business_cards(business_id, token, person_name, person_title, phone, email, address, name_level, phone_level, email_level, address_level, website_level, show_services)
-        values ($1,$13,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-        on conflict (business_id) do update set person_name = $2, person_title = $3, phone = $4, email = $5, address = $6, name_level = $7, phone_level = $8, email_level = $9, address_level = $10, website_level = $11, show_services = $12
+      const v = [x.businessId, x.personName || null, x.personTitle || null, x.phone || null, x.email || null, x.address || null, x.nameLevel, x.phoneLevel, x.emailLevel, x.addressLevel, x.websiteLevel, x.showServices, x.hours || null, x.hoursLevel, x.onPage];
+      const r = (await t.query(`insert into business_cards(business_id, token, person_name, person_title, phone, email, address, name_level, phone_level, email_level, address_level, website_level, show_services, hours, hours_level, on_page)
+        values ($1,$16,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+        on conflict (business_id) do update set person_name = $2, person_title = $3, phone = $4, email = $5, address = $6, name_level = $7, phone_level = $8, email_level = $9, address_level = $10, website_level = $11, show_services = $12, hours = $13, hours_level = $14, on_page = $15
         returning id`, [...v, newToken()])).rows[0];
       await audit(t, { actor: a.userId, action: 'card.update', targetType: 'business_card', targetId: r.id, businessId: x.businessId });
       return { ok: true };
@@ -88,6 +88,10 @@ export const cardRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // A scan, by a guest or a member. viewerBiz is the scanning member's business, used for fields shared after an approved exchange.
   const scan = (req: any, tok: string, viewerBiz?: string) => app.db.tx(req.ctx(), async t => (await t.query('select app.card_view($1, $2) v', [tok, viewerBiz ?? null])).rows[0].v);
+  // The contact panel on a member's THE NET page: the card's phone, email, address and hours for this viewer. Nothing links out to a website.
+  app.get('/page/:businessId', { schema: { tags: ['cards'], params: z.object({ businessId: uuid }) } }, async (req) => app.db.tx(req.ctx(), async t =>
+    ({ contact: (await t.query('select app.page_contact($1) c', [req.params.businessId])).rows[0].c ?? null })));
+
   app.get('/scan/:token', { schema: { tags: ['cards'], params: z.object({ token }), querystring: z.object({ viewerBiz: uuid.optional() }) } }, async (req) => {
     const v = await scan(req, req.params.token, req.query.viewerBiz);
     if (!v) throw notFound('card');

@@ -27,7 +27,7 @@ export async function loadPage(t: Tx, businessId: string, locale: 'en' | 'es') {
   const projects = (await t.query(`select * from business_projects where business_id = $1 and (visibility <> 'private' or app.in_biz(business_id)) order by sort, completed_on desc nulls last, created_at desc`, [businessId])).rows;
   return {
     business: { id: biz.id, slug: biz.slug, name: biz.display_name, city: biz.city, region: biz.region, website: biz.website, verified: biz.verification_status === 'verified' },
-    page: page ? { status: page.status, tagline: page.tagline, buttons: page.buttons, bookingUrl: page.booking_url, publishedAt: page.published_at,
+    page: page ? { status: page.status, tagline: page.tagline, buttons: page.buttons, bookingUrl: null, publishedAt: page.published_at,
       coverAssetId: page.cover_asset_id, introVideoAssetId: page.intro_video_asset_id } : null,
     sections: SECTION_KEYS.map(k => { const s = pick(k); return s ? { key: k, locale: s.locale, body: s.body, visibility: s.visibility } : null; }).filter(Boolean),
     media: media.map(m => ({ id: m.id, kind: m.kind, role: m.role, sectionKey: m.section_key, caption: m.caption })),

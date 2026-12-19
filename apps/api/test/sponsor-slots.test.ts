@@ -5,8 +5,8 @@ import { makeApp, makeAdmin, type TestApp, type User } from './helpers.js';
 let t: TestApp; let admin: User;
 beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
-const today = new Date().toISOString().slice(0, 10);
-const later = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+const later = new Date(Date.now() + 20 * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
 const body = (slot: string, h: string) => ({ sponsorName: 'Slot Sponsor Co', slot, headline: h, body: 'Short note', targetUrl: 'https://example.org/offer', startsOn: today, endsOn: later });
 
 describe('New sponsored slots', () => {

@@ -52,6 +52,9 @@ function Nav() {
         <Stack.Screen name="media" options={{ title: t.mdTitle }} />
         <Stack.Screen name="contact" options={{ title: t.ctEyebrow }} />
         <Stack.Screen name="about" options={{ title: t.abEyebrow }} />
+        <Stack.Screen name="incubator/index" options={{ title: t.discoverIncubator }} />
+        <Stack.Screen name="incubator/certificate/[code]" options={{ title: t.inCertTitle }} />
+        <Stack.Screen name="workforce" options={{ title: t.discoverWorkforce }} />
         <Stack.Screen name="spotlight/ask/[id]" options={{ title: t.spotlightOfMonth }} />
         <Stack.Screen name="sponsors/[slug]" options={{ title: t.sponsorProfile }} />
         <Stack.Screen name="c/[token]" options={{ title: t.businessCard }} />
@@ -86,6 +89,7 @@ function Nav() {
         <Stack.Screen name="business/profile" options={{ title: t.pfTitle }} />
         <Stack.Screen name="business/room/[id]" options={{ title: t.rmTitle }} />
         <Stack.Screen name="business/classroom" options={{ title: t.crTitle }} />
+        <Stack.Screen name="business/incubator" options={{ title: t.ipTitle }} />
         <Stack.Screen name="business/course/[id]" options={{ title: t.crTitle }} />
         <Stack.Screen name="business/discussion/[id]" options={{ title: t.nwDiscussions }} />
         <Stack.Screen name="business/exchange/[id]" options={{ title: t.nwTabWanted }} />

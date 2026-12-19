@@ -7246,6 +7246,143 @@ test('limited visitor preview on the phone (website RR-185, RR-187): a visitor s
   } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
 });
 
+test('Incubator and Tax Credit Workforce on the phone (website RR-188, RR-189): the public pages match the API, a member volunteers and is approved, a new owner applies with the free-dues box, the mentor signs off training and marks attendance, and the graduate sees the certificate and the badge on their page', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const admin = fx.admin.token;
+  const start = addDays(centralDay(), -2); const end = addDays(centralDay(), 40);
+  const name = `Spring cohort ${fx.tag}`.slice(0, 120);
+  const co = await ok('POST', '/v1/incubator/admin/cohorts', { token: admin, body: { name, description: 'Twelve weeks of training for new owners.', startsOn: start, endsOn: end, capacity: 20, attendanceRequired: 75 } });
+  await ok('POST', `/v1/incubator/admin/cohorts/${co.id}/status`, { token: admin, body: { status: 'open' } });
+  const item = await ok('POST', `/v1/incubator/admin/cohorts/${co.id}/track`, { token: admin, body: { title: 'Price your first service', description: 'Cost, margin and a price sheet.' } });
+  const ov = await ok('GET', '/v1/incubator/overview');
+  const partners = (await ok('GET', '/v1/workforce/partners')).partners;
+
+  // A visitor with no session.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  const gid = (id) => g.getByTestId(id);
+  try {
+    await g.goto(`${APP}/discover`); await g.waitForLoadState('networkidle');
+    await gid('discover-incubator').click();
+    await g.waitForURL(/\/incubator$/);
+    await g.getByText('Start your business with people who already built theirs').waitFor();
+    assert.equal(await gid('incubator-step').count(), 3);
+    assert.equal(await gid('incubator-cohort').count(), ov.cohorts.length);
+    const card = gid('incubator-cohort').filter({ hasText: name });
+    await card.filter({ hasText: 'Taking applications' }).waitFor();
+    await card.getByTestId('incubator-cohort-dates').filter({ hasText: '20 of 20 seats left' }).waitFor();
+    await card.getByTestId('incubator-track').filter({ hasText: '1. Price your first service' }).waitFor();
+    await card.getByText('To graduate: every training item signed off and at least 75% of sessions attended.').waitFor();
+    await gid('incubator-free').filter({ hasText: "Can't afford membership dues yet" }).waitFor();
+    await gid('incubator-apply-btn').filter({ hasText: 'Sign in to apply' }).click();
+    await g.waitForURL(/\/sign-in$/);
+    await g.goto(`${APP}/discover`); await g.waitForLoadState('networkidle');
+    await gid('discover-workforce').click();
+    await g.waitForURL(/\/workforce$/);
+    await gid('wf-wotc').filter({ hasText: 'covers people who started work on or before December 31, 2025' }).waitFor();
+    assert.equal(await gid('wf-rate').count(), 2);
+    assert.equal(await gid('wf-paper').count(), 3);
+    await gid('wf-law').filter({ hasText: '§ 142.002' }).waitFor();
+    await gid('wf-bonding').filter({ hasText: '800-628-5115' }).waitFor();
+    await gid(partners.length ? 'wf-partner' : 'wf-partners').first().waitFor();
+    assert.equal(await gid('wf-partner').count(), partners.length);
+    if (partners.length) await gid('wf-partner').first().getByTestId('wf-partner-checked').filter({ hasText: 'Checked' }).waitFor();
+    assert.equal(await g.locator('[data-testid="wf-partner"] a').count(), 0, 'no outbound links');
+    assert.equal(await gid('wf-step').count(), 4);
+    await gid('wf-sources').filter({ hasText: 'Internal Revenue Code § 51' }).waitFor();
+  } finally { await gctx.close(); }
+
+  // Beta volunteers on the phone; the incubator office approves.
+  await go('/business');
+  await tid('menu-group-events').getByTestId('menu-incubator').click();
+  await tid('incubator-portal').waitFor();
+  await tid('ip-tab-mentor').click();
+  await tid('inc-vol-expertise').fill('Pricing, catering, sales');
+  await tid('inc-vol-bio').fill('I have run a catering company in Dallas for twelve years.');
+  await tid('inc-vol-avail').fill('Tuesday evenings');
+  await tid('inc-vol-send').click();
+  await tid('inc-mentor-status').filter({ hasText: 'Waiting for the incubator team' }).waitFor();
+  const adm = await ok('GET', '/v1/incubator/admin', { token: admin });
+  const mentor = adm.mentors.find(m => m.status === 'applied' && m.bio.startsWith('I have run a catering company'));
+  assert.deepEqual(mentor.expertise, ['Pricing', 'catering', 'sales']);
+  await ok('POST', `/v1/incubator/admin/mentors/${mentor.id}/decision`, { token: admin, body: { decision: 'approve' } });
+  const past = new Date(Date.now() - 26 * 3600e3);
+  const sess = await ok('POST', `/v1/incubator/admin/cohorts/${co.id}/sessions`, { token: admin, body: { title: 'Pricing workshop', startsAt: past.toISOString(), endsAt: new Date(past.getTime() + 2 * 3600e3).toISOString(), location: 'Dallas office', trainerMentorId: mentor.id } });
+
+  // A new owner applies on the phone with their business and the free-dues box.
+  const u = await ok('POST', '/v1/auth/register', { body: { email: `incub-${fx.tag}@example.org`.toLowerCase().replace(/[^a-z0-9@.-]/g, ''), password: PASSWORD, displayName: 'Zeta Owner', client: 'mobile' } });
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const ind = Number(execFileSync('psql', [DB, '-qtAX', '-c', `select id from industries where slug = 'construction'`]).toString().trim());
+  const zb = await ok('POST', '/v1/businesses', { token: u.token, body: { legalName: `Zeta Lawn ${fx.tag} LLC`, displayName: `Zeta Lawn ${fx.tag}`, primaryIndustryId: ind, city: 'Dallas', region: 'TX', servicesText: 'Lawn care for Dallas homes' } });
+  let enr = null;
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), u.token);
+  try {
+    await go('/business/incubator?tab=apply');
+    await tid('inc-send').click();
+    await tid('ip-msg').filter({ hasText: 'Choose where you are.' }).waitFor();
+    await tid('inc-stage-under_one_year').click();
+    await tid('inc-cohort').filter({ hasText: name }).click();
+    await tid('inc-biz').filter({ hasText: `Zeta Lawn ${fx.tag}` }).click();
+    await tid('inc-idea').fill('Lawn care and landscaping for homes in east Dallas.');
+    await tid('inc-goals').fill('Learn to price jobs and find steady commercial clients.');
+    await tid('inc-needs-free').click();
+    await tid('inc-send').click();
+    await tid('ip-msg').filter({ hasText: 'Your application is with the incubator team.' }).waitFor();
+    await tid('inc-no-enrollment').filter({ hasText: 'With the incubator team' }).waitFor();
+    await tid('inc-app-line').filter({ hasText: `In business less than a year · ${name}` }).waitFor();
+    const ap = (await ok('GET', '/v1/incubator/admin', { token: admin })).applications.find(a => a.businessIdea.startsWith('Lawn care and landscaping'));
+    assert.equal(ap.needsFreeMembership, true);
+    assert.equal(ap.cohortId, co.id);
+    enr = (await ok('POST', `/v1/incubator/admin/applications/${ap.id}/decision`, { token: admin, body: { decision: 'accept' } })).enrollmentId;
+    await ok('POST', `/v1/incubator/admin/enrollments/${enr}/mentor`, { token: admin, body: { mentorId: mentor.id } });
+    await go('/business/incubator');
+    await tid('inc-enrollment').filter({ hasText: name }).waitFor();
+    await tid('inc-progress').filter({ hasText: 'Training: 0 of 1 signed off. Attendance: 0% of 1 sessions so far (you need 75%).' }).waitFor();
+    await tid('inc-mentor').filter({ hasText: `Your mentor: Beta` }).waitFor();
+    await tid('inc-session').filter({ hasText: 'Pricing workshop' }).getByTestId('inc-session-state').filter({ hasText: 'Not marked yet' }).waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+
+  // Beta, the mentor and trainer, signs off the item and marks Zeta present.
+  await go('/business/incubator?tab=mentor');
+  const mentee = tid('inc-mentee').filter({ hasText: 'Zeta Owner' });
+  await mentee.getByTestId('inc-mentee-line').filter({ hasText: '0 of 1 signed off' }).waitFor();
+  await mentee.getByTestId('inc-sign-off').click();
+  await tid('ip-msg').filter({ hasText: 'Saved.' }).waitFor();
+  await mentee.getByTestId('inc-reopen').waitFor();
+  const sessCard = tid('inc-teach-session').filter({ hasText: 'Pricing workshop' });
+  await sessCard.getByTestId('inc-roster').filter({ hasText: 'Zeta Owner · Not marked' }).waitFor();
+  await sessCard.getByTestId('inc-present').click();
+  await sessCard.getByTestId('inc-roster').filter({ hasText: 'Zeta Owner · Present' }).waitFor();
+  const st = (await ok('GET', '/v1/incubator/me', { token: u.token })).enrollment;
+  assert.deepEqual([st.itemsDone, st.itemsTotal, st.attendancePct], [1, 1, 100]);
+  assert.equal(st.track[0].id, item.id);
+  const grad = await ok('POST', `/v1/incubator/admin/enrollments/${enr}/graduate`, { token: admin });
+
+  // Zeta graduated: the certificate opens from the Incubator page and checks out, and the business page shows the badge.
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), u.token);
+  try {
+    await go('/business/incubator');
+    await tid('inc-enrollment').filter({ hasText: 'Graduated' }).waitFor();
+    await tid('inc-item').filter({ hasText: 'Signed off' }).filter({ hasText: 'by Beta' }).waitFor();
+    await tid('inc-session').getByTestId('inc-session-state').filter({ hasText: 'You were there' }).waitFor();
+    await tid('inc-cert-link').click();
+    await page.waitForURL(new RegExp(`/incubator/certificate/${grad.certificateCode}$`));
+    const cert = tid('incubator-certificate');
+    await cert.getByText('Zeta Owner').waitFor();
+    await cert.getByText(`Zeta Lawn ${fx.tag}`).waitFor();
+    await cert.getByTestId('cert-done').filter({ hasText: `completed THE NET Incubator, ${name}, on` }).waitFor();
+    await cert.getByTestId('cert-code').filter({ hasText: `Certificate ${grad.certificateCode}` }).waitFor();
+    await go(`/m/${zb.slug}`);
+    await tid('incubator-graduate').filter({ hasText: 'THE NET Incubator graduate' }).click();
+    await page.waitForURL(/\/incubator$/);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+  // A number that does not exist shows nothing.
+  await go('/incubator/certificate/ABCDEFGH23');
+  await tid('cert-none').waitFor();
+  void sess;
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

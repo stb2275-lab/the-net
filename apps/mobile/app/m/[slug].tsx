@@ -76,6 +76,7 @@ export default function MemberScreen() {
       {b ? <>
         {pv ? <Notice tone="info" testID="page-preview-banner">{story.data?.page?.status === 'published' ? t.pgPreviewLive : t.pgPreviewDraft}</Notice> : null}
         {b.verified ? <Eyebrow>{t.verified}</Eyebrow> : null}
+        {(b as Business & { incubatorGraduate?: boolean }).incubatorGraduate ? <Chip label={t.inGraduate} active onPress={() => router.push('/incubator')} testID="incubator-graduate" /> : null}
         <H1>{b.name}</H1>
         <P muted>{[b.city, b.region].filter(Boolean).join(', ')}{data!.industries.length ? ' · ' + data!.industries.map(i => locale === 'es' ? i.nameEs : i.nameEn).join(', ') : ''}</P>
         {fol.data ? <P muted testID="member-followers" style={{ fontSize: 13 }}>{`${fol.data.followers} ${fol.data.followers === 1 ? t.followerOne : t.followersCount}`}</P> : null}

@@ -224,10 +224,15 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink('https://thenetdfw.com/sponsors/alpha-roofing?ad=x'), { screen: 'sponsor', slug: 'alpha-roofing' });
   assert.equal(routeFor({ screen: 'sponsor', slug: 'alpha-roofing', ad: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' }), '/sponsors/alpha-roofing?ad=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f');
   // Public communities, government bids and grant opportunities.
-  for (const x of ['/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community']) {
+  for (const x of ['/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/incubator', '/workforce']) {
     assert.deepEqual(parseLink(`https://thenetdfw.com${x}`), { screen: 'publicPage', path: x });
     assert.equal(routeFor({ screen: 'publicPage', path: x }), x);
   }
+  // Website RR-188: incubator notices link /portal/incubator and the graduation notice links the certificate check.
+  assert.equal(routeFor(parseLink('https://thenetdfw.com/portal/incubator')), '/business/incubator');
+  assert.equal(routeFor(parseLink('https://thenetdfw.com/portal/incubator?tab=mentor')), '/business/incubator?tab=mentor');
+  assert.equal(routeFor(parseLink('https://thenetdfw.com/incubator/certificate/abcdefgh23')), '/incubator/certificate/ABCDEFGH23');
+  assert.equal(parseLink('https://thenetdfw.com/incubator/certificate/short'), null);
   // Event Gallery platforms, the same names as the website.
   assert.equal(clipPlatform('https://youtu.be/dQw4w9WgXcQ'), 'YouTube');
   assert.equal(clipPlatform('https://www.tiktok.com/@a/video/123'), 'TikTok');

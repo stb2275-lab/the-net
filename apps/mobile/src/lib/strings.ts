@@ -123,11 +123,11 @@ export const en = {
   replyComment: 'Reply', replyingTo: 'Replying to', memberPrice: 'Member price',
   inq_new: 'New', inq_replied: 'Replied', inq_booked: 'Booked', inq_declined: 'Declined', inq_closed: 'Closed', inq_withdrawn: 'Withdrawn',
   hosting: 'Events I host', hostEvent: 'Host an event', noHosting: 'You are not hosting any upcoming events.', eventTitle: 'Title', eventType: 'Type', eventDescription: 'Description',
-  eventDate: 'Date (YYYY-MM-DD)', startTime: 'Starts, Central time (HH:MM, 24 hour)', endTime: 'Ends, Central time (HH:MM, 24 hour)', capacity: 'Capacity (optional)', venue: 'Venue', address: 'Address', onlineLink: 'Online link (https://)',
+  eventDate: 'Date', startTime: 'Starts, Central time', endTime: 'Ends, Central time', capacity: 'Capacity (optional)', venue: 'Venue', address: 'Address', onlineLink: 'Online link (https://)',
   whoCanCome: 'Who can come', whoCanSee: 'Who can see it', gMembersOnly: 'Members only', gMembersGuests: 'Members and guests', gPublic: 'Anyone', vMembers: 'Members', vPublic: 'The public site',
   cancellationPolicy: 'Cancellation policy', accessibility: 'Accessibility details', draftNote: "The event is saved as a draft that only you can see. The next screen walks you through publishing, inviting, checking people in and following up. Registration is free. Each person registers one seat. Set Capacity to cap the number of seats; when it is full, new sign-ups join a waitlist and move up automatically if someone cancels.",
   endBeforeStart: 'The end time must be after the start time.', needLocation: 'Add an address or an online link.', needOnlineLink: 'Webinars and virtual meetings need an online link.',
-  badDateTime: 'Enter the date as YYYY-MM-DD and the times as HH:MM.', eventPublished: "Published. Members can now see it and register. Next, send invites.", submittedForApproval: "Sent to THE NET for approval. You will get a notification when it is approved.",
+  badDateTime: 'Choose the date and the start and end times.', eventPublished: "Published. Members can now see it and register. Next, send invites.", submittedForApproval: "Sent to THE NET for approval. You will get a notification when it is approved.",
   registeredCount: 'registered', invited: 'Invited', going: 'Going', maybe: 'Maybe', cantMakeIt: 'Can’t make it', noAnswer: 'No answer yet', imIn: 'I’m in',
   sendInvites: 'Send instant invites', inviteWho: 'Invite', audNetwork: 'All members', audIndustry: 'One industry', audCity: 'One city', audFollowers: 'My followers', audPast: 'People who came to my past events',
   inviteCity: 'City', inviteNote: 'Note, 280 characters at most', invitesNote: 'Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.', invitesSent: 'Invites sent:', invitesSkipped: 'already invited or opted out:',
@@ -1341,8 +1341,8 @@ export const en = {
   edOpen: "Edit details",
   edNote: "Changes to the date, time or place are sent to everyone registered.",
   edNotePublic: "Changing Who can see it to The public site sends the event to THE NET for approval; it stays off the public site until approved.",
-  edStartDate: "Start date (YYYY-MM-DD)",
-  edEndDate: "End date (YYYY-MM-DD)",
+  edStartDate: "Start date",
+  edEndDate: "End date",
   edSave: "Save changes",
   edSaved: "Changes saved. Anyone registered is told about a new date, time or place.",
   policyRead: "I have read the cancellation policy",
@@ -1572,7 +1572,14 @@ export const en = {
   "crmMore": "More",
   "crmG_contacts": "Contacts and deals",
   "crmG_leads": "Getting leads",
-  "crmG_reports": "Reports"
+  "crmG_reports": "Reports",
+  "tksTitle": "Scan a ticket",
+  "tksNote": "Point the camera at the guest's ticket QR code, or type the code under it. Each ticket checks in once.",
+  "tksCode": "Ticket code",
+  "tksCamera": "Turn on the camera",
+  "tksDone": "Checked in: {name}.",
+  "tksAlready": "{name} was already checked in at {time}.",
+  "tksNotTicket": "That code is not a THE NET ticket."
 };
 
 export type Strings = typeof en;
@@ -1700,11 +1707,11 @@ export const es: Strings = {
   replyComment: 'Responder', replyingTo: 'Respondiendo a', memberPrice: 'Precio para miembros',
   inq_new: 'Nueva', inq_replied: 'Respondida', inq_booked: 'Reservada', inq_declined: 'Rechazada', inq_closed: 'Cerrada', inq_withdrawn: 'Retirada',
   hosting: 'Eventos que organizo', hostEvent: 'Organizar un evento', noHosting: 'No organiza ningún evento próximo.', eventTitle: 'Título', eventType: 'Tipo', eventDescription: 'Descripción',
-  eventDate: 'Fecha (AAAA-MM-DD)', startTime: 'Inicio, hora del Centro (HH:MM, 24 horas)', endTime: 'Fin, hora del Centro (HH:MM, 24 horas)', capacity: 'Cupo (opcional)', venue: 'Lugar', address: 'Dirección', onlineLink: 'Enlace en línea (https://)',
+  eventDate: 'Fecha', startTime: 'Inicio, hora del Centro', endTime: 'Fin, hora del Centro', capacity: 'Cupo (opcional)', venue: 'Lugar', address: 'Dirección', onlineLink: 'Enlace en línea (https://)',
   whoCanCome: 'Quién puede asistir', whoCanSee: 'Quién puede verlo', gMembersOnly: 'Solo miembros', gMembersGuests: 'Miembros e invitados', gPublic: 'Cualquier persona', vMembers: 'Miembros', vPublic: 'El sitio público',
   cancellationPolicy: 'Política de cancelación', accessibility: 'Detalles de accesibilidad', draftNote: "El evento se guarda como borrador que solo usted puede ver. La siguiente pantalla le guía para publicar, invitar, registrar la llegada de las personas y darles seguimiento. El registro es gratuito. Cada persona registra un lugar. Use Cupo para limitar el número de lugares; cuando se llena, los nuevos registros pasan a una lista de espera y avanzan automáticamente si alguien cancela.",
   endBeforeStart: 'La hora de fin debe ser posterior a la de inicio.', needLocation: 'Agregue una dirección o un enlace en línea.', needOnlineLink: 'Los seminarios web y las reuniones virtuales necesitan un enlace en línea.',
-  badDateTime: 'Escriba la fecha como AAAA-MM-DD y las horas como HH:MM.', eventPublished: "Publicado. Los miembros ya pueden verlo y registrarse. Ahora envíe invitaciones.", submittedForApproval: "Enviado a THE NET para su aprobación. Recibirá una notificación cuando se apruebe.",
+  badDateTime: 'Elija la fecha y las horas de inicio y fin.', eventPublished: "Publicado. Los miembros ya pueden verlo y registrarse. Ahora envíe invitaciones.", submittedForApproval: "Enviado a THE NET para su aprobación. Recibirá una notificación cuando se apruebe.",
   registeredCount: 'inscritos', invited: 'Invitados', going: 'Asistirán', maybe: 'Tal vez', cantMakeIt: 'No puedo asistir', noAnswer: 'Sin respuesta aún', imIn: 'Asistiré',
   sendInvites: 'Enviar invitaciones al instante', inviteWho: 'Invitar a', audNetwork: 'Todos los miembros', audIndustry: 'Una industria', audCity: 'Una ciudad', audFollowers: 'Mis seguidores', audPast: 'Personas que asistieron a mis eventos anteriores',
   inviteCity: 'Ciudad', inviteNote: 'Nota, 280 caracteres como máximo', invitesNote: 'Las invitaciones llegan a Notificaciones, Inicio, el feed y el calendario. Se omiten los miembros que no desean invitaciones.', invitesSent: 'Invitaciones enviadas:', invitesSkipped: 'ya invitados o excluidos:',
@@ -2918,8 +2925,8 @@ export const es: Strings = {
   edOpen: "Editar detalles",
   edNote: "Los cambios de fecha, hora o lugar se envían a todas las personas registradas.",
   edNotePublic: "Si cambia Quién puede verlo a El sitio público, el evento se envía a THE NET para su aprobación; no aparece en el sitio público hasta que se apruebe.",
-  edStartDate: "Fecha de inicio (AAAA-MM-DD)",
-  edEndDate: "Fecha de fin (AAAA-MM-DD)",
+  edStartDate: "Fecha de inicio",
+  edEndDate: "Fecha de fin",
   edSave: "Guardar cambios",
   edSaved: "Cambios guardados. Se avisa a las personas registradas de una nueva fecha, hora o lugar.",
   policyRead: "He leído la política de cancelación",
@@ -3149,7 +3156,14 @@ export const es: Strings = {
   "crmMore": "Más",
   "crmG_contacts": "Contactos y negocios",
   "crmG_leads": "Conseguir prospectos",
-  "crmG_reports": "Informes"
+  "crmG_reports": "Informes",
+  "tksTitle": "Escanear un boleto",
+  "tksNote": "Apunte la cámara al código QR del boleto del invitado, o escriba el código debajo. Cada boleto registra la llegada una sola vez.",
+  "tksCode": "Código del boleto",
+  "tksCamera": "Encender la cámara",
+  "tksDone": "Llegada registrada: {name}.",
+  "tksAlready": "La llegada de {name} ya se registró a las {time}.",
+  "tksNotTicket": "Ese código no es un boleto de THE NET."
 };
 
 export const dictionaries = { en, es };

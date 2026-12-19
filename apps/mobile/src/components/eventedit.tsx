@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { errorText } from '../lib/errors';
 import { zonedIso, zonedParts } from '../lib/format';
+import { DateTimeField } from './datetimefield';
 
 // Website RR-164: what the two audience choices mean together, under Who can come and Who can see it.
 export function WhoHelp() {
@@ -61,10 +62,10 @@ export function EditDetails({ e, onSaved, onMsg }: { e: EditableEvent; onSaved: 
         <P muted style={{ fontSize: 13 }} testID="edit-note">{`${t.edNote}${e.visibility === 'members' && e.status === 'published' ? ` ${t.edNotePublic}` : ''}`}</P>
         <Field label={t.eventTitle} value={f.title} onChangeText={set('title')} maxLength={160} testID="edit-title" />
         <Field label={t.eventDescription} value={f.description} onChangeText={set('description')} multiline maxLength={8000} testID="edit-description" />
-        <Field label={t.edStartDate} value={f.startDate} onChangeText={set('startDate')} maxLength={10} testID="edit-start-date" />
-        <Field label={t.startTime} value={f.start} onChangeText={set('start')} maxLength={5} testID="edit-start" />
-        <Field label={t.edEndDate} value={f.endDate} onChangeText={set('endDate')} maxLength={10} testID="edit-end-date" />
-        <Field label={t.endTime} value={f.end} onChangeText={set('end')} maxLength={5} testID="edit-end" />
+        <DateTimeField mode="date" label={t.edStartDate} value={f.startDate} onChange={set('startDate')} testID="edit-start-date" />
+        <DateTimeField mode="time" label={t.startTime} value={f.start} onChange={set('start')} testID="edit-start" />
+        <DateTimeField mode="date" label={t.edEndDate} value={f.endDate} onChange={set('endDate')} testID="edit-end-date" />
+        <DateTimeField mode="time" label={t.endTime} value={f.end} onChange={set('end')} testID="edit-end" />
         <Field label={t.capacity} value={f.capacity} onChangeText={v => set('capacity')(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} testID="edit-capacity" />
         <Field label={t.venue} value={f.venueName} onChangeText={set('venueName')} maxLength={160} testID="edit-venue" />
         <Field label={t.address} value={f.address} onChangeText={set('address')} maxLength={400} testID="edit-address" />

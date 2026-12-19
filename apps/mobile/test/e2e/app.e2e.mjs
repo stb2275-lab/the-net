@@ -6692,6 +6692,40 @@ test('CRM tabs grouped on the phone like the website: three tabs in view, the re
   await tid('crm-line').filter({ hasText: 'Office view in the CRM' }).waitFor();
 });
 
+test('Door check-in by ticket and date pickers on the phone: the host form uses date and time pickers, and the host checks a guest in from the ticket code, with the time shown on a second scan (audit E-02, E-20)', async () => {
+  const tk = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  await go('/business/hosting');
+  await tid('host-open').click();
+  assert.deepEqual(await page.evaluate(() => ['host-date', 'host-start', 'host-end'].map(id => { const e = document.querySelector(`[data-testid="${id}"]`); return [e.tagName, e.getAttribute('type'), e.getAttribute('aria-label')]; })),
+    [['INPUT', 'date', 'Date'], ['INPUT', 'time', 'Starts, Central time'], ['INPUT', 'time', 'Ends, Central time']]);
+
+  const start = new Date(Date.now() + 2 * 3600e3);
+  const ev = (await ok('POST', '/v1/events', { token: tk, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Door scan ${fx.tag}`, description: 'Guests show their ticket at the door.',
+    startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Bakery', address: '200 Elm St, Dallas, TX', visibility: 'members', guestEligibility: 'members_only' } })).id;
+  await ok('POST', `/v1/events/${ev}/publish`, { token: tk });
+  await ok('POST', `/v1/events/${ev}/register`, { token: fx.a.user.token, body: { quantity: 1, policyAccepted: true } });
+  const ticket = (await ok('GET', `/v1/events/${ev}/my-ticket`, { token: fx.a.user.token })).ticket;
+  await go(`/business/host/${ev}`);
+  await tid('ticket-scan').waitFor();
+  assert.equal((await tid('ticket-scan').innerText()).includes("Point the camera at the guest's ticket QR code, or type the code under it. Each ticket checks in once."), true);
+  await tid('ticket-code').fill('https://example.org/not-a-ticket');
+  await tid('ticket-check').click();
+  await tid('ticket-scan-msg').filter({ hasText: 'That code is not a THE NET ticket.' }).waitFor();
+  await tid('ticket-code').fill(ticket.code);
+  await tid('ticket-check').click();
+  const name = (await ok('GET', `/v1/events/${ev}/attendees`, { token: tk })).attendees[0].name;
+  await tid('ticket-scan-msg').filter({ hasText: /^Checked in:|ticket|valid/ }).waitFor();
+  assert.equal((await tid('ticket-scan-msg').innerText()).trim(), `Checked in: ${name}.`);
+  await tid('door-checked').first().waitFor();
+  const at = (await ok('GET', `/v1/events/${ev}/attendees`, { token: tk })).attendees[0].checkedInAt;
+  assert.ok(at, 'the API records the check-in');
+  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).format(new Date(at));
+  await tid('ticket-code').fill(ticket.code);
+  await tid('ticket-check').click();
+  await tid('ticket-scan-msg').filter({ hasText: `${name} was already checked in at ${time}.` }).waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

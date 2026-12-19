@@ -12,6 +12,7 @@ import { dateTime, zonedIso } from '../../src/lib/format';
 import { EVENT_KINDS, kindLabel, statusLabel } from '../../src/lib/events';
 import type { EventRow } from '../../src/lib/types';
 import { statusMeaning } from '../../src/lib/statusmeaning';
+import { DateTimeField } from '../../src/components/datetimefield';
 
 const TZ = 'America/Chicago';
 
@@ -56,9 +57,9 @@ export default function Hosting() {
         <P muted style={{ fontSize: 13 }}>{t.eventType}</P>
         <Row style={{ marginBottom: 8 }}>{EVENT_KINDS.map(k => <Chip key={k} label={kindLabel(t, k)} active={f.kind === k} onPress={() => set('kind')(k)} testID={`host-kind-${k}`} />)}</Row>
         <Field label={t.eventDescription} value={f.description} onChangeText={set('description')} multiline maxLength={8000} testID="host-description" />
-        <Field label={t.eventDate} value={f.date} onChangeText={set('date')} maxLength={10} testID="host-date" />
-        <Field label={t.startTime} value={f.start} onChangeText={set('start')} maxLength={5} testID="host-start" />
-        <Field label={t.endTime} value={f.end} onChangeText={set('end')} maxLength={5} testID="host-end" />
+        <DateTimeField mode="date" label={t.eventDate} value={f.date} onChange={set('date')} testID="host-date" />
+        <DateTimeField mode="time" label={t.startTime} value={f.start} onChange={set('start')} testID="host-start" />
+        <DateTimeField mode="time" label={t.endTime} value={f.end} onChange={set('end')} testID="host-end" />
         <Field label={t.capacity} value={f.capacity} onChangeText={v => set('capacity')(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} testID="host-capacity" />
         <Field label={t.venue} value={f.venueName} onChangeText={set('venueName')} maxLength={160} testID="host-venue" />
         <Field label={t.address} value={f.address} onChangeText={set('address')} maxLength={400} testID="host-address" />

@@ -15,6 +15,7 @@ import { EventResults } from '../../../src/components/eventresults';
 import { HostSteps, DoorList, FollowUp, type HostAttendee } from '../../../src/components/hostguide';
 import { AfterEvent } from '../../../src/components/eventafter';
 import { StatusBox, EditDetails, type EditableEvent } from '../../../src/components/eventedit';
+import { TicketScan } from '../../../src/components/ticketscan';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
 type Attendee = HostAttendee & { waitlistPosition: number | null };
@@ -113,6 +114,7 @@ export default function HostEvent() {
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}
             subtitle={`${rsvpLabel(t, a.status)}${a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}${a.quantity > 1 ? ` · ${a.quantity}` : ''}`} />) : <P muted testID="rsvp-empty">{t.noRegistrations}</P>}
         </Card>
+        {e.status === 'published' ? <TicketScan eventId={e.id} att={data!.att} onDone={reload} /> : null}
         <DoorList att={data!.att} onCheckIn={checkIn} busy={checking} />
         <FollowUp att={data!.att} />
         <AfterEvent eventId={e.id} />

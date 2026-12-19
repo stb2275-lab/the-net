@@ -26,9 +26,10 @@ const body = z.object({
   variants: z.array(z.object({ name: z.string().min(1).max(80), sku: z.string().max(60).optional(), priceCents: z.number().int().min(0).optional(), inventoryQty: z.number().int().min(0).optional() })).max(50).default([]),
 });
 
-export const listingView = (l: any) => ({ id: l.id, businessId: l.business_id, businessName: l.business_name, businessSlug: l.business_slug, kind: l.kind, name: l.name,
+// W-07: the member price is left out unless the caller says the viewer may see it (an active member, or staff reviewing the listing).
+export const listingView = (l: any, showMemberPrice = false) => ({ id: l.id, businessId: l.business_id, businessName: l.business_name, businessSlug: l.business_slug, kind: l.kind, name: l.name,
   category: l.category, description: l.description, pricingMode: l.pricing_mode, priceCents: l.price_cents, priceMinCents: l.price_min_cents, priceMaxCents: l.price_max_cents,
-  memberPriceCents: l.member_price_cents ?? null, currency: l.currency, availability: l.availability, inventoryQty: l.track_inventory ? l.inventory_qty : null,
+  memberPriceCents: showMemberPrice ? l.member_price_cents ?? null : null, currency: l.currency, availability: l.availability, inventoryQty: l.track_inventory ? l.inventory_qty : null,
   shippingInfo: l.shipping_info, serviceArea: l.service_area, deliveryInfo: l.delivery_info, bookingInfo: l.booking_info,
   promoText: l.promo_ends_at && new Date(l.promo_ends_at) < new Date() ? null : l.promo_text, promoEndsAt: l.promo_ends_at,
   terms: l.terms, returnPolicy: l.return_policy, primaryAction: l.primary_action, secondaryActions: l.secondary_actions, demoVideoAssetId: l.demo_video_asset_id,
@@ -138,7 +139,7 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
       v.push(q.limit, q.offset);
       const r = await t.query(`${SELECT} where ${w.join(' and ')} order by l.featured desc, l.published_at desc limit $${v.length - 1} offset $${v.length}`, v);
       const member = (await t.query('select app.active_member() as m')).rows[0].m;
-      return { listings: r.rows.map(l => ({ ...listingView(l), memberPriceCents: member ? l.member_price_cents : null })) };
+      return { listings: r.rows.map(l => listingView(l, member)) };
     });
   });
 
@@ -147,7 +148,8 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/featured-on/:businessId', { schema: { tags: ['storefront'], params: z.object({ businessId: uuid }) } }, async (req) => app.db.tx(req.ctx(), async t => {
     const r = await t.query(`${SELECT} join page_featured_listings f on f.listing_id = l.id where f.business_id = $1 and l.status = 'published' and app.biz_listed(l.business_id)
       order by f.sort, f.created_at`, [req.params.businessId]);
-    return { listings: r.rows.map(listingView) };
+    const member = (await t.query('select app.active_member() as m')).rows[0].m;
+    return { listings: r.rows.map(l => listingView(l, member)) };
   }));
 
   app.put('/featured-on/:businessId', { schema: { tags: ['storefront'], params: z.object({ businessId: uuid }), body: z.object({ listingIds: z.array(uuid).max(6).default([]) }) } }, async (req) => {
@@ -173,8 +175,8 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
       const related = (await t.query(`${SELECT} where l.id <> $1 and l.status = 'published' and app.biz_listed(l.business_id) and (l.business_id = $2 or (l.category is not null and l.category = $3))
         order by (l.business_id = $2) desc, l.published_at desc limit 6`, [l.id, l.business_id, l.category])).rows;
       const saved = req.auth ? !!(await t.query('select 1 from saved_listings where user_id = $1 and listing_id = $2', [req.auth.userId, l.id])).rowCount : false;
-      return { listing: { ...listingView(l), memberPriceCents: member ? l.member_price_cents : null }, variants: variants.map(v => ({ id: v.id, name: v.name, sku: v.sku, priceCents: v.price_cents, inventoryQty: v.inventory_qty })),
-        related: related.map(listingView), saved };
+      return { listing: listingView(l, member), variants: variants.map(v => ({ id: v.id, name: v.name, sku: v.sku, priceCents: v.price_cents, inventoryQty: v.inventory_qty })),
+        related: related.map(x => listingView(x, member)), saved };
     });
   });
 
@@ -208,7 +210,7 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'products.moderate');
       const r = await t.query(`${SELECT} where l.status in ('pending_review') order by l.updated_at`);
-      return { listings: r.rows.map(l => ({ ...listingView(l), moderationNote: l.moderation_note })) };
+      return { listings: r.rows.map(l => ({ ...listingView(l, true), moderationNote: l.moderation_note })) };
     });
   });
   app.post('/:id/moderate', { schema: { tags: ['admin'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['publish', 'reject', 'suspend']), note: z.string().min(3).max(1000) }) } }, async (req) => {

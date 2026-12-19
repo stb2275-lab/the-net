@@ -61,7 +61,7 @@ export default async function BrandKitPage({ searchParams }: { searchParams: SP 
         <p className="small muted">Colors: up to 8, written as #RRGGBB. Leave a row empty to skip it.</p>
         <div className="grid g2">{rows.map((c, i) => <div key={i} className="row" style={{ gap: 8 }}>
           <input name={`label${i}`} aria-label={`Color ${i + 1} name`} placeholder={`Color ${i + 1}`} maxLength={40} defaultValue={c.label} />
-          <input name={`hex${i}`} aria-label={`Color ${i + 1} code`} placeholder="#RRGGBB" pattern="#?[0-9a-fA-F]{6}" maxLength={7} defaultValue={c.hex} /></div>)}</div>
+          <input name={`hex${i}`} aria-label={`Color ${i + 1} code`} placeholder="#RRGGBB" pattern="#?[0-9a-fA-F]{6}" title="Write the color as # and six letters or numbers, such as #1F6F50" maxLength={7} defaultValue={c.hex} /></div>)}</div>
         <label className="fld"><span>Fonts</span><input name="fonts" maxLength={200} defaultValue={k.fonts} /></label>
         <label className="fld"><span>Brand voice</span><textarea name="voice" maxLength={1000} rows={3} defaultValue={k.voice} /></label>
         <label className="fld"><span>Usage notes</span><textarea name="usageNotes" maxLength={1000} rows={3} defaultValue={k.usageNotes} /></label>

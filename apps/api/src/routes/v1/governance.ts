@@ -6,6 +6,7 @@ import { requireActiveMember, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import { audit } from '../../lib/audit.js';
 import type { Tx } from '../../db.js';
+import { wordingCheck } from '../../lib/acknowledgment.js';
 
 // Board portal, committees, member recognition, credentials, government affairs, group buying, ad manager,
 // and the association revenue ledger with monthly statements. Nothing here takes or moves money.
@@ -533,7 +534,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       req.requireUser();
       const rows = (await t.query(`select a.*, to_char(starts_on,'YYYY-MM-DD') s, to_char(ends_on,'YYYY-MM-DD') e, (select count(*)::int from ad_clicks c where c.ad_id = a.id) clicks from ad_placements a order by a.created_at desc limit 200`)).rows;
       const canReview = await perm(t, 'ads.manage');
-      return { note: 'Clicks are counted when someone follows the link. Seen is counted when at least half of a placement is on screen for one second. Each visitor counts once a day.', canReview, ads: rows.map(r => ({ id: r.id, sponsor: r.sponsor_name, businessId: r.business_id, slot: r.slot, headline: r.headline, body: r.body, targetUrl: r.target_url,
+      return { note: 'Clicks are counted when someone follows the link. Seen is counted when at least half of a placement is on screen for one second. Each visitor counts once a day.', canReview, ads: rows.map(r => ({ id: r.id, sponsor: r.sponsor_name, businessId: r.business_id, slot: r.slot, headline: r.headline, body: r.body, targetUrl: r.target_url, wordingCheck: wordingCheck(r.headline, r.body),
         startsOn: r.s, endsOn: r.e, exclusive: r.exclusive, status: r.status, reviewNote: r.review_note, clicks: r.clicks })) };
     });
   });
@@ -547,7 +548,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       return (await t.query(`insert into ad_placements(sponsor_name, business_id, slot, headline, body, image_media_id, target_url, starts_on, ends_on, exclusive, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
         [b.sponsorName, b.businessId ?? null, b.slot, b.headline, b.body ?? null, b.imageMediaId ?? null, b.targetUrl, b.startsOn, b.endsOn, b.exclusive, a.userId])).rows[0];
     });
-    return reply.code(201).send(out);
+    return reply.code(201).send({ ...out, wordingCheck: wordingCheck(b.headline, b.body) });
   });
   app.post('/ads/:id/review', { schema: { tags: ['governance'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['approved', 'rejected', 'paused', 'ended']), note: z.string().max(500).optional() }) } }, async (req) => {
     const a = req.requireUser(); const b = req.body;

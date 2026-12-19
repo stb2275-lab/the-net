@@ -8,6 +8,8 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   campaignSent: { text: 'Sent to {0} businesses, {1} people. Still to send: {2}.', fields: ['sent', 'people', 'remaining'] },
   cardAdded: { text: 'Card added. It shows on your member page.', fields: [] },
   sponsorFeedback: { text: 'Thank you. Your feedback went to your sponsor manager.', fields: [] },
+  underwritingSaved: { text: 'Term recorded. The program page names this sponsor while the term runs.', fields: [] },
+  underwritingWithdrawn: { text: 'Term withdrawn. The program page no longer names this sponsor.', fields: [] },
   vendorSaved: { text: 'Vendor details saved. Members see them on the Sponsors page.', fields: [] },
   published: { text: 'Published. Members can now see it and register. Next, send invites.', fields: [] },
   submitted: { text: 'Sent to THE NET for approval. You will get a notification when it is approved.', fields: [] },

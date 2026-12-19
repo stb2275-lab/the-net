@@ -344,6 +344,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M140 | Messages waiting to send on the phone CRM marketing tab (website RR-216) | 1 | b987af8 | READY FOR VERIFICATION |
 | RR-M141 | An ended THE NET event shows no Register button on the phone (click test P2-M03) | 1 | 0a716a8 | READY FOR VERIFICATION |
 | RR-M142 | The owner approves the Spotlight wording on the phone (website RR-217) | 1 | 75c6e4a | READY FOR VERIFICATION |
+| RR-M143 | Link a CRM contact to a member business on the phone (website RR-218) | 1 | 57ddbba | READY FOR VERIFICATION |
 | RR-194 | Click test pass 1, findings W-03 to W-06 and W-08 to W-14 (no register line) | 1 | a50a4e3 | READY FOR VERIFICATION |
 | RR-195 | Click test pass 1, finding W-01, and the menu part of W-02 (no register line) | 1 | b544a75 | READY FOR VERIFICATION |
 | RR-196 | Click test pass 1, findings W-02 (tabs) and W-07 (no register line) | 1 | 457dbfd | READY FOR VERIFICATION |

@@ -262,6 +262,9 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.deepEqual(parseLink(`https://thenetdfw.com/portal/classroom?id=${nid}`), { screen: 'course', id: nid });
   assert.equal(parseLink('https://thenetdfw.com/portal/classroom?id=nope'), null);
   assert.equal(routeFor({ screen: 'classroom', tab: 'mentors' }), '/business/classroom?tab=mentors');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/classroom?tab=teach'), { screen: 'classroom', tab: 'teach' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/classroom?cat=personal_credit'), { screen: 'classroom', tab: 'courses', cat: 'personal_credit' });
+  assert.equal(routeFor({ screen: 'classroom', tab: 'courses', cat: 'wellbeing' }), '/business/classroom?tab=courses&cat=wellbeing');
   assert.equal(routeFor({ screen: 'course', id: nid }), `/business/course/${nid}`);
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/bids'), { screen: 'bids', tab: 'open' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/bids?tab=sources'), { screen: 'bids', tab: 'sources' });

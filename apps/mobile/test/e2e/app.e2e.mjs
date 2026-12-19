@@ -511,7 +511,7 @@ test('accessibility: every screen passes the axe-core checks for WCAG 2.1 A and 
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const routes = ['/', '/feed', '/discover', '/messages', '/business', '/events', '/spotlight', `/m/${fx.a.business.slug}`, `/events/${fx.eventId}`, `/c/${fx.cardToken}`,
     '/business/revenue', '/business/referrals', '/business/card', '/business/notifications', '/business/settings', '/business/drafts', '/business/events', '/compose',
-    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/database', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/business/networking', '/business/networking?tab=weekly', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', `/m/${fx.b.business.slug}?preview=1`, `/m/${fx.b.business.slug}?preview=1&lang=es`, '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
+    '/business/crm', `/business/contact/${fx.contactIds[0]}`, '/business/store', '/business/numbers', '/business/agents', '/business/agent/marketing', '/business/grants', '/business/grant-leads', '/sign-in', '/office', '/business/weekly', `/like-this?kind=business&id=${fx.a.business.id}`, '/business/notification-settings', '/business/inquiries', '/business/hosting', `/business/host/${fx.canceledId}`, '/business/bring-three', `/m/${fx.b.business.slug}`, '/business/shares', '/business/offers', '/business/saved', '/business/privacy', '/business/introductions', '/business/network', '/business/introductions', '/business/introductions?tab=mine', '/business/introductions?tab=make', '/business/network', '/business/network?tab=quotes', '/business/network?tab=jobs', '/business/network?tab=discussions', '/business/network?tab=resources', '/business/network?tab=wanted', '/business/network?tab=barter', `/business/appeal/${fx.eventId}`, '/business/classroom', '/business/classroom?tab=mine', '/business/classroom?tab=levels', '/business/classroom?tab=mentors', '/business/bids', '/business/bids?tab=add', '/business/bids?tab=sources', '/business/my-posts', '/business/my-posts?status=removed', '/business/rooms', '/business/crm?tab=deals', '/business/library', '/business/governance?tab=board', '/business/governance?tab=committees', '/business/governance?tab=recognition', '/business/governance?tab=credentials', '/business/governance?tab=policy', '/business/governance?tab=groupbuy', '/business/governance?tab=ads', '/business/leadership', '/business/leadership?view=write', '/business/leadership?view=leaders', '/business/payments', '/business/whiteboard', '/business/sponsorship', '/f/AAAAAAAAAAAAAAAAAAAAAAAA', '/business/crm?tab=forms', '/business/crm?tab=social', '/business/crm?tab=marketing', '/business/crm?tab=appointments', '/business/crm?tab=appointments&when=past', '/business/crm?tab=referral', '/business/crm?tab=texas', '/business/crm?tab=tickets', '/business/workflows', '/business/share-kit', '/business/communities', '/business/members', '/business/database', '/business/publishing', '/communities', '/government-bids', '/grant-opportunities', '/media', '/contact', '/about', '/products', '/academy', '/community', '/business/settings', '/scoreboard', '/business/brand-kit', '/business/members?tab=social', '/business/promotion', '/business/industry-reports', '/business/on-my-site', `/r/AAAAAAAAAAAAAAAA`, '/s/AAAAAAAAAAAAAAAA', '/search', '/search?q=Dallas', '/business/networking', '/business/networking?tab=weekly', '/business/networking?tab=find', '/business/classroom?tab=teach', '/events?view=day', '/events?view=week', '/events?view=month', '/exchange/ask/00000000-0000-4000-8000-000000000000', '/reset-password', '/verify-email', '/business/interviews', '/business/profile', `/m/${fx.b.business.slug}?preview=1`, `/m/${fx.b.business.slug}?preview=1&lang=es`, '/business/inquiries?tab=pages', '/business/crm?tab=reports', `/business/rooms?invite=${fx.c.business.id}`, `/spotlight/ask/${fx.spotApp}`, `/m/${fx.a.business.slug}?src=qr`, '/business/offers?tab=passes', '/business/offers?tab=mine', '/business/saved', '/business/privacy',
     `/report?type=post&id=${fx.eventId}&userId=${fx.a.user.id}&name=Alpha`];
   const found = [];
   for (const r of routes) {
@@ -1757,8 +1757,36 @@ test('classroom: a course created on the phone, built, approved and completed wi
   await go('/business/classroom');
   await tid('classroom-level').filter({ hasText: `Your points: ${pts0.points} · Level ${pts0.level} · ${pts0.levelName}` }).waitFor();
 
-  // Beta creates a course on the phone and builds it.
+  // Website RR-179: Courses I teach asks Beta to apply first; Beta applies to teach on the phone with a credential, the office approves the
+  // Grant writing category (on the website, here through the API), and the phone shows the result.
   await tid('classroom-tab-mine').click();
+  await tid('teach-first').waitFor();
+  assert.equal(await tid('course-form').count(), 0);
+  await tid('teach-first-apply').click();
+  await tid('teach-how').getByTestId('teach-step').nth(3).waitFor();
+  await tid('teach-name').fill(`Beta Teacher ${fx.tag}`);
+  await tid('teach-bio').fill('Owner of a member business who has written grant applications for ten years.');
+  await tid('teach-exp').fill('Wrote and won city and foundation grants for small businesses in Dallas.');
+  await tid('teach-cat-grants').click();
+  await tid('teach-cat-wellbeing').click();
+  await tid('teach-disclosure').fill('My business sells grant writing services.');
+  await tid('teach-cred-label').first().fill('Grant Professional Certified');
+  await tid('teach-cred-issuer').first().fill('Grant Professionals Certification Institute');
+  await tid('teach-send').click();
+  await tid('teach-msg').filter({ hasText: 'Application sent to the education office.' }).waitFor();
+  await tid('teach-status').filter({ hasText: 'With the education office' }).waitFor();
+  const ins = await ok('GET', '/v1/classroom/instructor/me', { token });
+  assert.deepEqual([ins.profile.displayName, ins.profile.teachingAs, [...ins.profile.categories].sort(), ins.profile.status, ins.profile.disclosure, ins.profile.credentials.map(x => [x.label, x.issuer, x.status])],
+    [`Beta Teacher ${fx.tag}`, 'self', ['grants', 'wellbeing'], 'submitted', 'My business sells grant writing services.', [['Grant Professional Certified', 'Grant Professionals Certification Institute', 'listed']]]);
+  await ok('POST', `/v1/classroom/instructors/${ins.profile.id}/review`, { token: fx.admin.token, body: { decision: 'approve', categories: ['grants'], credentialChecks: { [ins.profile.credentials[0].id]: 'checked' } } });
+  await go('/business/classroom?tab=teach');
+  await tid('teach-status').filter({ hasText: 'Approved to teach' }).getByText('Approved to teach: Grant writing').waitFor();
+  await tid('teach-cred').filter({ hasText: 'Grant Professional Certified · Checked' }).waitFor();
+  await tid('teach-create').click();
+
+  // Beta creates a course on the phone and builds it, only in the category the office approved.
+  await tid('course-form').waitFor();
+  assert.deepEqual(await tid('course-form').locator('[data-testid^="course-cat-"]').evaluateAll(els => els.map(e => e.getAttribute('data-testid'))), ['course-cat-grants']);
   await tid('course-title').fill(`Grant basics ${fx.tag}`);
   await tid('course-summary').fill('How to find and prepare grant applications.');
   await tid('course-cat-grants').click();
@@ -1767,7 +1795,10 @@ test('classroom: a course created on the phone, built, approved and completed wi
   const courseId = page.url().split('/business/course/')[1].split(/[?#]/)[0];
   let cd = await ok('GET', `/v1/classroom/courses/${courseId}`, { token });
   assert.deepEqual([cd.course.title, cd.course.category, cd.course.status, cd.course.editor, cd.course.minLevel], [`Grant basics ${fx.tag}`, 'grants', 'draft', true, 1]);
-  await page.getByText('Grants · Draft').waitFor();
+  await page.getByText('Grant writing · Draft').waitFor();
+  await tid('course-teacher-line').filter({ hasText: `Taught by Beta Teacher ${fx.tag}` }).waitFor();
+  await tid('course-teacher-panel').getByTestId('teacher-credential').filter({ hasText: 'Grant Professional Certified, Grant Professionals Certification Institute · checked by THE NET' }).waitFor();
+  await tid('teacher-disclosure').filter({ hasText: 'Disclosure. My business sells grant writing services.' }).waitFor();
   await tid('module-title').fill('Getting started');
   await tid('module-add').click();
   await tid('course-msg').filter({ hasText: 'Saved.' }).waitFor();
@@ -1784,12 +1815,32 @@ test('classroom: a course created on the phone, built, approved and completed wi
   await mod.getByTestId('lesson').filter({ hasText: 'Where to look' }).waitFor();
   cd = await ok('GET', `/v1/classroom/courses/${courseId}`, { token });
   assert.deepEqual(cd.modules[0].lessons.map(l => [l.title, l.kind, l.body, l.mediaUrl]).sort(), [['Welcome', 'text', 'Grants are funds you do not repay.', null], ['Where to look', 'video', null, 'https://www.grants.gov/learn-grants']].sort());
-  // A quiz goes in through the API, as on the website; Beta sends the course for approval and the office publishes it.
-  await ok('POST', `/v1/classroom/modules/${cd.modules[0].id}/lessons`, { token, body: { title: 'Check yourself', kind: 'quiz', position: 9, questions: [{ prompt: 'Do grants need to be repaid?', options: ['Yes', 'No'], correctIndex: 1 }] } });
-  await go(`/business/course/${courseId}`);
+  // The quiz is typed on screen (website RR-179 quiz builder): the question, its answers under it, a * in front of the right one.
+  await mod.getByTestId('lesson-title').fill('Check yourself');
+  await mod.getByTestId('lesson-kind-quiz').click();
+  await mod.getByTestId('quiz-help').filter({ hasText: 'Put a * in front of the right answer.' }).waitFor();
+  assert.equal(await mod.getByTestId('lesson-add').isDisabled(), true, 'a quiz needs its questions');
+  await mod.getByTestId('lesson-quiz-text').fill('Do grants need to be repaid?\nYes\n*No');
+  await mod.getByTestId('lesson-add').click();
+  await mod.getByTestId('lesson').filter({ hasText: 'Check yourself' }).waitFor();
+  // A live class links a coming event from Events; learners see it on the course.
+  await tid('course-live-event').first().click();
+  await tid('course-live-save').click();
+  await tid('course-live-msg').filter({ hasText: 'Live class linked.' }).waitFor();
+  const live = (await ok('GET', `/v1/classroom/courses/${courseId}`, { token })).course.liveClass;
+  assert.ok(live && live.eventId, 'live class saved');
+  await tid('course-live').filter({ hasText: `Live class. ${live.title}` }).waitFor();
+  // Beta confirms the four statements and sends the course for approval; the office publishes it.
+  assert.equal(await tid('course-send-approval').isDisabled(), true, 'four statements first');
+  for (const k of ['ownMaterial', 'educationOnly', 'noPromises', 'disclosureCurrent']) await tid(`course-confirm-${k}`).click();
   await tid('course-send-approval').click();
-  await page.getByText('Grants · Waiting for approval').waitFor();
-  assert.equal((await ok('GET', `/v1/classroom/courses/${courseId}`, { token })).course.status, 'pending');
+  await tid('course-msg').filter({ hasText: 'Course sent to the education office for review.' }).waitFor();
+  await tid('course-attested').waitFor();
+  await page.getByText('Grant writing · Waiting for approval').waitFor();
+  const pend = await ok('GET', `/v1/classroom/courses/${courseId}`, { token });
+  assert.equal(pend.course.status, 'pending'); assert.ok(pend.course.attestedAt);
+  const qz = pend.modules[0].lessons.find(l => l.title === 'Check yourself');
+  assert.deepEqual([qz.kind, qz.questions.map(q => [q.prompt, q.options])], ['quiz', [['Do grants need to be repaid?', ['Yes', 'No']]]]);
   await ok('POST', `/v1/classroom/courses/${courseId}/status`, { token: fx.admin.token, body: { status: 'published' } });
 
   // The published notice opens the course on the phone.
@@ -1798,7 +1849,7 @@ test('classroom: a course created on the phone, built, approved and completed wi
   await go('/business/notifications');
   await tid('notification-row').filter({ hasText: note.title }).first().click();
   await page.waitForURL(`**/business/course/${courseId}`);
-  await page.getByText('Grants · Published').waitFor();
+  await page.getByText('Grant writing · Published').waitFor();
 
   // Beta completes the lessons; a wrong quiz answer is scored and refused, the right one completes the course with a certificate.
   for (const title of ['Welcome', 'Where to look']) {
@@ -4796,13 +4847,24 @@ test('dues grace period on the phone: with a grace period set by the office, a b
   assert.equal(await tid('dues-grace-notice').count(), 0);
 });
 
-test('academy and community pages: the public Academy lists the fourteen course subjects with the website wording, the Community page lists what the network offers and the nine levels, links open the matching screens, and a signed out visitor gets the join link', async () => {
+test('academy and community pages: the public Academy lists the published courses by category with who teaches each one, as the website does, the Community page lists what the network offers and the nine levels, links open the matching screens, and a signed out visitor gets the join link', async () => {
   await go('/discover');
   await tid('discover-academy').click();
   await tid('academy').getByText('Learn from people who have done it').waitFor();
-  assert.equal(await tid('ac-subject').count(), 14);
-  await tid('ac-subject').filter({ hasText: 'Government contracting' }).waitFor();
-  await tid('ac-empty').filter({ hasText: 'The first courses open with the founding class' }).waitFor();
+  const pub = (await call('GET', '/v1/classroom/courses', {})).json.courses;
+  assert.ok(pub.length >= 35, 'THE NET starter courses are published');
+  await tid('ac-course').first().waitFor();
+  assert.equal(await tid('ac-course').count(), pub.length);
+  await tid('academy-notice').filter({ hasText: 'Education only. Not legal, tax, investment, lending, credit repair or counseling advice.' }).waitFor();
+  const starter = pub.find(c => c.teacher?.kind === 'network');
+  assert.ok(starter, 'a course presented by THE NET');
+  await tid('ac-course').filter({ hasText: starter.title }).getByTestId('ac-course-teacher').filter({ hasText: `Presented by THE NET · ${starter.lessons} lessons` }).waitFor();
+  assert.equal(await tid('ac-empty').count(), 0);
+  await tid('academy-teach').filter({ hasText: 'Members apply once to teach' }).waitFor();
+  await tid('ac-teach').click();
+  await page.waitForURL('**/business/classroom?tab=teach');
+  await tid('teach-how').waitFor();
+  await go('/academy');
   await tid('ac-classroom').click();
   await page.waitForURL('**/business/classroom');
   await go('/discover');
@@ -4819,8 +4881,10 @@ test('academy and community pages: the public Academy lists the fourteen course 
     await g.goto(`${APP}/community`); await g.waitForLoadState('networkidle');
     await g.getByTestId('cy-join').waitFor();
     await g.goto(`${APP}/academy`); await g.waitForLoadState('networkidle');
-    await g.getByTestId('ac-subject').first().waitFor();
+    await g.getByTestId('ac-course').first().waitFor();
     assert.equal(await g.getByTestId('ac-classroom').count(), 0);
+    await g.getByTestId('ac-teach').click();
+    await g.waitForURL('**/sign-in');
   } finally { await gctx.close(); }
 });
 
@@ -6436,7 +6500,7 @@ test('Purpose lines on the phone: each member screen the website explains (RR-16
     ['/business/grants', 'Your private grant workspace. Each opportunity gets its own folder with the notice, evidence, budget and every section of the application.', ['Find a grant.', 'Check eligibility.', 'Build the application section by section.', 'Submit through the funder.']],
     ['/business/interviews', null, ['Request an interview.', 'The office schedules it.', 'You approve the finished feature before it is published.']],
     ['/business/introductions', null, ['Pick a suggested member or search for one.', 'Say why you want to meet.', 'The person introducing you passes it on; you get a notification when the other side accepts.']],
-    ['/business/networking', null, ['Check This week for the members suggested for you.', 'Ask for an introduction or send a message.', 'Your numbers update as you meet and refer.']],
+    ['/business/networking', null, ['Check This week for the members suggested for you.', 'Use Find business relationships to look for customers, suppliers, subcontractors and partners.', 'Ask for an introduction or send a message.', 'Your numbers update as you meet and refer.']],
     ['/business/numbers', 'Revenue members report generating from relationships with members they met in THE NET, added up as reported.', ['When a deal comes from a member you met here, press Add revenue under Report revenue.', 'Enter the amount and the member.', 'It adds to your total and to the network total on the home page.']],
     ['/business/profile', null, ['Fill in your business details.', 'Add a logo or photo.', 'Press Preview my page to see it as visitors do.']],
     ['/business/referrals', "Send business to another member, and see business sent to you. Contact details reach the receiver only after acceptance and only with the prospect's permission.", []],
@@ -6804,6 +6868,61 @@ test('Sponsor vendor details and member page cards on the phone: a current spons
   await tid('page-card-row').first().waitFor();
   for (let i = 0; i < 2; i++) { await tid('page-card-remove').first().click(); await page.waitForFunction(n => document.querySelectorAll('[data-testid="page-card-row"]').length === n, 1 - i); }
   await tid('page-cards-none').waitFor();
+});
+
+test('Academy categories and Find business relationships on the phone (website RR-179, RR-176): the course list filters by the twenty categories with who teaches each course, and each relationship kind shows the API matches, rule and reasons, or what to fill in', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  await go('/business/classroom');
+  await tid('academy-notice').waitFor();
+  assert.equal(await tid('classroom').locator('[data-testid^="course-filter-"]').count(), 21);
+  for (const k of ['personal_credit', 'wellbeing', 'education']) {
+    const api = (await ok('GET', `/v1/classroom/courses?category=${k}`, { token })).courses;
+    await tid(`course-filter-${k}`).click();
+    if (api.length) {
+      await tid('course-row').filter({ hasText: api[0].title }).waitFor();
+      await page.waitForFunction(n => document.querySelectorAll('[data-testid="course-row"]').length === n, api.length, { timeout: 15000 });
+      const line = api[0].teacher?.kind === 'network' ? 'Presented by THE NET' : api[0].teacher?.line ?? api[0].instructor;
+      await tid('course-row').filter({ hasText: api[0].title }).getByTestId('course-teacher').filter({ hasText: line }).waitFor();
+    } else await tid('courses-none').filter({ hasText: 'No published courses in this category yet.' }).waitFor();
+  }
+  await tid('course-filter-personal_credit').click();
+  const pc = (await ok('GET', '/v1/classroom/courses?category=personal_credit', { token })).courses;
+  assert.ok(pc.length >= 1, 'a starter course in Personal credit');
+  await tid('course-filter-all').click();
+
+  const biz = fx.b.business.id;
+  await go('/business/networking?tab=find');
+  await tid('net-find').getByText('Pick the kind of business relationship you want.', { exact: false }).waitFor();
+  const rules = { customers: 'Member businesses that say they are looking for what your business offers.', suppliers: 'Member businesses that offer what your business says it is looking for.',
+    subcontracting: 'Member businesses that say they give or take subcontract work, or that are in your industry and list their qualifications.',
+    joint_marketing: 'Member businesses in a different industry that sell to the same customers you do.',
+    professional_services: 'Member businesses that offer consulting, accounting, legal, insurance or other professional services.',
+    purchasing: 'Member businesses with products or services listed that sell to other businesses.' };
+  for (const [k, rule] of Object.entries(rules)) {
+    await tid(`rel-kind-${k}`).click();
+    await tid('rel-rule').filter({ hasText: rule }).waitFor();
+    const f = await ok('GET', `/v1/networking/relationships?businessId=${biz}&type=${k}`, { token });
+    assert.equal(f.rule, rule);
+    if (f.missing) { await tid('rel-missing').filter({ hasText: f.missing }).waitFor(); await tid('rel-open-profile').waitFor(); }
+    else if (f.matches.length) {
+      await tid('rel-count').filter({ hasText: f.total === 1 ? '1 business fits.' : `${f.total} businesses fit.` }).waitFor();
+      assert.equal(await tid('rel-match').count(), f.matches.length);
+      const m0 = tid('rel-match').filter({ hasText: f.matches[0].name }).first();
+      for (const r of f.matches[0].reasons) await m0.getByTestId('rel-reason').filter({ hasText: r }).first().waitFor();
+    } else await tid('rel-none').filter({ hasText: 'No member business fits this yet.' }).waitFor();
+  }
+  // With nothing written about what it looks for, Suppliers says what to fill in; once it is written the list runs again.
+  const before = (await ok('GET', `/v1/businesses/${biz}`, { token })).business ?? {};
+  await ok('PATCH', `/v1/businesses/${biz}`, { token, body: { seeksFromMembers: '' } });
+  await go('/business/networking?tab=find&type=suppliers');
+  await tid('rel-missing').filter({ hasText: 'Add what your business is looking for from members in My Profile so we can find businesses that supply it.' }).waitFor();
+  await tid('rel-open-profile').click();
+  await page.waitForURL('**/business/profile');
+  await ok('PATCH', `/v1/businesses/${biz}`, { token, body: { seeksFromMembers: before.seeksFromMembers || 'Catering trays and printing for events' } });
+  await go('/business/networking?tab=find&type=suppliers');
+  await tid('rel-rule').waitFor();
+  assert.equal(await tid('rel-missing').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

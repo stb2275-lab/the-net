@@ -29,7 +29,7 @@ export type Target =
   | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas' | 'tickets'; type?: string; when?: 'past'; month?: string; view?: 'resolved' | 'closed' | 'all'; pipelineId?: string; segment?: string; q?: string }
   | { screen: 'crmContact'; id: string }
   | { screen: 'referrals' }
-  | { screen: 'classroom'; tab: 'courses' | 'mine' | 'levels' | 'mentors' }
+  | { screen: 'classroom'; tab: 'courses' | 'teach' | 'mine' | 'levels' | 'mentors'; cat?: string }
   | { screen: 'course'; id: string }
   | { screen: 'bids'; tab: 'open' | 'closed' | 'add' | 'sources' }
   | { screen: 'myPosts'; status: 'all' | 'published' | 'draft' | 'scheduled' | 'removed' }
@@ -186,12 +186,15 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   }
   if (a === 'portal' && b === 'referrals' && !c) return { screen: 'referrals' };
   if (a === 'portal' && b === 'appeal' && c && UUID.test(c)) return { screen: 'appeal', id: c };
-  // Classroom: course published notices link ?id=<course>, mentorship requests ?tab=mentors.
+  // Classroom: course published notices link ?id=<course>, mentorship requests ?tab=mentors, instructor decisions ?tab=teach (RR-179),
+  // category lists ?cat=<key>. The office's Instructor applications tab stays on the website.
   if (a === 'portal' && b === 'classroom' && !c) {
     const qs = new URLSearchParams(query); const id = qs.get('id'); const tb = qs.get('tab') ?? 'courses';
     if (id) return UUID.test(id) ? { screen: 'course', id } : null;
     if (tb === 'leaders') return { screen: 'classroom', tab: 'levels' };
-    if (tb === 'courses' || tb === 'mine' || tb === 'levels' || tb === 'mentors') return { screen: 'classroom', tab: tb };
+    const cat = qs.get('cat');
+    if (tb === 'courses' && cat && /^[a-z_]{2,30}$/.test(cat)) return { screen: 'classroom', tab: 'courses', cat };
+    if (tb === 'courses' || tb === 'teach' || tb === 'mine' || tb === 'levels' || tb === 'mentors') return { screen: 'classroom', tab: tb };
   }
   if (a === 'portal' && b === 'library' && !c) return { screen: 'library' };
   if (a === 'portal' && b === 'reports' && !c) return { screen: 'industryReports' };
@@ -319,7 +322,7 @@ export function routeFor(t: Target): string {
     }
     case 'crmContact': return `/business/contact/${t.id}`;
     case 'referrals': return '/business/referrals';
-    case 'classroom': return `/business/classroom?tab=${t.tab}`;
+    case 'classroom': return `/business/classroom?tab=${t.tab}${t.cat ? `&cat=${t.cat}` : ''}`;
     case 'course': return `/business/course/${t.id}`;
     case 'governance': return `/business/governance?tab=${t.tab}`;
     case 'rooms': return t.invite ? `/business/rooms?invite=${t.invite}` : '/business/rooms';

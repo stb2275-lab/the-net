@@ -6,50 +6,61 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { PointsLine } from '../../src/components/membersline';
+import { TeachTab, TeachFirst, type InstructorMe } from '../../src/components/academyteach';
+import { ACADEMY_CATS, catLabel, teacherLine, type Teacher } from '../../src/lib/academy';
 
 type Me = { points: number; level: number; levelName: string; next: { level: number; name: string; pointsNeeded: number } | null };
-type Course = { id: string; title: string; summary: string; category: string; instructor: string; minLevel: number; status: string; lessons: number; completedLessons: number };
+type Course = { id: string; title: string; summary: string; category: string; instructor: string; teacher: Teacher | null; minLevel: number; status: string; lessons: number; completedLessons: number };
 type Mentor = { userId: string; name: string; headline: string | null; topics: string; openSlots: number };
 type Mentorship = { id: string; role: 'mentor' | 'mentee'; mentor: string; mentee: string; goals: string; status: string; milestones: { title: string; done: boolean }[] | null };
-export type Tab = 'courses' | 'mine' | 'levels' | 'mentors';
-const TABS: Tab[] = ['courses', 'mine', 'levels', 'mentors'];
-export const CATS = ['starting', 'funding', 'credit', 'govcon', 'grants', 'sales_marketing', 'ai', 'social', 'real_estate', 'construction', 'leadership', 'compliance', 'accounting', 'operations'] as const;
+export type Tab = 'courses' | 'teach' | 'mine' | 'levels' | 'mentors';
+const TABS: Tab[] = ['courses', 'teach', 'mine', 'levels', 'mentors'];
 
 // Classroom, the same records as the website's /portal/classroom: courses, courses I teach, levels and mentorship (/v1/classroom).
-// Points and levels are shown for the member only; there is no ranking of members.
+// Points and levels are shown for the member only; there is no ranking of members. Website RR-179: courses by category with who teaches each one,
+// Teach in the Academy (apply, office result), and Courses I teach only for an approved instructor, in the categories the office approved.
 export default function Classroom() {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
-  const p = useLocalSearchParams<{ tab?: string }>();
+  const p = useLocalSearchParams<{ tab?: string; cat?: string }>();
+  const [cat, setCat] = useState<string | null>(ACADEMY_CATS.includes(p.cat as never) ? p.cat! : null);
   const [tab, setTab] = useState<Tab>(TABS.includes(p.tab as Tab) ? p.tab as Tab : p.tab === 'leaders' ? 'levels' : 'courses');
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const [nc, setNc] = useState({ title: '', summary: '', category: 'starting' as string, access: 'member' as string, minLevel: '1' });
+  const [nc, setNc] = useState({ title: '', summary: '', category: '' as string, access: 'member' as string, minLevel: '1' });
   const [goals, setGoals] = useState<Record<string, string>>({});
   const [mp, setMp] = useState({ topics: '', capacity: '2', accepting: true });
   const [ms, setMs] = useState<Record<string, string>>({});
   const me = useLoad(() => api<Me>('/v1/classroom/points/me'), [], 'classroom-me');
   const lv = useLoad(() => api<{ levels: { level: number; minPoints: number }[] }>('/v1/classroom/levels'), [], 'classroom-levels-line');
   const { data, error, loading, offline, reload } = useLoad(async () => {
-    if (tab === 'courses' || tab === 'mine') return { courses: (await api<{ courses: Course[] }>(`/v1/classroom/courses${tab === 'mine' ? '?mine=true' : ''}`)).courses };
+    if (tab === 'courses') return { courses: (await api<{ courses: Course[] }>(`/v1/classroom/courses${cat ? `?category=${cat}` : ''}`)).courses };
+    if (tab === 'mine') {
+      const [c, ins] = await Promise.all([api<{ courses: Course[] }>('/v1/classroom/courses?mine=true'), api<InstructorMe>('/v1/classroom/instructor/me')]);
+      return { courses: c.courses, ins };
+    }
+    if (tab === 'teach') return { teach: true };
     if (tab === 'levels') return { levels: await api<{ levels: { level: number; name: string; minPoints: number }[]; rules: { event: string; points: number; dailyCap: number }[] }>('/v1/classroom/levels') };
     const [m, mine] = await Promise.all([api<{ mentors: Mentor[] }>('/v1/classroom/mentors'), api<{ mentorships: Mentorship[] }>('/v1/classroom/mentorships')]);
     return { mentors: m.mentors, mentorships: mine.mentorships };
-  }, [tab], `classroom-${tab}`);
+  }, [tab, cat], `classroom-${tab}-${cat ?? 'all'}`);
   const run = (f: () => Promise<unknown>) => async () => { setMsg(null); try { await f(); setMsg({ tone: 'ok', text: t.crSaved }); reload(); } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); } };
   const create = async () => {
     setMsg(null);
     try {
-      const r = await api<{ id: string }>('/v1/classroom/courses', { body: { title: nc.title.trim(), summary: nc.summary.trim(), category: nc.category, access: nc.access, minLevel: Number(nc.minLevel) } });
-      setNc({ title: '', summary: '', category: 'starting', access: 'member', minLevel: '1' });
+      const r = await api<{ id: string }>('/v1/classroom/courses', { body: { title: nc.title.trim(), summary: nc.summary.trim(), category, access: nc.access, minLevel: Number(nc.minLevel) } });
+      setNc({ title: '', summary: '', category: '', access: 'member', minLevel: '1' });
       router.push(`/business/course/${r.id}`);
     } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
   const lvl = Number(nc.minLevel); const cap = Number(mp.capacity);
+  const ins = data && 'ins' in data ? data.ins : null;
+  const okCats = ins?.profile?.status === 'approved' ? ACADEMY_CATS.filter(k => ins.profile!.approvedCategories.includes(k)) : [];
+  const category = okCats.includes(nc.category as never) ? nc.category : okCats[0] ?? '';
   const st = (s: string) => tx[`crSt_${s}`] ?? s;
   const courseCard = (c: Course) => <Card key={c.id} testID="course-row" onPress={() => router.push(`/business/course/${c.id}`)} label={c.title}>
-    <Eyebrow>{`${tx[`crCat_${c.category}`] ?? c.category}${tab === 'mine' ? ` · ${st(c.status)}` : ''}`}</Eyebrow>
+    <Eyebrow>{`${catLabel(t, c.category)}${tab === 'mine' || c.status !== 'published' ? ` · ${st(c.status)}` : ''}`}</Eyebrow>
     <P style={{ fontWeight: '700' }}>{c.title}</P>
-    <P muted style={{ fontSize: 13 }}>{`${c.instructor} · ${c.lessons} ${t.crLessons}${c.minLevel > 1 ? ` · ${t.crOpensAt} ${c.minLevel}` : ''}`}</P>
+    <P muted style={{ fontSize: 13 }} testID="course-teacher">{`${teacherLine(t, c.teacher, c.instructor)} · ${c.lessons} ${t.crLessons}${c.minLevel > 1 ? ` · ${t.crOpensAt} ${c.minLevel}` : ''}`}</P>
     <P style={{ fontSize: 14 }}>{c.summary}</P>
     <P muted style={{ fontSize: 13 }} testID="course-progress">{`${c.completedLessons} ${t.crDoneOf} ${c.lessons}`}</P>
   </Card>;
@@ -62,19 +73,28 @@ export default function Classroom() {
       </Card> : null}
       {lv.data && tab !== 'levels' ? <PointsLine levels={lv.data.levels} onRules={() => { setMsg(null); setTab('levels'); }} /> : null}
       <Row style={{ marginBottom: 8 }}>
-        {([['courses', t.crTabCourses], ['mine', t.crTabMine], ['levels', t.crTabLevels], ['mentors', t.crTabMentors]] as [Tab, string][]).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => { setMsg(null); setTab(k); }} testID={`classroom-tab-${k}`} />)}
+        {([['courses', t.crTabCourses], ['teach', t.crTabTeach], ['mine', t.crTabMine], ['levels', t.crTabLevels], ['mentors', t.crTabMentors]] as [Tab, string][]).map(([k, l]) => <Chip key={k} label={l} active={tab === k} onPress={() => { setMsg(null); setTab(k); }} testID={`classroom-tab-${k}`} />)}
       </Row>
       {msg ? <Notice tone={msg.tone} testID="classroom-msg">{msg.text}</Notice> : null}
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
 
+      {tab === 'courses' ? <>
+        <P muted style={{ fontSize: 13 }} testID="academy-notice">{t.crEduOnly}</P>
+        <Row style={{ marginBottom: 8 }}>
+          <Chip label={t.crAllCats} active={!cat} onPress={() => setCat(null)} testID="course-filter-all" />
+          {ACADEMY_CATS.map(k => <Chip key={k} label={catLabel(t, k)} active={cat === k} onPress={() => setCat(k)} testID={`course-filter-${k}`} />)}
+        </Row>
+      </> : null}
+      {tab === 'teach' ? <TeachTab onCreate={() => { setMsg(null); setTab('mine'); }} /> : null}
       {(tab === 'courses' || tab === 'mine') && data && 'courses' in data ? <>
-        {data.courses!.length ? data.courses!.map(courseCard) : <P muted testID="courses-none">{tab === 'mine' ? t.crNoMine : t.crNoCourses}</P>}
-        {tab === 'mine' ? <Card testID="course-form">
+        {data.courses!.length ? data.courses!.map(courseCard) : <P muted testID="courses-none">{tab === 'mine' ? t.crNoMine : cat ? t.crNoCatCourses : t.crNoCourses}</P>}
+        {tab === 'mine' && !okCats.length ? <TeachFirst onApply={() => { setMsg(null); setTab('teach'); }} /> : null}
+        {tab === 'mine' && okCats.length ? <Card testID="course-form">
           <H2>{t.crCreate}</H2>
           <Field label={t.crTitleField} value={nc.title} onChangeText={v => setNc({ ...nc, title: v })} maxLength={160} testID="course-title" />
           <Field label={t.crSummary} value={nc.summary} onChangeText={v => setNc({ ...nc, summary: v })} multiline maxLength={2000} testID="course-summary" />
           <P muted style={{ fontSize: 13 }}>{t.crCategory}</P>
-          <Row style={{ marginBottom: 8 }}>{CATS.map(k => <Chip key={k} label={tx[`crCat_${k}`]!} active={nc.category === k} onPress={() => setNc({ ...nc, category: k })} testID={`course-cat-${k}`} />)}</Row>
+          <Row style={{ marginBottom: 8 }}>{okCats.map(k => <Chip key={k} label={catLabel(t, k)} active={category === k} onPress={() => setNc({ ...nc, category: k })} testID={`course-cat-${k}`} />)}</Row>
           <P muted style={{ fontSize: 13 }}>{t.crWho}</P>
           <Row style={{ marginBottom: 8 }}>{(['member', 'free', 'premium'] as const).map(k => <Chip key={k} label={tx[`crAcc_${k}`]!} active={nc.access === k} onPress={() => setNc({ ...nc, access: k })} testID={`course-access-${k}`} />)}</Row>
           <Field label={t.crMinLevel} value={nc.minLevel} onChangeText={v => setNc({ ...nc, minLevel: v })} keyboardType="number-pad" maxLength={1} testID="course-min-level" />

@@ -9,7 +9,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const API = process.env.API_URL ?? 'http://localhost:4000';
-const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+// Ad windows are Central days (RR-128), so the test dates are Central dates too.
+const day = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
 
 test('products page and sponsored placements on public pages', async () => {
   const { h } = await adminSession();

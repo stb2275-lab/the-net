@@ -20,7 +20,7 @@ export default async function Community({ searchParams }: { searchParams: SP }) 
         <Feature icon="academy" title="Classroom" href="/portal/classroom">Courses, modules and lessons with progress, quizzes and certificates.</Feature>
         <Feature icon="award" title="Levels" href="/portal/classroom?tab=levels">Nine levels earned from real activity.</Feature>
         <Feature icon="user" title="Mentorship" href="/portal/classroom?tab=mentors">Find a mentor or offer to mentor.</Feature>
-        <Feature icon="calendar" title="Calendar" href="/portal/events">THE NET events and member-hosted events with one-tap RSVP.</Feature>
+        <Feature icon="calendar" title="Calendar" href="/portal/events">THE NET events to sign up for, and member events to co-host or ask the host about.</Feature>
         <Feature icon="members" title="Members and Map" href="/portal/members">Every active member by industry and city.</Feature>
         <Feature icon="share" title="Discussions" href="/portal/network?tab=discussions">Questions and answers between members.</Feature>
         <Feature icon="library" title="Resource library" href="/portal/network?tab=resources">Templates and guides with their source, owner, usage rights and review date.</Feature>

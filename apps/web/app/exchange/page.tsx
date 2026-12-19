@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { money } from '@/lib/format';
+import { kindLabel, money } from '@/lib/format';
 import { ApiNotice, Empty, Feature, PageHead } from '@/components/Bits';
 import { pageMeta } from '@/lib/seo';
 
@@ -35,7 +35,7 @@ export default async function Exchange({ searchParams }: { searchParams: Promise
             <div className="grid g3">
               {r.data.listings.slice(0, full ? undefined : PREVIEW.listings).map(l => (
                 <div key={l.id} className="card">
-                  <span className="tag">{l.kind}</span>
+                  <span className="tag">{kindLabel(l.kind)}</span>
                   <h3 style={{ marginTop: 12 }}>{l.name}</h3>
                   <p className="small muted">{l.description?.slice(0, 160)}</p>
                   <div className="row" style={{ borderTop: '1px solid var(--ivory-200)' }}>

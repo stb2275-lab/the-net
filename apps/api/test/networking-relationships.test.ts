@@ -66,6 +66,15 @@ describe('Relationship finder', () => {
     expect(o.matches.find((x: any) => x.businessId === supp.business.id).reasons).toEqual(expect.arrayContaining([`Offers what you are looking for: ${seek}`, 'Describes itself as a supplier, wholesaler or distributor']));
   });
 
+  it('matches whole words only, so a word inside a longer word is not a match', async () => {
+    // App thread, 19 December 2026 05:19 UTC: "lumber" matched a plumbing business ("plumber"). Words now match on word boundaries.
+    await set(other, `services_text = $2`, [`Licensed p${seek}ing crew`]);
+    expect(ids(await find('suppliers'))).not.toContain(other.business.id);
+    await set(other, `services_text = $2`, [`We sell ${seek}, delivered`]);
+    expect(ids(await find('suppliers'))).toContain(other.business.id);
+    await sys('update businesses set services_text = null where id = $1', [other.business.id]);
+  });
+
   it('subcontracting finds businesses that say they give or take subcontract work', async () => {
     const o = await find('subcontracting');
     expect(o.matches.find((x: any) => x.businessId === subc.business.id).reasons).toContain('Says it gives or takes subcontract work');

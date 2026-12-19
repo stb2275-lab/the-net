@@ -1,4 +1,6 @@
+import { plural } from '@/lib/format';
 import { SpotlightList } from '@/components/SpotlightList';
+import { MembersOnlyLine, membersOnlyCount } from '@/components/MembersOnlyEvents';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { api } from '@/lib/api';
@@ -27,6 +29,7 @@ export default async function Home() {
   ]);
   const revR = await api<{ network: { amountCents: number | null; reports: number; businesses: number; shownFrom: number } }>('/v1/revenue-reports/network', { auth: false });
   const rev = revR.ok ? revR.data.network : null;
+  const membersOnly = await membersOnlyCount();
   const hl = hlR.ok ? hlR.data.events : {};
   const industries = inds.ok ? inds.data.industries.filter(i => !i.parentId).map(i => ({ id: i.id, name: i.name })) : [];
   const next = events.ok ? events.data.events.filter(e => e.status !== 'canceled').slice(0, 2) : [];
@@ -47,7 +50,7 @@ export default async function Home() {
           {rev && rev.amountCents != null
             ? <p className="tally-figure">{(rev.amountCents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}</p>
             : <p className="tally-figure tally-wait">Total shows after {rev?.shownFrom ?? 3} reports</p>}
-          <p className="small muted">{rev && rev.amountCents != null ? `That's what ${rev.businesses} member businesses told us they made from people they met here. We add it up as reported.`
+          <p className="small muted">{rev && rev.amountCents != null ? `That's what ${plural(rev.businesses, 'member business', 'member businesses')} told us they made from people they met here. We add it up as reported.`
             : `When members do business with people they met here, they tell us what it was worth. We start showing the total once ${rev?.shownFrom ?? 3} businesses have reported.`}</p>
         </div>
       </section>
@@ -79,7 +82,8 @@ export default async function Home() {
         <div className="wrap">
           <div className="head"><div><div className="eyebrow">Next up</div><h2>{h('events')}</h2></div><Link className="btn btn-line" href="/events">All events</Link></div>
           {next.length ? <div className="grid g2">{next.map(e => <EventRow key={e.id} e={e} highlight={hl[e.id]} />)}</div>
-            : <Empty title={events.ok ? 'Nothing on the calendar yet' : 'The calendar is not loading right now'}>Mixers, showcases, ribbon cuttings and workshops go here once they're posted.</Empty>}
+            : membersOnly ? null : <Empty title={events.ok ? 'Nothing on the calendar yet' : 'The calendar is not loading right now'}>Mixers, showcases, ribbon cuttings and workshops go here once they're posted.</Empty>}
+          <MembersOnlyLine count={membersOnly} />
         </div>
       </section>
     </>,

@@ -46,7 +46,8 @@ describe('GoHighLevel parity catalog', () => {
     expect(ACTIONS.length).toBe(71);
     expect(new Set(TRIGGERS.map(x => x.key)).size).toBe(TRIGGERS.length);
     expect(new Set(ACTIONS.map(x => x.key)).size).toBe(ACTIONS.length);
-    for (const e of [...TRIGGERS, ...ACTIONS]) expect(['built', 'partial', 'planned', 'external']).toContain(e.status);
+    for (const e of [...TRIGGERS, ...ACTIONS]) expect(['built', 'partial', 'planned', 'external', 'not_offered']).toContain(e.status);
+    for (const k of ['payment.order_form', 'payment.order']) expect(TRIGGERS.find(e => e.key === k)?.status).toBe('not_offered');
   });
   it('serves the catalog with its sources', async () => {
     const r = await t.app.inject({ method: 'GET', url: '/v1/crm/workflow-catalog', headers: owner.auth });

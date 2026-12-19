@@ -1,3 +1,4 @@
+import { plural } from '@/lib/format';
 import { Empty, PageHead } from '@/components/Bits';
 import { Icon } from '@/components/Icon';
 import { pageMeta } from '@/lib/seo';
@@ -8,7 +9,7 @@ export const metadata = pageMeta('Academy', 'Courses presented by THE NET and ta
 export const dynamic = 'force-dynamic';
 
 export default async function Academy() {
-  const r = await api<{ courses: any[] }>('/v1/classroom/courses', { auth: false });
+  const r = await api<{ courses: any[] }>('/v1/classroom/catalog', { auth: false });
   const courses = r.ok ? r.data.courses : [];
   const cats = ACADEMY_CATS.map(([k, l]) => ({ k, l, list: courses.filter(c => c.category === k) }));
   return (
@@ -21,10 +22,11 @@ export default async function Academy() {
             <div key={c.k} style={{ marginBottom: 32 }} data-testid="academy-cat">
               <h2 style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ color: 'var(--gold-700)' }}><Icon name="academy" /></span>{c.l}</h2>
               <div className="grid g3">{c.list.map(x => (
-                <div key={x.id} className="card" style={{ padding: 18 }} data-testid="academy-course"><b>{x.title}</b>
-                  <div className="small muted" style={{ marginTop: 4 }}>{x.teacher?.line ?? x.instructor} · {x.lessons} lessons</div>
+                <div key={x.id} className="card" style={{ padding: 18 }} data-testid="academy-course"><b>{x.title}</b>{x.access !== 'free' ? <span className="tag" style={{ marginLeft: 8 }} data-testid="course-members">For members</span> : null}
+                  <div className="small muted" style={{ marginTop: 4 }}>{x.teacher?.line ?? x.instructor} · {plural(x.lessons, 'lesson')}</div>
                   <p className="small" style={{ marginTop: 8 }}>{x.summary}</p>
-                  <a className="small" href={`/portal/classroom?id=${x.id}`}>Take this course</a></div>))}</div>
+                  {x.access === 'free' ? <a className="small" href={`/portal/classroom?id=${x.id}`}>Take this course</a>
+                    : <a className="small" href={`/login?next=${encodeURIComponent(`/portal/classroom?id=${x.id}`)}`}>Members sign in to take it</a>}</div>))}</div>
             </div>)) : <Empty title="The first courses open with the founding class">Members see their progress, earn certificates and unlock courses as they move up levels.</Empty>}
           <div className="card" style={{ padding: 24, marginTop: 24 }} data-testid="academy-teach"><h2>Teach in the Academy</h2>
             <p>Members apply once to teach, as themselves or for their member business. The education office approves each instructor for specific categories and checks credentials. Each course says who teaches it, and any related service the instructor sells is disclosed on the course.</p>

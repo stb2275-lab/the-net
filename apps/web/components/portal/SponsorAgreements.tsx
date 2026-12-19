@@ -8,15 +8,17 @@ type AgreementList = {agreements:Agreement[];nextOffset:number|null;renewalDays?
 const base='/v1/spotlight/sponsors/agreements';
 const slots:[string,string][]=[['network','Network-wide recognition'],['home','Home page'],['feed','Community feed'],['events','Events'],['directory_footer','Directory footer'],['newsletter','Newsletter'],['spotlight','Spotlight pages'],['communities','Industry community pages'],['products','Products and services page']];
 
-export async function SponsorAgreements({businessId,canAccept=false,offset=0,back}:{businessId?:string;canAccept?:boolean;offset?:number;back:string}) {
+export async function SponsorAgreements({businessId,canAccept=false,offset=0,back,live=false}:{businessId?:string;canAccept?:boolean;offset?:number;back:string;live?:boolean}) {
  const admin=!businessId;
  const qs=new URLSearchParams({offset:String(offset)}); if(businessId)qs.set('businessId',businessId);
  const [result,apps]=await Promise.all([api<AgreementList>(base+'?'+qs),admin?api<{applications:{id:string;business:string;tier:string;status:string}[]}>('/v1/spotlight/sponsors/applications'):null]);
  if(!result.ok)return <ApiNotice error={result}/>;
  const agreements=result.data.agreements,approved=apps?.ok?apps.data.applications.filter(a=>a.status==='approved'):[];
  return <section style={{marginTop:20}}>
-  <h2>{admin?'Sponsorship agreement desk':'Your sponsorship agreements'}</h2>
-  <p className="muted">Review fixed terms, dates, placement and deliverables. Once an approved sponsorship has an agreement here, it shows publicly only while that agreement is active. This desk records payments received outside THE NET and takes no card payment.</p>
+  <h2>{admin?'Sponsorship agreement desk':'Your sponsorship terms'}</h2>
+  {!admin&&<p data-testid="sponsor-live-status"><b>{live&&!agreements.some(a=>a.status==='active')&&agreements.length?'Your sponsorship is not showing publicly right now: your latest terms are not active.':live?'Your sponsorship is live on the Sponsors page.':'Your sponsorship is not showing publicly right now.'}</b></p>}
+  <p className="muted">{admin?'Fixed terms, dates, placement and deliverables for approved sponsors. Once a sponsor has terms here, it shows publicly only while those terms are active. This desk records payments received outside THE NET and takes no card payment.'
+    :'Fixed terms for each period, with dates, placement and deliverables, are sent by the network office here. Once you have terms here, your sponsorship shows publicly only while they are active.'}</p>
   {admin&&approved.length>0&&<Act path={base} back={back} className="panel"><h3>Offer a new agreement or renewal</h3>
     <Pick label="Approved application" name="applicationId" required options={approved.map(a=>[a.id,a.business+' · '+a.tier])}/>
     <div className="grid g3"><Field label="Start date" name="startsOn" type="date" required/><Field label="End date" name="endsOn" type="date" required/><Field label="Total for this term (USD)" name="amountCents:c" type="number" min={0} max={1000000000} step="0.01" required/></div>
@@ -26,7 +28,7 @@ export async function SponsorAgreements({businessId,canAccept=false,offset=0,bac
     <p className="small muted">The amount is the exact full-term total, not a recurring charge. The business owner must accept the immutable offer. Only externally received payments may be recorded.</p><Btn>Send agreement for acceptance</Btn>
   </Act>}
   {admin&&apps&&!apps.ok&&<ApiNotice error={apps}/>}
-  {!agreements.length&&<div className="panel"><p className="muted">No agreements on this page. {admin?'Approve a sponsor application before offering terms.':'After your application is approved, the network office can send you terms here.'}</p></div>}
+  {!agreements.length&&<div className="panel"><p className="muted">No agreements on this page. {admin?'Approve a sponsor application before offering terms.':(live?'No terms yet. Your approved application covers your sponsorship until the office sends terms for a period.':'After your application is approved, the network office can send you terms here.')}</p></div>}
   <div className="grid g2" style={{marginTop:12,alignItems:'start'}}>
   {agreements.map(g=><article key={g.id} className="panel">
    <div className="row"><h3>{admin?g.business+' · ':''}{g.tier}</h3><Tag gold={g.status==='active'}>{human(g.status)}</Tag></div>

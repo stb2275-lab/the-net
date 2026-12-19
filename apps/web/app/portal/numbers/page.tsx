@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { portalContext, directory } from '@/lib/portal';
-import { money } from '@/lib/format';
+import { money, plural } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag } from '@/components/portal/Kit';
@@ -149,8 +149,8 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
       <Flash sp={sp} />
       {!r.ok ? <ApiNotice error={r} /> : (<>
         <div className="grid g3" style={{ marginBottom: 20 }}>
-          <Stat n={money(r.data.generated.amountCents)} label={`Revenue you reported from ${r.data.generated.businesses} member businesses`} gold />
-          <Stat n={money(r.data.given.amountCents)} label={`Revenue ${r.data.given.businesses} other members reported from their relationship with you`} />
+          <Stat n={money(r.data.generated.amountCents)} label={`Revenue you reported from ${plural(r.data.generated.businesses, 'member business', 'member businesses')}`} gold />
+          <Stat n={money(r.data.given.amountCents)} label={`Revenue ${r.data.given.businesses === 1 ? '1 other member' : `${r.data.given.businesses} other members`} reported from their relationship with you`} />
           <Stat n={r.data.network.amountCents == null ? 'Not shown yet' : money(r.data.network.amountCents)} label={r.data.network.amountCents == null ? 'All of THE NET, shown once three businesses have reported' : `All of THE NET, from ${r.data.network.businesses} reporting businesses`} gold />
         </div>
         <div className="grid g2" style={{ marginBottom: 28 }}>

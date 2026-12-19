@@ -66,7 +66,7 @@ test('the office offers fixed terms, the owner accepts, the office activates, an
 
     // The owner sees the exact terms and accepts with the attestation.
     await s.goto(WEB + `/portal/sponsors?app=${appId}`);
-    await s.getByRole('heading', { name: 'Your sponsorship agreements' }).waitFor();
+    await s.getByRole('heading', { name: 'Your sponsorship terms' }).waitFor();
     assert.ok(await s.getByText(terms).isVisible());
     const acceptForm = s.locator('form', { has: s.getByRole('button', { name: 'Accept agreement' }) });
     await acceptForm.locator('input[name="attest:b"]').check();

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { dateParts } from '@/lib/format';
+import { dateParts, kindLabel } from '@/lib/format';
 
 // RR-100 (PROMPT 23: S25-0771, S25-0772, S25-0774, S25-0775, S25-0777): homepage blocks for directory search, Find Me Someone Like This,
 // featured products and services, recent public posts and industry communities. Each block shows only what is published.
@@ -30,7 +30,7 @@ export async function HomeProducts({ heading }: { heading: string }) {
       <div className="wrap">
         <div className="head"><div><div className="eyebrow">Business Exchange</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/exchange">See all</Link></div>
         <div className="grid g3">{ls.map(l => (
-          <div key={l.id} className="card"><span className="tag">{l.kind}</span><h3 style={{ marginTop: 12 }}>{l.name}</h3>
+          <div key={l.id} className="card"><span className="tag">{kindLabel(l.kind)}</span><h3 style={{ marginTop: 12 }}>{l.name}</h3>
             {l.description ? <p className="small muted">{l.description.slice(0, 140)}</p> : null}
             {l.businessSlug ? <Link className="small" href={`/m/${l.businessSlug}`}>{l.businessName}</Link> : null}</div>))}
         </div>

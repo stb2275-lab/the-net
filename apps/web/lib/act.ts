@@ -54,11 +54,17 @@ export async function formAction(form: FormData) {
   const r = await api<any>(target, { method, body: method === 'GET' || method === 'DELETE' ? undefined : body });
   revalidatePath(back.split('?')[0]!);
   const sep = back.includes('?') ? '&' : '?';
-  if (!r.ok) redirect(`${back}${sep}err=${encodeURIComponent(r.message ?? r.error)}`);
+  // Click test W-08: never show a bare error code. An API error with no sentence gets a plain one that still names what failed.
+  if (!r.ok) redirect(`${back}${sep}err=${encodeURIComponent(r.message ?? plainError(r.error))}`);
   const dest = next ? next.replace('{id}', String(r.data?.id ?? r.data?.workflow?.id ?? r.data?.call?.id ?? r.data?.runId ?? r.data?.contactId ?? '')) : back;
   const okKey = String(form.get('_ok') ?? '');
   let okQ = 'ok=1';
   const msg = OK_MSGS[okKey === 'publish' || okKey === 'publishMember' ? (r.data?.status === 'pending_approval' ? 'submitted' : okKey === 'publish' ? 'published' : 'publishedMember') : okKey];
   if (msg) okQ += `&okm=${okKey === 'publish' || okKey === 'publishMember' ? (r.data?.status === 'pending_approval' ? 'submitted' : okKey === 'publish' ? 'published' : 'publishedMember') : okKey}&okv=${msg.fields.map(f => Number(r.data?.[f] ?? 0)).join(',')}`;
   redirect(`${dest}${dest.includes('?') ? '&' : '?'}${okQ}`);
+}
+
+function plainError(code: string) {
+  const words = code.replace(/_/g, ' ').trim();
+  return words ? `That did not go through (${words}). Check what you entered and try again.` : 'That did not go through. Check what you entered and try again.';
 }

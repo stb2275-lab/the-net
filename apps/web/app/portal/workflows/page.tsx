@@ -7,15 +7,15 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Flash } from '@/components/portal/Kit';
 import { Editor } from './editor';
 
-type Entry = { kind: string; ghlCategory: string; ghl: string; key: string; status: 'built' | 'partial' | 'planned' | 'external'; note: string };
-const LABEL = { built: 'Ready', partial: 'Ready with a limit', planned: 'Coming in a later phase', external: 'Needs an outside account' } as const;
+type Entry = { kind: string; ghlCategory: string; ghl: string; key: string; status: 'built' | 'partial' | 'planned' | 'external' | 'not_offered'; note: string };
+const LABEL = { built: 'Ready', partial: 'Ready with a limit', planned: 'Coming in a later phase', external: 'Needs an outside account', not_offered: 'Not offered on THE NET' } as const;
 
 function Catalog({ title, items }: { title: string; items: Entry[] }) {
   const counts = items.reduce<Record<string, number>>((m, x) => ({ ...m, [x.status]: (m[x.status] ?? 0) + 1 }), {});
   return (
     <div className="panel">
       <h2>{title}</h2>
-      <p className="small muted">{(['built', 'partial', 'planned', 'external'] as const).map(s => `${LABEL[s]} ${counts[s] ?? 0}`).join(' · ')}</p>
+      <p className="small muted">{(['built', 'partial', 'planned', 'external', 'not_offered'] as const).map(s => `${LABEL[s]} ${counts[s] ?? 0}`).join(' · ')}</p>
       <div style={{ overflowX: 'auto' }}>
         <table className="table"><thead><tr><th>Category</th><th>Name</th><th>Status</th><th>Detail</th></tr></thead>
           <tbody>{items.map(x => <tr key={x.key + x.ghl}><td>{x.ghlCategory}</td><td>{x.ghl}</td><td><span className={`tag${x.status === 'built' ? ' gold' : ''}`}>{LABEL[x.status]}</span></td><td className="small muted">{x.note}</td></tr>)}</tbody>

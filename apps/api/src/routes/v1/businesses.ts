@@ -159,7 +159,10 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
       const inds = (await t.query('select bi.industry_id, bi.trades, i.slug, i.name_en, i.name_es from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = $1', [b.id])).rows;
       // RR-188: the Incubator graduate badge on the member page.
       const grad = (await t.query('select app.incubator_graduate($1) g', [b.id])).rows[0].g;
-      return { business: { ...publicBusiness(b), incubatorGraduate: !!grad }, verifiedCredentials: await publicCredentialBadges(t, b.id), industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
+      return { business: { ...publicBusiness(b), incubatorGraduate: !!grad }, verifiedCredentials: await publicCredentialBadges(t, b.id),
+        // Click test P2-W01: approved testimonials show on the member page even before the business publishes its showcase page.
+        testimonials: (await t.query(`select id, giver_name, relationship, material_connection, body, received_at from testimonials where business_id = $1 and status = 'approved' order by received_at desc nulls last, created_at desc limit 50`, [b.id])).rows
+          .map(x => ({ id: x.id, name: x.giver_name, relationship: x.relationship, materialConnection: x.material_connection, body: x.body, receivedAt: x.received_at })), industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
     });
   });
 

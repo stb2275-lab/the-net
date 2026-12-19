@@ -76,6 +76,7 @@ import { crmTestimonialRoutes, publicTestimonialRoutes } from './v1/testimonial-
 import { crmTicketRoutes } from './v1/crm-tickets.js';
 import { crmTexasRoutes } from './v1/crm-texas.js';
 import { crmPublicRoutes, platformWebhookRoutes, workflowRoutes } from './v1/workflows.js';
+import { officeCrmRoutes } from './v1/office-crm.js';
 
 export async function registerRoutes(app: FastifyInstance) {
   await app.register(async v1 => {
@@ -105,6 +106,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(incubatorRoutes, { prefix: '/incubator' });
     await v1.register(workforceRoutes, { prefix: '/workforce' });
     await v1.register(adminRoutes, { prefix: '/admin' });
+    await v1.register(officeCrmRoutes, { prefix: '/admin' });
     await v1.register(adminMessageRoutes, { prefix: '/admin-messages' });
     await v1.register(leadershipRoutes, { prefix: '/leadership' });
     await v1.register(sponsorshipRoutes, { prefix: '/sponsorship' });

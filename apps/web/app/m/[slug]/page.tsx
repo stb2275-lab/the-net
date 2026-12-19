@@ -40,7 +40,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const biz = b.data.business;
   const page = p.ok ? p.data : null;
   const story = page?.sections?.find((s: any) => s.key === 'story')?.body ?? biz.summary;
-  const testimonials = page?.testimonials ?? [];
+  const testimonials = page?.testimonials?.length ? page.testimonials : (b.data.testimonials ?? []);
   const me = await currentUser();
   const fs = await api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${biz.id}`, { auth: !!me });
   // RR-161 (LP-0028): who from other member businesses posted about this one.

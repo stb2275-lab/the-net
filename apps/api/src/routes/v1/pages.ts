@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import QRCode from 'qrcode';
 import { audit } from '../../lib/audit.js';
-import { bad, notFound } from '../../lib/errors.js';
+import { bad, forbidden, notFound } from '../../lib/errors.js';
 import { requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notifyChange } from '../../lib/realtime.js';
 import { notify } from '../../lib/notify.js';
@@ -318,12 +318,27 @@ export const pageRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(out);
   });
 
+  // Click test P2-W01: the office list of testimonials waiting for review, newest first. Reviewers outside the business decide.
+  app.get('/testimonials/pending', { schema: { tags: ['admin'] } }, async (req, reply) => {
+    req.requireUser(); reply.header('Cache-Control', 'no-store');
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'stories.review');
+      const r = (await t.query(`select x.id, x.business_id, b.display_name, b.slug, x.giver_name, x.relationship, x.material_connection, x.body, x.received_at, x.created_at, x.request_id is not null via_link,
+        app.in_biz(x.business_id) own from testimonials x join businesses b on b.id = x.business_id where x.status = 'pending' and b.association_id = app.cur_assoc() order by x.created_at desc limit 100`)).rows;
+      return { testimonials: r.map(x => ({ id: x.id, businessId: x.business_id, business: x.display_name, slug: x.slug, name: x.giver_name, relationship: x.relationship, materialConnection: x.material_connection,
+        body: x.body, receivedAt: x.received_at, createdAt: x.created_at, viaLink: x.via_link, canReview: !x.own })) };
+    });
+  });
   app.post('/testimonials/:id/review', { schema: { tags: ['admin'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(500).optional() }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'stories.review');
+      if ((await t.query('select app.in_biz(business_id) own from testimonials where id = $1', [req.params.id])).rows[0]?.own) throw forbidden('own_business', 'Someone outside your business must review its testimonials.');
       const r = await t.query(`update testimonials set status = $2, reviewed_by = $3, reviewed_at = now() where id = $1 and status = 'pending' returning business_id`, [req.params.id, req.body.decision, a.userId]);
       if (!r.rowCount) throw notFound('pending testimonial');
+      const leads = (await t.query('select u as user_id from app.biz_leads($1) as u', [r.rows[0].business_id])).rows;
+      for (const l of leads) await notify(t, { userId: l.user_id, event: 'testimonial.reviewed', title: req.body.decision === 'approved' ? 'A testimonial was approved and is on your page' : 'A testimonial was not approved',
+        body: req.body.decision === 'approved' ? 'It now shows on your member page.' : 'It does not show on your page.', link: '/portal/profile', dedupeKey: 'tr:' + req.params.id });
       await audit(t, { actor: a.userId, action: 'testimonial.' + req.body.decision, targetType: 'testimonial', targetId: req.params.id, businessId: r.rows[0].business_id, detail: { note: req.body.note ?? null } });
       return { ok: true };
     });

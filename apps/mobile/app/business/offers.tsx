@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day, money, parseDollars } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Offer = { id: string; businessId: string; business: string; slug: string | null; title: string; details: string; terms: string | null; startsOn: string; endsOn: string | null;
   totalLimit: number | null; perMemberLimit: number; status: 'active' | 'paused' | 'ended'; claimsUsed: number | null; remaining: number | null };
@@ -19,7 +20,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // B-15 Member Offers, the same records as the website's /portal/offers (GET/POST /v1/offers, /claim, /claims, /redeem, /claims/:id/savings).
 // Each claim is a single-use code with a QR pass; the offering business redeems it once, and a saving counts only after the member who received it confirms it.
-export default function Offers() {
+function Offers() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const p = useLocalSearchParams<{ tab?: string; redeem?: string }>();
@@ -134,3 +135,5 @@ export default function Offers() {
     </Screen>
   );
 }
+
+export default withMember(Offers, true);

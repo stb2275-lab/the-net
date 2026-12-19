@@ -7,12 +7,13 @@ import { useI18n } from '../../../src/lib/i18n';
 import { errorText } from '../../../src/lib/errors';
 import { dateTime } from '../../../src/lib/format';
 import { RoomPlans } from '../../../src/components/roomplans';
+import { withMember } from '../../../src/components/membergate';
 
 type Detail = { room: { id: string; name: string; kind: string; description: string | null };
   members: { name: string; business: string | null; slug: string | null; role: string }[]; posts: { id: string; author: string; body: string | null; createdAt: string }[] };
 
 // One collaboration room (GET /v1/spotlight/rooms/:id). Only room members can read it; posts are stored encrypted.
-export default function RoomScreen() {
+function RoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
@@ -73,3 +74,5 @@ function RoomBoards({ room }: { room: string }) {
     <Button small kind="line" title={t.wbTitle} onPress={() => router.push('/business/whiteboard')} testID="room-boards-open" />
   </Card>;
 }
+
+export default withMember(RoomScreen, false);

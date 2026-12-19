@@ -8,6 +8,7 @@ import { errorText } from '../../src/lib/errors';
 import { PointsLine } from '../../src/components/membersline';
 import { TeachTab, TeachFirst, type InstructorMe } from '../../src/components/academyteach';
 import { ACADEMY_CATS, catLabel, teacherLine, type Teacher } from '../../src/lib/academy';
+import { withMember } from '../../src/components/membergate';
 
 type Me = { points: number; level: number; levelName: string; next: { level: number; name: string; pointsNeeded: number } | null };
 type Course = { id: string; title: string; summary: string; category: string; instructor: string; teacher: Teacher | null; minLevel: number; status: string; lessons: number; completedLessons: number };
@@ -19,7 +20,7 @@ const TABS: Tab[] = ['courses', 'teach', 'mine', 'levels', 'mentors'];
 // Classroom, the same records as the website's /portal/classroom: courses, courses I teach, levels and mentorship (/v1/classroom).
 // Points and levels are shown for the member only; there is no ranking of members. Website RR-179: courses by category with who teaches each one,
 // Teach in the Academy (apply, office result), and Courses I teach only for an approved instructor, in the categories the office approved.
-export default function Classroom() {
+function Classroom() {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const p = useLocalSearchParams<{ tab?: string; cat?: string }>();
@@ -147,3 +148,5 @@ export default function Classroom() {
     </Screen>
   );
 }
+
+export default withMember(Classroom, false);

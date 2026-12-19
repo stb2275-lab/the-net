@@ -8,13 +8,14 @@ import { useLoad } from '../../../src/lib/useLoad';
 import { useI18n } from '../../../src/lib/i18n';
 import { errorText } from '../../../src/lib/errors';
 import { dateTime } from '../../../src/lib/format';
+import { withMember } from '../../../src/components/membergate';
 
 type Detail = { discussion: { id: string; category: string; title: string; body: string; author: string; locked: boolean; createdAt: string; community: string | null };
   replies: { id: string; body: string; author: string; createdAt: string }[] };
 
 // One member discussion (GET /v1/network/discussions/:id) with its replies; members reply unless it is locked. A community forum topic
 // (website RR-98) needs community membership to reply, and its moderators lock, unlock or remove the topic and remove replies.
-export default function DiscussionScreen() {
+function DiscussionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
@@ -65,3 +66,5 @@ export default function DiscussionScreen() {
     </Screen>
   );
 }
+
+export default withMember(DiscussionScreen, false);

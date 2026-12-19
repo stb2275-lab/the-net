@@ -10,6 +10,7 @@ import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import type { Business } from '../../src/lib/types';
 import { MembersLine } from '../../src/components/membersline';
+import { withMember } from '../../src/components/membergate';
 
 type Ref = { id: string; number: string | number; party: 'referrer' | 'receiver'; stage: string; createdAt: string; from: { name: string; slug: string | null }; to: { name: string; slug: string | null }; prospectLabel: string | null; summary: string | null };
 
@@ -17,7 +18,7 @@ type Ref = { id: string; number: string | number; party: 'referrer' | 'receiver'
 const STAGES = ['submitted', 'accepted', 'contact_established', 'opportunity_qualified', 'meeting_scheduled', 'proposal_submitted', 'contract_executed', 'payment_received', 'completed'];
 const CLOSED = ['completed', 'declined', 'lost', 'withdrawn'];
 
-export default function Referrals() {
+function Referrals() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const [box, setBox] = useState<'all' | 'sent' | 'received'>('all');
@@ -88,3 +89,5 @@ export default function Referrals() {
     </Screen>
   );
 }
+
+export default withMember(Referrals, true);

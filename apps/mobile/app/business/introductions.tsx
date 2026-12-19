@@ -10,6 +10,7 @@ import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import { BizPicker, type Pick } from '../../src/components/bizpicker';
 import { MembersLine } from '../../src/components/membersline';
+import { withMember } from '../../src/components/membergate';
 
 type Party = { businessId: string; name: string; slug?: string | null };
 type Intro = { id: string; status: string; reason: string; connectorNote: string | null; targetNote: string | null; createdAt: string; requester: Party; target: Party; connector: Party | null };
@@ -18,7 +19,7 @@ type Match = { businessId: string; name: string; slug: string; city: string | nu
 type Tab = 'matches' | 'ask' | 'mine' | 'make';
 
 // Introductions, the same records as the website's /portal/introductions (GET /v1/ecosystem/matches, GET and POST /v1/ecosystem/intros, POST /intros/:id).
-export default function Introductions() {
+function Introductions() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const tx = t as unknown as Record<string, string>;
@@ -114,3 +115,5 @@ export default function Introductions() {
     </Screen>
   );
 }
+
+export default withMember(Introductions, true);

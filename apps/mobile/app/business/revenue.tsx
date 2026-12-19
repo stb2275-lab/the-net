@@ -9,13 +9,14 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { money, day, parseDollars, todayIso } from '../../src/lib/format';
 import type { Business, Network } from '../../src/lib/types';
+import { withMember } from '../../src/components/membergate';
 
 type Report = { id: string; fromBusiness: { id: string; name: string }; amountCents: number; earnedOn: string; note: string | null };
 type Data = { reports: Report[]; generated: { amountCents: number; reports: number; businesses: number }; given: { amountCents: number; reports: number; businesses: number }; network: Network; rule: string };
 
 // Member-to-Member Revenue, the simple version Steven set: each member reports revenue they generated from a
 // relationship with a member they met in THE NET. Totals are added up as entered. Information only.
-export default function Revenue() {
+function Revenue() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const { data, error, loading, offline, reload } = useLoad(() => api<Data>(`/v1/revenue-reports?businessId=${business!.id}`), [business?.id], 'revenue-' + business?.id);
@@ -85,3 +86,5 @@ export default function Revenue() {
     </Screen>
   );
 }
+
+export default withMember(Revenue, true);

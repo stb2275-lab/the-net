@@ -11,6 +11,7 @@ import { useSession } from '../../src/lib/session';
 import { saveBytes } from '../../src/lib/files';
 import { statusMeaning } from '../../src/lib/statusmeaning';
 import { SponsorVendors, SponsorVendorForm } from '../../src/components/sponsorvendors';
+import { withMember } from '../../src/components/membergate';
 
 // Becoming a sponsor of THE NET, the same steps as the website's /portal/sponsors: apply for a tier, open the agreement the network office
 // uploads, sign it with full name and title, and after approval download the 501(c)(3) documents and accept the term agreement.
@@ -25,7 +26,7 @@ const OPEN = ['pending', 'agreement_sent', 'signed'];
 const STRIPE = /^https:\/\/checkout\.stripe\.com\//;
 const kb = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`;
 
-export default function Sponsorship() {
+function Sponsorship() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { me, business } = useSession();
@@ -186,3 +187,5 @@ export default function Sponsorship() {
     </Screen>
   );
 }
+
+export default withMember(Sponsorship, true);

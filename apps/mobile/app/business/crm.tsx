@@ -24,11 +24,12 @@ import { AppointmentsTab } from '../../src/components/appointments';
 import { ReferralTab } from '../../src/components/crmreferral';
 import { TexasTab } from '../../src/components/crmtexas';
 import { TicketsTab } from '../../src/components/tickets';
+import { withMember } from '../../src/components/membergate';
 
 // The business's own CRM on the phone: contacts with search, the open task list, adding a contact and the pipeline totals.
 const FIRST = ['contacts', 'deals', 'appointments'];
 
-export default function Crm() {
+function Crm() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const biz = business!.id;
@@ -184,3 +185,5 @@ export default function Crm() {
     </Screen>
   );
 }
+
+export default withMember(Crm, true);

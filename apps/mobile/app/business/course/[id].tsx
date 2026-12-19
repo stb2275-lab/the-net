@@ -10,6 +10,7 @@ import { errorText } from '../../../src/lib/errors';
 import { day, dateTime } from '../../../src/lib/format';
 import { catLabel, teacherLine, type Teacher } from '../../../src/lib/academy';
 import { TeacherPanel, LiveClassForm } from '../../../src/components/courseextra';
+import { withMember } from '../../../src/components/membergate';
 
 type Lesson = { id: string; title: string; kind: string; completed: boolean; quizScore: number | null; releaseAt: string | null; open: boolean; body: string | null; mediaUrl: string | null; questions: { id: string; prompt: string; options: string[] }[] };
 type Detail = { course: { id: string; title: string; summary: string; category: string; instructor: string; teacher: Teacher | null; minLevel: number; status: string; editor: boolean; locked: boolean;
@@ -22,7 +23,7 @@ const CONFIRMS = ['ownMaterial', 'educationOnly', 'noPromises', 'disclosureCurre
 // and the course's instructor adds modules and lessons and sends a draft for approval, as on the website. Website RR-179: who teaches it,
 // the office's note on a returned course, the four statements an instructor confirms before sending it in, a live class from Events,
 // and quizzes typed on screen (quizText: question line, answers under it, * in front of the right one).
-export default function CourseScreen() {
+function CourseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
@@ -111,3 +112,5 @@ export default function CourseScreen() {
     </Screen>
   );
 }
+
+export default withMember(CourseScreen, false);

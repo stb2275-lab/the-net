@@ -6,6 +6,7 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { dateTime, zonedIso } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Post = { id: string; body: string; locale: 'en' | 'es'; status: string; visibility: 'public' | 'members'; publishedAt: string | null; scheduledAt: string | null; editedAt: string | null;
   mediaAssetIds: string[]; counts: { reactions: number; comments: number; reposts: number }; category: { name: string } | null; removedReason: string | null; canEdit: boolean };
@@ -21,7 +22,7 @@ function central(iso: string) {
 }
 
 // My posts, the same list as the website's /portal/feed/manage (GET /v1/social/posts/mine, PUT and DELETE /v1/social/posts/:id).
-export default function MyPosts() {
+function MyPosts() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const q = useLocalSearchParams<{ status?: string }>();
@@ -97,3 +98,5 @@ export default function MyPosts() {
     </Screen>
   );
 }
+
+export default withMember(MyPosts, false);

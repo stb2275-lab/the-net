@@ -11,6 +11,7 @@ import type { Business } from '../../src/lib/types';
 import { HANDLE_PLATFORMS } from '../../src/lib/handles';
 import { Testimonials, Projects, TeamPanel, MatchProfile, type Testimonial } from '../../src/components/profileextra';
 import { PageCardsForm } from '../../src/components/pagecards';
+import { withMember } from '../../src/components/membergate';
 
 type Vis = 'public' | 'members' | 'private';
 type Section = { section_key: string; locale: 'en' | 'es'; body: string | null; visibility: Vis };
@@ -49,7 +50,7 @@ function SectionEditor({ biz, k, lang, s, other, onSaved }: { biz: string; k: st
 }
 
 // My Profile, the same as the website's /portal/profile: business basics, story page settings, publishing, the story sections in English and Spanish, testimonials, portfolio projects and the team.
-export default function Profile() {
+function Profile() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { me, business, refresh } = useSession();
@@ -176,3 +177,5 @@ export default function Profile() {
     </Screen>
   );
 }
+
+export default withMember(Profile, true);

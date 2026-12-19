@@ -8,10 +8,11 @@ import { useI18n } from '../../src/lib/i18n';
 import { dateTime } from '../../src/lib/format';
 import { parseLink, routeFor } from '../../src/lib/links';
 import { WEB_URL } from '../../src/lib/config';
+import { withMember } from '../../src/components/membergate';
 
 type N = { id: string; title: string; body: string | null; link: string | null; createdAt: string; readAt: string | null };
 
-export default function Notifications() {
+function Notifications() {
   const { t, locale } = useI18n();
   const { data, error, loading, reload } = useLoad(() => api<{ notifications: N[] }>('/v1/notifications?limit=100').then(r => r.notifications), []);
   const open = async (n: N) => {
@@ -31,3 +32,5 @@ export default function Notifications() {
     </Screen>
   );
 }
+
+export default withMember(Notifications, false);

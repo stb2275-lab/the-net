@@ -5,6 +5,7 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
+import { withMember } from '../../src/components/membergate';
 
 type Invite = { id: string; businessName: string; contactName: string | null; contactEmail: string | null; contactPhone: string | null; nextStep: string | null; status: string;
   sentAt: string | null; credited: boolean; repliedAt: string | null; optedOutAt: string | null; pausedAt: string | null };
@@ -13,7 +14,7 @@ const FOLLOW = ['invited', 'delivered', 'interested'];
 
 // Bring Three Businesses on the phone, the same list, actions and follow-up timing as the website's Referrals page Bring Three tab
 // (apps/web/app/portal/referrals/page.tsx) on /v1/referrals/bring-three. Credit comes only from membership records; nothing is sent to the business by the app.
-export default function BringThree() {
+function BringThree() {
   const { t } = useI18n();
   const { business } = useSession();
   const biz = business?.id;
@@ -86,3 +87,5 @@ export default function BringThree() {
     </Screen>
   );
 }
+
+export default withMember(BringThree, true);

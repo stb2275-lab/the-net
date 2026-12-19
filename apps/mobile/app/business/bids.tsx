@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { dateTime, day, money, parseDollars, zonedIso } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Bid = { id: string; title: string; agency: string; level: string; solicitationNo: string | null; sourceUrl: string | null; naics: string | null; setAside: string | null; dueAt: string | null;
   questionsDueAt: string | null; estValueCents: number | null; status: string; awardValueCents: number | null; notes: string | null; checklist: { label: string; done: boolean }[] };
@@ -23,7 +24,7 @@ const OPEN = ['watching', 'preparing'];
 const blank = { title: '', agency: '', level: 'federal' as string, solicitationNo: '', naics: '', setAside: 'none' as string, dueD: '', dueT: '', qD: '', qT: '', sourceUrl: '', est: '', notes: '' };
 
 // Government bids, private to the member's business, the same records as the website's /portal/bids (/v1/ecosystem/bids).
-export default function Bids() {
+function Bids() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const tx = t as unknown as Record<string, string>;
@@ -123,3 +124,5 @@ export default function Bids() {
     </Screen>
   );
 }
+
+export default withMember(Bids, true);

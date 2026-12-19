@@ -10,6 +10,7 @@ import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
 import { color } from '../../src/theme';
+import { withMember } from '../../src/components/membergate';
 
 // Whiteboard, the same as the website's /portal/whiteboard (/v1/ecosystem/whiteboards): business boards private to the team, and boards shared
 // with the members of a collaboration room. Notes move across the columns as work moves.
@@ -113,7 +114,7 @@ function BoardList() {
   );
 }
 
-export default function Whiteboard() {
+function Whiteboard() {
   const p = useLocalSearchParams<{ id?: string }>();
   return (
     <Screen testID="whiteboard" edges={['bottom']}>
@@ -121,3 +122,5 @@ export default function Whiteboard() {
     </Screen>
   );
 }
+
+export default withMember(Whiteboard, false);

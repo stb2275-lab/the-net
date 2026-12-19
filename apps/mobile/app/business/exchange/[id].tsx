@@ -8,6 +8,7 @@ import { useI18n } from '../../../src/lib/i18n';
 import { useSession } from '../../../src/lib/session';
 import { errorText } from '../../../src/lib/errors';
 import { dateTime, money } from '../../../src/lib/format';
+import { withMember } from '../../../src/components/membergate';
 
 type Biz = { id: string; name: string; slug: string | null };
 type Detail = { post: { id: string; kind: 'wanted' | 'barter'; title: string; details: string; offering: string | null; seeking: string | null; estimatedValueCents: number | null; status: string; owner: boolean; business: Biz; createdAt: string };
@@ -15,7 +16,7 @@ type Detail = { post: { id: string; kind: 'wanted' | 'barter'; title: string; de
 
 // One Business Wanted or bartering post (GET /v1/network/exchange/:id). The posting business accepts or declines responses and can close it;
 // another member business responds once while it is open.
-export default function ExchangeScreen() {
+function ExchangeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { business } = useSession();
@@ -62,3 +63,5 @@ export default function ExchangeScreen() {
     </Screen>
   );
 }
+
+export default withMember(ExchangeScreen, false);

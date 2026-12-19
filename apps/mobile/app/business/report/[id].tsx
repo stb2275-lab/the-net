@@ -6,11 +6,12 @@ import { api } from '../../../src/lib/api';
 import { useLoad } from '../../../src/lib/useLoad';
 import { useI18n } from '../../../src/lib/i18n';
 import { WEB_URL } from '../../../src/lib/config';
+import { withMember } from '../../../src/components/membergate';
 
 type Report = { id: string; title: string; period: string; from: string; to: string; sections: { title: string; rows: [string, string][]; note?: string }[]; actions: string[]; definitions: [string, string][]; method: string };
 
 // A monthly report as sent to this member, section by section. The PDF copy is on the website.
-export default function MonthlyReport() {
+function MonthlyReport() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useI18n();
   const { data, error, loading, offline, reload } = useLoad(() => api<{ report: Report }>(`/v1/monthly-reports/${id}`).then(r => r.report), [id], 'report-' + id);
@@ -33,3 +34,5 @@ export default function MonthlyReport() {
     </Screen>
   );
 }
+
+export default withMember(MonthlyReport, false);

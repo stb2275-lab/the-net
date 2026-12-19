@@ -7,6 +7,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { day, money } from '../../src/lib/format';
 import type { Strings } from '../../src/lib/strings';
+import { withMember } from '../../src/components/membergate';
 
 type Weekly = { from: string; to: string; note: string; engagement: Record<string, number>; introductions: Record<string, number>; opportunities: Record<string, number> };
 
@@ -21,7 +22,7 @@ const ROWS: [keyof Weekly, string, keyof Strings][] = [
 ];
 
 // Weekly business development report from GET /v1/dashboard/weekly: counts of the business's own records for the last seven days.
-export default function WeeklyScreen() {
+function WeeklyScreen() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const { data, error, loading, reload } = useLoad(() => business ? api<Weekly>(`/v1/dashboard/weekly?businessId=${business.id}`) : Promise.resolve(null), [business?.id]);
@@ -46,3 +47,5 @@ export default function WeeklyScreen() {
     </Screen>
   );
 }
+
+export default withMember(WeeklyScreen, true);

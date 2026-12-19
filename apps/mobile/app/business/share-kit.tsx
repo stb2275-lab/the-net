@@ -9,6 +9,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { useSession } from '../../src/lib/session';
 import { tagList, withTags } from '../../src/lib/handles';
+import { withMember } from '../../src/components/membergate';
 
 // Share Kit, the same as the website's /portal/share (/v1/share-kit): approved material about member businesses, ready to share on the member's
 // own accounts. Three separate counts: kit buttons used (intent only), posts the member records with the public link, and clicks on the
@@ -98,7 +99,7 @@ function ItemCard({ i, biz, reload }: { i: Item; biz: string; reload: () => void
   );
 }
 
-export default function ShareKit() {
+function ShareKit() {
   const { t } = useI18n();
   const { business } = useSession();
   const biz = business?.id;
@@ -114,3 +115,5 @@ export default function ShareKit() {
     </Screen>
   );
 }
+
+export default withMember(ShareKit, false);

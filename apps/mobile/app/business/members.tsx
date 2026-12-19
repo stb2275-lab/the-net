@@ -9,6 +9,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { MembersLine } from '../../src/components/membersline';
+import { withMember } from '../../src/components/membergate';
 
 // Members and map, the same as the website's /portal/members: the member list (/v1/classroom/members), members grouped by city
 // (no street addresses), and local chapters (/v1/ecosystem/chapters) that an owner or manager can join or leave for the business.
@@ -18,7 +19,7 @@ type Tab = 'members' | 'social' | 'map' | 'chapters';
 const TABS: Tab[] = ['members', 'social', 'map', 'chapters'];
 type Profile = { businessId: string; business: string; slug: string; person: string | null; city: string | null; region: string | null; industry: string | null; links: { platform: string; label: string; url: string }[] };
 
-export default function Members() {
+function Members() {
   const { t } = useI18n();
   const q = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(TABS.includes(q.tab as Tab) ? q.tab as Tab : 'members');
@@ -144,3 +145,5 @@ function Chapters() {
     </>
   );
 }
+
+export default withMember(Members, true);

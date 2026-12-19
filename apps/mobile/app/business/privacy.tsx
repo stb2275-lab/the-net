@@ -7,6 +7,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { dateTime, day } from '../../src/lib/format';
 import { saveJson } from '../../src/lib/saveJson';
+import { withMember } from '../../src/components/membergate';
 
 type Req = { id: string; kind: 'export' | 'correct' | 'opt_out_sale_share'; status: string; dueAt: string | null; createdAt: string; completedAt: string | null; resolution: string | null;
   verifiedAt: string | null; exportAvailable: boolean; exportExpiresAt: string | null };
@@ -15,7 +16,7 @@ const KINDS = ['export', 'correct', 'opt_out_sale_share'] as const;
 // Privacy requests, the same records as the website's Settings, Account, Privacy requests (website RR-63, /v1/privacy). A member files a request for a copy
 // of their data, a correction or an opt-out of sale or sharing, confirms it with their password, and downloads the copy for 72 hours once member support has
 // prepared it. Owners and managers also turn matchmaking suggestions of their business off or on. Deletion keeps its own flow in Settings.
-export default function Privacy() {
+function Privacy() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const tx = t as unknown as Record<string, string>;
@@ -84,3 +85,5 @@ export default function Privacy() {
     </Screen>
   );
 }
+
+export default withMember(Privacy, false);

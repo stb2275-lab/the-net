@@ -5,8 +5,9 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import type { EventRow } from '../../src/lib/types';
+import { withMember } from '../../src/components/membergate';
 
-export default function MyEvents() {
+function MyEvents() {
   const { t } = useI18n();
   const { data, error, loading, offline, reload } = useLoad(() => api<{ events: EventRow[] }>('/v1/events?mine=true&limit=60').then(r => r.events), [], 'my-events');
   return (
@@ -17,3 +18,5 @@ export default function MyEvents() {
     </Screen>
   );
 }
+
+export default withMember(MyEvents, false);

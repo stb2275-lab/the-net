@@ -9,6 +9,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Advisory = { version: string; title: string; text: string; acknowledged: boolean };
 type Project = { id: string; name: string; business: string; businessId: string; funder: string | null; closeAt: string | null; pipeline: string; stagesDone: number; eligibility: string | null };
@@ -18,7 +19,7 @@ type Calendar = { due: { projectId: string; name: string; kind: string; title: s
 
 // Grant agent on the phone: the assistance-only notice, Grants.gov search, starting a project, the projects list and what is coming due.
 // The 23 stages, budget and package are written on the website.
-export default function Grants() {
+function Grants() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const adv = useLoad(() => api<Advisory>('/v1/grants/advisory'), []);
@@ -101,3 +102,5 @@ export default function Grants() {
     </Screen>
   );
 }
+
+export default withMember(Grants, true);

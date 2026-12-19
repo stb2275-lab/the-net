@@ -7,11 +7,12 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { listDrafts, type LocalDraft } from '../../src/lib/drafts';
 import { day } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type SD = { id: string; kind: string; body: string; createdAt: string };
 
 // Drafts saved on the server (started here or on the website) and drafts kept only on this phone.
-export default function Drafts() {
+function Drafts() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const [local, setLocal] = useState<LocalDraft[]>([]);
@@ -29,3 +30,5 @@ export default function Drafts() {
     </Screen>
   );
 }
+
+export default withMember(Drafts, false);

@@ -13,6 +13,7 @@ import { useSession } from '../../src/lib/session';
 import { WEB_URL } from '../../src/lib/config';
 import { money } from '../../src/lib/format';
 import { color } from '../../src/theme';
+import { withMember } from '../../src/components/membergate';
 
 type Metric = { key: string; group: 'financial' | 'networking' | 'activity'; label: string; value: number | null; format: 'money' | 'count' | 'percent'; definition: string; detail?: string };
 type Metrics = { period: { period: string; label: string; from: string; to: string }; metrics: Metric[]; chart: { month: string; receivedCents: number; givenCents: number; referralsReceived: number }[]; method: string };
@@ -26,7 +27,7 @@ const PERIODS = ['today', 'week', 'month', 'quarter', 'year', 'lifetime'] as con
 
 // Business numbers on the phone: Member-to-Member Revenue and networking figures by period with their definitions,
 // the Growth Advisor findings from the business's own records, and the monthly reports sent to this member.
-export default function Numbers() {
+function Numbers() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const biz = business!.id;
@@ -120,3 +121,5 @@ export default function Numbers() {
     </Screen>
   );
 }
+
+export default withMember(Numbers, true);

@@ -4,11 +4,12 @@ import { Screen, P, H1, Field, Button, Notice } from '../../../src/components/ui
 import { api, ApiError } from '../../../src/lib/api';
 import { useI18n } from '../../../src/lib/i18n';
 import { errorText } from '../../../src/lib/errors';
+import { withMember } from '../../../src/components/membergate';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Appeal a moderation decision (POST /v1/moderation/appeals), the same as the website's /portal/appeal/<action id>, which moderation notices link to.
-export default function AppealScreen() {
+function AppealScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useI18n();
   const [statement, setStatement] = useState('');
@@ -37,3 +38,5 @@ export default function AppealScreen() {
     </Screen>
   );
 }
+
+export default withMember(AppealScreen, false);

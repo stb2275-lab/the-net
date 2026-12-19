@@ -7,9 +7,10 @@ import { useI18n } from '../../src/lib/i18n';
 
 import type { AgentList } from '../../src/lib/types';
 import { AiPermission } from '../../src/components/aipermission';
+import { withMember } from '../../src/components/membergate';
 
 // The AI assistants the network offers. They stay off until an administrator approves the AI provider; the app says so plainly.
-export default function Agents() {
+function Agents() {
   const { t } = useI18n();
   const { data, error, loading, reload } = useLoad(() => api<AgentList>('/v1/agents'), []);
   const ready = !!data && data.provider.enabled && data.provider.keyConfigured;
@@ -23,3 +24,5 @@ export default function Agents() {
     </Screen>
   );
 }
+
+export default withMember(Agents, false);

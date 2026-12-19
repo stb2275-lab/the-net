@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { dateTime } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
+import { withMember } from '../../src/components/membergate';
 
 // Spotlight interviews, the same as the website's /portal/interviews (/v1/spotlight/interviews): a business asks to be interviewed for
 // Spotlight of the Month, and nothing recorded is published until the owner gives consent.
@@ -15,7 +16,7 @@ type Interview = { id: string; preferredMonth: string; topics: string; status: s
 type Feature = { id: string; month: string; headline: string; videoUrl: string | null; business: { name: string } | null };
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export default function Interviews() {
+function Interviews() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { business } = useSession();
@@ -62,3 +63,5 @@ export default function Interviews() {
     </Screen>
   );
 }
+
+export default withMember(Interviews, false);

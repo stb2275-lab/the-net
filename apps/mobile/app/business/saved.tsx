@@ -9,6 +9,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { dateTime, day } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Saved = { items: { kind: string; refId: string; title: string; href: string | null; note: string | null; savedAt: string; startsAt: string | null }[];
   listings: { id: string; name: string; kind: string; business: string; slug: string; savedAt: string }[];
@@ -16,7 +17,7 @@ type Saved = { items: { kind: string; refId: string; title: string; href: string
 
 // The member's private Saved list, the same records as the website's /portal/saved (GET /v1/ecosystem/saved). Businesses, events and posts open
 // their screens in the app; jobs, resources, exchange posts, discussions and courses open on the website, where those pages live.
-export default function SavedScreen() {
+function SavedScreen() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const [msg, setMsg] = useState<string | null>(null);
@@ -66,3 +67,5 @@ export default function SavedScreen() {
     </Screen>
   );
 }
+
+export default withMember(SavedScreen, false);

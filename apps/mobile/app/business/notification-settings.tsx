@@ -9,6 +9,7 @@ import { errorText } from '../../src/lib/errors';
 import { color } from '../../src/theme';
 import type { Strings } from '../../src/lib/strings';
 import { BidDeadlineRule, GrantDeadlineRule } from '../../src/components/biddeadlines';
+import { withMember } from '../../src/components/membergate';
 
 type Mode = 'immediate' | 'daily' | 'weekly' | 'off';
 type Channel = 'in_app' | 'push' | 'email' | 'sms';
@@ -27,7 +28,7 @@ const human = (k: string) => { const s = k.replace(/[._]/g, ' '); return s.charA
 
 // Notification preferences (GET/PUT /v1/notifications/preferences) and member text consent (GET/PUT /v1/admin-messages/text/preferences),
 // the same settings as the website's Settings, Notifications and Member texts tabs. Texts are test only: nothing is sent.
-export default function NotificationSettings() {
+function NotificationSettings() {
   const { t } = useI18n();
   const { me } = useSession();
   const [changes, setChanges] = useState<Record<string, Mode>>({});
@@ -95,3 +96,5 @@ export default function NotificationSettings() {
     </Screen>
   );
 }
+
+export default withMember(NotificationSettings, false);

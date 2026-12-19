@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { money } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Directory = { feeds: { id: string; name: string; fundingType: string; records: number; lastError: string | null }[]; researchDirectories: { name: string; category: string; url: string; notes: string }[] };
 type Rec = { externalId: string; title: string; issuer: string; status: string; closeDate: string; url: string };
@@ -16,7 +17,7 @@ type Lead = { id: string; title: string; issuer: string; status: string; closeDa
 type Analytics = { projects: number; awardedCents: number; won: number; declined: number; winRatePct: number | null; deadlinesNext30Days: number; openTasks: number; savedOpportunities: number; note: string };
 
 // Funding sources on the phone: grant analytics, the funding feeds and research directories, and saved opportunities that become projects.
-export default function GrantLeads() {
+function GrantLeads() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const dir = useLoad(() => api<Directory>('/v1/grants/directory'), []);
@@ -92,3 +93,5 @@ export default function GrantLeads() {
     </Screen>
   );
 }
+
+export default withMember(GrantLeads, true);

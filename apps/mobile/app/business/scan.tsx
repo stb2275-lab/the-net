@@ -6,9 +6,10 @@ import { Screen, P, Button, Notice, Field } from '../../src/components/ui';
 import { useI18n } from '../../src/lib/i18n';
 import { parseLink, routeFor } from '../../src/lib/links';
 import { EXTRA_LINK_HOSTS } from '../../src/lib/config';
+import { withMember } from '../../src/components/membergate';
 
 // QR scanning: business cards, event pages, member pages and posts printed as THE NET codes open in the app.
-export default function Scan() {
+function Scan() {
   const { t } = useI18n();
   const [perm, request] = useCameraPermissions();
   const [err, setErr] = useState<string | null>(null);
@@ -37,3 +38,5 @@ export default function Scan() {
     </Screen>
   );
 }
+
+export default withMember(Scan, false);

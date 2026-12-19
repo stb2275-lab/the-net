@@ -11,6 +11,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { dateTime, day, money, parseDollars, zonedIso } from '../../src/lib/format';
 import { MembersLine } from '../../src/components/membersline';
+import { withMember } from '../../src/components/membergate';
 
 type Party = { businessId: string; name: string; slug: string | null };
 type O2o = { id: string; viewer: 'requester' | 'partner'; status: string; proposedTimes: string[]; scheduledAt: string | null; location: string | null; agenda: string | null; createdAt: string; requester: Party; partner: Party };
@@ -29,7 +30,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Business Exchange, the same records as the website's /portal/network tabs: One-to-ones, Quotes, Jobs, Discussions, Resources, Business Wanted and Bartering
 // (/v1/network/one-to-ones, /quotes, /jobs, /discussions, /resources, /exchange).
-export default function Network() {
+function Network() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const tx = t as unknown as Record<string, string>;
@@ -270,3 +271,5 @@ export default function Network() {
     </Screen>
   );
 }
+
+export default withMember(Network, true);

@@ -9,6 +9,7 @@ import { errorText } from '../../src/lib/errors';
 import { dateTime } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
 import { CredentialsTab, PolicyTab, GroupBuyTab, AdsTab } from '../../src/components/govmore';
+import { withMember } from '../../src/components/membergate';
 
 type Tally = { yes: number; no: number; abstain: number; recused: number; participated: number };
 type Motion = { id: string; text: string; method: 'secret' | 'roll_call'; majority: 'simple' | 'two_thirds'; quorum: number; eligible: number; canVote: boolean; status: string; result: string | null;
@@ -170,7 +171,7 @@ function RecognitionTab({ setMsg }: { setMsg: (m: Msg) => void }) {
 
 // Governance, the same records as the website's /portal/governance (/v1/governance): the board portal for directors, committees, recognition awards,
 // credentials, government affairs, group buying and sponsored placements.
-export default function Governance() {
+function Governance() {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const p = useLocalSearchParams<{ tab?: string }>();
@@ -187,3 +188,5 @@ export default function Governance() {
     </Screen>
   );
 }
+
+export default withMember(Governance, false);

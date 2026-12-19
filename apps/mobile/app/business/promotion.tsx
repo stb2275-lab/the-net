@@ -6,13 +6,14 @@ import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { useSession } from '../../src/lib/session';
 import { weekLabel } from '../../src/components/weeklypromotion';
+import { withMember } from '../../src/components/membergate';
 
 type R = { canAsk: boolean; weeks: string[]; requests: { id: string; weekStart: string; weekEnd: string; note: string | null; status: string }[] };
 const end = (d: string) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 6); return x.toISOString().slice(0, 10); };
 
 // Website RR-138 (C21-0163): a member business asks to be featured in a weekly business promotion and follows its requests, the same as
 // /portal/promotion. Only the business and the office see requests; the office's weeks stay on the website.
-export default function Promotion() {
+function Promotion() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { business } = useSession();
@@ -58,3 +59,5 @@ export default function Promotion() {
     </Screen>
   );
 }
+
+export default withMember(Promotion, false);

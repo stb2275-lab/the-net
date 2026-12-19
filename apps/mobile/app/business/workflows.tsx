@@ -9,6 +9,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
+import { withMember } from '../../src/components/membergate';
 
 // CRM automations, the same as the website's /portal/workflows (/v1/crm/:biz/workflows and /v1/crm/workflow-catalog).
 // Each edit reads the saved definition, applies one change and saves it back; publishing checks the whole definition on the server.
@@ -220,8 +221,10 @@ function FlowList() {
   );
 }
 
-export default function Workflows() {
+function Workflows() {
   const { business } = useSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
   return <Screen testID="workflows" edges={['bottom']}>{id && business ? <Editor id={id} /> : <FlowList />}</Screen>;
 }
+
+export default withMember(Workflows, true);

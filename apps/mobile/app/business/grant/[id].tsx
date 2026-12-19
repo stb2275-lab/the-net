@@ -9,6 +9,7 @@ import { errorText } from '../../../src/lib/errors';
 import { money, day, dateTime } from '../../../src/lib/format';
 import { WEB_URL } from '../../../src/lib/config';
 import { color } from '../../../src/theme';
+import { withMember } from '../../../src/components/membergate';
 
 type Rule = { id: string; category: string; categoryName: string; rule: string; citation: string | null; result: 'pass' | 'fail' | 'unresolved' | 'inapplicable' };
 type Detail = {
@@ -25,7 +26,7 @@ const CATS = ['applicant_type', 'geography', 'purpose', 'expenses', 'match', 're
 const RESULTS = ['pass', 'fail', 'unresolved', 'inapplicable'] as const;
 
 // One grant project on the phone: eligibility and the rules behind it, the notice recheck, tasks, evidence approval and the award record.
-export default function GrantProject() {
+function GrantProject() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { data, error, loading, reload } = useLoad(() => api<Detail>(`/v1/grants/projects/${id}`), [id]);
@@ -117,3 +118,5 @@ export default function GrantProject() {
     </Screen>
   );
 }
+
+export default withMember(GrantProject, false);

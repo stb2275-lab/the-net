@@ -13,6 +13,7 @@ import { EVENT_KINDS, kindLabel, statusLabel } from '../../src/lib/events';
 import type { EventRow } from '../../src/lib/types';
 import { statusMeaning } from '../../src/lib/statusmeaning';
 import { DateTimeField } from '../../src/components/datetimefield';
+import { withMember } from '../../src/components/membergate';
 
 const TZ = 'America/Chicago';
 
@@ -20,7 +21,7 @@ const TZ = 'America/Chicago';
 // an announcement people attend by contacting the host, so there are no seats, who-can-come or cancellation policy. THE NET's own events
 // (with sign-up) are posted by THE NET's events office on the website. The event is saved as a draft, published on the next screen, and
 // public events wait for THE NET's approval.
-export default function Hosting() {
+function Hosting() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const [open, setOpen] = useState(false);
@@ -80,3 +81,5 @@ export default function Hosting() {
     </Screen>
   );
 }
+
+export default withMember(Hosting, true);

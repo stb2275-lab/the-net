@@ -7383,6 +7383,50 @@ test('Incubator and Tax Credit Workforce on the phone (website RR-188, RR-189): 
   void sess;
 });
 
+test('click test pass 1 fixes on the phone (M-01, M-03): signed out, every My Business screen shows Sign in and asks the API nothing for a business; signed in without a business, business screens say so; event rows never start with a dot', async () => {
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const screens = ['crm', 'library', 'numbers', 'profile', 'store', 'bids', 'network', 'networking', 'introductions', 'shares', 'bring-three', 'notifications', 'saved', 'incubator', 'notification-settings'];
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  const bad = []; const crashes = [];
+  g.on('request', r => { if (/businessId=(undefined|null)|\/(undefined|null)(\/|\?|$)/.test(r.url())) bad.push(r.url()); });
+  g.on('pageerror', e => crashes.push(String(e)));
+  try {
+    for (const s of screens) {
+      await g.goto(`${APP}/business/${s}`); await g.waitForLoadState('networkidle');
+      await g.getByTestId('member-gate').waitFor();
+      await g.getByTestId('gate-sign-in').filter({ hasText: 'Sign in' }).waitFor();
+    }
+    await g.goto(`${APP}/business/contact/0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f`); await g.waitForLoadState('networkidle');
+    await g.getByTestId('member-gate').waitFor();
+    await g.getByTestId('gate-sign-in').click();
+    await g.waitForURL(/\/sign-in$/);
+    // Settings stays open signed out (language and sign in).
+    await g.goto(`${APP}/business/settings`); await g.waitForLoadState('networkidle');
+    assert.equal(await g.getByTestId('member-gate').count(), 0);
+  } finally { await gctx.close(); }
+  assert.deepEqual(bad, []);
+  assert.deepEqual(crashes, []);
+
+  // Signed in without a business.
+  const u = await ok('POST', '/v1/auth/register', { body: { email: `nobiz-${fx.tag}@example.org`.toLowerCase().replace(/[^a-z0-9@.-]/g, ''), password: PASSWORD, displayName: 'Eta Owner', client: 'mobile' } });
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), u.token);
+  try {
+    for (const s of ['crm', 'store', 'bids', 'shares']) {
+      await go(`/business/${s}`);
+      await tid('gate-no-business').waitFor();
+    }
+    await go('/business/notifications');
+    assert.equal(await tid('member-gate').count(), 0);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
+
+  // Event rows: where, then the host, joined without a leading dot.
+  await go('/events');
+  await tid('event-row-where').first().waitFor();
+  for (const x of await tid('event-row-where').allTextContents()) assert.ok(!/^\s*·/.test(x), `row starts with a dot: ${x}`);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

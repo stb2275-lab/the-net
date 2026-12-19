@@ -9,6 +9,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day, dateTime } from '../../src/lib/format';
 import { STAGES, stageLabel, cohortStatus, appStatus, mentorStatus, type Overview } from '../../src/lib/incubator';
+import { withMember } from '../../src/components/membergate';
 
 // Website RR-188: the Incubator inside the member area, the same records and actions as the website's /portal/incubator (GET /v1/incubator/me).
 // Entrepreneurs see their training, sessions, mentor and certificate and apply; members volunteer to mentor or teach, and approved
@@ -26,7 +27,7 @@ type Me = {
 };
 type Tab = 'program' | 'apply' | 'mentor';
 
-export default function IncubatorPortal() {
+function IncubatorPortal() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const p = useLocalSearchParams<{ tab?: string }>();
@@ -163,3 +164,5 @@ export default function IncubatorPortal() {
     </Screen>
   );
 }
+
+export default withMember(IncubatorPortal, false);

@@ -9,6 +9,7 @@ import { errorText } from '../../src/lib/errors';
 import { money, parseDollars } from '../../src/lib/format';
 import { LISTING_ACTIONS, actionLabel } from '../../src/components/listings';
 import { FeatureMembers } from '../../src/components/featuremembers';
+import { withMember } from '../../src/components/membergate';
 
 type Listing = { id: string; kind: string; name: string; description: string | null; pricingMode: 'fixed' | 'range' | 'request'; priceCents: number | null; priceMinCents: number | null; priceMaxCents: number | null;
   status: 'draft' | 'published' | 'pending_review' | 'rejected' | 'archived' | 'suspended'; primaryAction: string };
@@ -19,7 +20,7 @@ const PAGE = 20;
 
 // The business's storefront on the phone: every listing of theirs with its status, a new listing as a draft, and publish or take down.
 // Publishing runs the same checks as the website (active membership, prohibited terms, review).
-export default function Store() {
+function Store() {
   const { t, locale } = useI18n();
   const { business, me } = useSession();
   const biz = business!.id;
@@ -92,3 +93,5 @@ export default function Store() {
     </Screen>
   );
 }
+
+export default withMember(Store, true);

@@ -9,6 +9,7 @@ import { errorText } from '../../src/lib/errors';
 import { money, day, dateTime } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
 import { statusMeaning } from '../../src/lib/statusmeaning';
+import { withMember } from '../../src/components/membergate';
 
 // Payments, the same as the website's /portal/payments (/v1/payments): card payments for membership dues, sponsorships and event tickets.
 // Card details are typed on Stripe's own checkout page, never in the app. Card payments run only in Stripe test mode, and only when the server has test keys.
@@ -16,7 +17,7 @@ type Payment = { id: string; purpose: string; description: string; amountCents: 
 type Owed = { registrationId: string; title: string; startsAt: string; ticket: string; quantity: number; amountCents: number; currency: string };
 const STRIPE = /^https:\/\/checkout\.stripe\.com\//;
 
-export default function Payments() {
+function Payments() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { business } = useSession();
@@ -75,3 +76,5 @@ export default function Payments() {
     </Screen>
   );
 }
+
+export default withMember(Payments, true);

@@ -10,11 +10,12 @@ import { AiPermission } from '../../../src/components/aipermission';
 import { errorText } from '../../../src/lib/errors';
 import { color } from '../../../src/theme';
 import type { AgentList } from '../../../src/lib/types';
+import { withMember } from '../../../src/components/membergate';
 
 type Msg = { role: 'user' | 'assistant'; body: string };
 
 // A conversation with one assistant. The member can see exactly what data it is given before asking, and every answer is a draft.
-export default function AgentChat() {
+function AgentChat() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const { t, locale } = useI18n();
   const { business } = useSession();
@@ -72,3 +73,5 @@ export default function AgentChat() {
     </Screen>
   );
 }
+
+export default withMember(AgentChat, false);

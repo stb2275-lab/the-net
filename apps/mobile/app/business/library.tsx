@@ -6,13 +6,14 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
+import { withMember } from '../../src/components/membergate';
 
 type Item = { id: string; kind: 'clip' | 'photo' | 'story' | 'quote' | 'graphic'; title: string; url: string; caption: string | null; approved: boolean; public: boolean;
   takenDown: { at: string; reason: string } | null; withdrawn: { at: string; reason: string | null } | null; business: { id: string; name: string } };
 const KINDS = ['clip', 'photo', 'story', 'quote', 'graphic'] as const;
 
 // The business's Content Library, the same as the website's /portal/library (/v1/spotlight/library).
-export default function Library() {
+function Library() {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { business } = useSession();
@@ -68,3 +69,5 @@ export default function Library() {
     </Screen>
   );
 }
+
+export default withMember(Library, true);

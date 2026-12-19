@@ -7,6 +7,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { zonedIso } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 // Publishing calendar, the same as the website's /portal/publishing (GET /v1/ecosystem/publishing): what the business is posting and
 // hosting in a month, by Central day, plus scheduling a post (POST /v1/social/posts, action schedule) and the member's own drafts.
@@ -19,7 +20,7 @@ const shift = (month: string, d: number) => { const [y, m] = month.split('-').ma
 
 class LocalProblem extends Error {}
 
-export default function Publishing() {
+function Publishing() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const [month, setMonth] = useState(() => dayKey(new Date().toISOString()).slice(0, 7));
@@ -88,3 +89,5 @@ export default function Publishing() {
     </Screen>
   );
 }
+
+export default withMember(Publishing, false);

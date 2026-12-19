@@ -8,6 +8,7 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { day } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Color = { label: string; hex: string };
 type File = { id: string; title: string; filename: string; contentType: string; sizeBytes: number; uploadedBy: string | null; createdAt: string };
@@ -19,7 +20,7 @@ class LocalProblem extends Error {}
 
 // Website RR-135 (C21-0160): one private brand kit per member business, the same as /portal/brand-kit. People in the business see it;
 // the owner and managers change it. Files are checked by the API (type, signature, 5 MB, SHA-256 checked again on download).
-export default function BrandKit() {
+function BrandKit() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const biz = business?.id;
@@ -116,3 +117,5 @@ export default function BrandKit() {
     </Screen>
   );
 }
+
+export default withMember(BrandKit, true);

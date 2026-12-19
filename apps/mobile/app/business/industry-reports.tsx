@@ -5,13 +5,14 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { dateTime } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Count = number | string;
 type Row = { industryId: number; industry: string; members: Count; listings: Count; openJobs: Count; openQuotes: Count; upcomingEvents: Count };
 
 // Industry reports, the same live member records as the website's /portal/reports (/v1/ecosystem/industry-report).
 // Counts from 1 to 2 come from the API as "fewer than 3"; nothing is estimated.
-export default function IndustryReports() {
+function IndustryReports() {
   const { t, locale } = useI18n();
   const { data, error, loading, offline, reload } = useLoad(() => api<{ generatedAt: string; suppression: string; industries: Row[] }>('/v1/ecosystem/industry-report'), [], 'industry-report');
   const rows = data?.industries ?? [];
@@ -42,3 +43,5 @@ export default function IndustryReports() {
     </Screen>
   );
 }
+
+export default withMember(IndustryReports, false);

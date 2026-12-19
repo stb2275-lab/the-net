@@ -3,9 +3,10 @@ import { Screen, P, Notice } from '../../src/components/ui';
 import { OnMySite } from '../../src/components/eventpartners';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
+import { withMember } from '../../src/components/membergate';
 
 // Events on my website: invitations from hosts to place their public events on this business's own website (website /portal/events?tab=partner).
-export default function OnMySiteScreen() {
+function OnMySiteScreen() {
   const { t } = useI18n();
   const { business } = useSession();
   return (
@@ -15,3 +16,5 @@ export default function OnMySiteScreen() {
     </Screen>
   );
 }
+
+export default withMember(OnMySiteScreen, true);

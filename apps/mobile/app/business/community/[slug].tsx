@@ -10,6 +10,7 @@ import { dateTime, zonedIso, parseDollars, money } from '../../../src/lib/format
 import { useSession } from '../../../src/lib/session';
 import { parseLink, routeFor } from '../../../src/lib/links';
 import { color } from '../../../src/theme';
+import { withMember } from '../../../src/components/membergate';
 
 // One industry community, the same as the website's /portal/communities/<slug> (GET /v1/communities/:slug): its feed, open opportunities,
 // events, the member directory with introductions and the referrals each business wants, sponsors, moderators and members. Moderators can
@@ -37,7 +38,7 @@ const KIND: Record<string, string> = { Barter: 'cmKind_barter', Wanted: 'cmKind_
 // Website links from the API open the matching phone screen.
 const open = (link: string) => { const tg = parseLink('https://thenetdfw.com' + link); if (tg) router.push(routeFor(tg) as never); };
 
-export default function CommunityScreen() {
+function CommunityScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
@@ -210,3 +211,5 @@ export default function CommunityScreen() {
     </Screen>
   );
 }
+
+export default withMember(CommunityScreen, false);

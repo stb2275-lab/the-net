@@ -7,10 +7,11 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { CardSettings, type CardData } from '../../src/components/cardsettings';
+import { withMember } from '../../src/components/membergate';
 
 type Mine = { card: (CardData & { token: string; link: string; active: boolean; scans: number; preview: { member: { business: string; personName: string | null; personTitle: string | null } } }) | null; listed: boolean };
 
-export default function MyCard() {
+function MyCard() {
   const { t } = useI18n();
   const { business, me } = useSession();
   const role = me?.businesses.find(x => x.id === business?.id)?.role;
@@ -38,3 +39,5 @@ export default function MyCard() {
     </Screen>
   );
 }
+
+export default withMember(MyCard, true);

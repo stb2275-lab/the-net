@@ -5,12 +5,13 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
+import { withMember } from '../../src/components/membergate';
 
 // Industry communities, the same as the website's /portal/communities (/v1/communities, website RR-97). Members join the ones that fit their
 // business; administrators create and manage them on the website.
 export type Community = { id: string; slug: string; name: string; description: string | null; status: string; members: number; joined: boolean; industries: { id: number; name: string }[] };
 
-export default function Communities() {
+function Communities() {
   const { t } = useI18n();
   const { data, error, loading, reload } = useLoad(() => api<{ canManage: boolean; communities: Community[] }>('/v1/communities'), [], 'communities');
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null); const [busy, setBusy] = useState<string | null>(null);
@@ -40,3 +41,5 @@ export default function Communities() {
     </Screen>
   );
 }
+
+export default withMember(Communities, false);

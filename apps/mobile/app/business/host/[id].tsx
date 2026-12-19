@@ -16,6 +16,7 @@ import { HostSteps, MemberSteps, DoorList, FollowUp, type HostAttendee } from '.
 import { AfterEvent } from '../../../src/components/eventafter';
 import { StatusBox, EditDetails, type EditableEvent } from '../../../src/components/eventedit';
 import { TicketScan } from '../../../src/components/ticketscan';
+import { withMember } from '../../../src/components/membergate';
 
 type Summary = { invited: number; going: number; maybe: number; declined: number; noResponse: number };
 type Attendee = HostAttendee & { waitlistPosition: number | null };
@@ -25,7 +26,7 @@ const AUD = ['network', 'industry', 'city', 'followers', 'attendees_of_past', 's
 
 // Manage an event I host: publish, invite, remind, see the RSVP list and cancel. Mirrors the website's portal Events manage view
 // (apps/web/app/portal/events/page.tsx Manage) on the same endpoints; the API checks that the member is a host for every call.
-export default function HostEvent() {
+function HostEvent() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { business } = useSession();
@@ -133,3 +134,5 @@ export default function HostEvent() {
     </Screen>
   );
 }
+
+export default withMember(HostEvent, false);

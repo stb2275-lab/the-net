@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
+import { withMember } from '../../src/components/membergate';
 
 type Room = { id: string; name: string; kind: string; industry: string | null; description: string | null; members: number; joined: boolean; host?: boolean; openToJoin: boolean };
 type Inv = { id: string; roomId: string; roomName: string; business: { id: string; name: string }; from: { name: string; business: string | null }; note: string | null; status: string };
@@ -15,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Pairing = { id: string; month: string; partner: { name: string; slug: string | null }; roomId: string | null };
 
 // Collaboration rooms and monthly pairings, the same as the website's /portal/rooms (/v1/spotlight/rooms, /v1/spotlight/pairings).
-export default function Rooms() {
+function Rooms() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const tx = t as unknown as Record<string, string>;
@@ -132,3 +133,5 @@ export default function Rooms() {
     </Screen>
   );
 }
+
+export default withMember(Rooms, false);

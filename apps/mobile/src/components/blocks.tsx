@@ -55,7 +55,7 @@ export function EventCard({ e }: { e: EventRow }) {
       {e.status === 'canceled' ? <Text testID="event-canceled" style={{ color: color.danger, fontWeight: '700', fontSize: 13, letterSpacing: 1, marginBottom: 4 }}>{t.canceled.toUpperCase()}</Text> : null}
       <Eyebrow>{dateTime(e.startsAt, locale, e.timeZone)}</Eyebrow>
       <Text style={{ fontSize: 17, fontWeight: '700', color: color.emerald950, marginBottom: 4 }}>{e.title}</Text>
-      <P muted numberOfLines={2}>{e.venueName ?? (e.hasVirtualLink ? t.virtual : '')}{e.organizerName ? ` · ${e.organizerName}` : ''}</P>
+      <P muted numberOfLines={2} testID="event-row-where">{[e.venueName ?? (e.hasVirtualLink ? t.virtual : ''), e.organizerName].filter(Boolean).join(' · ')}</P>
       {e.spotsLeft != null ? <P muted style={{ fontSize: 13 }}>{e.spotsLeft} {t.spotsLeft}</P> : null}
     </Card>
   );

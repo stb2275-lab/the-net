@@ -12,6 +12,7 @@ import { contactName, type Contact, type Task } from '../../../src/lib/crm';
 import { ContactDocuments } from '../../../src/components/crmdocs';
 import { ContactTickets } from '../../../src/components/tickets';
 import { ContactAppointments } from '../../../src/components/appointments';
+import { withMember } from '../../../src/components/membergate';
 
 type Detail = { contact: Contact; timeline: { id: string; kind: string; body: string | null; at: string }[]; tasks: Task[];
   opportunities: { id: string; name: string; stage: string; status: string; valueCents: number | null; currency: string }[] };
@@ -19,7 +20,7 @@ type Detail = { contact: Contact; timeline: { id: string; kind: string; body: st
 const KINDS = ['note', 'call', 'meeting', 'email', 'sms', 'social', 'event', 'quote', 'reply'] as const;
 
 // One contact: how to reach them, everything logged with them, their tasks and opportunities, and quick logging from the phone.
-export default function ContactDetail() {
+function ContactDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { business } = useSession();
@@ -82,3 +83,5 @@ export default function ContactDetail() {
     </Screen>
   );
 }
+
+export default withMember(ContactDetail, true);

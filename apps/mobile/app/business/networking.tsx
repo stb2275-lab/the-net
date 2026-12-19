@@ -10,6 +10,7 @@ import { useSession } from '../../src/lib/session';
 import { day, dateTime } from '../../src/lib/format';
 import type { Strings } from '../../src/lib/strings';
 import { MembersLine } from '../../src/components/membersline';
+import { withMember } from '../../src/components/membergate';
 
 // Website RR-151 (C21-0127, C21-0128): the networking dashboard and this week's networking plan for one business,
 // on GET /v1/networking/overview and /v1/networking/weekly. Buttons open the phone's own introduction, referral and one-to-one screens.
@@ -68,7 +69,7 @@ function followText(t: Strings, f: Weekly['referralFollowUps'][number]) {
   return f.what;
 }
 
-export default function Networking() {
+function Networking() {
   const { t, locale } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { me, business } = useSession();
@@ -198,3 +199,5 @@ export default function Networking() {
     </Screen>
   );
 }
+
+export default withMember(Networking, true);

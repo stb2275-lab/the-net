@@ -8,6 +8,7 @@ import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
 import { dateTime } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
+import { withMember } from '../../src/components/membergate';
 
 // Leadership portal, the same as the website's /portal/leadership (/v1/leadership): private mail between board members, administrators and
 // leaders the office adds, with email buttons that open the leader's own email program. Mail stays inside THE NET; nothing is emailed by the server.
@@ -118,7 +119,7 @@ function LeadersView({ leaders, canManage, setMsg, reload }: { leaders: Leader[]
   );
 }
 
-export default function Leadership() {
+function Leadership() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const p = useLocalSearchParams<{ view?: string; thread?: string }>();
@@ -155,3 +156,5 @@ export default function Leadership() {
     </Screen>
   );
 }
+
+export default withMember(Leadership, false);

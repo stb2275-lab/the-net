@@ -10,6 +10,7 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import { day } from '../../src/lib/format';
 import type { Business } from '../../src/lib/types';
+import { withMember } from '../../src/components/membergate';
 
 type Mine = { given: number; membersFeatured: number; received: number; reachGiven: number; reachReceived: number };
 type Share = { id: string; featured: { businessId: string; name: string }; platform: string; url: string; reach: number | null; createdAt: string };
@@ -17,7 +18,7 @@ const PLATFORMS: [string, string][] = [['linkedin', 'LinkedIn'], ['facebook', 'F
 
 // Members putting each other in front of their audiences: the member records the public link of a post that features another member business,
 // with the reach the platform shows. Same records as the website's Share Scoreboard (/v1/spotlight/scoreboard and /shares); the ranked leaders list is not shown here.
-export default function Shares() {
+function Shares() {
   const { t, locale } = useI18n();
   const { business } = useSession();
   const biz = business?.id;
@@ -78,3 +79,5 @@ export default function Shares() {
     </Screen>
   );
 }
+
+export default withMember(Shares, true);

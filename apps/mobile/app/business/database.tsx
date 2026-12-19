@@ -9,10 +9,11 @@ import { errorText } from '../../src/lib/errors';
 import { PageIntro } from '../../src/components/pageintro';
 import { MembersLine } from '../../src/components/membersline';
 import type { Business } from '../../src/lib/types';
+import { withMember } from '../../src/components/membergate';
 
 // Member Database, the same as the website's /portal/database (RR-168): members to support this month, each with
 // View page and share (/m/slug) and Message. Making a Spotlight of the Month stays with the office on the website.
-export default function Database() {
+function Database() {
   const { t } = useI18n();
   const { business } = useSession();
   const [text, setText] = useState(''); const [query, setQuery] = useState('');
@@ -45,3 +46,5 @@ export default function Database() {
     </Screen>
   );
 }
+
+export default withMember(Database, false);

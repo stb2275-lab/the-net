@@ -7,6 +7,7 @@ import { useI18n } from '../../../src/lib/i18n';
 import { useSession } from '../../../src/lib/session';
 import { errorText } from '../../../src/lib/errors';
 import { day, money, parseDollars } from '../../../src/lib/format';
+import { withMember } from '../../../src/components/membergate';
 
 type Party = { businessId: string; name: string; slug: string | null };
 type Detail = { quote: { id: string; title: string; details: string; budgetCents: number | null; neededBy: string | null; status: string; owner: boolean; from: Party; createdAt: string };
@@ -14,7 +15,7 @@ type Detail = { quote: { id: string; title: string; details: string; budgetCents
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // One quote request (GET /v1/network/quotes/:id): the requester awards a response or closes it; another member sends a price.
-export default function QuoteScreen() {
+function QuoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { business } = useSession();
@@ -58,3 +59,5 @@ export default function QuoteScreen() {
     </Screen>
   );
 }
+
+export default withMember(QuoteScreen, false);

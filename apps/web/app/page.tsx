@@ -134,7 +134,7 @@ export default async function Home() {
           <div className="hero-copy hero-copy-join">
             <div className="hj-head">
               <div className="eyebrow">Dallas–Fort Worth</div>
-              <h1>Where Dallas–Fort Worth business is <em>seen, referred</em> and recorded.</h1>
+              <h1>Where Dallas–Fort Worth businesses <em>collaborate</em> and get on each other's stages.</h1>
             </div>
             {me ? (
               <aside className="hero-join" aria-labelledby="hero-join-title">
@@ -145,7 +145,7 @@ export default async function Home() {
               </aside>
             ) : <HeroJoin industries={industries} referrers={refs.ok ? refs.data.referrers : []} />}
             <div className="hj-lede">
-              <p className="lede">THE NET is a business network ecosystem. Members place each other on their own platforms and put each other in front of their audiences, with story pages, shared features, referrals and events, and a record of the business it brings them.</p>
+              <p className="lede">THE NET is a business network ecosystem built on collaboration. Members co-host events, interview each other, feature each other's products and share each other's news, so every member is in front of every other member's audience, every week.</p>
               <div className="actions">
                 <Link className="btn btn-line" href="/members">Find a member</Link>
                 {me ? null : <Link className="btn btn-line" href="/login">Member login</Link>}
@@ -156,6 +156,22 @@ export default async function Home() {
             <img src="/img/the-net-networking-event.webp" srcSet="/img/the-net-networking-event-960.webp 960w, /img/the-net-networking-event.webp 1680w" sizes="(max-width: 900px) 100vw, 1200px"
               alt="Members shake hands at a THE NET business networking evening event overlooking the Dallas skyline at night" width={1680} height={944} fetchPriority="high" />
           </figure>
+        </div>
+      </section>
+      {/* Steven, 19 Dec 2026: collaboration is the core theme of THE NET, so it leads the home page right under the hero and cannot be switched off. */}
+      <section className="section ivory collab" aria-labelledby="collab-title" data-testid="home-collaborate">
+        <div className="wrap">
+          <div className="eyebrow">The core of THE NET</div>
+          <h2 id="collab-title">Members don't just meet here. They work together.</h2>
+          <p className="lede" style={{ marginBottom: 28 }}>Every tool in THE NET exists to get members collaborating: on stage, at events, on each other's pages and in front of each other's customers.</p>
+          <div className="grid g3">
+            <Feature icon="calendar" title="Co-host events" href="/events">Invite fellow members to partner on your event. They co-host, bring their audience and share the stage with you.</Feature>
+            <Feature icon="mic" title="Get on each other's stages" href="/spotlight">Interview each other, guest on each other's podcasts and live sessions, and be featured in Spotlight of the Month.</Feature>
+            <Feature icon="exchange" title="Feature each other's products" href="/products">Recommend a fellow member's product or service right on your own page, under From fellow members we recommend.</Feature>
+            <Feature icon="community" title="Share each other's news" href="/scoreboard">Share members' posts with your followers. Every share counts on the public Share Scoreboard.</Feature>
+            <Feature icon="members" title="Refer and introduce" href="/members">Send business to each other and introduce members to the people who need them. Bring three, get three.</Feature>
+            <Feature icon="crm" title="Build together" href="/community">Team up in collaboration rooms and industry communities to bid, teach and grow side by side.</Feature>
+          </div>
         </div>
       </section>
       {sections.filter(x => x.visible && blocks[x.key]).map(x => <Fragment key={x.key}>{blocks[x.key]}</Fragment>)}

@@ -102,6 +102,7 @@ function Sponsorship() {
   return (
     <Screen testID="sponsorship" refreshing={base.loading} onRefresh={reloadAll} edges={['bottom']}>
       <P muted style={{ fontSize: 13 }}>{t.sxNote}</P>
+      <P style={{ fontSize: 13 }} testID="sx-membership-included">{t.sxIncludes}</P>
       <LoadState loading={base.loading} error={base.error} offline={base.offline} onRetry={base.reload} hasData={!!base.data} />
       {msg ? <Notice tone={msg.tone} testID="sx-msg">{msg.text}</Notice> : null}
       {base.data ? <>
@@ -196,4 +197,5 @@ function Sponsorship() {
   );
 }
 
-export default withMember(Sponsorship, true);
+// Website RR-223: sponsoring is open before dues are paid, and to someone with no business yet (they are told to sign up first).
+export default withMember(Sponsorship, false, true);

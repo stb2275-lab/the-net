@@ -20,6 +20,9 @@ export function FinishJoining() {
       <P style={{ fontWeight: '700' }}>{why}</P>
       <Button small title={t.fjGo} onPress={() => Linking.openURL(`${WEB_URL}/join/pay`)} testID="finish-joining-pay" />
       <P muted style={{ fontSize: 13 }}>{t.fjKeep}</P>
+      {/* Website RR-223: a company joining as a sponsor skips dues; the sponsor package includes membership. */}
+      <P style={{ fontSize: 13 }} testID="pay-sponsor-instead">{t.fjSponsor}</P>
+      <Button small kind="line" title={t.fjSponsorGo} onPress={() => router.push('/business/sponsorship')} testID="pay-sponsor-go" />
     </Card>
   );
 }

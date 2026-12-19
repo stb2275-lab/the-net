@@ -88,6 +88,8 @@ export default function Sponsors() {
       <View testID="sp-steps">{steps.map(([h, d], i) => <View key={h} testID="sp-step" style={{ marginBottom: 8 }}><P style={{ fontWeight: '700' }}>{`${i + 1}. ${h}`}</P><P muted style={{ fontSize: 13 }}>{d}</P></View>)}</View>
       <Button title={t.spgStart} onPress={() => router.push(me ? '/business/sponsorship' : '/sign-in')} testID="sp-start" />
       <Button title={t.spgJoin} kind="line" onPress={() => Linking.openURL(`${WEB_URL}/join`)} testID="sp-join" />
+      {/* Website RR-223 (Steven 19 December 2026 12:06 UTC): every sponsor package includes a paid membership. */}
+      <P style={{ fontSize: 13 }} testID="sp-membership-included">{t.spgIncluded}</P>
       <Card testID="sp-inquiry">
         <H2>{t.spgTalk}</H2>
         {msg ? <Notice tone={msg.tone} testID={msg.tone === 'ok' ? 'sp-sent' : 'sp-error'}>{msg.text}</Notice> : null}

@@ -7278,7 +7278,7 @@ test('limited visitor preview on the phone (website RR-185, RR-187): a visitor s
     await tid('finish-joining').filter({ hasText: 'Your application is saved. Membership is paid' }).waitFor();
     await tid('finish-joining-pay').filter({ hasText: 'Go to the payment step' }).waitFor();
     const menu = (await page.locator('[data-testid^="menu-"]').evaluateAll(xs => xs.map(x => x.getAttribute('data-testid')))).filter(x => !x.startsWith('menu-group-'));
-    assert.deepEqual(menu.sort(), ['menu-incubator', 'menu-notifications', 'menu-payments', 'menu-profile', 'menu-settings']);
+    assert.deepEqual(menu.sort(), ['menu-incubator', 'menu-notifications', 'menu-payments', 'menu-profile', 'menu-settings', 'menu-sponsorship']);
     for (const s of ['crm', 'store', 'referrals', 'my-posts']) {
       await go(`/business/${s}`);
       await tid('member-tool-closed').getByText('This is for paid members').waitFor();
@@ -8463,6 +8463,40 @@ test('completed collaborations on the phone (website RR-222): an accepted collab
     await go('/business/collaborations');
     await tid('connection').filter({ hasText: work }).getByTestId('connection-done').getByText(`${fx.b.name} marked it done on ${today}. What came of it: Three new customers from the booth`).waitFor();
   } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+});
+
+test('sponsorship includes membership on the phone (website RR-223): a company that has not paid dues is pointed to sponsoring, opens the sponsor screen and applies, and the public sponsor page says the package includes membership', async () => {
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const tierName = `Sponsor Pack ${fx.tag}`;
+  const tier = await ok('POST', '/v1/spotlight/sponsors/tiers', { token: fx.admin.token, body: { key: 'mspm' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20), name: tierName, priceCents: 90000, interval: 'year', benefits: ['Logo on the home page'] } });
+  const u = await ok('POST', '/v1/auth/register', { body: { email: `sponsorco-${fx.tag}@example.org`.toLowerCase().replace(/[^a-z0-9@.-]/g, ''), password: PASSWORD, displayName: 'Theta Owner', client: 'mobile' } });
+  const ind = Number(execFileSync('psql', [DB, '-qtAX', '-c', `select id from industries where slug = 'construction'`]).toString().trim());
+  const nb = await ok('POST', '/v1/businesses', { token: u.token, body: { legalName: `Theta Builders ${fx.tag} LLC`, displayName: `Theta Builders ${fx.tag}`, primaryIndustryId: ind, city: 'Dallas', region: 'TX', servicesText: 'Building for Dallas businesses' } });
+  await ok('POST', '/v1/membership/applications', { token: u.token, body: { businessId: nb.id, attest: true } });
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), u.token);
+  try {
+    await go('/business');
+    await tid('pay-sponsor-instead').getByText('Joining as a sponsor? Every sponsor package includes membership, so you can skip this step and apply to sponsor instead.').waitFor();
+    await tid('menu-sponsorship').waitFor();
+    await tid('pay-sponsor-go').click();
+    await page.waitForURL(/\/business\/sponsorship/);
+    assert.equal(await tid('member-tool-closed').count(), 0);
+    await tid('sx-membership-included').getByText('Every sponsor package includes a paid membership for your business, for as long as the sponsorship runs.').waitFor();
+    await tid('sx-tier-pick').filter({ hasText: tierName }).click();
+    await tid('sx-apply-send').click();
+    await page.getByText('Your application was sent to the network office.').first().waitFor();
+    const apps = (await ok('GET', `/v1/spotlight/sponsors/applications?businessId=${nb.id}`, { token: u.token })).applications.filter(x => x.tier === tierName);
+    assert.equal(apps.length, 1, 'the unpaid company applied to sponsor');
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  const vctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  try {
+    const v = await vctx.newPage();
+    await v.goto(`${APP}/sponsors`); await v.waitForLoadState('networkidle');
+    await v.getByTestId('sp-join').getByText('Not a member yet: sign up your business').waitFor();
+    await v.getByTestId('sp-membership-included').getByText('Every sponsor package includes a paid membership for your business, so a company does not need to join first. Sign up your business, skip the dues step, and apply to sponsor in the portal. The membership runs as long as the sponsorship.').waitFor();
+  } finally { await vctx.close(); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

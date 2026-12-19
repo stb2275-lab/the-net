@@ -34,7 +34,7 @@ const MENU: [string, Entry[]][] = [
 ];
 
 // Website RR-195: an applicant who has not paid sees only the pages needed to finish joining; the office inbox shows only to office staff.
-const UNPAID_OPEN = ['notifications', 'profile', 'incubator', 'settings', 'payments'];
+const UNPAID_OPEN = ['notifications', 'profile', 'incubator', 'settings', 'payments', 'sponsorship'];
 
 export default function BusinessTab() {
   const { t } = useI18n();

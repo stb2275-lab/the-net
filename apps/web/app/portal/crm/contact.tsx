@@ -27,6 +27,7 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
     <div data-testid="crm-contact">
       <p className="small"><Link href="/portal/crm">All contacts</Link></p>
       <h2>{name}</h2>
+      <p className="small"><Link href={`/portal/crm?tab=inbox&inboxContact=${id}`} data-testid="contact-inbox">Linked conversations and team notes</Link></p>
       <p className="small muted">{[c.companyName, c.title, c.email, c.phone].filter(Boolean).join(' · ') || 'No company, email or phone on file'}{c.tags?.length ? <> · {c.tags.map((t: string) => <Tag key={t}>{t}</Tag>)}</> : null}</p>
       <div className="grid g2">
         <Act path={`${base}/contacts/${id}`} method="PATCH" back={back} bools={['emailOk', 'smsOk', 'doNotContact']} className="panel">

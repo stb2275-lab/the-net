@@ -45,6 +45,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
             <Act path={`/v1/admin-messages/inbox/${sp.office}/archive`} back="/portal/messages" inline><input type="hidden" name="archived:b" value="true" /><Btn kind="line">Archive</Btn></Act>
           </>) : conv && msgs ? (<>
             <h2>{name(conv)}</h2>
+            {biz && ['owner', 'manager', 'sales_rep'].includes(biz.role) ? <p className="small"><a href={`/portal/crm?tab=inbox&conversation=${conv.id}`} data-testid="link-to-crm">Link this conversation to a CRM contact and keep team notes</a></p> : null}
             {!msgs.ok ? <ApiNotice error={msgs} /> : <div className="chat">{msgs.data.messages.map(m => (
               <div key={m.id} className={`bubble ${m.senderId === me.user.id ? 'user' : 'assistant'}`}>{m.body ?? 'Message removed'}<div className="small" style={{ opacity: .7, marginTop: 4 }}>{dateParts(m.createdAt).long} {dateParts(m.createdAt).time}</div></div>
             ))}</div>}

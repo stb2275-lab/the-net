@@ -76,6 +76,9 @@ describe('Member-to-Member Revenue metrics', () => {
     const v = (k: string) => r.metrics.find((m: any) => m.key === k);
     expect(v('received').value).toBe(60000); expect(v('completed').value).toBe(3); expect(v('average').value).toBe(20000);
     expect(v('given').value).toBe(7000); expect(v('recurring').value).toBe(1);
+    // Click-test W-09: singular wording for one report or one business.
+    expect(v('given').detail).toMatch(/^\d+ reports? from \d+ member business(es)?$/);
+    expect(v('given').detail).not.toMatch(/\b1 (reports|member businesses)\b/);
     // RR-88: the two open referrals received (P one, P two) are open deals in the receiver's CRM too, with no value entered.
     expect(v('pending')).toMatchObject({ value: 3, detail: '$250.00 open value' });
     expect(v('referrals_received').value).toBe(3); expect(v('referrals_provided').value).toBe(1); expect(v('qualified').value).toBe(2);

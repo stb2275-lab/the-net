@@ -69,6 +69,7 @@ import { notificationRoutes } from './v1/notifications.js';
 import { crmRoutes, linkRoutes } from './v1/crm.js';
 import { campaignRehearsalRoutes } from './v1/campaign-rehearsal.js';
 import { crmAppointmentRoutes } from './v1/crm-appointments.js';
+import { crmInboxRoutes } from './v1/crm-inbox.js';
 import { crmTicketRoutes } from './v1/crm-tickets.js';
 import { crmTexasRoutes } from './v1/crm-texas.js';
 import { crmPublicRoutes, platformWebhookRoutes, workflowRoutes } from './v1/workflows.js';
@@ -131,6 +132,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(crmRoutes, { prefix: '/crm' });
     await v1.register(campaignRehearsalRoutes, { prefix: '/crm' });
     await v1.register(crmAppointmentRoutes, { prefix: '/crm' });
+    await v1.register(crmInboxRoutes, { prefix: '/crm' });
     await v1.register(crmTicketRoutes, { prefix: '/crm' });
     await v1.register(crmTexasRoutes, { prefix: '/crm' });
     await v1.register(linkRoutes, { prefix: '/l' });

@@ -19,7 +19,7 @@ export default async function Impact() {
         <div className="wrap grid g3">
           <Feature icon="chart" title="Members report it">When a member does business with another member they met in THE NET, they record the amount on their Member-to-Member Revenue page.</Feature>
           <Feature icon="check" title="Added up as entered">Every report counts as the member entered it. Nobody checks or matches it against the other business. It is information, not a verified figure.</Feature>
-          <Feature icon="crest" title="Shown once three report">The network total appears once three or more member businesses have reported, so no single business's figures can be worked out.</Feature>
+          <Feature icon="crest" title="Shown once three businesses report">The network total appears once three or more member businesses have reported, so no single business's figures can be worked out.</Feature>
         </div>
         <div className="wrap" style={{ marginTop: 40 }}>
           <div className="panel" data-testid="impact-total"><h2>Reported by members so far</h2>

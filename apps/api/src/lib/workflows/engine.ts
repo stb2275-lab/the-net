@@ -320,6 +320,30 @@ const H: Record<string, Handler> = {
     if (id) await emitFrom(env, 'task.added', { taskId: id });
     return { detail: { taskId: id ?? null } };
   },
+  async edit_conversation(s, env) {
+    // RR-203: sets the status of the contact's linked conversations in the CRM inbox. It never reads or sends messages.
+    const nc = needContact(env); if (nc) return nc;
+    const status = String(s.config.status ?? '');
+    if (!['open', 'pending', 'resolved', 'archived'].includes(status)) return { outcome: 'skipped', detail: { reason: 'no_status' } };
+    const r = await env.t.query(`update crm_inbox_threads set status = $3 where business_id = $1 and contact_id = $2 and status <> $3 returning id`, [env.business.id, env.contact.id, status]);
+    if (!r.rowCount) return { outcome: 'skipped', detail: { reason: 'no_linked_conversation' } };
+    return { detail: { threads: r.rowCount, status } };
+  },
+  async update_appointment(s, env) {
+    const nc = needContact(env); if (nc) return nc;
+    const status = String(s.config.status ?? '');
+    if (!['held', 'no_show', 'canceled'].includes(status)) return { outcome: 'skipped', detail: { reason: 'no_status' } };
+    // The appointment from the trigger when it belongs to this contact, otherwise the contact's next scheduled appointment.
+    const fromEvent = typeof env.event?.appointmentId === 'string' ? env.event.appointmentId : null;
+    const a = (await env.t.query(`select * from crm_appointments where business_id = $1 and contact_id = $2 and status = 'scheduled' and ($3::uuid is null or id = $3::uuid)
+      order by starts_at limit 1`, [env.business.id, env.contact.id, fromEvent])).rows[0];
+    if (!a) return { outcome: 'skipped', detail: { reason: 'no_scheduled_appointment' } };
+    await env.t.query(`update crm_appointments set status = $2 where id = $1`, [a.id, status]);
+    const label = status === 'held' ? 'Held' : status === 'no_show' ? 'No-show' : 'Canceled';
+    await activity(env, 'meeting', `Appointment marked ${label} by a workflow: ${a.title}`);
+    await emitFrom(env, 'appointment.status', { appointmentId: a.id, title: a.title, status });
+    return { detail: { appointmentId: a.id, status } };
+  },
   async copy_contact(s, env) {
     const nc = needContact(env); if (nc) return nc;
     const target = String(s.config.targetBusinessId ?? '');

@@ -2860,30 +2860,53 @@ test('governance member tabs on the phone: a credential is submitted with only i
   const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
   const msg = (text) => tid('gov-msg').filter({ hasText: text }).waitFor();
 
-  // Credentials.
+  // Credentials (website RR-211 verification center).
   await go('/business/governance?tab=credentials');
+  await tid('vc-intro').getByText('A credential you add is your own statement until someone outside your business checks it. Your public page shows only checked credentials you chose to show, and only while the check is current. Do not send ID numbers or pictures of an ID.').waitFor();
   await tid('cred-none').waitFor();
+  assert.equal(await tid('cred-kind-8').count(), 0, 'the identity check has its own form');
   await tid('cred-kind-1').click();
   await tid('cred-issuer').fill(`Texas Department of Licensing ${fx.tag}`);
+  await tid('cred-jurisdiction').fill('Texas');
+  await tid('cred-scope').fill('Air conditioning and refrigeration');
   await tid('cred-number').fill('TX-ACR-998877');
   await tid('cred-expires').fill('2027-06-30');
   await tid('cred-url').fill('https://www.tdlr.texas.gov/');
-  await tid('cred-send').click();
+  await tid('cred-show').getByText('Show it on my public page once it is checked').click();
+  await tid('cred-send').getByText('Send for review').click();
   await msg('Saved.');
   const card = tid('credential').filter({ hasText: `Texas Department of Licensing ${fx.tag}` });
-  await card.filter({ hasText: 'Submitted' }).filter({ hasText: 'Contractor license' }).filter({ hasText: 'ending 8877 · expires 2027-06-30' }).waitFor();
+  await card.filter({ hasText: 'Waiting for review' }).filter({ hasText: 'Contractor license' }).waitFor();
+  await card.getByTestId('credential-issuer').getByText(`${fx.b.name}. Texas Department of Licensing ${fx.tag}, Texas`).waitFor();
+  await card.getByTestId('credential-scope').getByText('Air conditioning and refrigeration').waitFor();
+  await card.getByTestId('credential-last4').getByText('Number ending 8877').waitFor();
+  await card.getByTestId('credential-expiry').getByText('Issuer expiry 2027-06-30').waitFor();
   assert.ok(!(await card.innerText()).includes('998877'));
   let cr = (await ok('GET', `/v1/governance/credentials?businessId=${b.id}`, { token })).credentials;
-  assert.deepEqual(cr.map(c => [c.kind, c.status, c.numberLast4, c.expiresOn, c.verifyUrl, c.showOnProfile]), [['Contractor license', 'submitted', '8877', '2027-06-30', 'https://www.tdlr.texas.gov/', true]]);
-  assert.equal((await ok('GET', `/v1/governance/credentials/${cr[0].id}/number`, { token })).number, 'TX-ACR-998877');
-  await ok('POST', `/v1/governance/credentials/${cr[0].id}/review`, { token: adm, body: { decision: 'verified', note: 'Checked on the state lookup.' } });
+  assert.deepEqual(cr.map(c => [c.kind, c.status, c.jurisdiction, c.scope, c.numberLast4, c.expiresOn, c.verifyUrl, c.showOnProfile]), [['Contractor license', 'submitted', 'Texas', 'Air conditioning and refrigeration', '8877', '2027-06-30', 'https://www.tdlr.texas.gov/', true]]);
+  await card.getByTestId('credential-number').getByText('Show full number').click();
+  await card.getByTestId('credential-full').getByText('TX-ACR-998877').waitFor();
+  await card.getByTestId('credential-number').getByText('Hide number').click();
+  assert.equal(await card.getByTestId('credential-full').count(), 0);
+  await ok('POST', `/v1/governance/credentials/${cr[0].id}/review`, { token: adm, body: { decision: 'verified', method: 'issuer_lookup', note: 'Checked on the state lookup.' } });
   await go('/business/governance?tab=credentials');
-  await card.filter({ hasText: 'Verified' }).getByTestId('credential-note').filter({ hasText: 'Checked on the state lookup.' }).waitFor();
-  await card.getByTestId('credential-withdraw').click();
+  await card.filter({ hasText: 'Checked' }).getByTestId('credential-note').filter({ hasText: 'Checked on the state lookup.' }).waitFor();
+  await card.getByTestId('credential-method').getByText('How it was checked: Issuer lookup').waitFor();
+  await card.getByTestId('credential-valid').waitFor();
+  // The checked credential shows on the public member page while the check is current.
+  await go(`/m/${b.slug}`);
+  await tid('verified-credentials').getByText('THE NET checked each of these with the issuer or the document. A check is good through the date shown.').waitFor();
+  await tid('verified-credential').filter({ hasText: 'Contractor license' }).filter({ hasText: `Texas Department of Licensing ${fx.tag}, Texas. Air conditioning and refrigeration. Checked through ` }).waitFor();
+  await go('/business/governance?tab=credentials');
+  await card.getByTestId('credential-withdraw').getByText('Withdraw this credential').click();
   await msg('Saved.');
   await card.filter({ hasText: 'Withdrawn' }).waitFor();
   assert.equal(await card.getByTestId('credential-withdraw').count(), 0);
   assert.equal((await ok('GET', `/v1/governance/credentials?businessId=${b.id}`, { token })).credentials[0].status, 'withdrawn');
+  await go(`/m/${b.slug}`);
+  await tid('member-name').or(page.getByText(fx.b.name).first()).first().waitFor();
+  assert.equal(await tid('verified-credentials').count(), 0);
+  await go('/business/governance?tab=credentials');
 
   // Government affairs: Beta follows two topics; the association's draft position stays hidden until approved.
   await tid('gov-tab-policy').click();
@@ -7411,7 +7434,7 @@ test('Incubator and Tax Credit Workforce on the phone (website RR-188, RR-189): 
 
 test('click test pass 1 fixes on the phone (M-01, M-03): signed out, every My Business screen shows Sign in and asks the API nothing for a business; signed in without a business, business screens say so; event rows never start with a dot', async () => {
   const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
-  const screens = ['crm', 'library', 'numbers', 'profile', 'store', 'bids', 'network', 'networking', 'introductions', 'shares', 'bring-three', 'notifications', 'saved', 'incubator', 'notification-settings'];
+  const screens = ['crm', 'library', 'numbers', 'profile', 'store', 'bids', 'network', 'networking', 'introductions', 'shares', 'bring-three', 'notifications', 'saved', 'incubator', 'notification-settings', 'launches', 'collaborations'];
   const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
   const g = await gctx.newPage();
   const bad = []; const crashes = [];
@@ -7423,6 +7446,12 @@ test('click test pass 1 fixes on the phone (M-01, M-03): signed out, every My Bu
       await g.getByTestId('member-gate').waitFor();
       await g.getByTestId('gate-sign-in').filter({ hasText: 'Sign in' }).waitFor();
     }
+    // Click test P2-M02: the office inbox asks for sign in too, and never calls the inbox signed out.
+    const inbox = []; g.on('request', r => { if (r.url().includes('/v1/admin-messages/inbox')) inbox.push(r.url()); });
+    await g.goto(`${APP}/office`); await g.waitForLoadState('networkidle');
+    await g.getByTestId('member-gate').waitFor();
+    await g.getByTestId('gate-sign-in').filter({ hasText: 'Sign in' }).waitFor();
+    assert.deepEqual(inbox, []);
     await g.goto(`${APP}/business/contact/0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f`); await g.waitForLoadState('networkidle');
     await g.getByTestId('member-gate').waitFor();
     await g.getByTestId('gate-sign-in').click();
@@ -8108,6 +8137,57 @@ test('event recap on the phone (website RR-210): after the event ends the host a
   await go(`/events/${ev.id}`);
   await page.getByText(`Recap night ${fx.tag}`).first().waitFor();
   assert.equal(await tid('event-recap').count(), 0);
+});
+
+test('verification center on the phone (website RR-211): the owner asks for an identity check by sighting, THE NET checks it and the company registration, the owner asks to verify the business with the attestation and can withdraw the request', async () => {
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const adm = fx.admin.token; const b = fx.b.business;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const msg = (text) => tid('gov-msg').filter({ hasText: text }).waitFor();
+  await go('/business/governance?tab=credentials');
+  const bv = tid('business-verification');
+  await bv.getByText('Business verification').waitFor();
+  await tid('bv-first').getByText('First get your identity and your company registration checked. Then you can ask to verify the business.').waitFor();
+  const idf = tid('identity-form');
+  await idf.getByText('Someone at THE NET outside your business will see you and your ID in person or on a video call. Nothing about your ID is stored here.').waitFor();
+  await tid('id-issuer').fill(`Texas DPS ${fx.tag}`);
+  await tid('id-jurisdiction').fill('Texas');
+  await tid('id-scope').fill('Owner');
+  await tid('id-send').getByText('Ask for an identity check').click();
+  await msg('Saved.');
+  const idc = tid('credential').filter({ hasText: `Texas DPS ${fx.tag}` });
+  await idc.filter({ hasText: 'Representative identity' }).filter({ hasText: 'Waiting for review' }).waitFor();
+  assert.equal(await idc.getByTestId('credential-number').count(), 0);
+  const list = (await ok('GET', `/v1/governance/credentials?businessId=${b.id}`, { token: me })).credentials;
+  const id = list.find(c => c.issuer === `Texas DPS ${fx.tag}`);
+  assert.deepEqual([id.kind, id.numberLast4, id.verifyUrl, id.showOnProfile, id.hasEvidence], ['Representative identity', null, null, false, false]);
+  // The office refuses a document review for an identity, then checks it by sighting, and checks a company registration.
+  const bad = await call('POST', `/v1/governance/credentials/${id.id}/review`, { token: adm, body: { decision: 'verified', method: 'document_review', note: 'Looked at the document.' } });
+  assert.equal(bad.status >= 400, true);
+  await ok('POST', `/v1/governance/credentials/${id.id}/review`, { token: adm, body: { decision: 'verified', method: 'identity_sighting', note: 'Saw the owner and the ID on a video call.' } });
+  const reg = await ok('POST', '/v1/governance/credentials', { token: me, body: { businessId: b.id, kind: 'Company registration', issuer: `Texas Secretary of State ${fx.tag}`, jurisdiction: 'Texas', scope: 'Limited liability company', showOnProfile: false } });
+  await ok('POST', `/v1/governance/credentials/${reg.id}/review`, { token: adm, body: { decision: 'verified', method: 'issuer_lookup', note: 'Found the filing on the state lookup.' } });
+  await go('/business/governance?tab=credentials');
+  await idc.getByTestId('credential-method').getByText('How it was checked: Seen in person or on a video call').waitFor();
+  await tid('bv-identity').filter({ hasText: `Texas DPS ${fx.tag}, through ` }).click();
+  await tid('bv-registration').filter({ hasText: `Texas Secretary of State ${fx.tag}, through ` }).click();
+  assert.equal(await tid('bv-send').isDisabled(), true);
+  await tid('bv-attest').getByText('The legal name on file and my authority to act for the business are correct.').click();
+  await tid('bv-send').getByText('Ask to verify the business').click();
+  await msg('Saved.');
+  const rq = tid('business-verification-request');
+  await rq.getByText('Waiting for review').first().waitFor();
+  await rq.getByText(`Representative identity: current. Texas DPS ${fx.tag}. Seen in person or on a video call`).waitFor();
+  await rq.getByText(`Company registration: current. Texas Secretary of State ${fx.tag}, Texas`).waitFor();
+  assert.equal(await tid('bv-send').count(), 0);
+  const v = await ok('GET', `/v1/governance/business-verification?businessId=${b.id}`, { token: me });
+  assert.deepEqual([v.business.status, v.requests[0].status], ['pending', 'submitted']);
+  await tid('bv-withdraw').getByText('Withdraw the request').click();
+  await msg('Saved.');
+  await rq.getByText('Withdrawn').first().waitFor();
+  await bv.getByText('Not verified').first().waitFor();
+  // Leave no checked credentials behind for later tests.
+  for (const c of [id.id, reg.id]) await ok('POST', `/v1/governance/credentials/${c}/withdraw`, { token: me, body: {} });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

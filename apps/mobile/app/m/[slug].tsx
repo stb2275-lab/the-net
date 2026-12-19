@@ -16,6 +16,10 @@ import { SaveButton } from '../../src/components/save';
 import { AskBusiness } from '../../src/components/askbusiness';
 import { StoryPage, type PagePayload } from '../../src/components/storypage';
 import { PageCards } from '../../src/components/pagecards';
+import { credKindLabel } from '../../src/components/govmore';
+
+// Website RR-211: credentials THE NET checked, shown only while the check is current and only when the business chose to show them.
+type VCred = { id: string; kind: string; issuer: string; jurisdiction: string | null; scope: string | null; validUntil: string };
 
 const hostOf = (u: string) => u.replace(/^https?:\/\//i, '').split(/[/?#:]/)[0]!.replace(/^www\./i, '').toLowerCase();
 
@@ -27,7 +31,7 @@ export default function MemberScreen() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const [err, setErr] = useState<string | null>(null);
-  const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
+  const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[]; verifiedCredentials?: VCred[] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
   const b = data?.business;
   // Website RR-181: items from fellow members this business features, and its contact details and hours by its card's who-sees settings.
   const featured = useLoad(() => b ? api<{ listings: PublicListing[] }>(`/v1/listings/featured-on/${b.id}`).then(r => r.listings).catch(() => [] as PublicListing[]) : Promise.resolve([] as PublicListing[]), [b?.id, me?.user.id]);
@@ -97,6 +101,11 @@ export default function MemberScreen() {
           {contact.data.email ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcEmail}: `}</Text><Text accessibilityRole="link" testID="page-email" style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(`mailto:${contact.data!.email}`)}>{contact.data.email}</Text></P> : null}
           {contact.data.address ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcAddress}: `}</Text>{contact.data.address}</P> : null}
           {contact.data.hours ? <P testID="page-hours"><Text style={{ fontWeight: '700' }}>{`${t.pcHours}: `}</Text>{contact.data.hours}</P> : null}
+        </Card> : null}
+        {data?.verifiedCredentials?.length ? <Card testID="verified-credentials">
+          <H2>{t.vcChecked}</H2>
+          <P muted style={{ fontSize: 13 }}>{t.vcCheckedLine}</P>
+          {data.verifiedCredentials.map(c => <P key={c.id} testID="verified-credential" style={{ fontSize: 14, marginTop: 6 }}><Text style={{ fontWeight: '700' }}>{credKindLabel(t, c.kind)}</Text>{`\n${c.issuer}${c.jurisdiction ? `, ${c.jurisdiction}` : ''}${c.scope ? `. ${c.scope}` : ''}. ${t.vcCheckedThrough.replace('{d}', c.validUntil)}`}</P>)}
         </Card> : null}
         {story.data ? <StoryPage p={story.data} /> : null}
         <PageCards businessId={b.id} name={b.name} />

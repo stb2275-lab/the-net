@@ -7,6 +7,7 @@ import { useI18n } from '../lib/i18n';
 import { errorText } from '../lib/errors';
 import { money, day, monthLabel } from '../lib/format';
 import { useSession } from '../lib/session';
+import { DateTimeField } from './datetimefield';
 
 // The rest of the website's /portal/governance for members: credentials, government affairs, group buying and sponsored placements.
 // Review queues, tracking items, supplier offers and placement review stay with the administrators on the website.
@@ -27,43 +28,125 @@ function useAct(setMsg: SetMsg, reload: () => void) {
   return { busy, run };
 }
 
-type Cred = { id: string; business: string; kind: string; issuer: string; numberLast4: string | null; expiresOn: string | null; expired: boolean; status: string; verifyUrl: string | null; showOnProfile: boolean; reviewNote: string | null };
+type Cred = { id: string; business: string; kind: string; issuer: string; jurisdiction: string | null; scope: string | null; numberLast4: string | null; expiresOn: string | null; validUntil: string | null;
+  status: string; recordedStatus: string; verifyUrl: string | null; reviewNote: string | null; reviewMethod: string | null; hasEvidence: boolean; canManage: boolean };
+type BizReq = { id: string; business: string; legalName: string; status: string; reviewNote: string | null; identityCurrent: boolean; registrationCurrent: boolean; identityIssuer: string; identityMethod: string;
+  registrationIssuer: string; registrationJurisdiction: string; registrationScope: string };
+const IDENTITY = 'Representative identity';
+/** The API's credential kinds in order (apps/api/src/lib/verification.ts), named by gvCredKind_<index>. */
+export const CRED_KINDS = ['Business license', 'Contractor license', 'Professional license', 'General liability insurance', 'Workers compensation insurance', 'Bond', 'Certification', 'Company registration', IDENTITY];
+export const credKindLabel = (t: unknown, k: string) => (t as Record<string, string>)[`gvCredKind_${CRED_KINDS.indexOf(k)}`] ?? k;
 
+// Website RR-211 (V30 0065): the verification center on Governance, Credentials, member side. A credential is the member's own statement
+// until someone outside the business checks it and names how; the owner asks for a representative identity check (in person or on a video
+// call, no ID numbers or pictures); business verification needs a current identity check and a current company registration.
+// The review queues stay with THE NET reviewers on the website office.
 export function CredentialsTab({ setMsg }: { setMsg: SetMsg }) {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { business } = useSession();
-  const { data, error, loading, reload } = useLoad(() => business ? api<{ kinds: string[]; credentials: Cred[] }>(`/v1/governance/credentials?businessId=${business.id}`) : Promise.resolve(null), [business?.id], `gov-cred-${business?.id ?? ''}`);
+  const manages = !!business && ['owner', 'manager'].includes(business.role); const owner = business?.role === 'owner';
+  const { data, error, loading, reload } = useLoad(async () => {
+    if (!business || !manages) return null;
+    const [c, ev, rq] = await Promise.all([api<{ kinds: string[]; credentials: Cred[] }>(`/v1/governance/credentials?businessId=${business.id}`),
+      api<{ assets: { id: string; name: string }[] }>(`/v1/governance/credentials/evidence-options?businessId=${business.id}`),
+      api<{ business: { status: string; expires: string | null } | null; requests: BizReq[] }>(`/v1/governance/business-verification?businessId=${business.id}`)]);
+    return { ...c, assets: ev.assets, verification: rq };
+  }, [business?.id, manages], `gov-cred-${business?.id ?? ''}`);
   const { busy, run } = useAct(setMsg, reload);
-  const blank = { kind: '', issuer: '', number: '', expiresOn: '', verifyUrl: '', showOnProfile: true };
+  const blank = { kind: '', issuer: '', jurisdiction: '', scope: '', number: '', expiresOn: '', verifyUrl: '', evidenceMediaId: '', showOnProfile: false };
   const [f, setF] = useState(blank);
+  const [idf, setIdf] = useState({ issuer: '', jurisdiction: '', scope: '' });
+  const [pickId, setPickId] = useState(''); const [pickReg, setPickReg] = useState(''); const [attest, setAttest] = useState(false);
+  const [full, setFull] = useState<Record<string, string>>({});
   if (!business) return <P muted testID="cred-no-business">{t.gvAddBusinessFirst}</P>;
+  if (!manages) return <><P muted style={{ fontSize: 13 }} testID="vc-intro">{t.vcIntro}</P><P testID="vc-no-manage">{t.vcOwnersOnly}</P></>;
   if (loading || error || !data) return <LoadState loading={loading} error={error} onRetry={reload} hasData={false} />;
-  const kindLabel = (k: string) => tx[`gvCredKind_${data.kinds.indexOf(k)}`] ?? k;
-  const valid = !!f.kind && f.issuer.trim().length >= 2 && (!f.number.trim() || f.number.trim().length >= 2) && (!f.expiresOn || DATE.test(f.expiresOn)) && (!f.verifyUrl || HTTPS.test(f.verifyUrl));
-  const send = () => run('/v1/governance/credentials', { body: { businessId: business.id, kind: f.kind, issuer: f.issuer.trim(), number: f.number.trim() || undefined, expiresOn: f.expiresOn || undefined, verifyUrl: f.verifyUrl.trim() || undefined, showOnProfile: f.showOnProfile } }, () => setF(blank));
+  const kindLabel = (k: string) => credKindLabel(t, k);
+  const say = (s: string) => tx[`vcSt_${s}`] ?? s;
+  const method = (m: string) => tx[`vcM_${m}`] ?? m;
+  const valid = !!f.kind && f.issuer.trim().length >= 2 && f.jurisdiction.trim().length >= 2 && f.scope.trim().length >= 2 && (!f.number.trim() || f.number.trim().length >= 2) && (!f.expiresOn || DATE.test(f.expiresOn)) && (!f.verifyUrl || HTTPS.test(f.verifyUrl));
+  const send = () => run('/v1/governance/credentials', { body: { businessId: business.id, kind: f.kind, issuer: f.issuer.trim(), jurisdiction: f.jurisdiction.trim(), scope: f.scope.trim(), number: f.number.trim() || undefined,
+    expiresOn: f.expiresOn || undefined, verifyUrl: f.verifyUrl.trim() || undefined, evidenceMediaId: f.evidenceMediaId || undefined, showOnProfile: f.showOnProfile } }, () => setF(blank));
+  const askId = () => run('/v1/governance/credentials', { body: { businessId: business.id, kind: IDENTITY, issuer: idf.issuer.trim(), jurisdiction: idf.jurisdiction.trim(), scope: idf.scope.trim(), showOnProfile: false } }, () => setIdf({ issuer: '', jurisdiction: '', scope: '' }));
+  const showNumber = async (c: Cred) => {
+    if (full[c.id]) { setFull(x => { const y = { ...x }; delete y[c.id]; return y; }); return; }
+    try { const r = await api<{ number: string | null }>(`/v1/governance/credentials/${c.id}/number`); setFull(x => ({ ...x, [c.id]: r.number ?? t.vcNoNumber })); }
+    catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+  };
+  const openEvidence = async (c: Cred) => {
+    try { const r = await api<{ url: string }>(`/v1/governance/credentials/${c.id}/evidence`); const u = new URL(r.url); if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) throw new Error(); Linking.openURL(u.toString()); }
+    catch (e) { setMsg({ tone: 'error', text: e instanceof Error && !e.message ? t.vcUnsafe : errorText(e, t) }); }
+  };
+  const ids = data.credentials.filter(c => c.kind === IDENTITY && c.status === 'verified');
+  const regs = data.credentials.filter(c => c.kind === 'Company registration' && c.status === 'verified');
+  const v = data.verification;
   return (
     <>
+      <P muted style={{ fontSize: 13 }} testID="vc-intro">{t.vcIntro}</P>
       <H2>{t.gvYourCreds}</H2>
       {data.credentials.length ? data.credentials.map(c => <Card key={c.id} testID="credential">
-        <Eyebrow>{`${tx[`gvCredSt_${c.status}`] ?? c.status}${c.expired ? ` · ${t.gvExpired}` : ''}`}</Eyebrow>
+        <Eyebrow>{say(c.status)}</Eyebrow>
         <P style={{ fontWeight: '700' }}>{kindLabel(c.kind)}</P>
-        <P muted style={{ fontSize: 13 }}>{[c.business, c.issuer, c.numberLast4 ? `${t.gvEnding} ${c.numberLast4}` : '', c.expiresOn ? `${t.gvExpires} ${c.expiresOn}` : ''].filter(Boolean).join(' · ')}</P>
+        <P muted style={{ fontSize: 13 }} testID="credential-issuer">{`${c.business}. ${c.issuer}${c.jurisdiction ? `, ${c.jurisdiction}` : ''}`}</P>
+        {c.scope ? <P style={{ fontSize: 13 }} testID="credential-scope">{c.scope}</P> : null}
+        {c.numberLast4 ? <P muted style={{ fontSize: 13 }} testID="credential-last4">{t.vcEnding.replace('{n}', c.numberLast4)}</P> : null}
+        {c.expiresOn ? <P muted style={{ fontSize: 13 }} testID="credential-expiry">{t.vcExpiry.replace('{d}', c.expiresOn)}</P> : null}
+        {c.validUntil ? <P muted style={{ fontSize: 13 }} testID="credential-valid">{t.vcGoodThrough.replace('{d}', c.validUntil)}</P> : null}
+        {c.reviewMethod ? <P muted style={{ fontSize: 13 }} testID="credential-method">{t.vcHow.replace('{m}', method(c.reviewMethod))}</P> : null}
         {c.reviewNote ? <P style={{ fontSize: 13 }} testID="credential-note">{c.reviewNote}</P> : null}
-        {c.verifyUrl ? <P style={{ fontSize: 13 }} accessibilityRole="link" onPress={() => Linking.openURL(c.verifyUrl!)}>{t.gvIssuerLookup}</P> : null}
-        {c.status === 'submitted' || c.status === 'verified' ? <Row><Button small kind="line" title={t.gvWithdraw} busy={busy} onPress={() => run(`/v1/governance/credentials/${c.id}/withdraw`, { body: {} })} testID="credential-withdraw" /></Row> : null}
+        {c.verifyUrl ? <P style={{ fontSize: 13, textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => Linking.openURL(c.verifyUrl!)}>{t.vcLookup}</P> : null}
+        {c.numberLast4 ? <Button small kind="line" title={full[c.id] ? t.vcHideNumber : t.vcShowNumber} onPress={() => showNumber(c)} testID="credential-number" /> : null}
+        {full[c.id] ? <P testID="credential-full">{full[c.id]}</P> : null}
+        {c.hasEvidence ? <Button small kind="line" title={t.vcEvidence} onPress={() => openEvidence(c)} testID="credential-evidence" /> : null}
+        {['submitted', 'verified', 'expired'].includes(c.recordedStatus) ? <Row><Button small kind="line" title={t.vcWithdraw} busy={busy} onPress={() => run(`/v1/governance/credentials/${c.id}/withdraw`, { body: {} })} testID="credential-withdraw" /></Row> : null}
       </Card>) : <P muted testID="cred-none">{t.gvNoneOnFile}</P>}
       <Card testID="cred-form">
-        <H2>{t.gvSubmitCred}</H2>
+        <H2>{t.vcAdd}</H2>
         <P style={{ fontSize: 13, marginBottom: 4 }}>{t.gvType}</P>
-        <Row style={{ marginBottom: 8 }}>{data.kinds.map((k, i) => <Chip key={k} label={kindLabel(k)} active={f.kind === k} onPress={() => setF({ ...f, kind: k })} testID={`cred-kind-${i}`} />)}</Row>
-        <Field label={t.gvIssuer} value={f.issuer} onChangeText={v => setF({ ...f, issuer: v })} maxLength={160} testID="cred-issuer" />
-        <Field label={t.gvLicenseNumber} value={f.number} onChangeText={v => setF({ ...f, number: v })} maxLength={80} autoCapitalize="none" testID="cred-number" />
-        <Field label={t.gvExpiresOn} value={f.expiresOn} onChangeText={v => setF({ ...f, expiresOn: v })} maxLength={10} autoCapitalize="none" placeholder="2027-06-30" testID="cred-expires" />
-        <Field label={t.gvVerifyLink} value={f.verifyUrl} onChangeText={v => setF({ ...f, verifyUrl: v })} maxLength={500} autoCapitalize="none" keyboardType="url" placeholder="https://" testID="cred-url" />
-        <P testID="cred-show" accessibilityRole="checkbox" accessibilityState={{ checked: f.showOnProfile }} aria-checked={f.showOnProfile} onPress={() => setF({ ...f, showOnProfile: !f.showOnProfile })}>{f.showOnProfile ? '☑' : '☐'} {t.gvShowBadge}</P>
-        <P muted style={{ fontSize: 13 }}>{t.gvCredPrivacy}</P>
-        <Button title={t.gvSubmitForVerification} busy={busy} disabled={!valid} onPress={send} testID="cred-send" />
+        <Row style={{ marginBottom: 8 }}>{data.kinds.map((k, i) => k === IDENTITY ? null : <Chip key={k} label={kindLabel(k)} active={f.kind === k} onPress={() => setF({ ...f, kind: k })} testID={`cred-kind-${i}`} />)}</Row>
+        <Field label={t.vcIssuer} value={f.issuer} onChangeText={v => setF({ ...f, issuer: v })} maxLength={160} testID="cred-issuer" />
+        <Field label={t.vcWhere} value={f.jurisdiction} onChangeText={v => setF({ ...f, jurisdiction: v })} maxLength={160} testID="cred-jurisdiction" />
+        <Field label={t.vcCovers} value={f.scope} onChangeText={v => setF({ ...f, scope: v })} maxLength={500} testID="cred-scope" />
+        <Field label={t.vcNumber} value={f.number} onChangeText={v => setF({ ...f, number: v })} maxLength={80} autoCapitalize="none" testID="cred-number" />
+        <DateTimeField mode="date" label={t.vcIssuerExpiry} value={f.expiresOn} onChange={v => setF({ ...f, expiresOn: v })} testID="cred-expires" />
+        <Field label={t.vcLookupPage} value={f.verifyUrl} onChangeText={v => setF({ ...f, verifyUrl: v })} maxLength={500} autoCapitalize="none" keyboardType="url" placeholder="https://" testID="cred-url" />
+        {data.assets.length ? <><P style={{ fontSize: 13, marginBottom: 4 }}>{t.vcScan}</P>
+          <Row style={{ marginBottom: 8 }}>{data.assets.map(x => <Chip key={x.id} label={x.name} active={f.evidenceMediaId === x.id} onPress={() => setF({ ...f, evidenceMediaId: f.evidenceMediaId === x.id ? '' : x.id })} testID="cred-evidence" />)}</Row></> : null}
+        <P testID="cred-show" accessibilityRole="checkbox" accessibilityState={{ checked: f.showOnProfile }} aria-checked={f.showOnProfile} onPress={() => setF({ ...f, showOnProfile: !f.showOnProfile })}>{f.showOnProfile ? '☑' : '☐'} {t.vcShow}</P>
+        <P muted style={{ fontSize: 13 }}>{t.vcEncrypted}</P>
+        <Button title={t.vcSend} busy={busy} disabled={!valid} onPress={send} testID="cred-send" />
+      </Card>
+      {owner ? <Card testID="identity-form">
+        <H2>{t.vcAskId}</H2>
+        <Field label={t.vcIdIssuer} value={idf.issuer} onChangeText={v => setIdf({ ...idf, issuer: v })} maxLength={160} testID="id-issuer" />
+        <Field label={t.vcIdWhere} value={idf.jurisdiction} onChangeText={v => setIdf({ ...idf, jurisdiction: v })} maxLength={160} testID="id-jurisdiction" />
+        <Field label={t.vcIdRole} value={idf.scope} onChangeText={v => setIdf({ ...idf, scope: v })} maxLength={500} testID="id-scope" />
+        <P muted style={{ fontSize: 13 }}>{t.vcIdLine}</P>
+        <Button title={t.vcAskId} busy={busy} disabled={idf.issuer.trim().length < 2 || idf.jurisdiction.trim().length < 2 || idf.scope.trim().length < 2} onPress={askId} testID="id-send" />
+      </Card> : null}
+      <Card testID="business-verification">
+        <H2>{t.vcBizTitle}</H2>
+        <Eyebrow>{say(v.business?.status ?? 'unverified')}</Eyebrow>
+        {v.business?.expires ? <P style={{ fontSize: 13 }} testID="bv-through">{t.vcBizThrough.replace('{d}', v.business.expires)}</P> : null}
+        {v.requests.map(r => <Card key={r.id} testID="business-verification-request">
+          <Eyebrow>{say(r.status)}</Eyebrow>
+          <P style={{ fontWeight: '700' }}>{r.business}</P>
+          <P>{r.legalName}</P>
+          <P style={{ fontSize: 13 }}>{`${t.vcBizId.replace('{s}', r.identityCurrent ? t.vcCurrent : t.vcNotCurrent)} ${r.identityIssuer}. ${method(r.identityMethod)}`}</P>
+          <P style={{ fontSize: 13 }}>{`${t.vcBizReg.replace('{s}', r.registrationCurrent ? t.vcCurrent : t.vcNotCurrent)} ${r.registrationIssuer}, ${r.registrationJurisdiction}`}</P>
+          <P style={{ fontSize: 13 }}>{r.registrationScope}</P>
+          {r.reviewNote ? <P style={{ fontSize: 13 }}>{r.reviewNote}</P> : null}
+          {r.status === 'submitted' && owner ? <Button small kind="line" title={t.vcBizWithdraw} busy={busy} onPress={() => run(`/v1/governance/business-verification/${r.id}/withdraw`, { body: {} })} testID="bv-withdraw" /> : null}
+        </Card>)}
+        {owner && !v.requests.some(r => r.status === 'submitted') ? (ids.length && regs.length ? <>
+          <P style={{ fontSize: 13, marginBottom: 4 }}>{t.vcPickId}</P>
+          <Row style={{ marginBottom: 8 }}>{ids.map(c => <Chip key={c.id} label={t.vcThrough.replace('{i}', c.issuer).replace('{d}', c.validUntil ?? '')} active={pickId === c.id} onPress={() => setPickId(c.id)} testID="bv-identity" />)}</Row>
+          <P style={{ fontSize: 13, marginBottom: 4 }}>{t.vcPickReg}</P>
+          <Row style={{ marginBottom: 8 }}>{regs.map(c => <Chip key={c.id} label={t.vcThrough.replace('{i}', c.issuer).replace('{d}', c.validUntil ?? '')} active={pickReg === c.id} onPress={() => setPickReg(c.id)} testID="bv-registration" />)}</Row>
+          <P testID="bv-attest" accessibilityRole="checkbox" accessibilityState={{ checked: attest }} aria-checked={attest} onPress={() => setAttest(x => !x)}>{attest ? '☑' : '☐'} {t.vcAttest}</P>
+          <Button title={t.vcBizAsk} busy={busy} disabled={!pickId || !pickReg || !attest} onPress={() => run('/v1/governance/business-verification', { body: { businessId: business.id, identityCredentialId: pickId, registrationCredentialId: pickReg, attest: true } }, () => { setPickId(''); setPickReg(''); setAttest(false); })} testID="bv-send" />
+        </> : <P muted testID="bv-first">{t.vcBizFirst}</P>) : null}
       </Card>
     </>
   );

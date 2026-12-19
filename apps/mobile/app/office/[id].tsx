@@ -6,13 +6,14 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
+import { withMember } from '../../src/components/membergate';
 import { errorText } from '../../src/lib/errors';
 import { dateTime } from '../../src/lib/format';
 import { color } from '../../src/theme';
 
 type Thread = { message: { id: string; subject: string; body: string; sentAt: string }; replies: { id: string; fromMe: boolean; body: string; createdAt: string }[] };
 
-export default function OfficeThread() {
+function OfficeThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const { me } = useSession();
@@ -44,3 +45,6 @@ export default function OfficeThread() {
     </Screen>
   );
 }
+
+// Click test P2-M02: signed out, the office inbox asks the visitor to sign in like the My Business screens, without calling the inbox.
+export default withMember(OfficeThread, false);

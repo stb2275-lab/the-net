@@ -28,6 +28,16 @@ const fieldSchema = z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), 
   required: z.boolean().default(false), options: z.array(z.string().max(80)).max(30).optional(), mapTo: z.enum(['first_name', 'last_name', 'email', 'phone', 'title', 'birth_date']).optional() });
 
 export const workflowRoutes: FastifyPluginAsyncZod = async (app) => {
+  // V30 0050: how many of this business's waiting messages would be ready if a sending service were connected, and why the rest are held.
+  // Counts only. Nothing is sent; checks older than ten minutes read as not checked.
+  app.get('/:businessId/marketing/delivery-readiness', { schema: { tags: ['crm-workflows'], params: P } }, async req => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await manager(t, req.params.businessId);
+      const rows = (await t.query('select * from app.crm_outbound_readiness($1)', [req.params.businessId])).rows;
+      return { externalDeliveryEnabled: false, counts: rows.map(r => ({ disposition: r.disposition, reason: r.reason, total: Number(r.total) })) };
+    });
+  });
   // What can be built, with GoHighLevel names and honest availability.
   app.get('/workflow-catalog', { schema: { tags: ['crm-workflows'] } }, async () => ({ triggers: TRIGGERS, actions: ACTIONS,
     source: ['https://help.gohighlevel.com/support/solutions/articles/155000002292-a-list-of-workflow-triggers', 'https://help.gohighlevel.com/support/solutions/articles/155000002294'] }));

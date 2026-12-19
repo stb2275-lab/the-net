@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { bad, forbidden, notFound } from '../../lib/errors.js';
 import { appointmentIcs } from '../../lib/ics.js';
 import type { Tx } from '../../db.js';
+import { emit } from '../../lib/workflows/engine.js';
 
 // RR-114 (C21-0286, 0292, 0299, 0301, 0302; matching member app R-119): appointments with a CRM contact, and the member record on a
 // contact linked to a member. Appointments: title, Central date and time, 5 to 480 minutes, in person, phone call or video call, an address
@@ -59,6 +60,7 @@ export const crmAppointmentRoutes: FastifyPluginAsyncZod = async (app) => {
         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`, [req.params.businessId, b.contactId, b.title, b.startsAt, b.durationMin, b.mode, b.location || null, b.videoUrl || null, b.notes || null,
         c.owner_user_id ?? (r === 'sales_rep' ? u.userId : null), u.userId])).rows[0];
       await log(t, a, `Appointment scheduled: ${describe(a)}`, u.userId);
+      await emit(t, req.params.businessId, 'appointment.booked', { contactId: a.contact_id, payload: { appointmentId: a.id, title: a.title, startsAt: new Date(a.starts_at).toISOString(), mode: a.mode } });
       return view(a);
     });
     return reply.code(201).send(out);
@@ -84,7 +86,10 @@ export const crmAppointmentRoutes: FastifyPluginAsyncZod = async (app) => {
         b.location ?? null, b.videoUrl ?? null, b.notes ?? null, b.status ?? null])).rows[0];
       if (!a) throw forbidden();
       if (edits.length) await log(t, a, `Appointment changed: ${describe(a)}`, u.userId);
-      if (b.status) await log(t, a, `Appointment marked ${STATUS_LABEL[b.status]}: ${a.title}, ${when(new Date(a.starts_at))}`, u.userId);
+      if (b.status) {
+        await log(t, a, `Appointment marked ${STATUS_LABEL[b.status]}: ${a.title}, ${when(new Date(a.starts_at))}`, u.userId);
+        await emit(t, req.params.businessId, 'appointment.status', { contactId: a.contact_id, payload: { appointmentId: a.id, title: a.title, status: b.status } });
+      }
       return view(a);
     });
   });

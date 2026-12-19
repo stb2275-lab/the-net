@@ -1,5 +1,7 @@
 import type { Tx } from '../db.js';
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 // EI-14 Member-to-Member Revenue metrics by reporting period. Revenue figures are member reports added up as entered (Steven 2026-12-17:
 // "just add up what they say and let it calculate on its own ... This is information only"). Contracts, retainers and invoices are not tracked.
 export const PERIODS = ['today', 'week', 'month', 'quarter', 'year', 'lifetime', 'custom'] as const;
@@ -217,7 +219,7 @@ export async function revenueMetrics(t: Tx, biz: string, range: { period: string
   const m = (key: string, group: Metric['group'], label: string, value: number | null, format: Fmt, detail?: string): Metric => ({ key, group, label, value, format, definition: DEFINITIONS[key]!, ...(detail ? { detail } : {}) });
   const metrics: Metric[] = [
     m('received', 'financial', 'Total business received', received, 'money'),
-    m('given', 'financial', 'Total business generated for other members', Number(given.amount_cents ?? 0), 'money', `${given.reports ?? 0} reports from ${given.businesses ?? 0} member businesses`),
+    m('given', 'financial', 'Total business generated for other members', Number(given.amount_cents ?? 0), 'money', `${plural(Number(given.reports ?? 0), 'report', 'reports')} from ${plural(Number(given.businesses ?? 0), 'member business', 'member businesses')}`),
     m('completed', 'financial', 'Completed transactions', completed, 'count'),
     m('average', 'financial', 'Average transaction value', completed ? Math.round(received / completed) : null, 'money'),
     m('recurring', 'financial', 'Recurring business', recurring.n, 'count'),

@@ -18,6 +18,8 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   interviewRecorded: { text: 'Marked recorded. The owner can now give consent to publish.', fields: [] },
   interviewDeclined: { text: 'Request declined. The member gets a notice.', fields: [] },
   collabCompleted: { text: 'Marked done. It counts as a completed collaboration for both businesses.', fields: [] },
+  membershipCanceled: { text: 'Canceled. Your membership stays active until the end of the period you paid for, then ends. You can resume before then.', fields: [] },
+  membershipResumed: { text: 'Resumed. Your membership continues.', fields: [] },
   sponsorActivated: { text: 'Sponsorship activated. The business has membership through the end of the agreement, unless it already pays its own dues.', fields: [] },
   memberLinked: { text: 'Linked to the member business.', fields: [] },
   memberUnlinked: { text: 'Link removed.', fields: [] },

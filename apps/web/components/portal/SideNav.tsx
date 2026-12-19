@@ -41,7 +41,9 @@ export const PORTAL: { group: string; links: { href: string; label: string; icon
 // Click test W-01: an applicant who has not paid sees only these pages. W-02: Admin Console and Moderation show only to office staff.
 export const UNPAID_OPEN = ['/portal', '/portal/notifications', '/portal/profile', '/portal/incubator', '/portal/settings', '/portal/payments', '/portal/team-accept', '/portal/appeal'];
 const STAFF_ONLY = ['/portal/admin', '/portal/moderation'];
-export const openToUnpaid = (path: string) => UNPAID_OPEN.some(h => h === '/portal' ? path === '/portal' : path === h || path.startsWith(h + '/'));
+// The leadership portal checks its own access (only leaders the office named), so it is not closed by the dues gate; it is not added to the menu.
+const GATE_OPEN = [...UNPAID_OPEN, '/portal/leadership'];
+export const openToUnpaid = (path: string) => GATE_OPEN.some(h => h === '/portal' ? path === '/portal' : path === h || path.startsWith(h + '/'));
 export function SideNav({ name, business, limited = false, staff = false }: { name: string; business: string | null; limited?: boolean; staff?: boolean }) {
   const path = usePathname();
   const groups = PORTAL.map(g => ({ ...g, links: g.links.filter(l => (staff || !STAFF_ONLY.includes(l.href)) && (!limited || UNPAID_OPEN.includes(l.href))) })).filter(g => g.links.length);

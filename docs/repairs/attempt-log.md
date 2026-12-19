@@ -339,6 +339,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M135 | Event meeting board with guest notes and CRM follow-ups on the phone (website RR-206) | 1 | 04722b8 | READY FOR VERIFICATION |
 | RR-M136 | Business launch requests and Collaborations on the phone (website RR-207, RR-208) | 1 | 5113164 | READY FOR VERIFICATION |
 | RR-M137 | Event recap from the business media library on the phone (website RR-210) | 1 | 7e00fed | READY FOR VERIFICATION |
+| RR-M138 | Verification center and office inbox signed out on the phone (website RR-211, click test P2-M02) | 1 | 258fe9f | READY FOR VERIFICATION |
 | RR-194 | Click test pass 1, findings W-03 to W-06 and W-08 to W-14 (no register line) | 1 | a50a4e3 | READY FOR VERIFICATION |
 | RR-195 | Click test pass 1, finding W-01, and the menu part of W-02 (no register line) | 1 | b544a75 | READY FOR VERIFICATION |
 | RR-196 | Click test pass 1, findings W-02 (tabs) and W-07 (no register line) | 1 | 457dbfd | READY FOR VERIFICATION |

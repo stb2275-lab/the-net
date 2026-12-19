@@ -78,8 +78,9 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
           {m.paidThrough ? <div className="row"><span>Paid through</span><span>{dateParts(m.paidThrough).long}</span></div> : null}
           {m.grace ? <div className="row" data-testid="dues-grace"><span>Grace period</span><span>Dues past due since {dateParts(m.grace.pastDueSince + 'T12:00:00').full}, grace period until {dateParts(m.grace.lastDay + 'T12:00:00').full}</span></div> : null}
           {m.currentPeriodEnd ? <div className="row"><span>Current period ends</span><span>{dateParts(m.currentPeriodEnd).long}</span></div> : null}
+          {m.onCardSubscription ? <div className="row" data-testid="dues-renewal"><span>Renewal</span><span>{m.autoRenew ? `Renews automatically on your card each ${m.plan?.interval === 'year' ? 'year' : 'month'}` : 'Renewal stopped. No more charges after the current period.'}</span></div> : null}
           {m.cancelAtPeriodEnd ? <p className="small">This membership is set to end at the close of the current period.</p> : null}
-          {payOn && canPay && !['suspended', 'canceled'].includes(m.status) && !m.complimentary ? <div style={{ marginTop: 12 }}>
+          {payOn && canPay && !m.onCardSubscription && !['suspended', 'canceled'].includes(m.status) && !m.complimentary ? <div style={{ marginTop: 12 }}>
             {(pg?.drive?.running && !pg.drive.amountOpen) || m.plan?.priceCents ? <PayButton purpose="dues" back="/portal/settings" label="Pay dues by card" fields={{ businessId: bizId }} />
               : <p className="small muted">Card payment opens once the membership office sets the dues amount.</p>}</div> : null}
           <p className="small"><a href="/portal/payments">Payment history</a></p>
@@ -89,10 +90,10 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
       </div>
       <div className="panel"><h2>Change your membership</h2>
         {!isOwner ? <p className="muted">Only the business owner can cancel or resume the membership.</p> : !m ? null : m.cancelAtPeriodEnd || ['canceled'].includes(m.status) ? (
-          <Act path="/v1/membership/resume" back={back}><input type="hidden" name="businessId" value={bizId} /><p className="small">Resume to keep your listing, story page and records active.</p><Btn>Resume membership</Btn></Act>
+          <Act path="/v1/membership/resume" back={back}><input type="hidden" name="businessId" value={bizId} /><p className="small">{m.onCardSubscription ? 'Resume to turn the automatic renewal back on and keep your listing, story page and records active.' : 'Resume to keep your listing, story page and records active.'}</p><Btn>Resume membership</Btn></Act>
         ) : (
           <Act path="/v1/membership/cancel" back={back}><input type="hidden" name="businessId" value={bizId} />
-            <p className="small">Cancellation takes effect at the end of the paid period. Your records stay available to export.</p>
+            <p className="small">{m.onCardSubscription ? 'Canceling stops the automatic renewal on your card. Your membership runs to the end of the period you paid for, and your records stay available to export.' : 'Cancellation takes effect at the end of the paid period. Your records stay available to export.'}</p>
             <Field label="Reason (optional)" name="reason" type="textarea" rows={3} />
             <label className="small chk"><input type="checkbox" required /> I understand my listing and member access end with the current period.</label>
             <div style={{ marginTop: 10 }}><Btn kind="line">Cancel at period end</Btn></div></Act>

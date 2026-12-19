@@ -5,6 +5,17 @@ import { enqueue } from '../../lib/outbox.js';
 import { bad, notFound, conflict } from '../../lib/errors.js';
 import { requireBizRole } from '../../lib/guard.js';
 import { applyDuesGrace } from './membership-program.js';
+import { subscriptionClient } from './payments.js';
+import { ApiError } from '../../lib/errors.js';
+
+// RR-224: dues on a card renew each month through Stripe (test mode). Canceling or resuming here tells Stripe too, so the card stops or keeps being charged.
+async function tellStripe(app: any, sub: string | null, cancel: boolean) {
+  if (!sub) return;
+  const subs = subscriptionClient(app);
+  if (!subs) throw new ApiError(503, 'payments_not_enabled', 'Card payments are not turned on here, so the renewal cannot be changed right now.');
+  try { await subs.update(sub, { cancel_at_period_end: cancel }); }
+  catch { throw new ApiError(502, 'stripe_unavailable', 'Stripe did not take the change. Nothing was changed. Try again in a few minutes.'); }
+}
 
 export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/plans', { schema: { tags: ['membership'], querystring: z.object({ locale: z.enum(['en', 'es']).default('en') }) } }, async (req) => {
@@ -12,7 +23,7 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
       from membership_plans p left join plan_entitlements e on e.plan_id = p.id where p.active group by p.id order by p.tier_rank nulls last, p.price_cents nulls last`));
     const es = req.query.locale === 'es';
     return { plans: r.rows.map(p => ({ id: p.id, key: p.key, name: es ? p.name_es : p.name_en, description: es ? p.description_es : p.description_en,
-      tierRank: p.tier_rank, priceCents: p.price_cents, amountOpen: p.price_cents == null, currency: p.currency, interval: p.billing_interval, graceDays: p.grace_days, entitlements: p.entitlements })) };
+      tierRank: p.tier_rank, whoFor: p.who_for ?? null, priceCents: p.price_cents, amountOpen: p.price_cents == null, currency: p.currency, interval: p.billing_interval, graceDays: p.grace_days, entitlements: p.entitlements })) };
   });
 
   app.post('/applications', { schema: { tags: ['membership'], body: z.object({ businessId: z.string().uuid(),
@@ -55,7 +66,7 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
       const apps = (await t.query(`select id, status, submitted_at, reviewed_at, decision_note, paid_at, plan_id from membership_applications where business_id = $1 order by submitted_at desc`, [req.query.businessId])).rows;
       return { membership: m ? { id: m.id, status: m.status, plan: m.plan_id ? { id: m.plan_id, name: m.name_en, priceCents: m.price_cents, interval: m.billing_interval } : null,
         currentPeriodEnd: m.current_period_end, paidThrough: m.paid_through, graceUntil: m.grace_until,
-        grace: m.status === 'grace' && m.last_grace ? { pastDueSince: m.due_since, lastDay: m.last_grace } : null, cancelAtPeriodEnd: m.cancel_at_period_end, canceledAt: m.canceled_at,
+        grace: m.status === 'grace' && m.last_grace ? { pastDueSince: m.due_since, lastDay: m.last_grace } : null, cancelAtPeriodEnd: m.cancel_at_period_end, canceledAt: m.canceled_at, autoRenew: !!m.stripe_subscription_id && !m.cancel_at_period_end, onCardSubscription: !!m.stripe_subscription_id,
         complimentary: m.complimentary ? { until: m.comp_until_s ?? null, access: m.comp_full_access ? 'complete' : 'type', duesCharged: false, renewalReminders: false } : null } : null,
         applications: apps.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, reviewedAt: x.reviewed_at, decisionNote: x.decision_note, paidAt: x.paid_at, planId: x.plan_id })) };
     });
@@ -69,10 +80,11 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
       const m = (await t.query('select * from memberships where business_id = $1 for update', [req.body.businessId])).rows[0];
       if (!m) throw notFound('membership');
       if (['canceled', 'expired'].includes(m.status)) return { ok: true, status: m.status };
+      await tellStripe(app, m.stripe_subscription_id, true);
       const immediate = !m.current_period_end || new Date(m.current_period_end) <= new Date() || m.status === 'approved_unpaid';
       await t.query(`update memberships set cancel_at_period_end = true, canceled_at = now(), status = case when $2 then 'canceled' else status end where id = $1`, [m.id, immediate]);
       await audit(t, { actor: a.userId, action: 'membership.cancel', targetType: 'membership', targetId: m.id, businessId: req.body.businessId, detail: { immediate, reason: req.body.reason ?? null } });
-      return { ok: true, status: immediate ? 'canceled' : m.status, endsAt: immediate ? new Date().toISOString() : m.current_period_end, stripeSubscription: m.stripe_subscription_id ? 'pending_provider_cancel' : null };
+      return { ok: true, status: immediate ? 'canceled' : m.status, endsAt: immediate ? new Date().toISOString() : m.current_period_end, stripeSubscription: m.stripe_subscription_id ? 'renewal_stopped' : null };
     });
   });
 
@@ -82,6 +94,7 @@ export const membershipRoutes: FastifyPluginAsyncZod = async (app) => {
       await requireBizRole(t, req.body.businessId, ['owner']);
       const m = (await t.query('select * from memberships where business_id = $1 for update', [req.body.businessId])).rows[0];
       if (!m || m.status === 'canceled' || !m.cancel_at_period_end) throw bad('nothing_to_resume');
+      await tellStripe(app, m.stripe_subscription_id, false);
       await t.query('update memberships set cancel_at_period_end = false, canceled_at = null where id = $1', [m.id]);
       await audit(t, { actor: a.userId, action: 'membership.resume', targetType: 'membership', targetId: m.id, businessId: req.body.businessId });
       return { ok: true };

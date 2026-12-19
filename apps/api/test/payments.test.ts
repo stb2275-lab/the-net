@@ -55,7 +55,9 @@ describe('card payments in Stripe test mode', () => {
     expect(r.json().url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
     const sent = created.at(-1);
     expect(sent.p.line_items[0].price_data.unit_amount).toBe(5000);
-    expect(sent.p.mode).toBe('payment');
+    // RR-224 (Steven, 19 December 2026 12:26 UTC): dues are a monthly recurring charge, so a monthly plan opens a Stripe subscription.
+    expect(sent.p.mode).toBe('subscription');
+    expect(sent.p.line_items[0].price_data.recurring).toEqual({ interval: 'month', interval_count: 1 });
     expect(sent.p.metadata.paymentId).toBe(r.json().paymentId);
     expect(sent.o.idempotencyKey).toBe('thenet-checkout-' + r.json().paymentId);
     const row = (await q('select * from payments where id = $1', [r.json().paymentId]))[0];

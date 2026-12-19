@@ -55,10 +55,11 @@ export default async function JoinPay({ searchParams }: { searchParams: Promise<
               ) : types.length ? (
                 <form action={startCheckout} data-testid="pay-form">
                   <input type="hidden" name="purpose" value="application" /><input type="hidden" name="back" value="/join/pay" /><input type="hidden" name="applicationId" value={app.id} />
-                  <fieldset className="pay-types"><legend>Choose your membership type</legend>
+                  <fieldset className="pay-types"><legend>Choose your membership level</legend>
                     {types.map((x, i) => <label key={x.id} className="check" data-testid="pay-type"><input type="radio" name="planId" value={x.id} defaultChecked={i === 0} required style={{ width: 'auto' }} />
-                      <span><b>{x.name}</b>, {money(x.priceCents)} {every(x.interval)}{x.description ? <span className="small muted"> {x.description}</span> : null}</span></label>)}
+                      <span><b>{x.name}</b>, {money(x.priceCents)} {every(x.interval)}{x.whoFor ? <span className="small" data-testid="pay-type-who"> For {x.whoFor.charAt(0).toLowerCase() + x.whoFor.slice(1)}.</span> : null}{x.description ? <span className="small muted"> {x.description}</span> : null}</span></label>)}
                   </fieldset>
+                  <p className="small" data-testid="pay-renews">Dues renew automatically on your card each month, or each year on a yearly level. You can stop the renewal any time in Membership and Settings.</p>
                   <button className="btn btn-gold" type="submit">Pay and finish joining</button>
                 </form>
               ) : <p className="flash err" role="note" data-testid="pay-no-amount">The membership office has not set the dues amounts yet. Your application is saved, and this page takes your card as soon as the amounts are set.</p>}

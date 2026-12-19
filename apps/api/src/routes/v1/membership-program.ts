@@ -30,7 +30,7 @@ function driveOut(x: any, today: string) {
 }
 function typeOut(p: any) {
   const products = (p.products ?? []) as string[];
-  return { id: p.id, tierRank: p.tier_rank, name: p.name_en, nameEs: p.name_es, description: p.description_en, descriptionEs: p.description_es,
+  return { id: p.id, tierRank: p.tier_rank, whoFor: p.who_for ?? null, name: p.name_en, nameEs: p.name_es, description: p.description_en, descriptionEs: p.description_es,
     priceCents: p.price_cents, interval: p.billing_interval, amountOpen: p.price_cents == null, active: p.active,
     products: products.filter(k => label.has(k)).map(k => ({ key: k, label: label.get(k)! })) };
 }
@@ -177,18 +177,20 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
-  const typeBody = z.object({ tierRank: z.number().int().min(1).max(3), nameEn: z.string().trim().min(1).max(80), nameEs: z.string().trim().max(80).optional(),
+  // RR-224: up to eight levels, like a chamber's, each with a line saying who it is for (for example a business size).
+  const typeBody = z.object({ tierRank: z.number().int().min(1).max(8), whoFor: z.string().trim().max(120).optional(), nameEn: z.string().trim().min(1).max(80), nameEs: z.string().trim().max(80).optional(),
     descriptionEn: z.string().max(2000).optional(), descriptionEs: z.string().max(2000).optional(),
     priceCents: money.optional(), interval: z.enum(['month', 'year']).nullable().optional(), products: z.array(z.enum(PRODUCT_KEYS as [string, ...string[]])).max(40).default([]) });
 
   app.post('/admin/membership/types', { schema: { tags: ['admin'], body: typeBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
-    if (b.priceCents != null && !b.interval) throw bad('interval_required', 'Choose monthly or yearly when an amount is entered.');
+    // Steven, 19 December 2026 12:28 UTC: tiers are paid monthly. Monthly is assumed when no interval is chosen.
+    if (b.priceCents != null && !b.interval) b.interval = 'month';
     const out = await app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'subscriptions.manage');
       const key = `tier${b.tierRank}_${randomBytes(4).toString('hex')}`;
-      const r = await t.query(`insert into membership_plans(key, name_en, name_es, description_en, description_es, price_cents, billing_interval, tier_rank)
-        values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`, [key, b.nameEn, b.nameEs || b.nameEn, b.descriptionEn ?? null, b.descriptionEs ?? null, b.priceCents ?? null, b.interval ?? null, b.tierRank]);
+      const r = await t.query(`insert into membership_plans(key, name_en, name_es, description_en, description_es, price_cents, billing_interval, tier_rank, who_for)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`, [key, b.nameEn, b.nameEs || b.nameEn, b.descriptionEn ?? null, b.descriptionEs ?? null, b.priceCents ?? null, b.interval ?? null, b.tierRank, b.whoFor || null]);
       await setProducts(t, r.rows[0].id, b.products);
       await audit(t, { actor: a.userId, action: 'membership.type_create', targetType: 'plan', targetId: r.rows[0].id, detail: { tierRank: b.tierRank, priceCents: b.priceCents ?? null, products: b.products } });
       return { id: r.rows[0].id };
@@ -205,8 +207,8 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
       const p = (await t.query('select * from membership_plans where id = $1 and tier_rank is not null for update', [req.params.id])).rows[0];
       if (!p) throw notFound('membership_type');
       if (b.priceCents !== undefined || b.interval !== undefined) {
-        const nextPrice = b.priceCents !== undefined ? b.priceCents : p.price_cents; const nextInt = b.interval !== undefined ? b.interval : p.billing_interval;
-        if (nextPrice != null && !nextInt) throw bad('interval_required', 'Choose monthly or yearly when an amount is entered.');
+        const nextPrice = b.priceCents !== undefined ? b.priceCents : p.price_cents; let nextInt = b.interval !== undefined ? b.interval : p.billing_interval;
+        if (nextPrice != null && !nextInt) nextInt = 'month';
         const changed = nextPrice !== p.price_cents || nextInt !== p.billing_interval;
         if (changed && p.price_cents != null) {
           const subs = (await t.query(`select count(*)::int as n from memberships where plan_id = $1 and status in ('active','past_due','grace')`, [p.id])).rows[0].n;
@@ -214,8 +216,9 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
         }
         await t.query('update membership_plans set price_cents = $2, billing_interval = $3 where id = $1', [p.id, nextPrice, nextInt]);
       }
-      await t.query(`update membership_plans set name_en = coalesce($2,name_en), name_es = coalesce($3,name_es), description_en = coalesce($4,description_en), description_es = coalesce($5,description_es) where id = $1`,
-        [p.id, b.nameEn ?? null, b.nameEs || null, b.descriptionEn ?? null, b.descriptionEs ?? null]);
+      await t.query(`update membership_plans set name_en = coalesce($2,name_en), name_es = coalesce($3,name_es), description_en = coalesce($4,description_en), description_es = coalesce($5,description_es),
+        who_for = case when $6::text is null then who_for else nullif($6, '') end where id = $1`,
+        [p.id, b.nameEn ?? null, b.nameEs || null, b.descriptionEn ?? null, b.descriptionEs ?? null, b.whoFor ?? null]);
       if (b.products) await setProducts(t, p.id, b.products);
       await audit(t, { actor: a.userId, action: 'membership.type_update', targetType: 'plan', targetId: p.id, detail: { fields: Object.keys(b) } });
       return { ok: true };

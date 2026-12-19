@@ -16,10 +16,24 @@ const uuid = z.string().uuid();
 /** The part of the Stripe client this route uses, so the tests can stand in for Stripe's servers. */
 export type CheckoutClient = {
   checkout: { sessions: { create(p: Stripe.Checkout.SessionCreateParams, o?: Stripe.RequestOptions): Promise<{ id: string; url: string | null }> } };
+  subscriptions?: {
+    update(id: string, p: Stripe.SubscriptionUpdateParams, o?: Stripe.RequestOptions): Promise<{ id: string; cancel_at_period_end: boolean }>;
+    cancel(id: string, p?: Stripe.SubscriptionCancelParams, o?: Stripe.RequestOptions): Promise<{ id: string }>;
+  };
 };
 export const paymentHooks: { client: CheckoutClient | null } = { client: null };
 
-type Quote = { businessId: string | null; description: string; amountCents: number; currency: string; periodStart: string | null; periodEnd: string | null };
+type Quote = { businessId: string | null; description: string; amountCents: number; currency: string; periodStart: string | null; periodEnd: string | null; interval?: string };
+// RR-224 (Steven, 19 December 2026 12:26 UTC): dues are "a monthly reoccurring charge". Dues on a monthly, quarterly or yearly plan open a Stripe
+// subscription that renews by itself; a one-time membership drive price stays a single payment.
+const RECURRING: Record<string, { interval: 'month' | 'year'; interval_count: number }> = { month: { interval: 'month', interval_count: 1 }, quarter: { interval: 'month', interval_count: 3 }, year: { interval: 'year', interval_count: 1 } };
+
+/** Stripe's subscription calls, test mode only. Returns null when card payments are off here. */
+export function subscriptionClient(app: { cfg: any }): NonNullable<CheckoutClient['subscriptions']> | null {
+  if (app.cfg.PAYMENTS_LIVE !== 'test' || !app.cfg.STRIPE_SECRET_KEY?.startsWith('sk_test_')) return null;
+  const c = paymentHooks.client ?? (new Stripe(app.cfg.STRIPE_SECRET_KEY) as unknown as CheckoutClient);
+  return c.subscriptions ?? null;
+}
 const addInterval = (from: Date, interval: string) => {
   const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
   if (interval === 'year') d.setUTCFullYear(d.getUTCFullYear() + 1);
@@ -40,14 +54,15 @@ async function quoteDues(t: Tx, businessId: string, planId?: string): Promise<Qu
   const drive = (await t.query(`select * from membership_drives where status = 'active' and starts_on <= current_date and ends_on > current_date limit 1`)).rows[0];
   if (drive && drive.price_cents != null && drive.price_cents > 0 && drive.billing_interval) {
     const end = drive.billing_interval === 'one_time' ? new Date(new Date(drive.ends_on).getTime() - 864e5).toISOString().slice(0, 10) : addInterval(start, drive.billing_interval);
-    return { businessId, description: `${drive.name}: membership dues`, amountCents: drive.price_cents, currency: 'usd', periodStart: start.toISOString().slice(0, 10), periodEnd: end };
+    return { businessId, description: `${drive.name}: membership dues`, amountCents: drive.price_cents, currency: 'usd', periodStart: start.toISOString().slice(0, 10), periodEnd: end, interval: drive.billing_interval };
   }
+  if (m.stripe_subscription_id) throw conflict('dues_renew_automatically', 'Your dues already renew automatically each period. There is nothing to pay now.');
   const pid = planId ?? m.plan_id;
   if (!pid) throw conflict('dues_amount_not_set', 'The membership office has not set the dues amount yet.');
   const p = (await t.query('select * from membership_plans where id = $1 and active', [pid])).rows[0];
   if (!p) throw notFound('plan');
   if (p.price_cents == null || p.price_cents <= 0) throw conflict('dues_amount_not_set', 'The membership office has not set the dues amount yet.');
-  return { businessId, description: `${p.name_en} membership dues`, amountCents: p.price_cents, currency: p.currency, periodStart: start.toISOString().slice(0, 10), periodEnd: addInterval(start, p.billing_interval) };
+  return { businessId, description: `${p.name_en} membership dues`, amountCents: p.price_cents, currency: p.currency, periodStart: start.toISOString().slice(0, 10), periodEnd: addInterval(start, p.billing_interval), interval: p.billing_interval };
 }
 
 // Steven, 19 December 2026: membership is paid and the card is taken at sign-up. The first dues are paid with the application, before the
@@ -122,6 +137,7 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
   ]) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (!testReady()) throw new ApiError(503, 'payments_not_enabled', 'Card payments are not turned on yet. They run in Stripe test mode once the test keys are set on the server.');
+    let interval: string | undefined;
     const row = await app.db.tx(req.ctx(), async t => {
       if ((await t.query(`select app.control('payments.paused') as p`)).rows[0].p) throw bad('payments_paused', 'Payments are paused by the network office.');
       let q: Quote; let ref: string;
@@ -137,16 +153,21 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
       if ((await t.query(`select 1 from payments where purpose = $1 and reference_id = $2 and status in ('created','open') and user_id <> $3 and created_at > now() - interval '30 minutes'`, [b.purpose, ref, a.userId])).rowCount)
         throw conflict('checkout_open', 'Someone at your business has a checkout open for this. Try again in 30 minutes.');
       await t.query(`select app.close_checkouts($1, $2)`, [b.purpose, ref]);
-      return (await t.query(`insert into payments(business_id, user_id, purpose, reference_id, description, amount_cents, currency, period_start, period_end) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
-        [q.businessId, a.userId, b.purpose, ref, q.description, q.amountCents, q.currency, q.periodStart, q.periodEnd])).rows[0];
+      interval = q.interval;
+      const recurring = (b.purpose === 'dues' || b.purpose === 'application') && !!q.interval && q.interval in RECURRING;
+      return (await t.query(`insert into payments(business_id, user_id, purpose, reference_id, description, amount_cents, currency, period_start, period_end, recurring) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
+        [q.businessId, a.userId, b.purpose, ref, q.description, q.amountCents, q.currency, q.periodStart, q.periodEnd, recurring])).rows[0];
     });
     const back = b.purpose === 'application' ? '/join/pay' : b.purpose === 'dues' ? '/portal/settings' : b.purpose === 'sponsorship' ? `/portal/sponsors?app=${row.reference_id}` : '/portal/events';
     const web = app.cfg.PUBLIC_WEB_URL.replace(/\/$/, '');
     let session: { id: string; url: string | null };
     try {
+      const meta = { paymentId: row.id, purpose: row.purpose, association: req.association?.slug ?? '' };
+      const r = row.recurring && interval ? RECURRING[interval] : undefined;
       session = await client().checkout.sessions.create({
-        mode: 'payment', client_reference_id: row.id, metadata: { paymentId: row.id, purpose: row.purpose, association: req.association?.slug ?? '' },
-        line_items: [{ quantity: 1, price_data: { currency: row.currency, unit_amount: row.amount_cents, product_data: { name: row.description } } }],
+        mode: r ? 'subscription' : 'payment', client_reference_id: row.id, metadata: meta,
+        ...(r ? { subscription_data: { metadata: meta } } : {}),
+        line_items: [{ quantity: 1, price_data: { currency: row.currency, unit_amount: row.amount_cents, product_data: { name: row.description }, ...(r ? { recurring: r } : {}) } }],
         success_url: row.purpose === 'application' ? `${web}/join/pay?paid=${row.id}` : `${web}/portal/payments?paid=${row.id}`, cancel_url: `${web}${back}${back.includes('?') ? '&' : '?'}err=${encodeURIComponent('Checkout was canceled. No payment was taken.')}`,
       }, { idempotencyKey: 'thenet-checkout-' + row.id });
     } catch (e) {
@@ -188,12 +209,23 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
             paymentId = p.id;
             const paid = (ev.type === 'checkout.session.completed' && s.payment_status === 'paid') || ev.type === 'checkout.session.async_payment_succeeded';
             if (paid && s.amount_total !== p.amount_cents) result = 'amount_mismatch';
-            else if (paid && p.status !== 'paid') { await applyPaid(t, p, typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null); result = 'paid'; }
+            else if (paid && p.status !== 'paid') {
+              const sub = typeof s.subscription === 'string' ? s.subscription : s.subscription?.id ?? null;
+              if (sub) { await t.query('update payments set stripe_subscription_id = $2 where id = $1', [p.id, sub]); p.stripe_subscription_id = sub; }
+              await applyPaid(t, p, typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null); result = 'paid';
+            }
             else if (paid) result = 'already_paid';
             else if (ev.type === 'checkout.session.expired' && p.status === 'open') { await t.query(`update payments set status = 'expired', closed_at = now() where id = $1`, [p.id]); result = 'expired'; }
             else if (ev.type === 'checkout.session.async_payment_failed' && p.status === 'open') { await t.query(`update payments set status = 'failed', closed_at = now() where id = $1`, [p.id]); result = 'failed'; }
             else if (ev.type === 'checkout.session.completed') result = 'awaiting_payment';
           }
+        }
+        else if (ev.type === 'invoice.paid' || ev.type === 'invoice.payment_failed' || ev.type === 'customer.subscription.deleted' || ev.type === 'customer.subscription.updated') {
+          const o: any = ev.data.object;
+          const sub: string | null = ev.type.startsWith('customer.subscription') ? o.id : (typeof o.subscription === 'string' ? o.subscription : o.subscription?.id ?? o.parent?.subscription_details?.subscription ?? null);
+          const first = sub ? (await t.query(`select * from payments where stripe_subscription_id = $1 and stripe_invoice_id is null order by created_at limit 1`, [sub])).rows[0] : null;
+          if (!first) result = 'unknown_subscription';
+          else { paymentId = first.id; result = await applySubscriptionEvent(t, ev.type, o, sub!, first); }
         }
         await t.query('insert into stripe_events(id, type, livemode, payment_id, outcome) values ($1,$2,$3,$4,$5)', [ev.id, ev.type, ev.livemode, paymentId, result]);
         return result;
@@ -202,10 +234,52 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
+  // RR-224: what Stripe tells THE NET about a dues subscription after the first payment. Runs as the system inside the webhook transaction.
+  // A renewal is recorded as its own paid payment and moves the paid-through date; a failed renewal marks the membership past due (the dues grace
+  // job takes over once the subscription ends); a subscription that ends leaves the membership to run out on its paid-through date.
+  async function applySubscriptionEvent(t: Tx, type: string, o: any, sub: string, first: any): Promise<string> {
+    await t.query(`select set_config('app.association_id', $1, true)`, [first.association_id]);
+    const m = (await t.query(`select *, to_char(paid_through, 'YYYY-MM-DD') pt from memberships where business_id = $1 for update`, [first.business_id])).rows[0];
+    const linked = !!m && m.stripe_subscription_id === sub;
+    const tell = (title: string, body: string, key: string) => notify(t, { userId: first.user_id, event: 'membership.billing', title, body, link: '/portal/settings', dedupeKey: key });
+    if (type === 'invoice.paid') {
+      if (o.billing_reason === 'subscription_create') return 'first_invoice';
+      if ((await t.query('select 1 from payments where stripe_invoice_id = $1', [o.id])).rowCount) return 'already_recorded';
+      const line = o.lines?.data?.[0]?.period ?? { start: o.period_start, end: o.period_end };
+      const day = (sec: number) => new Date(sec * 1000).toISOString().slice(0, 10);
+      const start = day(line.start); const end = day(line.end - 86400);
+      const ok = linked && !['suspended', 'canceled', 'expired'].includes(m.status);
+      const row = (await t.query(`insert into payments(association_id, business_id, user_id, purpose, reference_id, description, amount_cents, currency, status, period_start, period_end, paid_at, closed_at, recurring, stripe_subscription_id, stripe_invoice_id, refund_reason)
+        values ($1,$2,$3,'dues',$2,$4,$5,$6,$7,$8,$9,now(),now(),true,$10,$11,$12) returning id`,
+        [first.association_id, first.business_id, first.user_id, first.description, o.amount_paid, o.currency ?? 'usd', ok ? 'paid' : 'refund_due', start, end, sub, o.id,
+          ok ? null : 'The membership was not active when this renewal was charged.'])).rows[0];
+      if (!ok) return 'refund_due';
+      await t.query(`update memberships set status = 'active', paid_through = greatest(coalesce(paid_through, $2::date), $2::date), current_period_end = (greatest(coalesce(paid_through, $2::date), $2::date) + 1)::timestamptz,
+        grace_until = null where id = $1`, [m.id, end]);
+      await tell(`Monthly dues paid: ${first.description}`, 'Your membership renewed. Stripe test mode: no real money moved.', `renew:${o.id}`);
+      await audit(t, { actor: null as any, kind: 'webhook', action: 'membership.dues_renewed', targetType: 'payment', targetId: row.id, businessId: first.business_id, associationId: first.association_id, detail: { amountCents: o.amount_paid, periodEnd: end, testMode: true } });
+      return 'renewed';
+    }
+    if (!linked) return 'not_linked';
+    if (type === 'invoice.payment_failed') {
+      if (m.status === 'active') await t.query(`update memberships set status = 'past_due' where id = $1`, [m.id]);
+      await tell('Your dues payment did not go through', 'Stripe will try your card again over the next few days. If it keeps failing, the membership ends after the grace period. Stripe test mode: no real money moved.', `renew-fail:${o.id}`);
+      return 'past_due';
+    }
+    if (type === 'customer.subscription.updated') {
+      await t.query('update memberships set cancel_at_period_end = $2, canceled_at = case when $2 then coalesce(canceled_at, now()) else null end where id = $1', [m.id, !!o.cancel_at_period_end]);
+      return o.cancel_at_period_end ? 'cancel_scheduled' : 'renewing';
+    }
+    await t.query('update memberships set stripe_subscription_id = null, cancel_at_period_end = false where id = $1', [m.id]);
+    await tell('Your dues no longer renew automatically', `Your membership stays active through ${m.pt ?? 'the end of the period you paid for'}. Pay dues again from Membership and Settings to keep it going.`, `sub-end:${sub}`);
+    return 'subscription_ended';
+  }
+
   // What a paid checkout does. Runs as the system inside the webhook transaction, scoped to the payment's own association.
   async function applyPaid(t: Tx, p: any, intent: string | null) {
     await t.query(`update payments set status = 'paid', paid_at = now(), closed_at = now(), stripe_payment_intent = $2 where id = $1`, [p.id, intent]);
     if (p.purpose === 'dues') {
+      if (p.stripe_subscription_id) await t.query(`update memberships set stripe_subscription_id = $2 where business_id = $1 and status <> 'suspended'`, [p.business_id, p.stripe_subscription_id]);
       await t.query(`update memberships set status = 'active', paid_through = greatest(coalesce(paid_through, $2::date), $2::date), current_period_end = (greatest(coalesce(paid_through, $2::date), $2::date) + 1)::timestamptz,
         started_at = coalesce(started_at, now()), grace_until = null, cancel_at_period_end = false, canceled_at = null where business_id = $1 and status <> 'suspended'`, [p.business_id, p.period_end]);
     } else if (p.purpose === 'application') {

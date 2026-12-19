@@ -320,6 +320,15 @@ const H: Record<string, Handler> = {
     if (id) await emitFrom(env, 'task.added', { taskId: id });
     return { detail: { taskId: id ?? null } };
   },
+  async edit_conversation(s, env) {
+    // RR-203: sets the status of the contact's linked conversations in the CRM inbox. It never reads or sends messages.
+    const nc = needContact(env); if (nc) return nc;
+    const status = String(s.config.status ?? '');
+    if (!['open', 'pending', 'resolved', 'archived'].includes(status)) return { outcome: 'skipped', detail: { reason: 'no_status' } };
+    const r = await env.t.query(`update crm_inbox_threads set status = $3 where business_id = $1 and contact_id = $2 and status <> $3 returning id`, [env.business.id, env.contact.id, status]);
+    if (!r.rowCount) return { outcome: 'skipped', detail: { reason: 'no_linked_conversation' } };
+    return { detail: { threads: r.rowCount, status } };
+  },
   async update_appointment(s, env) {
     const nc = needContact(env); if (nc) return nc;
     const status = String(s.config.status ?? '');

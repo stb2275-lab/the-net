@@ -9,6 +9,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Tabs, Flash, Act, Btn, Hidden } from '@/components/portal/Kit';
 import { SocialTab, FormsTab } from './tabs';
 import { CrmTabs } from './CrmTabs';
+import { InboxTab, type InboxSP } from './inbox';
 import { OfficeTab } from './office';
 import { TextTab } from './texts';
 import { MarketingTab } from './marketing';
@@ -54,8 +55,8 @@ async function doneTask(form: FormData) {
   after(r, form);
 }
 
-export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string; msg?: string; month?: string; contact?: string; pipelineId?: string; tag?: string; source?: string; segment?: string }> }) {
-  const { biz } = await portalContext('/portal/crm');
+export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string; msg?: string; month?: string; contact?: string; pipelineId?: string; tag?: string; source?: string; segment?: string } & InboxSP> }) {
+  const { me, biz } = await portalContext('/portal/crm');
   const sp0 = await searchParams;
   // Administrators who can message members get the Member messages tab, with or without a business of their own.
   const office = await api<any>('/v1/admin-messages/audience-options');
@@ -79,6 +80,7 @@ export default async function Crm({ searchParams }: { searchParams: Promise<{ q?
   const tab = sp.tab ?? 'contacts';
   const tabs = <CrmTabs current={tab} extra={[...officeTab, ...leaderTab]} />;
   if (sp.contact && tab === 'contacts') return <><Title sub={`Your private customer list for ${biz.name}. One contact, everything logged with them, and their follow-ups.`}>CRM</Title><Flash sp={sp} />{tabs}<ContactDetail bizId={biz.id} id={sp.contact} /></>;
+  if (tab === 'inbox') return <><Title sub={`Your private customer list for ${biz.name}. Member conversations linked to your contacts, with private team notes.`}>CRM</Title><Flash sp={sp} />{tabs}<InboxTab bizId={biz.id} role={biz.role} userId={me.user.id} sp={sp} /></>;
   if (tab === 'deals') return <><Title sub={`Your private customer list for ${biz.name}. Deals by stage: add one, move it along, and see open value.`}>CRM</Title><Flash sp={sp} />{tabs}<DealsTab bizId={biz.id} pipelineId={sp.pipelineId} /></>;
   if (tab === 'tickets') return <><Title sub={`Your private customer list for ${biz.name}. Customer support tickets on your contacts.`}>CRM</Title><Flash sp={sp} />{tabs}<TicketsTab bizId={biz.id} view={(sp as any).view} /></>;
   if (tab === 'appointments') return <><Title sub={`Your private customer list for ${biz.name}. Appointments with your contacts, in Central time.`}>CRM</Title><Flash sp={sp} />{tabs}<AppointmentsTab bizId={biz.id} when={(sp as any).when} /></>;

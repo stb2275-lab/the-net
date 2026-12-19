@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 // Feature self-explanation audit N-09: the CRM tabs in three groups. The first three tabs stay in view; the rest sit under More.
 const GROUPS: [string, [string, string][]][] = [
-  ['Contacts and deals', [['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['tickets', 'Support tickets']]],
+  ['Contacts and deals', [['contacts', 'Contacts and deals'], ['deals', 'Deal pipeline'], ['appointments', 'Appointments'], ['inbox', 'Conversation inbox'], ['tickets', 'Support tickets']]],
   ['Getting leads', [['forms', 'Lead forms'], ['social', 'Social'], ['marketing', 'Marketing'], ['texas', 'Texas businesses']]],
   ['Reports', [['reports', 'Reports'], ['referral', 'Referral tracking']]],
 ];

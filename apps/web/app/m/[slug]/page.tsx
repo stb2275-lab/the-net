@@ -10,6 +10,7 @@ import { ViewBeacon } from '@/components/ViewBeacon';
 import { StoryVideo } from '@/components/StoryVideo';
 import { ShareBusiness } from '@/components/ShareBusiness';
 import { pageMeta } from '@/lib/seo';
+import { PageCards } from '@/components/PageCards';
 
 export const dynamic = 'force-dynamic';
 const BASE = process.env.SITE_URL ?? 'https://thenetdfw.com';
@@ -104,6 +105,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             {tagList(biz.socialHandles).length ? <p className="small" data-testid="social-handles">Tag us: {tagList(biz.socialHandles).map((x, i) => <span key={x.platform}>{i ? ' · ' : ''}<a href={handleUrl(x.platform, biz.socialHandles[x.platform])} rel="noopener noreferrer nofollow" target="_blank">{x.label} {x.tag}</a></span>)}</p> : null}
             {biz.socialLinks?.length ? <p className="small" data-testid="social-links">{biz.socialLinks.map((u: string, i: number) => <span key={u}>{i ? ' · ' : ''}<a href={u} rel="noopener noreferrer nofollow" target="_blank">{new URL(u).hostname.replace(/^www\./, '')}</a></span>)}</p> : null}
           </div>
+          <PageCards businessId={biz.id} name={biz.name} />
           {fb.ok && fb.data.total > 0 ? (
             <div className="panel" data-testid="featured-by"><h2>Featured by</h2>
               <p className="small muted">Members who posted about {biz.name}.</p>

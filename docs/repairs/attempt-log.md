@@ -181,5 +181,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-170 | Feature self-explanation audit: Part E status words that explain themselves, F-26 status meanings on Payments, Settings and Sponsors | 1 | 40faedc | READY FOR VERIFICATION |
 | RR-171 | Feature self-explanation audit N-09: group the CRM tabs | 1 | 71a882e | READY FOR VERIFICATION |
 | RR-172 | LP-0052 (Spotlight Network Website Layout Plan 8): portal Sponsors panel per sponsor with tier, what they buy, how to get on their vendor list, contact (name, title, direct line) and Open programs | 1 | 4f999be, 80beb93 | READY FOR VERIFICATION |
+| RR-173 | LP-0024 (Spotlight Network Website Layout Plan 5): member page cards, a podcast clip with show name and length, and event photos with event date | 1 | 6ff7ffa | READY FOR VERIFICATION |
+| RR-174 | Defect found in the RR-173 full run at 00:30 UTC Dec 19 (same symptom as the verifier test note on ad-central-day): visitors did not see today's Central sponsored placements between 00:00 and 06:00 UTC | 1 | 92204dc | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

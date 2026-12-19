@@ -4678,7 +4678,8 @@ test('products page and sponsored placements: the public Products and Services p
   const name = `Bookkeeping cleanup ${fx.tag}`;
   const lst = await ok('POST', '/v1/listings', { token: c.user.token, body: { businessId: c.business.id, kind: 'service', name, pricingMode: 'request', primaryAction: 'request_information', visibility: 'public' } });
   await ok('POST', `/v1/listings/${lst.id}/publish`, { token: c.user.token, body: { publish: true } });
-  const today = new Date().toISOString().slice(0, 10), later = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  // Ads start on a Central day; a UTC date runs a day ahead in the Central evening.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()), later = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   const mkAd = async (slot, headline) => { const ad = await ok('POST', '/v1/governance/ads', { token: admin, body: { sponsorName: c.name, businessId: c.business.id, slot, headline, targetUrl: 'https://example.org/offer', startsOn: today, endsOn: later } });
     await ok('POST', `/v1/governance/ads/${ad.id}/review`, { token: admin, body: { decision: 'approved' } }); return ad; };
   const pAd = await mkAd('products', `Gamma products ad ${fx.tag.slice(0, 20)}`);

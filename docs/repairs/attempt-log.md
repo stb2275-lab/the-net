@@ -186,5 +186,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-175 | C21-0306 (Community Platform Specification, Prompt 14): create onboarding, renewal, inactive-member and member-retention campaigns | 1 | db5c8ec, fa6da9f | READY FOR VERIFICATION |
 | RR-176 | C21-0115, C21-0116, C21-0118, C21-0119, C21-0120, C21-0122 (Community Platform Specification): recommend relevant business relationships based on potential customers, potential suppliers, subcontracting opportunities, joint marketing opportunities, professional services and business-to-business purchasing | 1 | e05aad3 | READY FOR VERIFICATION |
 | RR-177 | Defects found in the RR-176 full website run (no register line) | 1 | 7021e15, c4e9c49 | READY FOR VERIFICATION |
+| RR-178 | Owner request, 19 December 2026 01:32 UTC (no register line): a professional public website preview | 1 | 760098d | READY FOR VERIFICATION |
+| RR-179 | Owner requests, 19 December 2026 01:40 to 01:44 UTC (Academy): personal credit and funding education, instructor model, how courses are taught, educator categories | 1 | 35d91b2, 98c0dc1 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -216,6 +216,10 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'crm', tab: 'texas' }), '/business/crm?tab=texas');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=tickets&view=closed'), { screen: 'crm', tab: 'tickets', view: 'closed' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=tickets&view=x'), { screen: 'crm', tab: 'tickets' });
+  // Website RR-203: the Conversation inbox for one conversation or one contact.
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=inbox&conversation=11111111-1111-4111-8111-111111111111'), { screen: 'crm', tab: 'inbox', conversation: '11111111-1111-4111-8111-111111111111' });
+  assert.equal(routeFor({ screen: 'crm', tab: 'inbox', inboxContact: '11111111-1111-4111-8111-111111111111' }), '/business/crm?tab=inbox&inboxContact=11111111-1111-4111-8111-111111111111');
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/crm?tab=inbox&conversation=nope'), { screen: 'crm', tab: 'inbox' });
   assert.equal(routeFor({ screen: 'crm', tab: 'tickets', view: 'all' }), '/business/crm?tab=tickets&view=all');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors?app=0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f'), { screen: 'sponsorship', app: '0b6f5a9e-2a3b-4c5d-8e9f-0a1b2c3d4e5f' });
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/sponsors'), { screen: 'sponsorship' });

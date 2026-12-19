@@ -58,11 +58,11 @@ function Revenue() {
         <Card testID="revenue-mine">
           <Eyebrow>{t.generated}</Eyebrow>
           <H2>{money(data.generated.amountCents, locale) || money(0, locale)}</H2>
-          <P muted>{data.generated.reports} {t.m2mReports}</P>
+          <P muted>{data.generated.reports} {data.generated.reports === 1 ? t.m2mReport1 : t.m2mReports}</P>
           <Divider />
           <Eyebrow>{t.given}</Eyebrow>
           <H2>{money(data.given.amountCents, locale) || money(0, locale)}</H2>
-          <P muted>{data.given.reports} {t.m2mReports}</P>
+          <P muted>{data.given.reports} {data.given.reports === 1 ? t.m2mReport1 : t.m2mReports}</P>
         </Card>
         <TallyCard n={data.network} />
       </> : null}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Linking } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, H1, H2, P, Card, Field, Button, ListItem, LoadState, Notice, Chip, Row, Divider } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { useLoad } from '../../../src/lib/useLoad';
@@ -56,6 +56,7 @@ function ContactDetail() {
         {c.email ? <P selectable>{c.email}</P> : null}
         {c.phone ? <P selectable>{c.phone}</P> : null}
         {msg ? <Notice tone={msg.tone} testID="contact-result">{msg.text}</Notice> : null}
+        <P accessibilityRole="link" style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => router.push(`/business/crm?tab=inbox&inboxContact=${id}`)} testID="contact-inbox">{t.ibContactLink}</P>
         <Card>
           <H2>{t.logActivity}</H2>
           <Row style={{ marginBottom: 8 }}>{KINDS.map(k => <Chip key={k} testID={'kind-' + k} label={kindLabel[k]!} active={kind === k} onPress={() => setKind(k)} />)}</Row>

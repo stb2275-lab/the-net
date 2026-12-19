@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
+import { InboxTab } from '../../src/components/crminbox';
 import { Screen, H2, P, Card, Field, Button, ListItem, LoadState, Notice, Chip, Row, Eyebrow } from '../../src/components/ui';
 import { api, ApiError } from '../../src/lib/api';
 import { usePaged, offsetPage } from '../../src/lib/usePaged';
@@ -36,8 +37,8 @@ function Crm() {
   const manager = business!.role === 'owner' || business!.role === 'manager';
   const editor = manager || business!.role === 'sales_rep';
   const tx = t as unknown as Record<string, string>;
-  const params = useLocalSearchParams<{ tab?: string; pipelineId?: string; segment?: string; q?: string; type?: string; when?: string; month?: string; view?: string }>();
-  const [tab, setTab] = useState<'contacts' | 'deals' | 'tasks' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas' | 'tickets'>(params.tab === 'deals' || params.tab === 'tasks' || params.tab === 'reports' || params.tab === 'forms' || params.tab === 'social' || params.tab === 'marketing' || params.tab === 'appointments' || params.tab === 'referral' || params.tab === 'texas' || params.tab === 'tickets' ? params.tab : 'contacts');
+  const params = useLocalSearchParams<{ tab?: string; pipelineId?: string; segment?: string; q?: string; type?: string; when?: string; month?: string; view?: string; conversation?: string; inboxContact?: string }>();
+  const [tab, setTab] = useState<'contacts' | 'deals' | 'tasks' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas' | 'tickets' | 'inbox'>(params.tab === 'inbox' || params.tab === 'deals' || params.tab === 'tasks' || params.tab === 'reports' || params.tab === 'forms' || params.tab === 'social' || params.tab === 'marketing' || params.tab === 'appointments' || params.tab === 'referral' || params.tab === 'texas' || params.tab === 'tickets' ? params.tab : 'contacts');
   const [pipelineId, setPipelineId] = useState<string | undefined>(params.pipelineId);
   const [q, setQ] = useState(params.q ?? '');
   const [query, setQuery] = useState(params.q?.trim() ?? '');
@@ -109,9 +110,9 @@ function Crm() {
       </Card> : null}
       {(() => {
         // Website RR-171 (audit N-09): three CRM tabs in view, the rest under More in the website's groups. More is open on a tab inside it.
-        const label: Record<string, string> = { contacts: t.crmT_contacts, deals: t.crmT_deals, appointments: t.crmTabAppointments, tickets: t.crmTabTickets, tasks: t.tasks, forms: t.crmTabForms,
+        const label: Record<string, string> = { contacts: t.crmT_contacts, deals: t.crmT_deals, appointments: t.crmTabAppointments, tickets: t.crmTabTickets, inbox: t.ibTitle, tasks: t.tasks, forms: t.crmTabForms,
           social: t.crmTabSocial, marketing: t.crmTabMarketing, texas: t.crmTabTexas, reports: t.crmTabReports, referral: t.crmT_referral };
-        const groups: [string, string[]][] = [['contacts', ['tickets', 'tasks']], ['leads', ['forms', 'social', ...(manager ? ['marketing'] : []), 'texas']], ['reports', [...(reports.data ? ['reports'] : []), 'referral']]];
+        const groups: [string, string[]][] = [['contacts', ['inbox', 'tickets', 'tasks']], ['leads', ['forms', 'social', ...(manager ? ['marketing'] : []), 'texas']], ['reports', [...(reports.data ? ['reports'] : []), 'referral']]];
         const chip = (k: string) => <Chip key={k} testID={`crm-tab-${k}`} label={label[k]} active={tab === k} onPress={() => { setTab(k as typeof tab); if (FIRST.includes(k)) setMore(false); }} />;
         const open = more || !FIRST.includes(tab);
         return <View testID="crm-tabs" style={{ marginBottom: 12 }}>
@@ -171,7 +172,7 @@ function Crm() {
         {list.rows?.map(c => <ListItem key={c.id} testID="crm-contact" title={contactName(c)} subtitle={[c.title, c.companyName, c.email, c.phone].filter(Boolean).join(' · ')}
           onPress={() => router.push(`/business/contact/${c.id}`)} right={c.doNotContact ? <P muted>{t.doNotContact}</P> : undefined} />)}
         {list.hasMore ? <Button testID="crm-more" kind="line" title={t.loadMore} busy={list.loadingMore} onPress={list.loadMore} /> : null}
-      </> : tab === 'deals' ? <DealsTab biz={biz} pipelineId={pipelineId} onPipeline={setPipelineId} /> : tab === 'appointments' ? <AppointmentsTab biz={biz} when={params.when} canEdit={editor} /> : tab === 'tickets' ? <TicketsTab biz={biz} view={params.view} canWork={editor} /> : tab === 'texas' ? <TexasTab biz={biz} manager={manager} /> : tab === 'referral' ? <ReferralTab biz={biz} slug={business!.slug ?? null} month={params.month} /> : tab === 'forms' ? <FormsTab biz={biz} manager={manager} /> : tab === 'social' ? <SocialTab biz={biz} manager={manager} type={params.type} /> : tab === 'marketing' ? <MarketingTab biz={biz} /> : tab === 'reports' ? (reports.data ? <ReportsTab d={reports.data} /> : <P muted testID="crm-reports-denied">{t.rpDenied}</P>) : <>
+      </> : tab === 'deals' ? <DealsTab biz={biz} pipelineId={pipelineId} onPipeline={setPipelineId} /> : tab === 'appointments' ? <AppointmentsTab biz={biz} when={params.when} canEdit={editor} /> : tab === 'inbox' ? <InboxTab biz={biz} canWrite={editor} conversation={params.conversation} contact={params.inboxContact} /> : tab === 'tickets' ? <TicketsTab biz={biz} view={params.view} canWork={editor} /> : tab === 'texas' ? <TexasTab biz={biz} manager={manager} /> : tab === 'referral' ? <ReferralTab biz={biz} slug={business!.slug ?? null} month={params.month} /> : tab === 'forms' ? <FormsTab biz={biz} manager={manager} /> : tab === 'social' ? <SocialTab biz={biz} manager={manager} type={params.type} /> : tab === 'marketing' ? <MarketingTab biz={biz} /> : tab === 'reports' ? (reports.data ? <ReportsTab d={reports.data} /> : <P muted testID="crm-reports-denied">{t.rpDenied}</P>) : <>
         <Row style={{ marginBottom: 8 }}>
           <Chip testID="tasks-open" label={t.openTasks} active={taskStatus === 'open'} onPress={() => setTaskStatus('open')} />
           <Chip testID="tasks-done" label={t.doneTasks} active={taskStatus === 'done'} onPress={() => setTaskStatus('done')} />

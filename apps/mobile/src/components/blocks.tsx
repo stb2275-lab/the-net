@@ -41,7 +41,7 @@ export function TallyCard({ n }: { n: NetworkTally | null }) {
       <Eyebrow>{t.m2mRevenue}</Eyebrow>
       {tallyVisible(n) ? <>
         <Text testID="revenue-tally-amount" style={{ fontFamily: 'Georgia', fontSize: 38, color: color.emerald950, marginVertical: space(1) }}>{money(n!.amountCents, locale)}</Text>
-        <P muted>{n!.reports} {t.m2mReports} · {n!.businesses} {t.m2mBusinesses}</P>
+        <P muted>{n!.reports} {n!.reports === 1 ? t.m2mReport1 : t.m2mReports} · {n!.businesses} {t.m2mBusinesses}</P>
       </> : <P muted>{t.m2mHidden}</P>}
       <P muted style={{ fontSize: 13, textAlign: 'center' }}>{t.m2mExplain}</P>
     </Card>

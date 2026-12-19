@@ -7612,7 +7612,8 @@ test('click test fixes from the website on the phone (website RR-194, click test
   assert.ok(count >= 1);
   const catalog = (await ok('GET', '/v1/classroom/catalog')).courses;
   const shortCat = (await ok('GET', '/v1/crm/workflow-catalog', { token })).triggers.filter(x => x.status === 'not_offered');
-  assert.deepEqual(shortCat.map(x => x.key).sort(), ['payment.order', 'payment.order_form']);
+  // Website RR-202 marks every trigger tied to members' own sales Not offered on THE NET, the two order triggers among them.
+  assert.ok(['payment.order', 'payment.order_form'].every(k => shortCat.some(x => x.key === k)));
 
   const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
   const g = await gctx.newPage(); const gid = (id) => g.getByTestId(id);
@@ -7650,10 +7651,11 @@ test('click test fixes from the website on the phone (website RR-194, click test
   await go(`/events/${fx.eventId}`);
   assert.deepEqual(await tid('ticket-type').allInnerTexts(), d.tickets.map(x => [x.name, x.priceCents ? `$${x.priceCents / 100}` : 'Free', x.remaining != null ? `${x.remaining} left` : '', x.membersOnly ? 'Members only' : ''].filter(Boolean).join(' · ')));
   assert.equal(await tid('ticket-type').filter({ hasText: ' · 0' }).count(), 0);
-  // M-05: the automations catalog names the two order triggers Not offered on THE NET with the website's note.
+  // M-05: the automations catalog names each trigger the API marks not offered Not offered on THE NET, with the API's note.
   await go('/business/workflows');
   await tid('wf-cat-triggers-row').filter({ hasText: 'Not offered on THE NET' }).first().waitFor();
-  assert.equal(await tid('wf-cat-triggers-row').filter({ hasText: "Not offered: members' own sales do not go through THE NET." }).count(), 2);
+  assert.equal(await tid('wf-cat-triggers-row').filter({ hasText: 'Not offered on THE NET' }).count(), shortCat.length);
+  for (const x of shortCat) await tid('wf-cat-triggers-row').filter({ hasText: `${x.ghl}` }).filter({ hasText: x.note }).first().waitFor();
   // Sponsor terms: the status line follows the applications and terms the API gives (Beta's sponsorship ends earlier in a full run).
   const apps = (await ok('GET', `/v1/spotlight/sponsors/applications?businessId=${fx.b.business.id}`, { token })).applications;
   await go('/business/sponsorship');
@@ -7734,6 +7736,64 @@ test('program underwriting and save messages on the phone (website RR-196, RR-19
   } finally {
     for (const id of terms) await call('POST', `/v1/spotlight/sponsors/underwritings/${id}/withdraw`, { token: admin });
   }
+});
+
+test('CRM conversation inbox on the phone (website RR-203): from a conversation the member links it to a CRM contact, reads the conversation as a participant, keeps a private team note, changes the status, and finds the link again from the contact page', async () => {
+  const b = fx.b, a = fx.a;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const first = `Inbox ${fx.tag.slice(0, 12)}`;
+  const ct = (await ok('POST', `/v1/crm/${b.business.id}/contacts`, { token: me, body: { firstName: first, lastName: 'Peer', allowDuplicate: true } })).contact;
+  const conv = (await ok('POST', '/v1/messages/conversations', { token: me, body: { memberIds: [a.user.id] } })).id;
+  const said = `Can we talk about the spring event ${fx.tag}`;
+  await ok('POST', `/v1/messages/conversations/${conv}/messages`, { token: a.user.token, body: { body: said } });
+  // From the conversation, the link opens the inbox for this conversation.
+  await go(`/conversation/${conv}`);
+  await tid('link-to-crm').getByText('Link this conversation to a CRM contact and keep team notes').click();
+  await page.waitForURL(/\/business\/crm\?tab=inbox&conversation=/);
+  await tid('crm-inbox').getByText('Link a member conversation you are in to one of your CRM contacts, then keep private team notes on it. Only the people in the conversation can read or send its messages. Team notes stay inside your CRM and are never sent to anyone.').waitFor();
+  await tid('ib-search').fill(first);
+  await tid('ib-search-go').click();
+  await tid('ib-option').filter({ hasText: `${first} Peer` }).click();
+  assert.equal(await tid('ib-link').isDisabled(), true);
+  await tid('ib-confirm').getByText('This is the right contact. I understand my team sees my notes, not the messages.').click();
+  await tid('ib-link').click();
+  await tid('ib-result').getByText('Conversation linked.').waitFor();
+  const threads = (await ok('GET', `/v1/crm/${b.business.id}/inbox?contactId=${ct.id}`, { token: me })).threads;
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].conversationId, conv);
+  const th = threads[0].id;
+  // The member is in the conversation, so it shows with Them for the other person.
+  await tid('inbox-detail').getByText(`${first} Peer`).first().waitFor();
+  await tid('ib-message').filter({ hasText: `Them: ${said}` }).waitFor();
+  // A private team note: saved in the CRM, never in the conversation.
+  const noteText = `Wants a co-host slot ${fx.tag}`;
+  await tid('ib-note-body').fill(noteText);
+  await tid('ib-save-note').click();
+  await tid('ib-result').getByText('Team note saved.').waitFor();
+  await tid('ib-note').filter({ hasText: noteText }).getByText(/^You · /).waitFor();
+  const det = await ok('GET', `/v1/crm/${b.business.id}/inbox/${th}`, { token: me });
+  assert.deepEqual(det.notes.map(n => n.body), [noteText]);
+  const msgs = (await ok('GET', `/v1/messages/conversations/${conv}/messages?limit=100`, { token: a.user.token })).messages;
+  assert.ok(!msgs.some(m => (m.body ?? '').includes(noteText)));
+  // Status: Waiting, then Archived, which closes the note box.
+  await tid('ib-status-pending').click();
+  await tid('ib-save-status').click();
+  await tid('ib-result').getByText('Saved.').waitFor();
+  await tid('inbox-thread').filter({ hasText: `${first} Peer` }).getByText(/1 team note · .+ · Waiting$/).waitFor();
+  assert.equal((await ok('GET', `/v1/crm/${b.business.id}/inbox/${th}`, { token: me })).thread.status, 'pending');
+  await tid('ib-status-archived').click();
+  await tid('ib-save-status').click();
+  await tid('ib-archived').getByText('This conversation is archived. Set the status back to Open to add notes.').waitFor();
+  assert.equal(await tid('ib-note-body').count(), 0);
+  // From the contact page, the link shows this contact's linked conversations.
+  await go(`/business/contact/${ct.id}`);
+  await tid('contact-inbox').getByText('Linked conversations and team notes').click();
+  await page.waitForURL(/\/business\/crm\?tab=inbox&inboxContact=/);
+  await tid('inbox-thread').first().waitFor();
+  assert.equal(await tid('inbox-thread').count(), 1);
+  await tid('ib-filter-archived').click();
+  await tid('inbox-thread').filter({ hasText: 'Archived' }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

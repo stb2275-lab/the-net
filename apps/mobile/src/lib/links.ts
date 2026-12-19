@@ -26,7 +26,7 @@ export type Target =
   | { screen: 'appeal'; id: string }
   | { screen: 'conversation'; id: string }
   | { screen: 'numbers' }
-  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas' | 'tickets'; type?: string; when?: 'past'; month?: string; view?: 'resolved' | 'closed' | 'all'; pipelineId?: string; segment?: string; q?: string }
+  | { screen: 'crm'; tab?: 'deals' | 'reports' | 'forms' | 'social' | 'marketing' | 'appointments' | 'referral' | 'texas' | 'tickets' | 'inbox'; type?: string; conversation?: string; inboxContact?: string; when?: 'past'; month?: string; view?: 'resolved' | 'closed' | 'all'; pipelineId?: string; segment?: string; q?: string }
   | { screen: 'crmContact'; id: string }
   | { screen: 'referrals' }
   | { screen: 'classroom'; tab: 'courses' | 'teach' | 'mine' | 'levels' | 'mentors'; cat?: string }
@@ -180,6 +180,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     if (tb === 'forms' || tb === 'marketing' || tb === 'texas') return { screen: 'crm', tab: tb };
     if (tb === 'tickets') { const v = sp.get('view'); return v === 'resolved' || v === 'closed' || v === 'all' ? { screen: 'crm', tab: 'tickets', view: v } : { screen: 'crm', tab: 'tickets' }; }
     if (tb === 'referral') { const m = sp.get('month'); return m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? { screen: 'crm', tab: 'referral', month: m } : { screen: 'crm', tab: 'referral' }; }
+    // Website RR-203: the Conversation inbox, for one conversation (from Messages) or one contact (from the contact page).
+    if (tb === 'inbox') { const cv = sp.get('conversation'), ic = sp.get('inboxContact'); return { screen: 'crm', tab: 'inbox', ...(cv && UUID.test(cv) ? { conversation: cv } : {}), ...(ic && UUID.test(ic) ? { inboxContact: ic } : {}) }; }
     if (tb === 'appointments') return sp.get('when') === 'past' ? { screen: 'crm', tab: 'appointments', when: 'past' } : { screen: 'crm', tab: 'appointments' };
     if (tb && tb !== 'contacts') return null;
     const seg = sp.get('segment'); if (seg && UUID.test(seg)) return { screen: 'crm', segment: seg };
@@ -322,7 +324,7 @@ export function routeFor(t: Target): string {
     case 'numbers': return '/business/numbers';
     case 'crm': {
       const u = new URLSearchParams();
-      if (t.tab) u.set('tab', t.tab); if (t.type) u.set('type', t.type); if (t.when) u.set('when', t.when); if (t.month) u.set('month', t.month); if (t.view) u.set('view', t.view); if (t.pipelineId) u.set('pipelineId', t.pipelineId); if (t.segment) u.set('segment', t.segment); if (t.q) u.set('q', t.q);
+      if (t.tab) u.set('tab', t.tab); if (t.type) u.set('type', t.type); if (t.when) u.set('when', t.when); if (t.month) u.set('month', t.month); if (t.view) u.set('view', t.view); if (t.pipelineId) u.set('pipelineId', t.pipelineId); if (t.segment) u.set('segment', t.segment); if (t.q) u.set('q', t.q); if (t.conversation) u.set('conversation', t.conversation); if (t.inboxContact) u.set('inboxContact', t.inboxContact);
       return u.size ? `/business/crm?${u}` : '/business/crm';
     }
     case 'crmContact': return `/business/contact/${t.id}`;

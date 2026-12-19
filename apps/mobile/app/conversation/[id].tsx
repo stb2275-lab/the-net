@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { Screen, Field, Button, LoadState, Notice } from '../../src/components/ui';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Screen, Field, Button, LoadState, Notice, P } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
@@ -15,7 +15,9 @@ type M = { id: string; senderId: string; body: string | null; createdAt: string;
 export default function Conversation() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const { t, locale } = useI18n();
-  const { me } = useSession();
+  const { me, business } = useSession();
+  // Website RR-203: an owner, manager or sales rep can link the conversation to a CRM contact and keep team notes on it.
+  const crmLink = !!business && ['owner', 'manager', 'sales_rep'].includes(business.role);
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -27,6 +29,7 @@ export default function Conversation() {
   return (
     <Screen testID="conversation" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <Stack.Screen options={{ title: title || t.messagesTitle }} />
+      {crmLink ? <P accessibilityRole="link" style={{ fontSize: 13, textDecorationLine: 'underline' }} onPress={() => router.push(`/business/crm?tab=inbox&conversation=${id}`)} testID="link-to-crm">{t.ibMessagesLink}</P> : null}
       <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
       {data?.map(m => {
         const mine = m.senderId === me?.user.id;

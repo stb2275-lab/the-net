@@ -183,5 +183,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-172 | LP-0052 (Spotlight Network Website Layout Plan 8): portal Sponsors panel per sponsor with tier, what they buy, how to get on their vendor list, contact (name, title, direct line) and Open programs | 1 | 4f999be, 80beb93 | READY FOR VERIFICATION |
 | RR-173 | LP-0024 (Spotlight Network Website Layout Plan 5): member page cards, a podcast clip with show name and length, and event photos with event date | 1 | 6ff7ffa | READY FOR VERIFICATION |
 | RR-174 | Defect found in the RR-173 full run at 00:30 UTC Dec 19 (same symptom as the verifier test note on ad-central-day): visitors did not see today's Central sponsored placements between 00:00 and 06:00 UTC | 1 | 92204dc | READY FOR VERIFICATION |
+| RR-175 | C21-0306 (Community Platform Specification, Prompt 14): create onboarding, renewal, inactive-member and member-retention campaigns | 1 | db5c8ec, fa6da9f | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

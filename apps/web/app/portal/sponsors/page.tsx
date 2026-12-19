@@ -9,6 +9,7 @@ import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, StatusTag, human } from '@/components/portal/Kit';
 import { PayButton } from '../payments/PayButton';
 import { SponsorVendors, SponsorVendorForm } from '@/components/portal/SponsorVendors';
+import { SponsorRelationship, SponsorSide, MemberIntros } from '@/components/portal/SponsorRelations';
 
 // Sponsorship join steps (Steven, 16 December 2026): clear steps to join inside the portal; the 501(c)(3) documents are provided once the contract
 // agreement is signed and the sponsorship is approved, then they are sent to the sponsor here with a notice. THE NET writes no contract or tax text:
@@ -111,23 +112,27 @@ async function SponsorView({ id, me }: { id: string; me: string }) {
 }
 
 const INQ_STAGE: Record<string, string> = { inquiry: 'Inquiry', conversation: 'Conversation', proposal_sent: 'Proposal sent', closed: 'Closed' };
-async function OfficeView({ app: pick }: { app?: string }) {
+async function OfficeView({ app: pick, rel }: { app?: string; rel?: string }) {
   const [apps, docs] = await Promise.all([api<{ applications: any[] }>('/v1/spotlight/sponsors/applications'), api<{ documents: any[] }>('/v1/sponsorship/nonprofit-documents')]);
   if (!apps.ok) return <ApiNotice error={apps} />;
   const list = apps.data.applications;
   const chosen = pick ? await api<{ application: any }>(`/v1/sponsorship/applications/${pick}`) : null;
   const a = chosen && chosen.ok ? chosen.data.application : null;
-  const back = a ? `${OFFICE}&app=${a.id}` : OFFICE;
+  const back = a ? `${OFFICE}&app=${a.id}` : rel ? `${OFFICE}&rel=${rel}` : OFFICE;
   const inq = await api<{ inquiries: any[] }>('/v1/spotlight/sponsors/inquiries');
   return (
     <>
-      {inq.ok ? <div className="panel" data-testid="sp-inquiries"><h2>Inquiries from the sponsor page</h2>
+      {rel ? <SponsorRelationship biz={rel} back={back} /> : null}
+      {inq.ok ? <div className="panel" id="inquiries" data-testid="sp-inquiries"><h2>Inquiries from the sponsor page</h2>
         {inq.data.inquiries.length ? inq.data.inquiries.map(i => <div key={i.id} className="row" style={{ alignItems: 'flex-start' }} data-testid="sp-inquiry-row">
           <div><b>{i.company}</b> <Tag>{INQ_STAGE[i.stage] ?? i.stage}</Tag><div className="small">{i.contactName} · {i.email}{i.phone ? ` · ${i.phone}` : ''}{i.interest ? ` · interested in ${i.interest}` : ''}</div>
             {i.message ? <div className="small muted">{i.message}</div> : null}{i.manager ? <div className="small muted">Sponsor manager: {i.manager}</div> : null}{i.closeReason ? <div className="small muted">Closed: {i.closeReason}</div> : null}</div>
           {i.stage !== 'closed' ? <span style={{ display: 'grid', gap: 6 }}>
             {i.stage === 'inquiry' ? <Act path={`/v1/spotlight/sponsors/inquiries/${i.id}`} back={OFFICE} inline><input type="hidden" name="stage" value="conversation" /><Btn kind="line">Start the conversation</Btn></Act> : null}
             {i.stage === 'conversation' ? <Act path={`/v1/spotlight/sponsors/inquiries/${i.id}`} back={OFFICE} inline><input type="hidden" name="stage" value="proposal_sent" /><Btn kind="line">Proposal sent</Btn></Act> : null}
+            <Act path="/v1/spotlight/sponsors/touchpoints" back={OFFICE}><input type="hidden" name="inquiryId" value={i.id} /><input type="hidden" name="kind" value="call" />
+              <input type="hidden" name="happenedOn" value={new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())} />
+              <div style={{ display: 'flex', gap: 6, alignItems: 'end' }}><Field label="Log a call today" name="note" required /><Btn kind="quiet">Log</Btn></div></Act>
             <Act path={`/v1/spotlight/sponsors/inquiries/${i.id}`} back={OFFICE}><input type="hidden" name="stage" value="closed" /><div style={{ display: 'flex', gap: 6, alignItems: 'end' }}><Field label="Why it's closed" name="closeReason" required /><Btn kind="quiet">Close</Btn></div></Act>
           </span> : null}</div>) : <p className="muted">No inquiries yet.</p>}</div> : null}
       <div className="grid g2">
@@ -181,7 +186,7 @@ async function OfficeView({ app: pick }: { app?: string }) {
 }
 
 export default async function Sponsors({ searchParams }: { searchParams: SP }) {
-  const sp = (await searchParams) as Awaited<SP> & { view?: string; app?: string };
+  const sp = (await searchParams) as Awaited<SP> & { view?: string; app?: string; rel?: string };
   const { me, biz } = await portalContext(HERE);
   const officeCheck = await api<{ documents: any[] }>('/v1/sponsorship/nonprofit-documents');
   const isOffice = officeCheck.ok;
@@ -197,8 +202,9 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
       <Flash sp={sp} />
       {isOffice ? <div className="row" style={{ marginBottom: 12 }}><span className="small muted">You manage sponsors for the network office.</span>
         {office ? <a className="btn btn-line" href={HERE}>Sponsor view</a> : <a className="btn btn-line" href={OFFICE}>Office view</a>}</div> : null}
-      {office ? <OfficeView app={typeof sp.app === 'string' ? sp.app : undefined} /> : (
+      {office ? <OfficeView app={typeof sp.app === 'string' ? sp.app : undefined} rel={typeof sp.rel === 'string' && /^[0-9a-f-]{36}$/.test(sp.rel) ? sp.rel : undefined} /> : (
         <>
+          {biz ? <MemberIntros businessId={biz.id} back={HERE} /> : null}
           {focus ? <SponsorView id={focus} me={me.user.displayName} /> : (
             <div className="panel"><h2>How to become a sponsor</h2><Steps at={biz ? 1 : 0} /></div>)}
           <div className="grid g2">
@@ -210,6 +216,7 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
               <div key={t.id} className="row" style={{ alignItems: 'flex-start' }}><div><b>{t.name}</b><div className="small muted">{t.priceCents != null ? `${money(t.priceCents)} per ${t.interval}` : 'Price set by the network office'}</div>
                 {(t.benefits ?? []).length ? <p className="small">{t.benefits.join('. ')}</p> : null}</div></div>)) : <p className="muted">The network office has not published tiers yet.</p>}</div>
           </div>
+          {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorSide businessId={biz.id} back={HERE} /> : null}
           {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorAgreements businessId={biz.id} canAccept={biz.role === 'owner'} back={HERE} /> : null}
           <div className="grid g2">
             <div className="panel"><h2>Your applications</h2>{mine.length ? mine.map(a => (

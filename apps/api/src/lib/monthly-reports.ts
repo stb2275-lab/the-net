@@ -157,7 +157,17 @@ export async function generateMonthly(t: Tx, assoc: string, period: string, by: 
       (select count(*)::int from ad_impressions i where i.ad_id = a.id and i.day >= $2 and i.day < $3) seen from ad_placements a
       where a.business_id = $1 and a.status in ('approved','ended','paused') and a.starts_on < $3 and a.ends_on >= $2 order by a.starts_on`, [s.business_id, from, to])).rows;
     const rows: [string, string][] = ads.length ? ads.map(a => [`${a.headline} (${a.slot.replace('_', ' ')})`, `${a.seen} seen, ${a.clicks} clicks`]) : [['Placements running this month', '0']];
-    await save('sponsor', s.id, s.display_name, { ...base(`${s.display_name}: monthly sponsor report`, 'Sponsor'), sections: [{ title: 'Sponsor performance', rows, note: 'Seen and clicks are counted once per visitor per day. Seen means at least half of the placement was on screen for one second.' }],
+    // RR-193: the program measures for the month, the month before and the year to date.
+    const last = (await t.query(`select ($1::date - 1)::text d, ($2::date - interval '1 month')::date::text pf, ($2::date - 1)::text pe`, [to, from])).rows[0];
+    const pm = async (f: string, e: string) => (await t.query('select app.sponsor_program_measures($1, $2::date, $3::date) j', [s.business_id, f, e])).rows[0].j ?? {};
+    const [cur, prev, ytd] = [await pm(from, last.d), await pm(last.pf, last.pe), await pm(`${String(from).slice(0, 4)}-01-01`, last.d)];
+    const cents = (x: unknown) => x == null ? 'Shown once 3 members report' : `$${(Number(x) / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+    const tri = (k: string, f: (x: unknown) => string = n) => `${f(cur[k])} this month, ${f(prev[k])} last month, ${f(ytd[k])} this year`;
+    const program: [string, string][] = [['Member offers claimed', tri('offersClaimed')], ['Sign-ups at THE NET events that named you as a sponsor', tri('eventRegistrations')],
+      ['Check-ins at those events', tri('eventCheckIns')], ['Introductions members accepted', tri('acceptedIntroductions')], ['Business members reported doing with you', tri('memberReportedCents', cents)],
+      ['Package deliverables done', `${n(cur.deliverablesDone)} of ${n(cur.deliverablesTotal)}`]];
+    await save('sponsor', s.id, s.display_name, { ...base(`${s.display_name}: monthly sponsor report`, 'Sponsor'), sections: [{ title: 'Sponsor performance', rows, note: 'Seen and clicks are counted once per visitor per day. Seen means at least half of the placement was on screen for one second.' },
+      { title: 'Program results', rows: program, note: 'Counts only. What members report doing with you is information only, as they reported it, and shows once three or more member businesses have reported.' }],
       actions: ['Talk with the sponsorship office about next month\'s placements.'] }, await leadsOf(t, s.business_id));
   }
 

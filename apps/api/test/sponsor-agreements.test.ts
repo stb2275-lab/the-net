@@ -81,7 +81,8 @@ describe('sponsorship terms lifecycle',()=>{
   expect((await req(a.user,'GET','/pipeline')).statusCode).toBe(403);
   const p=(await req(admin,'GET','/pipeline')).json();
   const stageOf=(name:string)=>p.stages.filter((s:any)=>s.items.some((i:any)=>i.business===name)).map((s:any)=>s.key);
-  expect(p.stages.map((s:any)=>s.key)).toEqual(['prospecting','agreement','offer','accepted','active','renewal','ended','declined']);
+  // RR-192: the sponsor program stages from the inquiry form through renewal.
+  expect(p.stages.map((s:any)=>s.key)).toEqual(['inquiry','conversation','proposal_sent','prospecting','agreement','signed','offer','accepted','active','renewal','renewed','ended','declined']);
   expect(stageOf('Sponsor Contract Beta')).toEqual(['ended']);
   const appB=(await req(b.user,'GET','/applications?businessId='+b.business.id)).json().applications.find((x:any)=>x.status==='approved').id;
   const id=await offer(appB,{slot:'events',amountCents:0,exclusive:false,endsOn:future(10)});

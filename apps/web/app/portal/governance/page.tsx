@@ -245,6 +245,20 @@ async function Ads({ back, bizId, bizName, month, report }: { back: string; bizI
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+// RR-193: this month next to the month before and the year to date, with the program measures from the sponsor plan.
+function ProgramTable({ r }: { r: any }) {
+  const cols = [r, r.priorMonth, r.yearToDate];
+  const reported = (x: any) => x.program.memberReportedCents == null ? 'Shown once 3 members report' : money(x.program.memberReportedCents);
+  const rows: [string, (x: any) => string | number][] = [['Seen', x => x.totals.impressions], ['Clicks', x => x.totals.clicks], ['Questions from placements', x => x.totals.inquiries],
+    ['Sponsor page visits', x => x.totals.sponsorPageVisits], ['Member offers claimed', x => x.program.offersClaimed], ['THE NET events that named you', x => x.program.sponsoredEvents],
+    ['Sign-ups at those events', x => x.program.eventRegistrations], ['Check-ins at those events', x => x.program.eventCheckIns], ['Introductions proposed', x => x.program.introductionsProposed],
+    ['Introductions members accepted', x => x.program.acceptedIntroductions], ['Business members reported doing with you', reported],
+    ['Package deliverables done', x => `${x.program.deliverablesDone} of ${x.program.deliverablesTotal}`]];
+  return (
+    <div style={{ overflowX: 'auto', margin: '14px 0' }}><table className="table" data-testid="sponsor-program-results"><thead><tr><th></th><th>{monthName(r.month)}</th><th>{monthName(r.priorMonth.month)}</th><th>Year to date</th></tr></thead>
+      <tbody>{rows.map(([l, f]) => <tr key={l} data-row={l}><td>{l}</td>{cols.map((c, i) => <td key={i}>{f(c)}</td>)}</tr>)}</tbody></table></div>
+  );
+}
 function MonthReport({ r, report }: { r: any; report?: string }) {
   const T = r.totals;
   const figs: [string, string | number][] = [['Seen', T.impressions], ['Clicks', T.clicks], ['Questions from placements', T.inquiries], ['Sponsor page visits', T.sponsorPageVisits],
@@ -261,6 +275,7 @@ function MonthReport({ r, report }: { r: any; report?: string }) {
       <div className="grid g3" data-testid="sponsor-month-totals">
         {figs.map(([l, v]) => <div key={l} data-fig={l}><div className="small muted">{l}</div><b className="serif" style={{ fontSize: 24 }}>{v}</b></div>)}
       </div>
+      {r.program ? <ProgramTable r={r} /> : null}
       {r.placements.length ? r.placements.map((p: any) => <div key={p.id} className="row" data-testid="sponsor-month-placement" data-ad={p.id}><div><b>{p.headline}</b> <Tag>{SLOTS.find(s => s[0] === p.slot)?.[1] ?? p.slot}</Tag>
         <div className="small muted">{p.startsOn} to {p.endsOn} · {human(p.status)}</div></div>
         <div className="small">{p.impressions} seen · {p.clicks} clicks{p.clickRatePct != null ? ` (${p.clickRatePct}%)` : ''} · {p.inquiries} questions · {p.conversions} won deals{p.conversionValueCents ? `, ${money(p.conversionValueCents)}` : ''}</div></div>)

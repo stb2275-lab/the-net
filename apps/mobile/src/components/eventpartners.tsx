@@ -13,7 +13,7 @@ import { WEB_URL } from '../lib/config';
 // Website E-09 Add to My Site (/v1/event-partners) and RR-162: a host invites member businesses to partner on an event (public or members only);
 // an approved partner gets an embed, a link card and its own referral links, and every link fills the event's one registration list.
 type Link = { id: string; channel: string; token: string; url: string; clicks: number; registrations: number };
-export type Partner = { id: string; eventId: string; eventTitle: string; eventStartsAt: string; eventStatus: string; eventVisibility: string; hostName: string;
+export type Partner = { id: string; eventId: string; eventTitle: string; eventStartsAt: string; eventStatus: string; eventVisibility: string; hostName: string; networkEvent?: boolean;
   business: { id: string; name: string; slug: string | null }; status: string; allowedOrigins: string[]; links: Link[]; embedReady: boolean };
 const CHANNELS = ['embed', 'link_card', 'website', 'email', 'social', 'print'] as const;
 // Website RR-162: partners also work on members-only events, by email, social and other links only (no website placement).
@@ -27,7 +27,7 @@ function useWords() {
 }
 
 /** Host side, on the event's manage screen: partners with their link results, remove, and invite another member business. */
-export function WebsitePartners({ eventId, visibility, status, hostBiz }: { eventId: string; visibility: string; status: string; hostBiz: string | undefined }) {
+export function WebsitePartners({ eventId, visibility, status, hostBiz, member }: { eventId: string; visibility: string; status: string; hostBiz: string | undefined; member?: boolean }) {
   const { t } = useI18n();
   const w = useWords();
   const [msg, setMsg] = useState<Msg>(null);
@@ -38,17 +38,18 @@ export function WebsitePartners({ eventId, visibility, status, hostBiz }: { even
   if (!data) return null;
   const taken = data.partners.filter(p => p.status === 'invited' || p.status === 'approved').map(p => p.business.id);
   return <Card testID="website-partners">
-    <H2>{t.epTitle}</H2>
-    <P muted style={{ fontSize: 13 }} testID="ep-direct">{(visibility === 'public' ? t.epHostNote : t.epHostNoteMembers).replace('{n}', String(data.directRegistrations))}</P>
+    <H2>{member ? t.cohTitle : t.epTitle}</H2>
+    {member ? <P muted style={{ fontSize: 13 }} testID="cohost-explain">{t.cohExplain}</P>
+      : <P muted style={{ fontSize: 13 }} testID="ep-direct">{(visibility === 'public' ? t.epHostNote : t.epHostNoteMembers).replace('{n}', String(data.directRegistrations))}</P>}
     {msg ? <Notice tone={msg.tone} testID="ep-msg">{msg.text}</Notice> : null}
     {data.partners.length ? data.partners.map(p => <View key={p.id} testID="ep-partner" style={{ marginBottom: 10 }}>
       <P style={{ fontWeight: '700' }}>{`${p.business.name} · ${w.st(p.status)}`}</P>
-      <P muted style={{ fontSize: 13 }} testID="ep-partner-links">{p.links.length ? p.links.map(l => t.epLinkStats.replace('{ch}', w.ch(l.channel)).replace('{c}', String(l.clicks)).replace('{r}', String(l.registrations))).join(' · ') : t.epNoLinks}</P>
+      <P muted style={{ fontSize: 13 }} testID="ep-partner-links">{p.links.length ? p.links.map(l => (member ? t.cohLinkStats : t.epLinkStats).replace('{ch}', w.ch(l.channel)).replace('{c}', String(l.clicks)).replace('{r}', String(l.registrations))).join(' · ') : t.epNoLinks}</P>
       {p.status === 'invited' || p.status === 'approved' ? <Button small kind="line" title={t.epRemove} onPress={() => run(() => api(`/v1/event-partners/${p.id}`, { body: { action: 'remove' } }), t.epRemoved)} testID="ep-remove" /> : null}
-    </View>) : <P muted testID="ep-none">{t.epNone}</P>}
+    </View>) : <P muted testID="ep-none">{member ? t.cohNone : t.epNone}</P>}
     {status !== 'canceled' && status !== 'completed' ? <>
       <BizPicker label={t.epInvite} value={pick} onChange={setPick} exclude={[hostBiz, ...taken]} testID="ep-biz" />
-      <Button title={t.epInviteBtn} disabled={!pick} onPress={() => run(async () => { await api(`/v1/event-partners/events/${eventId}`, { body: { businessId: pick!.id } }); setPick(null); }, t.epInvited)} testID="ep-invite" />
+      <Button title={member ? t.cohInviteBtn : t.epInviteBtn} disabled={!pick} onPress={() => run(async () => { await api(`/v1/event-partners/events/${eventId}`, { body: { businessId: pick!.id } }); setPick(null); }, t.epInvited)} testID="ep-invite" />
     </> : null}
   </Card>;
 }
@@ -76,9 +77,9 @@ export function OnMySite({ biz }: { biz: string }) {
         <Eyebrow>{w.st(p.status)}</Eyebrow>
         <H2>{p.eventTitle}</H2>
         <P muted style={{ fontSize: 13 }} testID="ep-mine-meta">{`${when} · ${t.epHostedBy.replace('{name}', p.hostName)}${p.eventStatus === 'canceled' ? ` · ${t.canceled}` : p.status === 'approved' && !p.embedReady ? ` · ${t.epWaitingApproval}` : ''}`}</P>
-        {p.status === 'invited' ? <P style={{ fontSize: 13 }} testID="partner-explain">{p.eventVisibility === 'public' ? t.epExplain : t.epExplainMembers}</P> : null}
+        {p.status === 'invited' ? <P style={{ fontSize: 13 }} testID="partner-explain">{p.networkEvent === false ? t.cohPartnerExplain.replace('{host}', p.hostName) : p.eventVisibility === 'public' ? t.epExplain : t.epExplainMembers}</P> : null}
         {p.status === 'invited' ? <Row>
-          <Button small kind="gold" title={t.epApprove} onPress={() => run(() => api(`/v1/event-partners/${p.id}`, { body: { action: 'approve' } }), t.epApproved)} testID="ep-approve" />
+          <Button small kind="gold" title={p.networkEvent === false ? t.cohApprove : t.epApprove} onPress={() => run(() => api(`/v1/event-partners/${p.id}`, { body: { action: 'approve' } }), t.epApproved)} testID="ep-approve" />
           <Button small kind="line" title={t.epDecline} onPress={() => run(() => api(`/v1/event-partners/${p.id}`, { body: { action: 'decline' } }), t.epDeclined)} testID="ep-decline" />
         </Row> : null}
         {p.status === 'approved' ? <>
@@ -90,7 +91,7 @@ export function OnMySite({ biz }: { biz: string }) {
           <Row>{(p.eventVisibility === 'public' ? CHANNELS : MEMBER_CHANNELS).filter(c => !p.links.some(l => l.channel === c)).map(c => <Button key={c} small kind="line" title={t.epGetLink.replace('{ch}', w.ch(c))} onPress={() => run(() => api(`/v1/event-partners/${p.id}/links`, { body: { channel: c } }), t.epLinkMade)} testID={`ep-get-${c}`} />)}</Row>
           {p.links.map(l => <View key={l.id} testID="ep-link" style={{ marginTop: 6 }}>
             <P style={{ fontSize: 13 }} selectable>{`${w.ch(l.channel)}: ${l.url}`}</P>
-            <P muted style={{ fontSize: 12 }}>{t.epLinkStats.replace('{ch}', w.ch(l.channel)).replace('{c}', String(l.clicks)).replace('{r}', String(l.registrations))}</P>
+            <P muted style={{ fontSize: 12 }}>{(p.networkEvent === false ? t.cohLinkStats : t.epLinkStats).replace('{ch}', w.ch(l.channel)).replace('{c}', String(l.clicks)).replace('{r}', String(l.registrations))}</P>
             <Button small kind="line" title={t.epCopyLink} onPress={() => copy(l.url)} testID={`ep-copy-${l.channel}`} />
           </View>)}
           {embed ? <Button small kind="line" title={t.epCopyEmbed} onPress={() => copy(embedCode)} testID="ep-copy-embed-code" /> : null}

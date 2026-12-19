@@ -12,7 +12,7 @@ import type { EventRow } from '../../../src/lib/types';
 import { useSession } from '../../../src/lib/session';
 import { WebsitePartners } from '../../../src/components/eventpartners';
 import { EventResults } from '../../../src/components/eventresults';
-import { HostSteps, DoorList, FollowUp, type HostAttendee } from '../../../src/components/hostguide';
+import { HostSteps, MemberSteps, DoorList, FollowUp, type HostAttendee } from '../../../src/components/hostguide';
 import { AfterEvent } from '../../../src/components/eventafter';
 import { StatusBox, EditDetails, type EditableEvent } from '../../../src/components/eventedit';
 import { TicketScan } from '../../../src/components/ticketscan';
@@ -50,7 +50,7 @@ export default function HostEvent() {
   }, [id], `host-${id}`);
   const ind = useLoad(() => api<{ industries: Industry[] }>(`/v1/industries?locale=${locale}`).then(r => r.industries.filter(x => !x.parentId)), [locale], `industries-${locale}`);
   const act = (f: () => Promise<string>) => async () => { setMsg(null); try { setMsg({ tone: 'ok', text: await f() }); reload(); } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); } };
-  const publish = act(async () => (await api<{ status: string }>(`/v1/events/${id}/publish`, { body: {} })).status === 'published' ? t.eventPublished : t.submittedForApproval);
+  const publish = act(async () => (await api<{ status: string }>(`/v1/events/${id}/publish`, { body: {} })).status === 'published' ? (data?.e.networkEvent === false ? t.eventPublishedMember : t.eventPublished) : t.submittedForApproval);
   const invite = act(async () => {
     const r = await api<{ sent: number; alreadyInvitedOrOptedOut: number }>(`/v1/events/${id}/invites`, { body: { audience: aud, city: aud === 'city' ? city.trim() : undefined,
       industryId: aud === 'industry' ? industryId ?? undefined : undefined, userIds: aud === 'selected' ? chosen.map(c => c.userId) : undefined, note: note.trim() || undefined } });
@@ -63,6 +63,8 @@ export default function HostEvent() {
   const remind = act(async () => { await api(`/v1/ecosystem/events/${id}/remind`, { body: {} }); return t.reminderSent; });
   const cancel = act(async () => { await api(`/v1/events/${id}/cancel`, { body: { reason: reason.trim(), wholeSeries: series } }); setReason(''); return t.eventCanceledOk; });
   const e = data?.e;
+  // Website RR-184: a member event is announce, invite and co-host only. No RSVP list, door list, follow-up, after-event or results.
+  const member = e?.networkEvent === false;
   const live = e && !['canceled', 'completed'].includes(e.status);
   return (
     <Screen testID="host-event" refreshing={loading} onRefresh={reload} edges={['bottom']}>
@@ -72,11 +74,11 @@ export default function HostEvent() {
         <H1>{e.title}</H1>
         <P muted testID="host-status">{`${dateTime(e.startsAt, locale, e.timeZone)} · ${e.venueName ?? t.virtual} · ${statusLabel(t, e.status)}`}</P>
         {msg ? <Notice tone={msg.tone} testID="host-msg">{msg.text}</Notice> : null}
-        <StatusBox status={e.status} />
-        <HostSteps e={e} sum={data!.sum} att={data!.att} partners={data!.partners} />
+        <StatusBox status={e.status} member={member} />
+        {member ? <MemberSteps e={e} sum={data!.sum} partners={data!.partners} /> : <HostSteps e={e} sum={data!.sum} att={data!.att} partners={data!.partners} />}
         <Row style={{ marginBottom: 12 }}>
           <Chip label={`${t.invited} ${data!.sum.invited}`} onPress={() => {}} testID="sum-invited" />
-          <Chip label={`${t.going} ${data!.sum.going}`} active onPress={() => {}} testID="sum-going" />
+          <Chip label={`${member ? t.saidImIn : t.going} ${data!.sum.going}`} active onPress={() => {}} testID="sum-going" />
           <Chip label={`${t.maybe} ${data!.sum.maybe}`} onPress={() => {}} />
           <Chip label={`${t.cantMakeIt} ${data!.sum.declined}`} onPress={() => {}} />
           <Chip label={`${t.noAnswer} ${data!.sum.noResponse}`} onPress={() => {}} testID="sum-waiting" />
@@ -109,7 +111,8 @@ export default function HostEvent() {
           <P muted>{t.invitesClosed}</P>
         </Card> : null}
         {live ? <EditDetails key={`${e.id}-${e.status}-${e.visibility}-${e.startsAt}`} e={e} onSaved={reload} onMsg={setMsg} /> : null}
-        <Card testID="host-rsvps">
+        {member ? <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} member /> : null}
+        {member ? null : <><Card testID="host-rsvps">
           <H2>{t.rsvpList}</H2>
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}
             subtitle={`${rsvpLabel(t, a.status)}${a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}${a.quantity > 1 ? ` · ${a.quantity}` : ''}`} />) : <P muted testID="rsvp-empty">{t.noRegistrations}</P>}
@@ -119,10 +122,10 @@ export default function HostEvent() {
         <FollowUp att={data!.att} />
         <AfterEvent eventId={e.id} />
         <EventResults id={e.id} />
-        <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} />
+        <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} /></>}
         {live ? <Card testID="host-cancel">
           <H2>{t.cancelEvent}</H2>
-          <Field label={t.cancelReason} value={reason} onChangeText={setReason} maxLength={1000} testID="host-cancel-reason" />
+          <Field label={member ? t.cancelReasonMember : t.cancelReason} value={reason} onChangeText={setReason} maxLength={1000} testID="host-cancel-reason" />
           {e.seriesId ? <Row style={{ marginBottom: 8 }}><Chip label={t.wholeSeries} active={series} onPress={() => setSeries(!series)} testID="host-cancel-series" /></Row> : null}
           <Button kind="danger" title={t.cancelEvent} disabled={reason.trim().length < 5} onPress={cancel} testID="host-cancel-go" />
         </Card> : null}

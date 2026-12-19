@@ -73,3 +73,36 @@ export function FollowUp({ att }: { att: HostAttendee[] }) {
     </View>)}
   </Card>;
 }
+
+// Website RR-184 (Steven, 19 Dec 2026): a member event is for collaboration. Members announce it, invite each other and co-host it;
+// people who want to come contact the host. The five steps and their progress, as MEMBER_STEPS and MemberSteps on the website.
+const MKEYS = ['post', 'partner', 'invite', 'share', 'contact'] as const;
+export function HowMemberEvents() {
+  const { t } = useI18n();
+  const tr = t as unknown as Record<string, string>;
+  return <Card testID="how-hosting">
+    <H2>{t.hmTitle}</H2>
+    <P style={{ fontSize: 14 }} testID="how-member-intro">{t.hmIntro}</P>
+    {MKEYS.map((k, i) => <P key={k} testID="how-hosting-step" style={{ fontSize: 14 }}>{`${i + 1}. ${tr[`hmS_${k}`]}. ${tr[`hmD_${k}`]}`}</P>)}
+  </Card>;
+}
+
+export function MemberSteps({ e, sum, partners }: { e: { id: string; status: string }; sum: { invited: number; going: number; noResponse: number }; partners: { approved: number; invited: number } }) {
+  const { t } = useI18n();
+  const tr = t as unknown as Record<string, string>;
+  const live = e.status === 'published' || e.status === 'completed';
+  const rows: [typeof MKEYS[number], boolean, string][] = [
+    ['post', live, e.status === 'draft' ? t.hgP_draft : e.status === 'pending_approval' ? t.hmP_pending : e.status === 'canceled' ? t.hgP_canceled : t.hmP_live],
+    ['partner', partners.approved > 0, partners.approved || partners.invited ? (partners.approved === 1 ? t.hmP_cohostOne : t.hmP_cohosts.replace('{n}', String(partners.approved))) + (partners.invited ? t.hmP_cohostsInvited.replace('{n}', String(partners.invited)) : '') : t.hmP_cohostNone],
+    ['invite', sum.invited > 0, sum.invited > 0 ? t.hmP_invited.replace('{i}', String(sum.invited)).replace('{g}', String(sum.going)).replace('{w}', String(sum.noResponse)) : live ? t.hgP_inviteLive : t.hgP_inviteLater],
+    ['share', live, live ? t.hmP_share.replace('{link}', `/events/${e.id}`) : t.hmP_shareLater],
+    ['contact', true, t.hmP_contact],
+  ];
+  return <Card testID="member-steps">
+    <H2>{t.hgStepsTitle}</H2>
+    {rows.map(([k, done, d], i) => <View key={k} testID={`mstep-${k}`} accessibilityLabel={`${i + 1}. ${tr[`hmS_${k}`]}${done ? `, ${t.hgDone}` : ''}. ${d}`} style={{ marginBottom: 6 }}>
+      <P style={{ fontSize: 14 }}>{`${i + 1}. ${tr[`hmS_${k}`]}${done ? ` · ${t.hgDone}` : ''}`}</P>
+      <P muted style={{ fontSize: 13 }} testID={`mstep-${k}-detail`}>{d}</P>
+    </View>)}
+  </Card>;
+}

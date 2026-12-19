@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, Switch, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Screen, H1, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
+import { Screen, H1, H2, P, Eyebrow, Card, Button, LoadState, Notice } from '../../src/components/ui';
+import { tagList, handleUrl } from '../../src/lib/handles';
 import { api, url } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
@@ -15,7 +16,9 @@ import type { EventRow } from '../../src/lib/types';
 import { kindLabel } from '../../src/lib/events';
 import { color } from '../../src/theme';
 
-type Detail = { event: EventRow; myRegistration: { id: string; status: string; checked_in_at?: string | null } | null; myInvite: { id: string; response: string | null } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
+type HostInfo = { name: string; slug: string | null; contact: { personName?: string; personTitle?: string; phone?: string; email?: string; address?: string; hours?: string } | null;
+  socialHandles: Record<string, string> | null; attendLine: string };
+type Detail = { host?: HostInfo | null; cohosts?: { businessId: string; name: string; slug: string | null }[]; event: EventRow; myRegistration: { id: string; status: string; checked_in_at?: string | null } | null; myInvite: { id: string; response: string | null } | null; tickets: { id: string; name: string; priceCents: number; membersOnly: boolean; remaining: number | null }[]; policies: { cancellation: string | null; refund: string | null } };
 
 export default function EventScreen() {
   const { id, ref } = useLocalSearchParams<{ id: string; ref?: string }>();
@@ -34,6 +37,12 @@ export default function EventScreen() {
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const { data, error, loading, offline, reload } = useLoad(() => api<Detail>(`/v1/events/${id}`), [id, me?.user.id], 'event-' + id);
   const e = data?.event;
+  // Website RR-184 (Steven, 19 Dec 2026): a member's event is an announcement. People attend by contacting the host; THE NET signs nobody up.
+  const member = e?.networkEvent === false;
+  const host = data?.host ?? null; const cohosts = data?.cohosts ?? [];
+  const hostName = e?.organizerName ?? '';
+  const joinNames = (xs: string[]) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')}${t.evAnd}${xs[xs.length - 1]}`;
+  const answerLabel = (r: string) => r === 'going' ? t.imIn : r === 'maybe' ? t.maybe : r === 'declined' ? t.cantMakeIt : r;
   // One visit to a published event page for the host's Event results (website RR-156, POST /v1/pages/views kind event); the host's own people are not counted.
   const counted = e && (e.status === 'published' || e.status === 'completed') ? e.id : null;
   useEffect(() => { if (counted) api('/v1/pages/views', { body: { kind: 'event', eventId: counted } }).catch(() => {}); }, [counted]);
@@ -49,7 +58,8 @@ export default function EventScreen() {
   };
   const answer = (response: 'going' | 'declined') => async () => {
     setMsg(null);
-    try { await api(`/v1/events/invites/${data!.myInvite!.id}/respond`, { body: { response, ...(response === 'going' ? { followupConsent: followup } : {}) } }); setMsg({ tone: 'ok', text: t.answerSaved }); reload(); }
+    try { await api(`/v1/events/invites/${data!.myInvite!.id}/respond`, { body: { response, ...(response === 'going' && !member ? { followupConsent: followup } : {}) } });
+      setMsg({ tone: 'ok', text: member && response === 'going' ? `${t.answerSaved} ${t.evAttend}` : t.answerSaved }); reload(); }
     catch (err) { setMsg({ tone: 'error', text: errorText(err, t) }); }
   };
   // A member cancels their own registration (POST /v1/events/registrations/:id/cancel); the API frees the seat for the waitlist and requests any refund.
@@ -68,6 +78,7 @@ export default function EventScreen() {
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {e ? <>
         <Eyebrow>{kindLabel(t, e.kind)}</Eyebrow>
+        {e.networkEvent !== undefined ? <P muted style={{ fontSize: 13 }} testID="event-eyebrow">{`${member ? t.evMemberEvent : t.evNetEvent} · ${t.evHostedBy.replace('{host}', hostName)}${cohosts.length ? `${t.evWith}${joinNames(cohosts.map(c => c.name))}` : ''}`}</P> : null}
         <H1>{e.title}</H1>
         {me ? <SaveButton kind="event" refId={e.id} testID="event-save" /> : null}
         <P testID="event-like-this" accessibilityRole="link" onPress={() => router.push({ pathname: '/like-this', params: { kind: 'event', id: e.id } })}>{t.likeThis}</P>
@@ -77,18 +88,33 @@ export default function EventScreen() {
           <P><Text style={{ fontWeight: '700' }}>{t.where}: </Text>{[e.venueName, e.address].filter(Boolean).join(', ') || (e.hasVirtualLink ? t.virtual : '')}</P>
           {e.organizerName ? <P><Text style={{ fontWeight: '700' }}>{t.host}: </Text><Text style={{ color: color.gold700 }} onPress={() => e.organizerSlug && router.push(`/m/${e.organizerSlug}`)}>{e.organizerName}</Text></P> : null}
           {me?.businesses.some(b => b.slug === e.organizerSlug) ? <Button small kind="line" title={t.manageEvent} onPress={() => router.push(`/business/host/${e.id}`)} testID="event-manage" /> : null}
-          {e.spotsLeft != null ? <P muted>{e.spotsLeft} {t.spotsLeft}</P> : null}
+          {!member && e.spotsLeft != null ? <P muted>{e.spotsLeft} {t.spotsLeft}</P> : null}
           {e.virtualUrl?.startsWith('https://') ? <Button kind="line" small title={t.virtual} onPress={() => Linking.openURL(e.virtualUrl!)} /> : null}
         </Card>
         {e.description ? <P>{e.description}</P> : null}
         {partner ? <P style={{ fontSize: 14 }} testID="shared-by" accessibilityRole="link" onPress={() => router.push(`/m/${partner.partner.slug}`)}>{t.sharedBy.replace('{name}', partner.partner.name)}</P> : null}
-        {data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id}>{x.name} · {x.priceCents ? money(x.priceCents, locale) : '0'}{x.membersOnly ? ` · ${t.membersOnly}` : ''}</P>)}</Card> : null}
-        {data!.policies.refund ? <P muted style={{ fontSize: 13 }}>{data!.policies.refund}</P> : null}
-        {data!.policies.cancellation && !(e.status === 'published' && me && !data!.myRegistration && !paidOnly) ? <P muted style={{ fontSize: 13 }}>{`${t.policyLabel}: ${data!.policies.cancellation}`}</P> : null}
+        {cohosts.length ? <Card testID="cohosts"><P style={{ fontWeight: '700' }}>{t.cohTitle}</P>{cohosts.map(c => <P key={c.businessId} testID="cohost" accessibilityRole="link" style={{ textDecorationLine: c.slug ? 'underline' : 'none' }} onPress={() => c.slug && router.push(`/m/${c.slug}`)}>{c.name}</P>)}</Card> : null}
+        {member ? (e.status === 'published' ? <Card testID="contact-host">
+          <H2>{host?.attendLine ?? t.evAttend}</H2>
+          <P muted style={{ fontSize: 13 }}>{t.evPanel.replace('{host}', hostName)}</P>
+          {host?.contact && Object.values(host.contact).some(Boolean) ? <View testID="host-contact">
+            {host.contact.personName ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcContact}: `}</Text>{`${host.contact.personName}${host.contact.personTitle ? `, ${host.contact.personTitle}` : ''}`}</P> : null}
+            {host.contact.phone ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcPhone}: `}</Text><Text accessibilityRole="link" testID="host-phone" style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(`tel:${host.contact!.phone!.replace(/[^0-9+]/g, '')}`)}>{host.contact.phone}</Text></P> : null}
+            {host.contact.email ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcEmail}: `}</Text><Text accessibilityRole="link" testID="host-email" style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(`mailto:${host.contact!.email}?subject=${encodeURIComponent(e.title)}`)}>{host.contact.email}</Text></P> : null}
+            {host.contact.address ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcAddress}: `}</Text>{host.contact.address}</P> : null}
+            {host.contact.hours ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcHours}: `}</Text>{host.contact.hours}</P> : null}
+          </View> : <P style={{ fontSize: 14 }} testID="host-contact-none">{me ? t.evNoContactMember : t.evNoContactGuest}</P>}
+          {tagList(host?.socialHandles ?? undefined).length ? <P style={{ fontSize: 14 }} testID="host-socials">{tagList(host!.socialHandles ?? undefined).map((x, n) => <React.Fragment key={x.platform}>{n ? ' · ' : ''}<Text accessibilityRole="link" style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(handleUrl(x.platform, x.handle))}>{x.label}</Text></React.Fragment>)}</P> : null}
+          {e.organizerSlug ? <Button kind="gold" title={t.evMessageHost.replace('{host}', hostName)} onPress={() => router.push(`/m/${e.organizerSlug}`)} testID="message-host" /> : null}
+          {data!.myInvite?.response ? <P muted style={{ fontSize: 13 }} testID="my-answer">{t.evToldHost.replace('{a}', answerLabel(data!.myInvite.response))}</P> : null}
+        </Card> : null) : null}
+        {!member && data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id}>{x.name} · {x.priceCents ? money(x.priceCents, locale) : '0'}{x.membersOnly ? ` · ${t.membersOnly}` : ''}</P>)}</Card> : null}
+        {!member && data!.policies.refund ? <P muted style={{ fontSize: 13 }}>{data!.policies.refund}</P> : null}
+        {!member && data!.policies.cancellation && !(e.status === 'published' && me && !data!.myRegistration && !paidOnly) ? <P muted style={{ fontSize: 13 }}>{`${t.policyLabel}: ${data!.policies.cancellation}`}</P> : null}
         {msg ? <Notice tone={msg.tone} testID="rsvp-result">{msg.text}</Notice> : null}
         {data!.myInvite && !data!.myInvite.response && e.status === 'published' ? <Card testID="event-invite">
           <P>{t.youWereInvited}</P>
-          {consentRow(followup, setFollowup, t.fuConsent, 'invite-followup')}
+          {member ? <P muted style={{ fontSize: 13 }} testID="invite-contact-host">{t.evAttend}</P> : consentRow(followup, setFollowup, t.fuConsent, 'invite-followup')}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button small title={t.imIn} onPress={answer('going')} testID="event-invite-going" />
             <Button small kind="line" title={t.cantMakeIt} onPress={answer('declined')} testID="event-invite-decline" />
@@ -103,7 +129,7 @@ export default function EventScreen() {
               <Button small kind="line" title={t.keepRegistration} onPress={() => setConfirming(false)} testID="reg-cancel-keep" />
             </View> : <Button small kind="line" title={t.cancelRegistration} onPress={() => setConfirming(true)} testID="reg-cancel" /> : null}
           </>
-          : e.status === 'published' && me ? (paidOnly ? <>
+          : member ? null : e.status === 'published' && me ? (paidOnly ? <>
             <Notice>{t.paymentWebsite}</Notice>
             <Button kind="line" title={t.open} onPress={() => Linking.openURL(`${WEB_URL}/events/${e.id}`)} />
           </> : <>
@@ -117,7 +143,7 @@ export default function EventScreen() {
             {consentRow(followup, setFollowup, t.fuConsent, 'followup-consent')}
             {partner ? consentRow(partnerFollowup, setPartnerFollowup, t.partnerConsent.replace('{name}', partner.partner.name).replace('{text}', partner.consentText), 'partner-followup-consent') : null}
             <Button testID="rsvp" title={t.register} disabled={!!data!.policies.cancellation && !accept} busy={busy} onPress={rsvp} />
-          </>) : !me ? <Button title={t.signIn} onPress={() => router.push('/sign-in')} /> : null}
+          </>) : !me && !member ? <Button title={t.signIn} onPress={() => router.push('/sign-in')} /> : null}
         <Button kind="line" title={t.addCalendar} onPress={() => Linking.openURL(url(`/v1/events/${e.id}/calendar.ics`))} />
       </> : null}
     </Screen>

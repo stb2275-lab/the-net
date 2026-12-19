@@ -14,6 +14,12 @@ import { serve } from './serve.mjs';
 import { period, onDay, centralDay, centralMidnight, addDays } from '../../src/lib/calendar.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// Website RR-184: THE NET's events office (the fixture admin) makes an event THE NET's own, the only kind with sign-up, tickets and check-in.
+// A member event is saved without seats, so a seat limit the test needs is set afterwards as THE NET's events office would.
+async function asNet(id, capacity) {
+  const r = await call('POST', `/v1/events/${id}/network`, { token: fx.admin.token, body: { networkEvent: true } }); if (r.status >= 300) throw new Error(`network ${r.status} ${JSON.stringify(r.json)}`);
+  if (capacity) execFileSync('psql', [process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev', '-qtAX', '-c', `update events set capacity = ${Number(capacity)} where id = '${id}'`]);
+}
 const DIST = join(here, '..', '..', 'dist-web');
 const APP = 'http://localhost:8081';
 const SHOTS = process.env.SHOTS_DIR ?? null;
@@ -755,7 +761,7 @@ test('referrals, storefront inquiries and comment replies: the member works each
   assert.equal(cs.find(c => c.body === 'We can, message me.').parentId, c1.id);
 });
 
-test('host events: a member business saves a draft, publishes it, sends invites and a reminder, sees the RSVP list, answers an invite and cancels', async () => {
+test('host events: a member business posts a member event, publishes it, sends invites and a reminder, sees who said I\'m in (no sign-up list on a member event, website RR-184), answers an invite that tells it to contact the host, and cancels', async () => {
   const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
   const a = fx.a, b = fx.b;
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 10 * 864e5));
@@ -771,7 +777,10 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   await tid('host-end').fill('07:00');
   await tid('host-venue').fill('Beta Bakery');
   await tid('host-address').fill('200 Elm St, Dallas, TX');
-  await tid('host-capacity').fill('40');
+  // Website RR-184: a member event has no seats, no who-can-come and no cancellation policy.
+  for (const x of ['host-capacity', 'host-guests-public', 'host-cancel-policy']) assert.equal(await tid(x).count(), 0, x);
+  await tid('how-hosting').getByText('How member events work').waitFor();
+  assert.equal(await tid('how-hosting-step').count(), 5);
   await tid('host-save').click();
   await tid('host-result').filter({ hasText: 'The end time must be after the start time.' }).waitFor();
   await tid('host-end').fill('10:00');
@@ -780,7 +789,7 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   const mine = (await call('GET', '/v1/events?hosting=true&limit=60', { token })).json.events.find(e => e.title === `Bakery Breakfast ${fx.tag}`);
   assert.equal(mine.status, 'draft');
   assert.equal(mine.kind, 'workshop');
-  assert.equal(mine.capacity, 40);
+  assert.deepEqual([mine.networkEvent, mine.attend], [false, 'contact_host']);
   assert.equal(mine.visibility, 'members');
   const cst = new Date(`${day}T12:00:00Z`).toLocaleString('en-US', { timeZone: 'America/Chicago', timeZoneName: 'short' }).endsWith('CDT') ? '-05:00' : '-06:00';
   assert.equal(new Date(mine.startsAt).toISOString(), new Date(`${day}T08:00:00${cst}`).toISOString(), 'the start time is stored as 8:00 Central');
@@ -791,8 +800,8 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   assert.equal(await tid('host-invites').count(), 0);
   // Members events go live as soon as the host publishes.
   await tid('host-publish').click();
-  await tid('host-msg').filter({ hasText: 'Published. Members can now see it and register. Next, send invites.' }).waitFor();
-  await tid('event-status').filter({ hasText: 'Live. Members can see it and register. Next, send invites.' }).waitFor();
+  await tid('host-msg').filter({ hasText: 'Published. Members can now see it. Next, bring in co-hosts and invite members. People who want to come contact you.' }).waitFor();
+  await tid('event-status').filter({ hasText: 'Live. Members can see it. Next, bring in co-hosts and invite members. People who want to come contact you.' }).waitFor();
   assert.equal((await call('GET', `/v1/events/${mine.id}`, { token })).json.event.status, 'published');
   await tid('aud-network').click();
   await tid('invite-note').fill('Coffee is on us.');
@@ -802,24 +811,22 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   assert.ok(sum.invited >= 2, 'Alpha and Gamma are invited');
   assert.match(sentMsg.trim(), new RegExp(`^Invites sent: ${sum.invited}\\. Already invited or opted out: \\d+\\.$`));
   await tid('sum-invited').filter({ hasText: `Invited ${sum.invited}` }).waitFor();
-  // Alpha answers going; the RSVP list and counts show it after the host refreshes.
+  // Alpha answers I'm in: the answer is recorded, nobody is registered, and the host sees the count, not an RSVP list.
   const aInv = (await call('GET', '/v1/events/invites/mine', { token: a.user.token })).json.invites.find(i => i.eventId === mine.id);
   assert.ok(aInv, 'Alpha got the invite');
-  await call('POST', `/v1/events/invites/${aInv.id}/respond`, { token: a.user.token, body: { response: 'going' } });
+  assert.equal(aInv.networkEvent, false);
+  const ans = (await call('POST', `/v1/events/invites/${aInv.id}/respond`, { token: a.user.token, body: { response: 'going' } })).json;
+  assert.deepEqual([ans.registration, ans.attend], [null, 'contact_host']);
   await tid('invite-remind').click();
   await tid('host-msg').filter({ hasText: 'Reminder sent.' }).waitFor();
   const ev = (await call('GET', `/v1/events/${mine.id}`, { token })).json.event;
-  assert.equal(ev.confirmed, 1);
+  assert.equal(ev.confirmed, 0);
   await go(`/business/host/${mine.id}`);
-  await tid('rsvp-row').first().waitFor();
-  const att = (await call('GET', `/v1/events/${mine.id}/attendees`, { token })).json.attendees;
-  assert.equal(att.length, 1);
-  const rsvpText = await tid('host-rsvps').innerText();
-  assert.match(rsvpText, /Registered/);
-  assert.equal(att[0].name, a.user.name);
-  assert.equal(att[0].business, a.name);
-  assert.match(rsvpText, new RegExp(`${a.user.name}, ${a.name}`));
-  await tid('sum-going').filter({ hasText: 'Going 1' }).waitFor();
+  await tid('sum-going').filter({ hasText: "Said I'm in 1" }).waitFor();
+  for (const x of ['host-rsvps', 'door-list', 'follow-up', 'host-steps']) assert.equal(await tid(x).count(), 0, x);
+  await tid('member-steps').waitFor();
+  await tid('mstep-invite-detail').filter({ hasText: "said I'm in" }).waitFor();
+  await tid('website-partners').getByText('Co-hosts', { exact: true }).waitFor();
   await shot('32-host-manage');
   // The invite side: Alpha invites Beta to a members event; Beta answers from the Events screen.
   const start = new Date(Date.now() + 12 * 864e5);
@@ -833,15 +840,18 @@ test('host events: a member business saves a draft, publishes it, sends invites 
   const row = tid('invite-row').filter({ hasText: `Roof Care Talk ${fx.tag}` });
   await row.waitFor();
   assert.match(await row.getByTestId('invite-answer').innerText(), /Waiting for your answer/);
+  await row.getByTestId('invite-contact-host').filter({ hasText: 'To attend, contact the host.' }).waitFor();
+  assert.equal(await row.getByTestId('invite-followup').count(), 0);
   await row.getByTestId('invite-going').click();
-  await tid('invite-msg').filter({ hasText: 'Answer saved.' }).waitFor();
+  await tid('invite-msg').filter({ hasText: 'Answer saved. To attend, contact the host.' }).waitFor();
   await row.getByTestId('invite-answer').filter({ hasText: 'Going' }).waitFor();
   const bInv = (await call('GET', '/v1/events/invites/mine', { token })).json.invites.find(i => i.eventId === aEv.id);
   assert.equal(bInv.response, 'going');
-  assert.equal((await call('GET', `/v1/events/${aEv.id}`, { token })).json.myRegistration.status, 'confirmed');
+  assert.equal((await call('GET', `/v1/events/${aEv.id}`, { token })).json.myRegistration, null);
   await shot('33-my-invites');
-  // Cancel the breakfast with a reason; Alpha's registration is closed and the event shows Canceled.
+  // Cancel the breakfast with a reason; the event shows Canceled.
   await go(`/business/host/${mine.id}`);
+  await tid('host-cancel').getByText('Reason, shown on the event page').waitFor();
   await tid('host-cancel-reason').fill('The kitchen is being repaired that week.');
   await tid('host-cancel-go').click();
   await tid('host-msg').filter({ hasText: 'Event canceled.' }).waitFor();
@@ -994,6 +1004,8 @@ test('a member cancels their own event registration from the event page after co
   const start = new Date(Date.now() + 8 * 864e5);
   const ev = (await call('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'networking', title: `Lunch and learn ${fx.tag}`, startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX', capacity: 1 } })).json;
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev.id, 1);
   await call('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
   await go(`/events/${ev.id}`);
   await tid('rsvp').waitFor(); if (await tid('policy-accept').count()) await tid('policy-accept').click();
@@ -3071,6 +3083,11 @@ test('payments on the phone: with card payments off the phone says so, paid tick
   const ev = await ok('POST', '/v1/events', { token: fx.a.user.token, body: { organizerBusinessId: fx.a.business.id, kind: 'networking', title: `Paid mixer ${fx.tag}`, description: 'A members mixer with dinner.',
     startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'members',
     cancellationPolicy: 'Cancel any time before the event.', refundPolicy: 'Refunds until two days before.', tickets: [{ name: 'Dinner', priceCents: 4500 }] } });
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev.id);
+  // Tickets and the refund policy are kept only on THE NET events, so the paid ticket is set up as the events office would.
+  { const OWNER = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+    execFileSync('psql', [OWNER, '-qtAX', '-c', `update events set refund_policy = 'Refunds until two days before.' where id = '${ev.id}'; delete from ticket_types where event_id = '${ev.id}'; insert into ticket_types(event_id, name, price_cents, members_only, sort) values ('${ev.id}', 'Dinner', 4500, false, 0)`]); }
   await ok('POST', `/v1/events/${ev.id}/publish`, { token: fx.a.user.token });
   await call('POST', `/v1/events/${ev.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
   // With card payments off, a paid ticket cannot be taken, nothing is owed and no checkout opens.
@@ -5665,6 +5682,8 @@ test('Events on partner websites on the phone: the host invites a member busines
   const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: b.business.id, kind: 'networking', title, description: 'Members meet and trade referrals.',
     startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public',
     cancellationPolicy: 'Cancel any time before the event.' } });
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev.id);
   await ok('POST', `/v1/events/${ev.id}/publish`, { token });
   await ok('POST', `/v1/events/${ev.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
   const hostApi = async () => ok('GET', `/v1/event-partners/events/${ev.id}`, { token });
@@ -5784,6 +5803,8 @@ test('Event calendar on the phone: day, week and month views in Central time lis
     const e = await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'workshop', title, description: 'A members workshop.',
       startsAt: at(h), endsAt: at(h + 2), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public', capacity: 40,
       cancellationPolicy: 'Cancel any time before the event.' } });
+    // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+    await asNet(e.id, 40);
     await ok('POST', `/v1/events/${e.id}/publish`, { token: a.user.token });
     await ok('POST', `/v1/events/${e.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
     return e.id;
@@ -6037,6 +6058,8 @@ test('Event results on the phone: a member visit to a published event page is co
   const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Results mixer ${fx.tag}`, description: 'Members meet and trade referrals.',
     startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public',
     cancellationPolicy: 'Cancel any time before the event.' } });
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev.id);
   await ok('POST', `/v1/events/${ev.id}/publish`, { token });
   await ok('POST', `/v1/events/${ev.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
   const stats = async () => ok('GET', `/v1/events/${ev.id}/analytics`, { token });
@@ -6179,16 +6202,18 @@ test('Hosting an event on the phone: the six-step guide, a members event with a 
   await tid('host-open').click();
   await tid('how-hosting').waitFor();
   const how = await tid('how-hosting-step').allInnerTexts();
-  assert.equal(how.length, 6);
-  assert.deepEqual(how.map(x => x.split('. ')[1]), ['Create', 'Publish', 'Invite', 'Partner with other members', 'Check in', 'Follow up']);
-  assert.match(how[4], /open the door list and tap Check in next to each person as they arrive/);
-  await page.getByText('Step 1. Create your event').waitFor();
+  assert.equal(how.length, 5);
+  assert.deepEqual(how.map(x => x.split('. ')[1]), ['Post it', 'Partner with members', 'Invite members', 'Share it', 'People contact you']);
+  assert.match(how[4], /THE NET does not sign anyone up for a member event/);
+  await page.getByText('Step 1. Post your event').waitFor();
 
   const title = `Members door night ${fx.tag}`;
   const start = new Date(Date.now() + 8 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
   const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title, description: 'Members meet and trade referrals.',
     startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'members',
     cancellationPolicy: 'Cancel any time before the event.' } });
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev.id);
   try {
     await go(`/business/host/${ev.id}`);
     await tid('step-publish-detail').filter({ hasText: 'Not published yet. Press Publish below when the details are right.' }).waitFor();
@@ -6335,6 +6360,8 @@ test('Event details on the phone: the status box, invites closed until published
   const start = new Date(Date.now() + 9 * 864e5); start.setUTCMinutes(0, 0, 0);
   const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Edit night ${fx.tag}`, startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Hall', address: '2 Elm St, Dallas, TX', cancellationPolicy: policy } });
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev.id);
   try {
     // The API refuses public guests on a members-only listing and an end before the start.
     let r = await call('PATCH', `/v1/events/${ev.id}`, { token, body: { guestEligibility: 'public' } });
@@ -6414,6 +6441,8 @@ test('Door ticket and after the event on the phone: My ticket shows the QR and n
   const start = new Date(Date.now() + 5 * 864e5);
   const ev = await ok('POST', '/v1/events', { token, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title, startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Hall', address: '2 Elm St, Dallas, TX' } });
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev.id);
   await ok('POST', `/v1/events/${ev.id}/publish`, { token, body: {} });
 
   // Alpha registers on the phone and sees My ticket, the same number and code every time.
@@ -6765,6 +6794,8 @@ test('Door check-in by ticket and date pickers on the phone: the host form uses 
   const start = new Date(Date.now() + 2 * 3600e3);
   const ev = (await ok('POST', '/v1/events', { token: tk, body: { organizerBusinessId: fx.b.business.id, kind: 'networking', title: `Door scan ${fx.tag}`, description: 'Guests show their ticket at the door.',
     startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Beta Bakery', address: '200 Elm St, Dallas, TX', visibility: 'members', guestEligibility: 'members_only' } })).id;
+  // Website RR-184: sign-up, tickets and check-in are for THE NET's own events, so the events office makes this one THE NET's.
+  await asNet(ev);
   await ok('POST', `/v1/events/${ev}/publish`, { token: tk });
   await ok('POST', `/v1/events/${ev}/register`, { token: fx.a.user.token, body: { quantity: 1, policyAccepted: true } });
   const ticket = (await ok('GET', `/v1/events/${ev}/my-ticket`, { token: fx.a.user.token })).ticket;
@@ -7094,6 +7125,46 @@ test('CRM campaign rehearsals on the phone (website RR-182, V30 0051): an owner 
   await c2.getByTestId('rh-status').filter({ hasText: 'Canceled' }).waitFor();
   h = (await ok('GET', `/v1/crm/${biz}/marketing/rehearsals`, { token })).rehearsals.find(r => r.name === `Tag note ${fx.tag}`);
   assert.equal(h.status, 'cancelled');
+});
+
+test('member events on the phone (website RR-184): the event page says To attend, contact the host with the host card details and socials, names the co-host, refuses sign-up, and the co-host accepts with the member event wording', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const a = fx.a, b = fx.b, c = fx.c;
+  await ok('PUT', '/v1/cards/mine', { token: a.user.token, body: { businessId: a.business.id, personName: a.user.name, personTitle: 'Owner', phone: '214-555-0177', phoneLevel: 'members', email: `alpha-${fx.tag}@example.test`, emailLevel: 'members', nameLevel: 'public', hours: 'Mon to Fri 8 AM to 5 PM', hoursLevel: 'public', onPage: true } });
+  await ok('PUT', `/v1/businesses/${a.business.id}/social-handles`, { token: a.user.token, body: { instagram: 'alpharoofing' } });
+  const start = new Date(Date.now() + 15 * 864e5);
+  const title = `Roofers collab night ${fx.tag}`;
+  const ev = await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'networking', title, startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 2 * 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX' } });
+  assert.equal(ev.networkEvent, false);
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
+  // Gamma is invited to co-host and sees the member event wording on its Co-hosting screen.
+  await ok('POST', `/v1/event-partners/events/${ev.id}`, { token: a.user.token, body: { businessId: c.business.id } });
+  const mineC = (await ok('GET', `/v1/event-partners/mine?businessId=${c.business.id}`, { token: c.user.token })).partners.find(x => x.eventId === ev.id);
+  assert.equal(mineC.networkEvent, false);
+  await ok('POST', `/v1/event-partners/${mineC.id}`, { token: c.user.token, body: { action: 'approve' } });
+  // Sign-up is refused on a member event.
+  const reg = await call('POST', `/v1/events/${ev.id}/register`, { token, body: { quantity: 1, policyAccepted: true, idempotencyKey: `m-${ev.id}`.slice(0, 80) } });
+  assert.deepEqual([reg.status, reg.json.error], [400, 'contact_host']);
+  const d = await ok('GET', `/v1/events/${ev.id}`, { token });
+  await go(`/events/${ev.id}`);
+  await tid('event-eyebrow').filter({ hasText: `Member event · Hosted by ${a.name} with ${c.name}` }).waitFor();
+  const panel = tid('contact-host');
+  await panel.getByText('To attend, contact the host.', { exact: true }).waitFor();
+  await panel.getByText(`THE NET does not sign anyone up, so reach out to ${a.name} directly.`, { exact: false }).waitFor();
+  if (d.host.contact?.phone) await tid('host-phone').filter({ hasText: d.host.contact.phone }).waitFor();
+  if (d.host.contact?.email) await tid('host-email').filter({ hasText: d.host.contact.email }).waitFor();
+  assert.equal(d.host.contact?.phone, '214-555-0177');
+  await tid('host-socials').filter({ hasText: 'Instagram' }).waitFor();
+  await tid('cohost').filter({ hasText: c.name }).waitFor();
+  for (const x of ['rsvp', 'policy-accept', 'followup-consent']) assert.equal(await tid(x).count(), 0, x);
+  await tid('message-host').filter({ hasText: `Message ${a.name}` }).click();
+  await tid('member').filter({ hasText: a.name }).waitFor();
+  // THE NET's own fixture event keeps sign-up.
+  await go(`/events/${fx.eventId}`);
+  await tid('event-eyebrow').filter({ hasText: 'THE NET event' }).waitFor();
+  assert.equal(await tid('contact-host').count(), 0);
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

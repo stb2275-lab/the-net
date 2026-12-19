@@ -15,7 +15,7 @@ import { SponsoredSlot } from '../../src/components/sponsored';
 import { EventCalendar } from '../../src/components/eventcalendar';
 import { validDay, centralDay, type CalView } from '../../src/lib/calendar';
 
-type Invite = { id: string; response: 'going' | 'maybe' | 'declined' | null; eventId: string; title: string; startsAt: string; timeZone: string; venueName: string | null; status: string; organizer: string; invitedBy: string | null };
+type Invite = { id: string; response: 'going' | 'maybe' | 'declined' | null; eventId: string; title: string; startsAt: string; timeZone: string; venueName: string | null; status: string; organizer: string; invitedBy: string | null; networkEvent?: boolean };
 
 export default function Events() {
   const { t, locale } = useI18n();
@@ -33,7 +33,7 @@ export default function Events() {
   const [fu, setFu] = useState<Record<string, boolean>>({});
   const answer = (i: Invite, response: 'going' | 'declined') => async () => {
     setMsg(null);
-    try { await api(`/v1/events/invites/${i.id}/respond`, { body: { response, ...(response === 'going' ? { followupConsent: !!fu[i.id] } : {}) } }); setMsg({ tone: 'ok', text: t.answerSaved }); inv.reload(); }
+    try { await api(`/v1/events/invites/${i.id}/respond`, { body: { response, ...(response === 'going' && i.networkEvent !== false ? { followupConsent: !!fu[i.id] } : {}) } }); setMsg({ tone: 'ok', text: i.networkEvent === false && response === 'going' ? `${t.answerSaved} ${t.evAttend}` : t.answerSaved }); inv.reload(); }
     catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
   const label = (r: Invite['response']) => r === 'going' ? t.going : r === 'maybe' ? t.maybe : r === 'declined' ? t.cantMakeIt : t.waitingAnswer;
@@ -61,7 +61,8 @@ export default function Events() {
           {i.status === 'canceled' ? <P muted testID="invite-canceled">{t.canceled}</P> : <>
             <P muted testID="invite-answer" style={{ fontSize: 13 }}>{label(i.response)}</P>
             {/* Its own pressable row, so a tap changes the choice and does not open the event card. */}
-            {i.response !== 'going' ? <Pressable testID="invite-followup" onPress={() => setFu(x => ({ ...x, [i.id]: !x[i.id] }))} accessibilityRole="switch" accessibilityState={{ checked: !!fu[i.id] }} accessibilityLabel={t.fuConsent}
+            {i.networkEvent === false ? <P style={{ fontSize: 13 }} testID="invite-contact-host">{t.evInviteContact.replace('{host}', i.organizer)}</P> : null}
+            {i.response !== 'going' && i.networkEvent !== false ? <Pressable testID="invite-followup" onPress={() => setFu(x => ({ ...x, [i.id]: !x[i.id] }))} accessibilityRole="switch" accessibilityState={{ checked: !!fu[i.id] }} accessibilityLabel={t.fuConsent}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 6 }}>
               <View pointerEvents="none"><Switch value={!!fu[i.id]} trackColor={{ true: color.gold500 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden /></View>
               <Text style={{ flex: 1, color: color.ink }}>{t.fuConsent}</Text>

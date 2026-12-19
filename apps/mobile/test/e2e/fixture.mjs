@@ -79,11 +79,14 @@ export async function makeSpotlight(admin, m, { showApp, showWeb = true, headlin
   return f.id;
 }
 
-export async function makeEvent(admin, m, title, daysAhead = 5) {
+// Website RR-184: only THE NET's own events take sign-up. Fixture events are made THE NET events by the events office (admin) unless
+// network is false, so the registration, ticket and check-in tests keep working; member events are announce, invite and co-host only.
+export async function makeEvent(admin, m, title, daysAhead = 5, network = true) {
   const start = new Date(Date.now() + daysAhead * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
   const e = await ok('POST', '/v1/events', { token: m.user.token, body: { organizerBusinessId: m.business.id, kind: 'networking', title, description: 'Members meet and trade referrals.',
     startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', venueName: 'Main Street Hall', address: '100 Main St, Dallas, TX', visibility: 'public', guestEligibility: 'public',
     cancellationPolicy: 'Cancel any time before the event.' } });
+  if (network) await ok('POST', `/v1/events/${e.id}/network`, { token: admin.token, body: { networkEvent: true } });
   await ok('POST', `/v1/events/${e.id}/publish`, { token: m.user.token });
   // Public events wait for an administrator's approval before they list.
   await ok('POST', `/v1/events/${e.id}/review`, { token: admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });

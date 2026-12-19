@@ -110,7 +110,7 @@ export const networkingRoutes: FastifyPluginAsyncZod = async (app) => {
         select b.id, b.display_name, b.slug, b.city, i.name_en industry,
           (b.primary_industry_id is not null and b.primary_industry_id = $2) same_industry,
           ($3::text <> '' and lower(b.city) = lower($3)) same_city,
-          (b.created_at > now() - interval '30 days') is_new, b.verification_status = 'verified' verified
+          (b.created_at > now() - interval '30 days') is_new, app.business_verification_state(b.id) = 'verified' verified
         from businesses b left join industries i on i.id = b.primary_industry_id
         where b.id <> $1 and app.biz_listed(b.id) and b.match_discovery_enabled
           and not exists (select 1 from rel where rel.other = b.id)
@@ -196,7 +196,7 @@ export const networkingRoutes: FastifyPluginAsyncZod = async (app) => {
       const types = REL_TYPES.map(r => ({ key: r.key, label: r.label, rule: r.rule }));
       if (n && !n[0].length) return { businessId: biz, type, label: base.label, rule: base.rule, types, missing: n[1], matches: [] };
       const rows = (await t.query(`with rel as (${RELATIONS}),
-        c as (select b.id, b.display_name, b.slug, b.city, b.verification_status, b.partnership_preferences, b.qualifications, i.name_en industry,
+        c as (select b.id, b.display_name, b.slug, b.city, app.business_verification_state(b.id) verification_status, b.partnership_preferences, b.qualifications, i.name_en industry,
             (b.primary_industry_id is not null and (b.primary_industry_id = $2 or exists (select 1 from business_industries bi where bi.business_id = b.id and bi.industry_id = $2))) same_industry,
             ($3::text <> '' and lower(b.city) = lower($3)) same_city,
             lower(concat_ws(' ', b.seeks_from_members, b.target_customers)) wants,

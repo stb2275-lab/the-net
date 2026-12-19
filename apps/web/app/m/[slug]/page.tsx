@@ -118,6 +118,9 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             {biz.socialLinks?.length ? <p className="small" data-testid="social-links">{biz.socialLinks.map((u: string, i: number) => <span key={u}>{i ? ' · ' : ''}<a href={u} rel="noopener noreferrer nofollow" target="_blank">{new URL(u).hostname.replace(/^www\./, '')}</a></span>)}</p> : null}
           </div>
           <PageCards businessId={biz.id} name={biz.name} />
+          {(b.data.verifiedCredentials ?? []).length ? <div className="panel" data-testid="verified-credentials"><h2>Checked credentials</h2>
+            <p className="small muted">THE NET checked each of these with the issuer or the document. A check is good through the date shown.</p>
+            {b.data.verifiedCredentials.map((c: any) => <p key={c.id} data-testid="verified-credential"><b>{c.kind}</b><br /><span className="small">{c.issuer}{c.jurisdiction ? `, ${c.jurisdiction}` : ''}{c.scope ? `. ${c.scope}` : ''}. Checked through {c.validUntil}.</span></p>)}</div> : null}
           {fb.ok && fb.data.total > 0 ? (
             <div className="panel" data-testid="featured-by"><h2>Featured by</h2>
               <p className="small muted">Members who posted about {biz.name}.</p>

@@ -103,7 +103,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       const u = (await t.query(`select u.id, u.email, u.display_name, u.headline, u.locale, u.time_zone, u.email_verified_at, (m.enabled_at is not null) as mfa_enabled
         from users u left join user_mfa m on m.user_id = u.id where u.id = $1`, [a.userId])).rows[0];
-      const biz = (await t.query(`select b.id, b.slug, b.display_name, b.verification_status, bm.role, ms.status as membership_status, ms.plan_id
+      const biz = (await t.query(`select b.id, b.slug, b.display_name, app.business_verification_state(b.id) verification_status, bm.role, ms.status as membership_status, ms.plan_id
         from business_members bm join businesses b on b.id = bm.business_id left join memberships ms on ms.business_id = b.id
         where bm.user_id = $1 and bm.status = 'active' order by b.display_name`, [a.userId])).rows;
       const roles = (await t.query(`select r.key, r.permissions from admin_role_assignments a join admin_roles r on r.id = a.role_id where a.user_id = $1 and a.revoked_at is null`, [a.userId])).rows;

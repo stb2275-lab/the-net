@@ -16,7 +16,7 @@ const uuid = z.string().uuid();
 /** Loads a business showcase page as the current viewer is allowed to see it. Row level security filters sections by visibility. */
 export async function loadPage(t: Tx, businessId: string, locale: 'en' | 'es') {
   const page = (await t.query('select * from business_pages where business_id = $1', [businessId])).rows[0];
-  const biz = (await t.query('select * from businesses where id = $1', [businessId])).rows[0];
+  const biz = (await t.query('select *, app.business_verification_state(id) effective_verification from businesses where id = $1', [businessId])).rows[0];
   if (!biz) return null;
   const secs = (await t.query('select section_key, locale, body, visibility from story_sections where business_id = $1', [businessId])).rows;
   const pick = (k: string) => secs.find(s => s.section_key === k && s.locale === locale && s.body) ?? secs.find(s => s.section_key === k && s.body);
@@ -26,7 +26,7 @@ export async function loadPage(t: Tx, businessId: string, locale: 'en' | 'es') {
   // Row level security leaves out projects this viewer may not see (private, members only, or a page that is not live).
   const projects = (await t.query(`select * from business_projects where business_id = $1 and (visibility <> 'private' or app.in_biz(business_id)) order by sort, completed_on desc nulls last, created_at desc`, [businessId])).rows;
   return {
-    business: { id: biz.id, slug: biz.slug, name: biz.display_name, city: biz.city, region: biz.region, website: biz.website, verified: biz.verification_status === 'verified' },
+    business: { id: biz.id, slug: biz.slug, name: biz.display_name, city: biz.city, region: biz.region, website: biz.website, verified: (biz.effective_verification ?? biz.verification_status) === 'verified' },
     page: page ? { status: page.status, tagline: page.tagline, buttons: page.buttons, bookingUrl: null, publishedAt: page.published_at,
       coverAssetId: page.cover_asset_id, introVideoAssetId: page.intro_video_asset_id } : null,
     sections: SECTION_KEYS.map(k => { const s = pick(k); return s ? { key: k, locale: s.locale, body: s.body, visibility: s.visibility } : null; }).filter(Boolean),

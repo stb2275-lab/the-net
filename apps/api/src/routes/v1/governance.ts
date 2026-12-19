@@ -15,7 +15,7 @@ const https = z.string().regex(/^https:\/\//).max(500);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const AWARD_CATEGORIES = ['Business Impact Leader', 'Top Business Connector', 'Community Contributor', 'Outstanding Referral Partner',
   'Industry Collaboration Leader', 'Member Spotlight of the Month', 'Emerging Business Leader', 'Outstanding Event Organizer'] as const;
-export const CREDENTIAL_KINDS = ['Business license', 'Contractor license', 'Professional license', 'General liability insurance', 'Workers compensation insurance', 'Bond', 'Certification', 'Company registration'] as const;
+// Credential kinds moved to lib/verification.ts.
 export const POLICY_STAGES = ['Introduced', 'In committee', 'Passed one chamber', 'Passed', 'Enacted', 'Failed', 'Withdrawn', 'Proposed rule', 'Final rule', 'Public hearing'] as const;
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'] as const;
 
@@ -307,62 +307,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
 
-  // ================================================================ credentials
-  app.get('/credentials', { schema: { tags: ['governance'], querystring: z.object({ businessId: uuid.optional(), queue: z.coerce.boolean().default(false) }) } }, async (req) => {
-    req.requireUser(); const q = req.query;
-    return app.db.tx(req.ctx(), async t => {
-      if (q.queue) await requirePerm(req, t, 'credentials.verify');
-      const rows = (await t.query(`select c.*, to_char(c.expires_on,'YYYY-MM-DD') exp, b.display_name biz, app.in_biz(c.business_id) mine from credentials c join businesses b on b.id = c.business_id
-        where ($1::uuid is null or c.business_id = $1) and (not $2 or c.status = 'submitted') order by c.created_at desc limit 200`, [q.businessId ?? null, q.queue])).rows;
-      const verifier = await perm(t, 'credentials.verify');
-      return { kinds: CREDENTIAL_KINDS, credentials: rows.map(c => ({ id: c.id, businessId: c.business_id, business: c.biz, kind: c.kind, issuer: c.issuer, numberLast4: c.mine || verifier ? c.number_last4 : null,
-        expiresOn: c.exp, expired: !!c.exp && c.exp < new Date().toISOString().slice(0, 10), status: c.status, verifyUrl: c.mine || verifier ? c.verify_url : null, showOnProfile: c.show_on_profile, reviewNote: c.mine || verifier ? c.review_note : null, reviewedAt: c.reviewed_at })) };
-    });
-  });
-  app.post('/credentials', { schema: { tags: ['governance'], body: z.object({ businessId: uuid, kind: z.enum(CREDENTIAL_KINDS), issuer: z.string().trim().min(2).max(160), number: z.string().trim().min(2).max(80).optional(),
-    expiresOn: isoDate.optional(), verifyUrl: https.optional(), evidenceMediaId: uuid.optional(), showOnProfile: z.boolean().default(true) }) } }, async (req, reply) => {
-    const a = req.requireUser(); const b = req.body;
-    const out = await app.db.tx(req.ctx(), async t => {
-      if (!(await t.query('select app.biz_manage($1) x', [b.businessId])).rows[0].x) throw forbidden();
-      const r = (await t.query(`insert into credentials(business_id, kind, issuer, number_last4, expires_on, verify_url, evidence_media_id, show_on_profile, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-        [b.businessId, b.kind, b.issuer, b.number ? b.number.replace(/[^A-Za-z0-9]/g, '').slice(-4) || null : null, b.expiresOn ?? null, b.verifyUrl ?? null, b.evidenceMediaId ?? null, b.showOnProfile, a.userId])).rows[0];
-      if (b.number) await t.query('update credentials set number_enc = $2 where id = $1', [r.id, app.crypto.encrypt(b.number, 'cred:' + r.id)]);
-      return r;
-    });
-    return reply.code(201).send(out);
-  });
-  app.get('/credentials/:id/number', { schema: { tags: ['governance'], params: z.object({ id: uuid }) } }, async (req) => {
-    const a = req.requireUser();
-    return app.db.tx(req.ctx(), async t => {
-      const c = (await t.query('select id, number_enc, business_id, app.in_biz(business_id) mine from credentials where id = $1', [req.params.id])).rows[0];
-      if (!c) throw notFound('credential');
-      if (!c.mine) await requirePerm(req, t, 'credentials.verify');
-      if (!c.mine) await audit(t, { actor: a.userId, action: 'credential.number_viewed', targetType: 'credential', targetId: c.id });
-      return { number: c.number_enc ? app.crypto.decrypt(c.number_enc, 'cred:' + c.id) : null };
-    });
-  });
-  app.post('/credentials/:id/review', { schema: { tags: ['governance'], params: z.object({ id: uuid }), body: z.object({ decision: z.enum(['verified', 'rejected']), note: z.string().trim().min(3).max(1000) }) } }, async (req) => {
-    const a = req.requireUser();
-    return app.db.tx(req.ctx(), async t => {
-      await requirePerm(req, t, 'credentials.verify');
-      const c = (await t.query('select * from credentials where id = $1', [req.params.id])).rows[0];
-      if (!c) throw notFound('credential');
-      if (c.created_by === a.userId || (await t.query('select app.in_biz($1) x', [c.business_id])).rows[0].x) throw forbidden('own_credential', 'Another reviewer must verify your own credential.');
-      if (c.status !== 'submitted') throw bad('not_pending');
-      if (req.body.decision === 'verified' && c.expires_on && new Date(c.expires_on) < new Date()) throw bad('expired', 'The credential has expired.');
-      await t.query('update credentials set status = $2, review_note = $3, reviewed_by = $4, reviewed_at = now() where id = $1', [c.id, req.body.decision, req.body.note, a.userId]);
-      await notify(t, { userId: c.created_by, event: 'credential.update', title: `Your ${c.kind.toLowerCase()} was ${req.body.decision}`, body: req.body.note, link: '/portal/governance?tab=credentials', dedupeKey: 'cr:' + c.id });
-      return { ok: true };
-    });
-  });
-  app.post('/credentials/:id/withdraw', { schema: { tags: ['governance'], params: z.object({ id: uuid }) } }, async (req) => {
-    req.requireUser();
-    return app.db.tx(req.ctx(), async t => {
-      const r = await t.query(`update credentials set status = 'withdrawn' where id = $1 and app.biz_manage(business_id) returning id`, [req.params.id]);
-      if (!r.rowCount) throw forbidden();
-      return { ok: true };
-    });
-  });
+  // Credentials and business verification live in verification-center.ts (V30 0065).
 
   // ================================================================ government affairs
   app.get('/policy', { schema: { tags: ['governance'] } }, async (req) => {

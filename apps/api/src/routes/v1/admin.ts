@@ -98,7 +98,8 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'business.verify');
-      const r = await t.query(`update businesses set verification_status = $2, verified_at = case when $2 = 'verified' then now() else null end, verified_by = case when $2 = 'verified' then $3::uuid else null end where id = $1`,
+      if ((await t.query("select 1 from business_verification_requests where business_id = $1 and status = 'submitted'", [req.params.id])).rowCount) throw conflict('verification_pending', 'Use the waiting verification request and credential review.');
+      const r = await t.query(`update businesses set verification_basis_request_id = null, verification_expires_on = case when $2 = 'verified' then app.verification_day(association_id) + 365 else null end, verification_status = $2, verified_at = case when $2 = 'verified' then now() else null end, verified_by = case when $2 = 'verified' then $3::uuid else null end where id = $1`,
         [req.params.id, req.body.status, a.userId]);
       if (!r.rowCount) throw notFound('business');
       await audit(t, { actor: a.userId, action: 'business.verification_' + req.body.status, targetType: 'business', targetId: req.params.id, businessId: req.params.id, detail: { evidence: req.body.evidence } });

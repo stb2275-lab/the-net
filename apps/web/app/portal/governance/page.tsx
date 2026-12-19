@@ -5,6 +5,7 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
 import { perms } from '@/lib/perms';
+import { VerificationCenter } from '@/components/portal/VerificationCenter';
 
 const TABS: [string, string][] = [['board', 'Board portal'], ['committees', 'Committees'], ['recognition', 'Recognition awards'], ['credentials', 'Credentials'], ['policy', 'Government affairs'], ['groupbuy', 'Group buying'], ['ads', 'Advertising']];
 const SLOTS: [string, string][] = [['home', 'Home page'], ['feed', 'Member feed'], ['events', 'Events'], ['directory_footer', 'Directory footer'], ['newsletter', 'Newsletter'],
@@ -23,7 +24,7 @@ export default async function Governance({ searchParams }: { searchParams: SP })
       {tab === 'board' && <Board back={back} />}
       {tab === 'committees' && <Committees back={back} id={sp.id} />}
       {tab === 'recognition' && <Recognition back={back} />}
-      {tab === 'credentials' && <Credentials back={back} bizId={biz?.id ?? null} />}
+      {tab === 'credentials' && <VerificationCenter back={back} businessId={biz?.id ?? null} role={biz?.role} filter={(sp as any).filter} offset={Math.min(100000, Math.max(0, Math.trunc(Number((sp as any).offset) || 0)))} />}
       {tab === 'policy' && <Policy back={back} />}
       {tab === 'groupbuy' && <GroupBuy back={back} bizId={biz?.id ?? null} />}
       {tab === 'ads' && <Ads back={back} bizId={biz?.id ?? null} bizName={biz?.name ?? ''} month={sp.month} report={sp.report} />}
@@ -134,30 +135,6 @@ async function Recognition({ back }: { back: string }) {
   );
 }
 
-async function Credentials({ back, bizId }: { back: string; bizId: string | null }) {
-  const [mine, queue] = await Promise.all([bizId ? api<{ kinds: string[]; credentials: any[] }>(`/v1/governance/credentials?businessId=${bizId}`) : null, api<{ credentials: any[] }>('/v1/governance/credentials?queue=true')]);
-  const list = (rows: any[], review: boolean) => rows.map(c => (
-    <div key={c.id} className="row" style={{ display: 'block' }}><div><b>{c.kind}</b> <Tag gold={c.status === 'verified'}>{human(c.status)}</Tag>{c.expired ? <Tag>Expired</Tag> : null}</div>
-      <div className="small muted">{c.business} · {c.issuer}{c.numberLast4 ? ` · ending ${c.numberLast4}` : ''}{c.expiresOn ? ` · expires ${c.expiresOn}` : ''}{c.reviewNote ? ` · ${c.reviewNote}` : ''}</div>
-      {c.verifyUrl ? <a className="small" href={c.verifyUrl} target="_blank" rel="noopener noreferrer">Issuer lookup</a> : null}
-      {review ? <div className="btns"><Act path={`/v1/governance/credentials/${c.id}/review`} back={back}><input type="hidden" name="decision" value="verified" /><input name="note" required placeholder="How it was checked" aria-label="Verification note" /><Btn>Verify</Btn></Act>
-        <Act path={`/v1/governance/credentials/${c.id}/review`} back={back}><input type="hidden" name="decision" value="rejected" /><input name="note" required placeholder="Reason" aria-label="Rejection reason" /><Btn kind="quiet">Reject</Btn></Act></div>
-        : c.status === 'submitted' || c.status === 'verified' ? <Act path={`/v1/governance/credentials/${c.id}/withdraw`} back={back}><Btn kind="quiet">Withdraw</Btn></Act> : null}
-    </div>));
-  return (
-    <>
-      <div className="grid g2">
-        <div className="panel"><h2>Your credentials</h2>{!mine ? <p className="muted">Add your business first.</p> : !mine.ok ? <ApiNotice error={mine} /> : mine.data.credentials.length ? list(mine.data.credentials, false) : <p className="muted">None on file.</p>}</div>
-        {bizId && mine?.ok ? <Act path="/v1/governance/credentials" back={back} className="panel" bools={['showOnProfile']}><h2>Submit a credential</h2><input type="hidden" name="businessId" value={bizId} />
-          <div className="grid g2"><Pick label="Type" name="kind" options={mine.data.kinds} required /><Field label="Issuer" name="issuer" required /></div>
-          <div className="grid g2"><Field label="License or policy number" name="number" /><Field label="Expires on" name="expiresOn" type="date" /></div>
-          <Field label="Issuer verification link" name="verifyUrl" type="url" placeholder="https://" /><Check label="Show the verified badge on my public page" name="showOnProfile:b" checked />
-          <p className="small muted">The full number is encrypted. Only the last four digits are shown, and a different person verifies it.</p><Btn>Submit for verification</Btn></Act> : null}
-      </div>
-      {queue.ok ? <div className="panel"><h2>Verification queue</h2>{queue.data.credentials.length ? list(queue.data.credentials, true) : <p className="muted">Nothing waiting.</p>}</div> : null}
-    </>
-  );
-}
 
 async function Policy({ back }: { back: string }) {
   const can = (await perms('policy.manage'))['policy.manage'];

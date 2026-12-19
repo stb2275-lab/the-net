@@ -111,7 +111,7 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
       if (terrW.length) where.push(`(b.service_scope in ('national', 'international') or ${allIn(`lower(concat_ws(' ', b.city, b.region, b.service_area))`, terrW)})`);
       if (capW.length) where.push(allIn(CAP_HAY, capW));
       if (qualW.length) where.push(allIn(`lower(coalesce(b.qualifications, ''))`, qualW));
-      const rows = (await t.query(`select b.id, b.display_name, b.slug, b.city, b.region, b.service_scope, b.verification_status, b.partnership_preferences, b.business_size, b.availability_status, b.referral_preferences,
+      const rows = (await t.query(`select b.id, b.display_name, b.slug, b.city, b.region, b.service_scope, app.business_verification_state(b.id) verification_status, b.partnership_preferences, b.business_size, b.availability_status, b.referral_preferences,
           b.service_area, b.qualifications,
           i.name_en industry, i.name_es industry_es,
           ${named(REFINE_SQL.industry)} as same_industry,

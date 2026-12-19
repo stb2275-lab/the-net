@@ -7,6 +7,7 @@ import { renderTemplate } from '../templates.js';
 import { notify } from '../notify.js';
 
 
+import { createTestimonialRequest } from '../testimonial-requests.js';
 import { RUNNABLE_ACTIONS, RUNNABLE_TRIGGERS, catalogEntry } from './catalog.js';
 
 /** The CRM contact page for this contact (RR-73), or the CRM itself when the step has no contact. */
@@ -395,6 +396,22 @@ const H: Record<string, Handler> = {
       `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}`);
     await activity(env, 'email', `Workflow email queued: ${merge(env, s.config.subject, 200)}`);
     return { detail: { queued: true, mode: env.cfg.COMMUNICATIONS_MODE } };
+  },
+  async review_request(s, env) {
+    // RR-204: a one-time testimonial request link, emailed through the outbox like Send Email (same permission and sender checks).
+    const nc = needContact(env); if (nc) return nc;
+    const c = env.contact;
+    if (!c.email) return { outcome: 'blocked', detail: { reason: 'no_email' } };
+    if (c.do_not_contact || !c.email_ok) return { outcome: 'blocked', detail: { reason: 'no_email_permission' } };
+    if (!env.settings.mailing_address) return { outcome: 'blocked', detail: { reason: 'sender_postal_address_missing' } };
+    const sender = env.settings.sender_name || env.business.display_name;
+    const req = await createTestimonialRequest(env.t, env.cfg.PUBLIC_WEB_URL, env.business.id, c.id, null, 'workflow');
+    const intro = merge(env, s.config.body || `Would you share a few words about working with ${sender}? It takes a minute.`, 5000);
+    const token = unsubscribeToken(env.cfg, c.id);
+    await crmOutbox(env, 'email', c.email, 'crm_workflow_email', s.config.locale === 'es' ? 'es' : 'en',
+      { subject: merge(env, s.config.subject || `A quick favor from ${sender}`, 200), body: `${intro}\n\n${req.link}\n\nThe link works for 30 days.`, sender, address: env.settings.mailing_address,
+        unsubscribe: `${env.cfg.API_PUBLIC_URL}/v1/crm-public/unsubscribe/${token}` }, `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}`);
+    return { detail: { requestId: req.id, queued: true, mode: env.cfg.COMMUNICATIONS_MODE } };
   },
   async send_sms(s, env) {
     const nc = needContact(env); if (nc) return nc;

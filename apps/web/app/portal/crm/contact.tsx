@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { errorText } from '@/lib/api';
 import { api } from '@/lib/api';
 import { dateParts, money } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
@@ -9,7 +11,16 @@ import { TicketRow, NewTicket } from './tickets';
 const KINDS: [string, string][] = [['note', 'Note'], ['call', 'Call'], ['meeting', 'Meeting'], ['email', 'Email'], ['sms', 'Text'], ['social', 'Social'], ['event', 'Event'], ['quote', 'Quote'], ['reply', 'Reply']];
 
 /** One CRM contact: details and permissions, log an activity, a follow-up task, and the contact's timeline, tasks, deals and referrals. */
-export async function ContactDetail({ bizId, id }: { bizId: string; id: string }) {
+const TR_STATUS: Record<string, string> = { waiting: 'Waiting for them', in_review: 'Received, THE NET is reviewing it', published: 'Published on your page', not_published: 'Not published', expired: 'Link expired' };
+async function askTestimonial(form: FormData) {
+  'use server';
+  const b = String(form.get('businessId')), c = String(form.get('contactId'));
+  if (!/^[0-9a-f-]{36}$/i.test(b) || !/^[0-9a-f-]{36}$/i.test(c)) redirect('/portal/crm');
+  const r = await api<{ link: string }>(`/v1/crm/${b}/contacts/${c}/testimonial-request`, { method: 'POST' });
+  redirect(r.ok ? `/portal/crm?contact=${c}&tlink=${encodeURIComponent(r.data.link)}#testimonial` : `/portal/crm?contact=${c}&err=${encodeURIComponent((r as any).error ? (errorText(r as any) ?? 'That did not go through.') : 'That did not go through.')}`);
+}
+
+export async function ContactDetail({ bizId, id, tlink }: { bizId: string; id: string; tlink?: string }) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <div className="panel"><p>This contact link is not complete.</p><Link href="/portal/crm">All contacts</Link></div>;
   const base = `/v1/crm/${bizId}`; const back = `/portal/crm?contact=${id}`;
   const r = await api<any>(`${base}/contacts/${id}`);
@@ -19,6 +30,7 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
   const docs = await api<{ documents: any[] }>(`${base}/documents?contactId=${id}`);
   // RR-114: this contact's appointments, newest first.
   const appts = await api<{ appointments: any[] }>(`${base}/appointments?when=all&contactId=${id}`);
+  const treq = await api<{ requests: { id: string; createdAt: string; expiresAt: string; via: string; status: string }[] }>(`${base}/contacts/${id}/testimonial-requests`);
   // RR-116: this contact's support tickets, urgent first.
   const tix = await api<{ tickets: any[] }>(`${base}/tickets?view=all&contactId=${id}`);
   const kb = (n: number) => n < 1024 ? `${n} bytes` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
@@ -63,6 +75,14 @@ export async function ContactDetail({ bizId, id }: { bizId: string; id: string }
             : <p className="muted">No appointments with this contact.</p>}
         </div>
       </div>
+      {treq.ok ? (
+        <div className="panel" id="testimonial" data-testid="testimonial-request">
+          <h3>Ask for a testimonial</h3>
+          <p className="small">Make a one-time link to a THE NET page where {name} can write a few words about your business and agree to show them. The link works for 30 days. THE NET reviews every testimonial before it appears on your page.</p>
+          {tlink && /^https?:\/\/[^\s]+\/testimonial\/[A-Za-z0-9_-]{24,64}$/.test(tlink) ? <div className="flash ok" role="status" data-testid="testimonial-link">Send this link to {name}, by your own email or text: <b style={{ overflowWrap: 'anywhere' }}>{tlink}</b><div className="small">It is shown only now. Make a new one if you lose it.</div></div> : null}
+          {!c.archivedAt ? <form action={askTestimonial}><input type="hidden" name="businessId" value={bizId} /><input type="hidden" name="contactId" value={id} /><Btn kind="line">Make a testimonial link</Btn></form> : null}
+          {treq.data.requests.map(x => <div key={x.id} className="row small" data-testid="testimonial-request-row"><span>Asked {dateParts(x.createdAt).long}{x.via === 'workflow' ? ' by a workflow' : ''}</span><Tag gold={x.status === 'published'}>{TR_STATUS[x.status] ?? x.status}</Tag></div>)}
+        </div>) : null}
       <div className="grid g2">
         <NewTicket bizId={bizId} contactId={id} back={back} />
         <div className="panel" data-testid="contact-tickets"><h3>Support tickets</h3>

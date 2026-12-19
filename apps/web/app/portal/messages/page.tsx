@@ -8,7 +8,10 @@ import { Act, Btn, Field, Pick, Flash, Tag } from '@/components/portal/Kit';
 export default async function Messages({ searchParams }: { searchParams: Promise<Awaited<SP> & { biz?: string; office?: string }> }) {
   const sp = await searchParams;
   const { me, biz } = await portalContext('/portal/messages');
-  const [list, dir, inbox] = await Promise.all([api<{ conversations: any[] }>('/v1/messages/conversations'), directory(biz?.id), api<{ messages: any[] }>('/v1/admin-messages/inbox')]);
+  const [list, dir0, inbox] = await Promise.all([api<{ conversations: any[] }>('/v1/messages/conversations'), directory(biz?.id), api<{ messages: any[] }>('/v1/admin-messages/inbox')]);
+  // Click test P2-W05: a link from Collaborations names the partner business, which may not be among the first 50 in the picker.
+  const want = typeof sp.biz === 'string' && /^[0-9a-f-]{36}$/i.test(sp.biz) && !dir0.some(([id]) => id === sp.biz) ? await api<{ business: { id: string; name: string } }>(`/v1/businesses/${sp.biz}`) : null;
+  const dir = want?.ok ? [[want.data.business.id, want.data.business.name] as [string, string], ...dir0] : dir0;
   const office = sp.office ? await api<{ message: any; replies: any[] }>(`/v1/admin-messages/inbox/${sp.office}`) : null;
   const id = sp.office ? undefined : sp.id ?? (list.ok ? list.data.conversations[0]?.id : undefined);
   const conv = list.ok ? list.data.conversations.find(c => c.id === id) : null;

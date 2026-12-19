@@ -39,8 +39,8 @@ export default async function Connections({ searchParams }: { searchParams: SP }
             <Field label="New deadline (Central)" name="deadline:dt" type="datetime-local" required /><Btn>Send my changes</Btn></Act>
         </details></> : null}
       {c.status === 'pending' && c.myProposal ? <p className="small muted">Waiting for {c.partnerName} to answer.</p> : null}
-      {c.status === 'accepted' ? <p className="small">Next, message {c.partnerName} or open a collaboration room to plan it together.</p> : null}
-      {['pending', 'accepted'].includes(c.status) ? <Act path={`${path}/${c.id}`} back={back}><Hidden name="revision:n" value={c.revision} /><Hidden name="action" value="revoke" /><Btn kind="quiet">{c.status === 'accepted' ? 'End this collaboration' : 'Withdraw'}</Btn></Act> : null}
+      {c.status === 'accepted' ? <p className="small" data-testid="connection-next">Next, <a href={`/portal/messages?biz=${c.partnerId}`}>message {c.partnerName}</a> or <a href="/portal/rooms">open a collaboration room</a> to plan it together.</p> : null}
+      {c.status === 'accepted' || (c.status === 'pending' && c.myProposal) ? <Act path={`${path}/${c.id}`} back={back}><Hidden name="revision:n" value={c.revision} /><Hidden name="action" value="revoke" /><Btn kind="quiet">{c.status === 'accepted' ? 'End this collaboration' : 'Withdraw'}</Btn></Act> : null}
     </article>);
   return (
     <>

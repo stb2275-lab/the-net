@@ -13,6 +13,8 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   vendorSaved: { text: 'Vendor details saved. Members see them on the Sponsors page.', fields: [] },
   officeTaskAdded: { text: 'Follow-up added.', fields: [] },
   officeNoteSaved: { text: 'Note saved.', fields: [] },
+  testimonialApproved: { text: 'Approved. It now shows on the member page and the business was told.', fields: [] },
+  testimonialRejected: { text: 'Not approved. The business was told.', fields: [] },
   collabSent: { text: 'Invitation sent. Their owners and managers get a notice.', fields: [] },
   collabAccepted: { text: 'Accepted. You are now working together on this.', fields: [] },
   collabCountered: { text: 'Your changes were sent. They decide next.', fields: [] },

@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { errorText } from '@/lib/api';
@@ -17,10 +18,14 @@ async function askTestimonial(form: FormData) {
   const b = String(form.get('businessId')), c = String(form.get('contactId'));
   if (!/^[0-9a-f-]{36}$/i.test(b) || !/^[0-9a-f-]{36}$/i.test(c)) redirect('/portal/crm');
   const r = await api<{ link: string }>(`/v1/crm/${b}/contacts/${c}/testimonial-request`, { method: 'POST' });
-  redirect(r.ok ? `/portal/crm?contact=${c}&tlink=${encodeURIComponent(r.data.link)}#testimonial` : `/portal/crm?contact=${c}&err=${encodeURIComponent((r as any).error ? (errorText(r as any) ?? 'That did not go through.') : 'That did not go through.')}`);
+  // Click test P2-W03: the one-time link travels in a short-lived cookie scoped to the CRM, never in the page address or history.
+  if (r.ok) (await cookies()).set('thenet_tlink', `${c}|${r.data.link}`, { httpOnly: true, sameSite: 'strict', secure: (process.env.SITE_URL ?? '').startsWith('https://'), path: '/portal/crm', maxAge: 120 });
+  redirect(r.ok ? `/portal/crm?contact=${c}&tlink=1#testimonial` : `/portal/crm?contact=${c}&err=${encodeURIComponent((r as any).error ? (errorText(r as any) ?? 'That did not go through.') : 'That did not go through.')}`);
 }
 
 export async function ContactDetail({ bizId, id, tlink }: { bizId: string; id: string; tlink?: string }) {
+  const jar = tlink === '1' ? (await cookies()).get('thenet_tlink')?.value ?? '' : '';
+  tlink = jar.startsWith(id + '|') ? jar.slice(id.length + 1) : undefined;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <div className="panel"><p>This contact link is not complete.</p><Link href="/portal/crm">All contacts</Link></div>;
   const base = `/v1/crm/${bizId}`; const back = `/portal/crm?contact=${id}`;
   const r = await api<any>(`${base}/contacts/${id}`);

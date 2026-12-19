@@ -258,10 +258,10 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
           <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={sum.data.invited} label="Invited" /><Stat n={sum.data.going} label={member ? 'Said I’m in' : 'Going'} gold /><Stat n={sum.data.declined} label="Can’t make it" /><Stat n={sum.data.noResponse} label="No answer yet" /></div>
           <div className="btns">{e.status === 'draft' ? <Act path={`/v1/events/${id}/publish`} back={back} ok={member ? 'publishMember' : 'publish'}><Btn>Publish</Btn></Act> : null}
             {!member && att.ok && att.data.attendees.length ? <a className="btn btn-line" href={`/api/events/${id}/attendees`}>Download RSVP list, CSV</a> : null}
-            {e.status === 'published' && sum.data.noResponse > 0 ? <Act path={`/v1/ecosystem/events/${id}/remind`} back={back}><Btn kind="line">Remind the {sum.data.noResponse} who have not answered</Btn></Act> : null}</div>
-          {e.status === 'published' && sum.data.noResponse > 0 ? <p className="small muted">Reminders go to members' notifications. One a day, three per event at most.</p> : null}
+            {e.status === 'published' && Date.parse(e.endsAt ?? e.startsAt) > Date.now() && sum.data.noResponse > 0 ? <Act path={`/v1/ecosystem/events/${id}/remind`} back={back}><Btn kind="line">Remind the {sum.data.noResponse} who have not answered</Btn></Act> : null}</div>
+          {e.status === 'published' && Date.parse(e.endsAt ?? e.startsAt) > Date.now() && sum.data.noResponse > 0 ? <p className="small muted">Reminders go to members' notifications. One a day, three per event at most.</p> : null}
           <div className="grid g2">
-            {e.status !== 'published' ? <div className="panel" id="invite" data-testid="invite-closed" style={{ opacity: 0.6 }}><h2>Send instant invites</h2><p className="muted">Invites open once the event is published.</p></div> :
+            {e.status !== 'published' || Date.parse(e.endsAt ?? e.startsAt) <= Date.now() ? <div className="panel" id="invite" data-testid="invite-closed" style={{ opacity: 0.6 }}><h2>Send instant invites</h2><p className="muted">{e.status === 'published' ? 'This event has ended, so invites are closed.' : 'Invites open once the event is published.'}</p></div> :
             <Act path={`/v1/events/${id}/invites`} back={back} className="panel" id="invite" ok="invites"><h2>Send instant invites</h2><InviteAudience audiences={AUD} industries={ind.ok ? ind.data.industries.filter((x: any) => !x.parentId).map((x: any) => [String(x.id), x.name] as [string, string]) : []} people={ppl} />
               <Field label="Note, 280 characters at most" name="note" /><p className="small muted">Invites arrive in Notifications, Home, the feed and the calendar. Members who opted out of invites are skipped.</p><Btn>Send invites</Btn></Act>}
             {member ? <WebsitePartners id={id} e={e} back={back} bizId={bizId} pq={typeof sp.pq === 'string' ? sp.pq.slice(0, 120) : ''} /> : <div className="panel"><h2>RSVP list</h2>{!att.ok ? <ApiNotice error={att} /> : att.data.attendees.length ? att.data.attendees.map((a: any) => <div key={a.id} className="row small"><span>{a.name}{a.business ? `, ${a.business}` : ''}</span><Tag gold={a.status === 'confirmed'}>{human(a.status)}{a.waitlistPosition ? ` ${a.waitlistPosition}` : ''}</Tag></div>) : <p className="muted">No registrations yet.</p>}</div>}
@@ -401,6 +401,8 @@ function StatusBox({ e }: { e: any }) {
     canceled: 'Canceled. Everyone registered was told.',
     completed: 'Finished. See your results and follow up below.',
   };
+  // Click test P2-W02: a published event whose end time has passed is over, not open for sign-up.
+  if (e.status === 'published' && Date.parse(e.endsAt ?? e.startsAt) <= Date.now()) return <div className="notice" data-testid="event-status" style={{ marginBottom: 16 }}>{e.networkEvent === false ? 'Ended. This event is over. You can add photos and videos from it below.' : 'Ended. Sign-up and invites are closed. Add photos and videos and follow up below.'}</div>;
   return t[e.status] ? <div className="notice" data-testid="event-status" style={{ marginBottom: 16 }}>{t[e.status]}</div> : null;
 }
 

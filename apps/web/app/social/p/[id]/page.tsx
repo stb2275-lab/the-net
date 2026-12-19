@@ -26,6 +26,10 @@ export default async function PostPage({ params, searchParams }: P) {
   if (!okId(id)) notFound();
   const me = await currentUser();
   const r = await api<{ post: any; original: any }>(`/v1/social/posts/${id}`, { auth: !!me });
+  // Click test P2-W04: a visitor who opens a members-only post is asked to sign in or join, not told the page does not exist.
+  if (!r.ok && (r.status === 404 || r.status === 403) && !me) return <section className="section"><div className="wrap" style={{ maxWidth: 640 }}><div className="panel" data-testid="post-members-only">
+    <h1>This post is for members</h1><p>Posts in THE NET Social that a member shared with members only are open to signed-in members.</p>
+    <div className="btns"><Link className="btn btn-gold" href={`/login?next=${encodeURIComponent(`/social/p/${id}`)}`}>Sign in</Link><Link className="btn btn-line" href="/join">Join THE NET</Link></div></div></div></section>;
   if (!r.ok && (r.status === 404 || r.status === 403)) notFound();
   if (!r.ok) return <section className="section"><div className="wrap"><div className="notice">This post cannot be loaded right now.</div></div></section>;
   const p = r.data.post;

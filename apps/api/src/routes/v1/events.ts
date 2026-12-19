@@ -360,7 +360,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!e || e.status !== 'published') throw notFound('open event');
     if (!e.network_event) throw bad('contact_host', 'This is a member event. ' + CONTACT_HOST);
     if (e.registration_deadline && new Date(e.registration_deadline) < new Date()) throw bad('registration_closed');
-    if (new Date(e.ends_at) < new Date()) throw bad('event_over');
+    if (new Date(e.ends_at) < new Date()) throw bad('event_over', 'This event has ended, so invites are closed.');
     const member = userId ? (await t.query('select app.active_member() as m')).rows[0].m : false;
     if (e.guest_eligibility === 'members_only' && !member) throw forbidden('members_only', 'This event is for active members of THE NET.');
     const tt = ticketTypeId ? (await t.query('select * from ticket_types where id = $1 and event_id = $2', [ticketTypeId, eventId])).rows[0]
@@ -652,7 +652,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       const e = (await t.query(`${SELECT} where e.id = $1`, [req.params.id])).rows[0];
       if (!e || !e.is_owner) throw forbidden();
       if (e.status !== 'published') throw bad('publish_first', 'Publish the event before sending invites.');
-      if (new Date(e.ends_at) < new Date()) throw bad('event_over');
+      if (new Date(e.ends_at) < new Date()) throw bad('event_over', 'This event has ended, so invites are closed.');
       const host = (await t.query('select display_name from users where id = $1', [a.userId])).rows[0].display_name;
       const ids = (await t.query('select * from app.invite_audience($1,$2,$3,$4,$5) as id', [e.id, b.audience, b.industryId ?? null, b.city ?? null, b.userIds])).rows.map(r => r.id as string);
       let sent = 0;

@@ -11,6 +11,7 @@ import { money, day, dateTime } from '../../../src/lib/format';
 import { contactName, type Contact, type Task } from '../../../src/lib/crm';
 import { ContactDocuments } from '../../../src/components/crmdocs';
 import { TestimonialAsk } from '../../../src/components/testimonialask';
+import { MemberLink } from '../../../src/components/memberlink';
 import { ContactTickets } from '../../../src/components/tickets';
 import { ContactAppointments } from '../../../src/components/appointments';
 import { withMember } from '../../../src/components/membergate';
@@ -75,6 +76,7 @@ function ContactDetail() {
         {data!.opportunities.length ? data!.opportunities.map(o => <ListItem key={o.id} testID="contact-opp" title={o.name} subtitle={[o.stage, o.status, money(o.valueCents, locale, o.currency)].filter(Boolean).join(' · ')} />) : <P muted>{t.noOpportunities}</P>}
         <Divider />
         <ContactDocuments biz={biz} contactId={id} onChange={reload} />
+        <MemberLink key={'ml' + id} biz={biz} contact={c} canEdit={['owner', 'manager'].includes(business!.role)} onChanged={reload} />
         <TestimonialAsk key={'tq' + id} biz={biz} contactId={id} name={contactName(c)} archived={!!(c as { archivedAt?: string | null }).archivedAt} />
         <Divider />
         <ContactAppointments biz={biz} contactId={id} canEdit={['owner', 'manager', 'sales_rep'].includes(business!.role)} />

@@ -8341,6 +8341,37 @@ test('Spotlight wording on the phone (website RR-217): the owner reads the headl
   await ok('POST', `/v1/spotlight/features/${f}/status`, { token: fx.admin.token, body: { action: 'withdraw' } });
 });
 
+test('member business link on a phone CRM contact (website RR-218): an owner links a contact to a member business by hand, never by name or email, and can remove only that hand-made link', async () => {
+  const b = fx.b, c = fx.c;
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const base = `/v1/crm/${b.business.id}`;
+  const ct = (await ok('POST', `${base}/contacts`, { token, body: { firstName: 'Linda', lastName: `Link ${fx.tag}`, email: `linda-${fx.tag}@example.org`, allowDuplicate: true } })).contact;
+  assert.equal(ct.manualMemberLink, false);
+  await go(`/business/contact/${ct.id}`);
+  const box = tid('contact-member-link');
+  await box.getByText('If this person runs or works for a member business, link the contact to it. THE NET never guesses this from a name or email.').waitFor();
+  await box.getByTestId('mlk-q').fill(`zzz-no-member-${fx.tag}`); await box.getByTestId('mlk-find').click();
+  await box.getByTestId('mlk-none').getByText('No member business matches that name.').waitFor();
+  await box.getByTestId('mlk-q').fill(b.name); await box.getByTestId('mlk-find').click();
+  await page.waitForTimeout(800);
+  assert.equal(await box.getByTestId('member-link-option').filter({ hasText: b.name }).count(), 0, 'own business is not offered');
+  await box.getByTestId('mlk-q').fill(c.name); await box.getByTestId('mlk-find').click();
+  await box.getByTestId('member-link-option').filter({ hasText: c.name }).first().getByTestId('mlk-link').click();
+  await box.getByTestId('mlk-msg').getByText('Linked to the member business.').waitFor();
+  await box.getByTestId('mlk-business').getByText(c.name).waitFor();
+  assert.match(await box.getByTestId('mlk-with').textContent(), new RegExp(`This contact is with ${c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. Your team linked it by hand\\.`));
+  let got = (await ok('GET', `${base}/contacts/${ct.id}`, { token })).contact;
+  assert.equal(got.linkedBusinessId, c.business.id); assert.equal(got.manualMemberLink, true);
+  assert.equal((await call('PUT', `${base}/contacts/${ct.id}/member-link`, { token, body: { memberBusinessId: fx.a.business.id } })).json.error, 'member_link_exists');
+  await box.getByTestId('mlk-remove').click();
+  await box.getByTestId('mlk-msg').getByText('Link removed.').waitFor();
+  await box.getByTestId('mlk-q').waitFor();
+  got = (await ok('GET', `${base}/contacts/${ct.id}`, { token })).contact;
+  assert.equal(got.linkedBusinessId, null); assert.equal(got.manualMemberLink, false);
+  assert.equal((await call('PUT', `${base}/contacts/${ct.id}/member-link`, { token, body: { memberBusinessId: b.business.id } })).json.error, 'own_business');
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

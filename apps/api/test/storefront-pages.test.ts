@@ -67,9 +67,9 @@ describe('storefront listings', () => {
   it('a business without an active membership cannot publish', async () => {
     const u = await register(t, 'Unpaid Owner');
     const b = await makeBusiness(t, u, 'Unpaid Co');
+    // Click test W-01: an unpaid business cannot even save a draft listing.
     const r = await t.app.inject({ method: 'POST', url: '/v1/listings', headers: u.auth, payload: { ...base, businessId: b.id } });
-    const p = await t.app.inject({ method: 'POST', url: `/v1/listings/${r.json().id}/publish`, headers: u.auth, payload: { publish: true } });
-    expect(p.json().error).toBe('membership_not_active');
+    expect(r.statusCode).toBe(403); expect(r.json().error).toBe('membership_required');
   });
 
   it('saves listings per member', async () => {

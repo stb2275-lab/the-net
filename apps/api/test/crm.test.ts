@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, register, makeBusiness, type TestApp, type User } from './helpers.js';
+import { makeApp, register, makeBusiness, makePaidBusiness, type TestApp, type User } from './helpers.js';
 
 let t: TestApp; let owner: User; let biz: { id: string }; let outsider: User;
 const base = () => `/v1/crm/${biz.id}`;
@@ -8,9 +8,9 @@ const q = async (sql: string, args: unknown[] = []) => (await t.db.system(s => s
 beforeAll(async () => {
   t = await makeApp();
   owner = await register(t, 'CRM Owner');
-  biz = await makeBusiness(t, owner, 'Prairie Electric');
+  biz = await makePaidBusiness(t, owner, 'Prairie Electric');
   outsider = await register(t, 'Outsider');
-  await makeBusiness(t, outsider, 'Outsider Co');
+  await makePaidBusiness(t, outsider, 'Outsider Co');
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 

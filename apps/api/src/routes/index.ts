@@ -55,7 +55,7 @@ import { crmPermissionRoutes } from './v1/crm-permissions.js';
 import { approvalWorkflowRoutes } from './v1/approval-workflows.js';
 import { voiceRoutes } from './v1/voice.js';
 import { membershipProgramRoutes } from './v1/membership-program.js';
-import { productFor } from '../lib/access.js';
+import { memberToolWrite, productFor } from '../lib/access.js';
 import { forbidden } from '../lib/errors.js';
 import { mediaRoutes } from './v1/media.js';
 import { pageRoutes } from './v1/pages.js';
@@ -77,6 +77,12 @@ export async function registerRoutes(app: FastifyInstance) {
   await app.register(async v1 => {
     // Membership type access. Applies only to member tools listed in lib/access.ts, and only limits a member when the
     // association has turned tier access on and no membership drive is running (see app.can_use).
+    // Click test W-01: unpaid applicants cannot save in the member tools (lib/access.ts memberToolWrite). Checked before body validation.
+    v1.addHook('preValidation', async (req) => {
+      if (!req.auth || !memberToolWrite(req.method, req.url)) return;
+      const ok = await app.db.tx(req.ctx(), async t => (await t.query('select app.member_tools_ok() as ok')).rows[0]?.ok);
+      if (!ok) throw forbidden('membership_required', 'This is for paid members of THE NET. Finish joining on the payment step to use it.');
+    });
     v1.addHook('preHandler', async (req) => {
       if (!req.auth) return;
       const p = productFor(req.method, req.url);

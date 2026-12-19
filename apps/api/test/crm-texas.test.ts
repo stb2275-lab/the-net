@@ -2,7 +2,7 @@
 // A business loads a list it has the right to use, such as the Texas Comptroller's Active Sales Tax Permit Holders file, into its own private CRM,
 // picks businesses by county, city, ZIP, NAICS or a saved region, adds them to the Prospecting pipeline or exports them, and marks do-not-contact.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, register, makeBusiness, type TestApp, type User } from './helpers.js';
+import { makeApp, register, makeBusiness, makePaidBusiness, type TestApp, type User } from './helpers.js';
 
 let t: TestApp; let owner: User; let biz: { id: string }; let outsider: User;
 const base = () => `/v1/crm/${biz.id}`;
@@ -21,9 +21,9 @@ const CSV = [
 beforeAll(async () => {
   t = await makeApp();
   owner = await register(t, 'Texas List Owner');
-  biz = await makeBusiness(t, owner, 'Lone Star Marketing');
+  biz = await makePaidBusiness(t, owner, 'Lone Star Marketing');
   outsider = await register(t, 'Texas Outsider');
-  await makeBusiness(t, outsider, 'Outsider Texas Co');
+  await makePaidBusiness(t, outsider, 'Outsider Texas Co');
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 

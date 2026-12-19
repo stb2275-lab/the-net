@@ -375,5 +375,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-219 | Local rooms for one city (C21-0042) | 1 | 27b8d42 | READY FOR VERIFICATION |
 | RR-220 | Recap removed item 409 on every Postgres build | 1 | a63947c | READY FOR VERIFICATION |
 | RR-221 | Click test pass 3 website findings P3-W01..W06 | 1 | 5c2c448 | READY FOR VERIFICATION |
+| RR-222 | Completed collaborations (S25-0392) | 1 | 3a1088b | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

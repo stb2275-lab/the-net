@@ -23,7 +23,7 @@ beforeAll(async () => {
   await t.app.inject({ method: 'POST', url: `/v1/sponsorship/applications/${id}/sign`, headers: s.user.auth, payload: { fullName: 'Owner Name', title: 'Owner', agreementSha256: up.json().sha256, agree: true } });
   expect((await t.app.inject({ method: 'POST', url: `/v1/sponsorship/applications/${id}/decision`, headers: admin.auth, payload: { decision: 'approved', note: 'Approved' } })).statusCode).toBe(200);
   const target = `https://${new URL(process.env.PUBLIC_WEB_URL ?? TEST_ENV.PUBLIC_WEB_URL).host}/sponsors/${slug}`;
-  const today = new Date().toISOString().slice(0, 10); const later = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }); const later = new Date(Date.now() + 20 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
   const c = await t.app.inject({ method: 'POST', url: '/v1/governance/ads', headers: s.user.auth, payload: { sponsorName: 'Monthly Sponsor Roofing', businessId: s.business.id, slot: 'products', headline: 'Roof checkups', targetUrl: target, startsOn: today, endsOn: later } });
   expect(c.statusCode, c.body).toBe(201); ad = c.json().id;
   const c2 = await t.app.inject({ method: 'POST', url: '/v1/governance/ads', headers: s.user.auth, payload: { sponsorName: 'Monthly Sponsor Roofing', businessId: s.business.id, slot: 'home', headline: 'Gutter cleaning', targetUrl: target, startsOn: today, endsOn: later } });

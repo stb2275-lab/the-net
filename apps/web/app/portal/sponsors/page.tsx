@@ -8,6 +8,7 @@ import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, StatusTag, human } from '@/components/portal/Kit';
 import { PayButton } from '../payments/PayButton';
+import { SponsorVendors, SponsorVendorForm } from '@/components/portal/SponsorVendors';
 
 // Sponsorship join steps (Steven, 16 December 2026): clear steps to join inside the portal; the 501(c)(3) documents are provided once the contract
 // agreement is signed and the sponsorship is approved, then they are sent to the sponsor here with a notice. THE NET writes no contract or tax text:
@@ -202,9 +203,9 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
           <div className="grid g2">
             <div className="panel"><h2>Your applications</h2>{mine.length ? mine.map(a => (
               <div key={a.id} className="row"><span><b>{a.tier}</b><span className="small muted"> · {dateParts(a.createdAt).long}</span></span><span><StatusTag kind="sponsor" status={a.status} gold /> <a href={`${HERE}?app=${a.id}#application`}>Open</a></span></div>)) : <p className="muted">No applications.</p>}</div>
-            <div className="panel"><h2>Current sponsors</h2>{!current.ok ? <ApiNotice error={current} /> : current.data.sponsors.length ? current.data.sponsors.map(s => (
-              <div key={s.slug} className="row"><b>{s.name}</b><Tag gold>{s.tier}</Tag></div>)) : <p className="muted">No active sponsors yet.</p>}</div>
+            {biz && (biz.role === 'owner' || biz.role === 'manager') ? <SponsorVendorForm businessId={biz.id} back={HERE} /> : null}
           </div>
+          <SponsorVendors />
         </>)}
     </>
   );

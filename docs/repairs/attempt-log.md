@@ -180,6 +180,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-169 | Feature self-explanation audit: E-09 invite fields, F-23 what to ask each agent, N-08 whiteboards inside rooms; verifier note on RR-165 partner link | 1 | d76eaeb | READY FOR VERIFICATION |
 | RR-170 | Feature self-explanation audit: Part E status words that explain themselves, F-26 status meanings on Payments, Settings and Sponsors | 1 | 40faedc | READY FOR VERIFICATION |
 | RR-171 | Feature self-explanation audit N-09: group the CRM tabs | 1 | 71a882e | READY FOR VERIFICATION |
+| RR-172 | LP-0052 (Spotlight Network Website Layout Plan 8): portal Sponsors panel per sponsor with tier, what they buy, how to get on their vendor list, contact (name, title, direct line) and Open programs | 1 | 4f999be, 80beb93 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

@@ -8,6 +8,7 @@ import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
 import type { SP } from '@/lib/portal';
 import { TeamPanel } from './team';
+import { PageCardsForm } from '@/components/PageCards';
 import { SIZE_LABELS, AVAIL_LABELS, SCOPE_LABELS } from '@/lib/match-profile';
 
 async function save(form: FormData) {
@@ -64,6 +65,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         <p className="small muted">Your account names, so other members tag the right account when they share about you. Type them without the @. Leave a box empty to remove it.</p>
         <div className="grid g2">{HANDLE_PLATFORMS.map(([k, label]) => <Field key={k} label={`${label} handle`} name={k} defaultValue={b.data.business.socialHandles?.[k] ?? ''} placeholder={k === 'linkedin' ? 'company/your-business' : 'yourbusiness'} />)}</div>
         <Btn kind="line">Save handles</Btn></Act> : null}
+      <PageCardsForm businessId={biz.id} back={back} />
       <TeamPanel bizId={biz.id} back={back} />
       {pg.ok ? <Story biz={biz} data={pg.data} back={back} lang={lang} pj={pj} /> : <ApiNotice error={pg} />}
     </>

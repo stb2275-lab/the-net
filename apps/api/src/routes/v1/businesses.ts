@@ -156,6 +156,45 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // RR-161 (LP-0028): Featured by on a member page. The people of other listed member businesses who posted about this business: a recorded
   // share featuring it, or a repost or quote of its published post. First name and business only, newest first, each person once.
+  // RR-173 (LP-0024): member page cards. Podcast clip: show name, episode title, length and link. Event photos: photo link, event name and date.
+  const cardOut = (c: any) => ({ id: c.id, kind: c.kind, title: c.title, url: c.url, showName: c.show_name, lengthSeconds: c.length_seconds,
+    eventDate: c.event_date ? (c.event_date instanceof Date ? c.event_date.toISOString().slice(0, 10) : String(c.event_date).slice(0, 10)) : null });
+  app.get('/:id/page-cards', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }) } }, async (req) => app.db.tx(req.ctx(), async t => {
+    const ok = (await t.query(`select 1 from businesses where id = $1 and (app.biz_listed(id) or app.in_biz(id))`, [req.params.id])).rowCount;
+    if (!ok) throw notFound('business');
+    const r = (await t.query(`select * from page_cards where business_id = $1 order by kind, coalesce(event_date, created_at::date) desc, created_at desc`, [req.params.id])).rows;
+    return { podcasts: r.filter(c => c.kind === 'podcast').map(cardOut), eventPhotos: r.filter(c => c.kind === 'event_photos').map(cardOut) };
+  }));
+  const cardUrl = z.string().trim().max(500).regex(/^https:\/\//, 'Links must start with https://');
+  app.post('/:id/page-cards', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }), body: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('podcast'), title: z.string().trim().min(2).max(160), showName: z.string().trim().min(2).max(120), url: cardUrl,
+      minutes: z.number().int().min(0).max(600), seconds: z.number().int().min(0).max(59).default(0) }),
+    z.object({ kind: z.literal('event_photos'), title: z.string().trim().min(2).max(160), url: cardUrl, eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+  ]) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.id, ['owner', 'manager']);
+      const n = (await t.query('select count(*)::int n from page_cards where business_id = $1 and kind = $2', [req.params.id, b.kind])).rows[0].n;
+      if (n >= 6) throw bad('too_many_cards', 'A member page holds up to six cards of each kind. Remove one first.');
+      if (b.kind === 'podcast') {
+        const len = b.minutes * 60 + b.seconds;
+        if (len < 1) throw bad('length_required', 'Give the clip length.');
+        return (await t.query(`insert into page_cards(business_id, kind, title, url, show_name, length_seconds, created_by) values ($1,'podcast',$2,$3,$4,$5,$6) returning *`, [req.params.id, b.title, b.url, b.showName, len, a.userId])).rows[0];
+      }
+      if (b.eventDate > new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })) throw bad('event_date_future', 'Event photos are for events that already happened.');
+      return (await t.query(`insert into page_cards(business_id, kind, title, url, event_date, created_by) values ($1,'event_photos',$2,$3,$4,$5) returning *`, [req.params.id, b.title, b.url, b.eventDate, a.userId])).rows[0];
+    });
+    return reply.code(201).send({ card: cardOut(out) });
+  });
+  app.delete('/:id/page-cards/:cardId', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid(), cardId: z.string().uuid() }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.params.id, ['owner', 'manager']);
+      const r = await t.query('delete from page_cards where id = $1 and business_id = $2', [req.params.cardId, req.params.id]);
+      if (!r.rowCount) throw notFound('card');
+      return { removed: true };
+    });
+  });
   app.get('/:id/featured-by', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } }, schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }) } }, async (req) => {
     const assoc = req.association?.id; if (!assoc) throw notFound('association');
     return app.db.system(async t => {

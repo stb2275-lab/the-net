@@ -45,6 +45,9 @@ export const eventRecapRoutes:FastifyPluginAsyncZod=async app=>{
   const out=await app.db.tx(req.ctx(),async t=>{
    const e=await host(t,req.params.id);
    if(!(await t.query('select app.event_recap_asset($1,$2,$3) ok',[e.id,b.assetId,b.kind])).rows[0]?.ok)throw bad('recap_asset_ineligible','Choose a ready asset owned by the hosting business, matching the event audience and media type.');
+   // RR-220: refuse an item THE NET removed before the upsert. Otherwise the update policy (host only while not removed) can raise an
+   // RLS error (403) on some Postgres builds instead of skipping the update (409).
+   if((await t.query(`select 1 from event_media where event_id=$1 and asset_id=$2 and recap_state='removed'`,[e.id,b.assetId])).rowCount)throw conflict('recap_removed');
    const r=await t.query(`insert into event_media(event_id,asset_id,kind,caption,rights_confirmed_by,rights_confirmed_at)
     values($1,$2,$3,$4,$5,now()) on conflict(event_id,asset_id) do update set kind=excluded.kind,caption=excluded.caption,
     rights_confirmed_by=excluded.rights_confirmed_by,rights_confirmed_at=excluded.rights_confirmed_at,recap_state='visible',removed_reason=null

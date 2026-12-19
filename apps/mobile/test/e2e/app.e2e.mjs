@@ -7924,6 +7924,133 @@ test('meeting board for an event on the phone (website RR-206): the host starts 
   assert.equal(await tid('meeting-contribute').count(), 0);
 });
 
+test('collaboration invitations on the phone (website RR-208): a member business invites another to work on something with a role and a Central deadline, the other suggests changes, the first accepts, and either can end it', async () => {
+  const a = fx.a;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const central = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(d);
+  const long = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const due = central(new Date(Date.now() + 6 * 864e5)), due2 = central(new Date(Date.now() + 9 * 864e5));
+  const work = `Joint pricing workshop ${fx.tag}`;
+  await go('/business');
+  await tid('menu-collaborations').getByText('Invite a member business to work with you on something').click();
+  await page.waitForURL(/\/business\/collaborations/);
+  await tid('clb-line').getByText('Ask another member business to work with you on something: a joint workshop, a shared offer, a project. Say what the work is, the role you want them to play and a deadline. They can accept, decline or suggest changes.').waitFor();
+  await tid('clb-private').getByText('Only your two businesses see this. Their owners and managers get a notice. Either business can end it later.').waitFor();
+  await tid('clb-biz-search').fill(a.name);
+  await tid('clb-biz-search-go').click();
+  await tid('clb-biz-pick').filter({ hasText: a.name }).first().click();
+  await tid('clb-purpose').fill(work);
+  await tid('clb-role').fill('Co-presenter');
+  await tid('clb-date').fill(due);
+  await tid('clb-time').fill('17:00');
+  await tid('clb-send').click();
+  await tid('clb-msg').getByText('Invitation sent. Their owners and managers get a notice.').waitFor();
+  const mine = tid('connection').filter({ hasText: work });
+  await mine.getByText('Waiting for an answer').waitFor();
+  await mine.getByTestId('connection-role').getByText('Role you asked them to play: Co-presenter').waitFor();
+  await mine.getByTestId('connection-deadline').getByText(`Deadline: ${long(due)}, 5:00 PM Central`).waitFor();
+  await mine.getByTestId('connection-waiting').getByText(`Waiting for ${a.name} to answer.`).waitFor();
+  assert.equal(await mine.getByTestId('connection-accept').count(), 0);
+  const list = (await ok('GET', `/v1/connections/${fx.b.business.id}`, { token: me })).connections;
+  const c = list.find(x => x.purpose === work);
+  assert.equal(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(c.deadline)).replace(',', ''), `${due} 17:00`);
+  // Alpha reads the invitation and suggests a new role and deadline.
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go('/business/collaborations');
+    const theirs = tid('connection').filter({ hasText: work });
+    await theirs.getByTestId('connection-role').getByText('Role they asked you to play: Co-presenter').waitFor();
+    await theirs.getByTestId('connection-counter').click();
+    await theirs.getByTestId('counter-role').fill('Host and co-presenter');
+    await theirs.getByTestId('counter-date').fill(due2);
+    await theirs.getByTestId('counter-time').fill('09:30');
+    await theirs.getByTestId('counter-send').click();
+    await tid('clb-msg').getByText('Your changes were sent. They decide next.').waitFor();
+    await theirs.getByTestId('connection-waiting').getByText(`Waiting for ${fx.b.name} to answer.`).waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  // Beta accepts the changes, then ends the collaboration.
+  await go('/business/collaborations');
+  await mine.getByTestId('connection-deadline').getByText(`Deadline: ${long(due2)}, 9:30 AM Central`).waitFor();
+  await mine.getByTestId('connection-role').getByText('Role you asked them to play: Host and co-presenter').waitFor();
+  await mine.getByTestId('connection-accept').click();
+  await tid('clb-msg').getByText('Accepted. You are now working together on this.').waitFor();
+  await mine.getByText('Working together').waitFor();
+  await mine.getByTestId('connection-next').getByText(`Next, message ${a.name} or open a collaboration room to plan it together.`).waitFor();
+  await mine.getByTestId('connection-revoke').getByText('End this collaboration').click();
+  await mine.getByText('Ended').waitFor();
+  assert.equal(await mine.getByTestId('connection-revoke').count(), 0);
+  await tid('clb-empty').getByText('No open invitations yet.').waitFor();
+});
+
+test('business launches on the phone (website RR-207): the member requests an anniversary with a package and a Central window, THE NET team schedules it with an ambassador, the member makes the linked member event draft, the ambassador accepts, and the member cancels with a reason', async () => {
+  const a = fx.a;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(Date.now() + 12 * 864e5));
+  const title = `Ten years of Beta ${fx.tag}`;
+  await go('/business');
+  await tid('menu-launches').getByText('Request a grand opening, ribbon cutting or anniversary').click();
+  await page.waitForURL(/\/business\/launches/);
+  await tid('lch-line').getByText('Request a grand opening, ribbon cutting or anniversary. THE NET team will review the requested package and confirm availability. A request is not a booking or purchase.').waitFor();
+  await tid('lch-pkg-line').getByText('Network launch: Request an event listing, ambassador participation and member promotion review.').waitFor();
+  await tid('lch-kind-anniversary').getByText('Anniversary').click();
+  await tid('lch-pkg-showcase').click();
+  await tid('lch-title').fill(title);
+  await tid('lch-address').fill('2 Elm St, Dallas, TX');
+  await tid('lch-date').fill(day);
+  await tid('lch-start').fill('10:00');
+  await tid('lch-end').fill('12:00');
+  await tid('lch-details').fill('Ribbon and a short welcome.');
+  await tid('lch-submit').click();
+  await tid('lch-msg').getByText('Launch request sent. THE NET team will review it and confirm availability.').waitFor();
+  const card = tid('launch-request').filter({ hasText: title });
+  await card.getByText('Submitted').waitFor();
+  await card.getByText(`${fx.b.name} · Anniversary · Business showcase`).waitFor();
+  await card.getByTestId('launch-requested').getByText(/^Requested: .+10:00 AM Central to .+12:00 PM Central$/).waitFor();
+  const r = (await ok('GET', '/v1/events/launches', { token: me })).requests.find(x => x.title === title);
+  assert.equal(r.kind, 'anniversary'); assert.equal(r.packageKey, 'showcase');
+  // THE NET team schedules it on the website office with Alpha as ambassador.
+  await ok('POST', `/v1/events/launches/${r.id}/action`, { token: fx.admin.token, body: { action: 'schedule', revision: r.revision, scheduledStart: r.preferredStart, scheduledEnd: r.preferredEnd, ambassadorId: a.user.id, note: 'Team confirmed.' } });
+  await go('/business/launches');
+  await card.getByText('Scheduled').waitFor();
+  await card.getByTestId('launch-staff').getByText(/^Staff calendar: .+10:00 AM Central to .+12:00 PM Central$/).waitFor();
+  await card.getByTestId('launch-ambassador').getByText(`Ambassador: ${a.user.name} (Pending)`).waitFor();
+  await card.getByTestId('launch-coordinator').waitFor();
+  assert.equal(await card.getByTestId('launch-amb-accept').count(), 0);
+  await card.getByTestId('launch-create-event').getByText('Create linked event draft').click();
+  await tid('lch-msg').getByText('Linked event draft created.').waitFor();
+  await card.getByText('The draft is a member event: post it, invite members and add co-hosts in Events. Guests contact you to attend.').waitFor();
+  const r2 = (await ok('GET', '/v1/events/launches', { token: me })).requests.find(x => x.id === r.id);
+  const ev = await ok('GET', `/v1/events/${r2.eventId}`, { token: me });
+  assert.equal((ev.event ?? ev).kind, 'anniversary');
+  // Alpha, the ambassador, accepts the assignment.
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go('/business/launches');
+    const amb = tid('launch-request').filter({ hasText: title });
+    await amb.getByTestId('launch-amb-accept').getByText('Accept assignment').click();
+    await tid('lch-msg').getByText('Assignment accepted.').waitFor();
+    await amb.getByTestId('launch-ambassador').getByText(`Ambassador: ${a.user.name} (Accepted)`).waitFor();
+    assert.equal(await amb.getByTestId('launch-cancel').count(), 0);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  // Beta opens the linked draft, then cancels with a reason.
+  await go('/business/launches');
+  await card.getByTestId('launch-event').click();
+  await page.waitForURL(new RegExp(`/business/host/${r2.eventId}`));
+  await go('/business/launches');
+  await card.getByTestId('launch-cancel').click();
+  await card.getByTestId('launch-cancel-reason').fill('Moving the date to spring.');
+  await card.getByTestId('launch-cancel-send').click();
+  await tid('lch-msg').getByText('Launch request canceled.').waitFor();
+  await card.getByText('Canceled').waitFor();
+  await card.getByTestId('launch-note').getByText('Moving the date to spring.').waitFor();
+  // The member event kind list on Post an event now has Anniversary.
+  await go('/business/hosting');
+  await tid('host-open').click();
+  await tid('host-kind-anniversary').getByText('Anniversary').waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

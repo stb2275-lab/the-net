@@ -61,6 +61,8 @@ export type Target =
   | { screen: 'room'; id: string }
   | { screen: 'industryReports' }
   | { screen: 'tab'; tab: 'feed' | 'discover' | 'events'; invites?: true }
+  | { screen: 'launches' }
+  | { screen: 'collaborations' }
   | { screen: 'onMySite' }
   | { screen: 'hosting' }
   | { screen: 'grants' }
@@ -210,6 +212,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
     const sp = new URLSearchParams(query); const id = sp.get('id'); const tb = sp.get('tab');
     if (id) return UUID.test(id) ? { screen: 'event', id } : null;
     if (tb === 'partner') return { screen: 'onMySite' };
+    // Website RR-207: launch notices link /portal/events?tab=launches.
+    if (tb === 'launches') return { screen: 'launches' };
     if (tb === 'partners' || tb === 'host' || tb === 'hosting') return { screen: 'hosting' };
     if (tb === 'invites') return { screen: 'tab', tab: 'events', invites: true };
     if (tb === 'calendar' || !tb) {
@@ -222,6 +226,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'portal' && b === 'grants' && !c) { const id = new URLSearchParams(query).get('id'); return id ? (UUID.test(id) ? { screen: 'grantProject', id } : null) : { screen: 'grants' }; }
   // Website RR-151: the networking dashboard and the weekly plan notice (/portal/networking?tab=weekly&biz=<business>).
   if (a === 'portal' && b === 'networking' && !c) { const sp = new URLSearchParams(query); const bz = sp.get('biz'); return { screen: 'networking', tab: sp.get('tab') === 'weekly' ? 'weekly' : 'overview', ...(bz && UUID.test(bz) ? { biz: bz } : {}) }; }
+  // Website RR-208: collaboration notices link /portal/connections.
+  if (a === 'portal' && b === 'connections' && !c) return { screen: 'collaborations' };
   if (a === 'portal' && b === 'card' && !c) return { screen: 'myCard' };
   if (a === 'portal' && b === 'impact' && !c) return { screen: 'numbers' };
   if (a === 'portal' && b === 'monthly-reports' && !c) { const id = new URLSearchParams(query).get('id'); return id ? (UUID.test(id) ? { screen: 'monthlyReport', id } : null) : { screen: 'numbers' }; }
@@ -365,6 +371,8 @@ export function routeFor(t: Target): string {
     case 'offers': return `/business/offers?tab=${t.tab}${t.redeem ? `&redeem=${t.redeem}` : ''}`;
     case 'tab': return t.invites ? '/events?tab=invites' : `/${t.tab}`;
     case 'onMySite': return '/business/on-my-site';
+    case 'launches': return '/business/launches';
+    case 'collaborations': return '/business/collaborations';
     case 'hosting': return '/business/hosting';
     case 'grants': return '/business/grants';
     case 'grantProject': return `/business/grant/${t.id}`;

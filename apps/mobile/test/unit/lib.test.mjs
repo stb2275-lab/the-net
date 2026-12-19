@@ -134,6 +134,10 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'industryReports' }), '/business/industry-reports');
   // Portal notice links for events, grants, card exchanges, revenue confirmations and monthly reports.
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=partner'), { screen: 'onMySite' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=launches'), { screen: 'launches' });
+  assert.deepEqual(parseLink('https://thenetdfw.com/portal/connections'), { screen: 'collaborations' });
+  assert.equal(routeFor({ screen: 'launches' }), '/business/launches');
+  assert.equal(routeFor({ screen: 'collaborations' }), '/business/collaborations');
   assert.equal(routeFor({ screen: 'onMySite' }), '/business/on-my-site');
   assert.deepEqual(parseLink('https://thenetdfw.com/portal/events?tab=partners'), { screen: 'hosting' });
   assert.equal(routeFor({ screen: 'hosting' }), '/business/hosting');

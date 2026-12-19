@@ -2,6 +2,8 @@
 // Only these fixed sentences can show, so a link cannot put its own words on the page.
 export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   invites: { text: 'Invites sent: {0}. Already invited or opted out: {1}.', fields: ['sent', 'alreadyInvitedOrOptedOut'] },
+  campaignSaved: { text: 'Message saved.', fields: [] },
+  campaignSent: { text: 'Sent to {0} businesses, {1} people. Still to send: {2}.', fields: ['sent', 'people', 'remaining'] },
   cardAdded: { text: 'Card added. It shows on your member page.', fields: [] },
   vendorSaved: { text: 'Vendor details saved. Members see them on the Sponsors page.', fields: [] },
   published: { text: 'Published. Members can now see it and register. Next, send invites.', fields: [] },

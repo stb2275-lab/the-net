@@ -127,10 +127,11 @@ function HowHosting() {
 }
 function MemberSteps({ e, sum, partners }: { e: any; sum: any; partners: { approved: number; invited: number } }) {
   const live = e.status === 'published' || e.status === 'completed';
+  const over = live && Date.parse(e.endsAt ?? e.startsAt) <= Date.now();
   const rows: [string, boolean, React.ReactNode][] = [
-    ['Post it', live, e.status === 'draft' ? 'Not published yet. Press Publish below when the details are right.' : e.status === 'pending_approval' ? 'Waiting for THE NET to approve it for the public website.' : e.status === 'canceled' ? 'This event was canceled.' : 'Live. Members can see it on the events calendar, your page and the feed.'],
-    ['Partner with members', partners.approved > 0, partners.approved || partners.invited ? <>{partners.approved} co-host{partners.approved === 1 ? '' : 's'} on board{partners.invited ? `, ${partners.invited} invited and not answered yet` : ''}. <a href="#partners">See co-hosts</a>.</> : <><a href="#partners">Invite a member business to co-host</a> and share the stage.</>],
-    ['Invite members', sum.invited > 0, sum.invited > 0 ? `${sum.invited} invited, ${sum.going} said I'm in, ${sum.noResponse} not answered yet.` : live ? <><a href="#invite">Send invites</a> to members.</> : 'You can send invites once it is published.'],
+    ['Post it', live, e.status === 'draft' ? 'Not published yet. Press Publish below when the details are right.' : e.status === 'pending_approval' ? 'Waiting for THE NET to approve it for the public website.' : e.status === 'canceled' ? 'This event was canceled.' : over ? 'Ended. It stays on the events calendar and your page as a past event.' : 'Live. Members can see it on the events calendar, your page and the feed.'],
+    ['Partner with members', partners.approved > 0, partners.approved || partners.invited ? <>{partners.approved} co-host{partners.approved === 1 ? '' : 's'} on board{partners.invited ? `, ${partners.invited} invited and not answered yet` : ''}. <a href="#partners">See co-hosts</a>.</> : over ? 'No co-hosts on this event.' : <><a href="#partners">Invite a member business to co-host</a> and share the stage.</>],
+    ['Invite members', sum.invited > 0, sum.invited > 0 ? `${sum.invited} invited, ${sum.going} said I'm in, ${sum.noResponse} not answered yet.` : over ? 'Invites are closed because the event has ended.' : live ? <><a href="#invite">Send invites</a> to members.</> : 'You can send invites once it is published.'],
     ['Share it', live, live ? <>Share the event link: <code>{`/events/${e.id}`}</code></> : 'Share the link once it is published.'],
     ['People contact you', true, <>The event page says To attend, contact the host. Keep your phone, email and socials current on <Link href="/portal/card">your business card</Link>.</>],
   ];
@@ -148,9 +149,9 @@ function HostSteps({ e, sum, att, partners }: { e: any; sum: any; att: any[]; pa
   const live = e.status === 'published' || e.status === 'completed';
   const rows: [string, boolean, React.ReactNode][] = [
     ['Create', true, 'Your event is saved.'],
-    ['Publish', live, e.status === 'draft' ? 'Not published yet. Press Publish below when the details are right.' : e.status === 'pending_approval' ? 'Waiting for an administrator to approve it for the public website.' : e.status === 'canceled' ? 'This event was canceled.' : 'Live. Members can see it and register.'],
-    ['Invite', sum.invited > 0, sum.invited > 0 ? `${sum.invited} invited, ${sum.going} going, ${sum.noResponse} not answered yet. ${confirmed.length} registered in all.` : live ? <><a href="#invite">Send invites</a> to fill the room.</> : 'You can send invites once it is published.'],
-    ['Partner with other members', partners.approved > 0, partners.approved || partners.invited ? <>{partners.approved} partner{partners.approved === 1 ? '' : 's'} on board{partners.invited ? `, ${partners.invited} invited and not answered yet` : ''}, {partners.regs} registered through partner links. <a href="#partners">See partners</a>.</> : <>Optional. <a href="#partners">Invite a member business</a> to share the event with its own customers.</>],
+    ['Publish', live, e.status === 'draft' ? 'Not published yet. Press Publish below when the details are right.' : e.status === 'pending_approval' ? 'Waiting for an administrator to approve it for the public website.' : e.status === 'canceled' ? 'This event was canceled.' : ended && live ? 'Ended. Sign-up is closed.' : 'Live. Members can see it and register.'],
+    ['Invite', sum.invited > 0, sum.invited > 0 ? `${sum.invited} invited, ${sum.going} going, ${sum.noResponse} not answered yet. ${confirmed.length} registered in all.` : ended && live ? 'Invites are closed because the event has ended.' : live ? <><a href="#invite">Send invites</a> to fill the room.</> : 'You can send invites once it is published.'],
+    ['Partner with other members', partners.approved > 0, partners.approved || partners.invited ? <>{partners.approved} partner{partners.approved === 1 ? '' : 's'} on board{partners.invited ? `, ${partners.invited} invited and not answered yet` : ''}, {partners.regs} registered through partner links. <a href="#partners">See partners</a>.</> : ended && live ? 'No partner businesses on this event.' : <>Optional. <a href="#partners">Invite a member business</a> to share the event with its own customers.</>],
     ['Check in', inn.length > 0, started ? <>{inn.length} of {confirmed.length} checked in. <a href="#door">Open the door list</a>.</> : <>On the day, open the <a href="#door">door list</a> and tap Check in as people arrive.</>],
     ['Follow up', ended && follow.length > 0, ended ? (follow.length ? <>{follow.length} who came agreed to follow-up. <a href="#follow-up">Open them in your CRM</a>.</> : 'Nobody who came agreed to follow-up.') : 'After the event, the people who came and agreed to follow-up are listed here with their CRM records.'],
   ];
@@ -270,7 +271,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
           {member ? null : <AfterEvent id={id} back={back} />}
           <MeetingBoard id={id} e={e} back={back} />
           {Date.parse(e.endsAt) <= Date.now() && ['published', 'completed'].includes(e.status) ? <EventRecap id={id} back={back} authenticated editor offset={Math.max(0, Math.min(10000, Math.floor(Number((sp as { recapOffset?: string }).recapOffset) || 0)))} /> : null}
-          {['canceled', 'completed'].includes(e.status) ? null : <EditDetails e={e} back={back} />}
+          {['canceled', 'completed'].includes(e.status) || Date.parse(e.endsAt ?? e.startsAt) <= Date.now() ? null : <EditDetails e={e} back={back} />}
           {member ? null : <EventResults id={id} />}
           <EventSponsors id={id} e={e} back={back} />
           {member ? null : <WebsitePartners id={id} e={e} back={back} bizId={bizId} pq={typeof sp.pq === 'string' ? sp.pq.slice(0, 120) : ''} />}
@@ -294,9 +295,9 @@ async function WebsitePartners({ id, e, back, bizId, pq }: { id: string; e: any;
         <div key={p.id} className="row"><div><b>{p.business.name}</b> <Tag gold={p.status === 'approved'}>{human(p.status)}</Tag>
           <div className="small muted">{p.links.length ? p.links.map((l: any) => member ? `${human(l.channel)}: ${l.clicks} clicks` : `${human(l.channel)}: ${l.clicks} clicks, ${l.registrations} registered`).join(' · ') : 'No links yet'}</div></div>
           {['invited', 'approved'].includes(p.status) ? <Act path={`/v1/event-partners/${p.id}`} back={back}><input type="hidden" name="action" value="remove" /><Btn kind="quiet">Remove</Btn></Act> : null}</div>)) : <p className="muted">{member ? 'No co-hosts yet.' : 'No partners yet.'}</p>}
-      {['canceled', 'completed'].includes(e.status) ? null : <Act path={`/v1/event-partners/events/${id}`} back={back}>
+      {['canceled', 'completed'].includes(e.status) || Date.parse(e.endsAt ?? e.startsAt) <= Date.now() ? null : <Act path={`/v1/event-partners/events/${id}`} back={back}>
         <Pick label={pq ? `Invite a member business matching ${pq}` : 'Invite a member business'} name="businessId" options={dir.filter(([v]) => !taken.has(v))} required /><Btn kind="line">{member ? 'Invite co-host' : 'Invite partner'}</Btn></Act>}
-      {['canceled', 'completed'].includes(e.status) ? null : <form method="get" action="/portal/events#partners" className="row" data-testid="partner-search"><input type="hidden" name="id" value={id} /><label className="fld" style={{ flex: 1 }}><span>Find a business by name</span><input name="pq" defaultValue={pq} maxLength={120} key={pq} /></label><Btn kind="quiet">Find</Btn></form>}
+      {['canceled', 'completed'].includes(e.status) || Date.parse(e.endsAt ?? e.startsAt) <= Date.now() ? null : <form method="get" action="/portal/events#partners" className="row" data-testid="partner-search"><input type="hidden" name="id" value={id} /><label className="fld" style={{ flex: 1 }}><span>Find a business by name</span><input name="pq" defaultValue={pq} maxLength={120} key={pq} /></label><Btn kind="quiet">Find</Btn></form>}
     </div>
   );
 }

@@ -14,7 +14,7 @@ export async function TestimonialReview({ back }: { back: string }) {
     {r.data.testimonials.length ? r.data.testimonials.map(x => <div key={x.id} className="panel" data-testid="testimonial-pending">
       <div className="row"><b><Link href={`/m/${x.slug}`}>{x.business}</Link></b>{x.viaLink ? <Tag>Sent through the member's link</Tag> : <Tag>Added by the member</Tag>}</div>
       <p style={{ whiteSpace: 'pre-wrap' }}>{x.body}</p>
-      <p className="small">From {x.name}{x.relationship ? `, ${x.relationship}` : ''}. Received {dateParts(x.receivedAt ?? x.createdAt).long}.</p>
+      <p className="small">From {x.name}{x.relationship ? `, ${x.relationship}` : ''}. Received {x.receivedAt ? dateParts(x.receivedAt, 'UTC').long : dateParts(x.createdAt).long}.</p>
       {x.materialConnection ? <p className="small">Connection to the business: {x.materialConnection}</p> : <p className="small muted">No connection to the business stated.</p>}
       {x.canReview ? <div className="btns">
         <Act path={`/v1/pages/testimonials/${x.id}/review`} back={back} inline ok="testimonialApproved"><input type="hidden" name="decision" value="approved" /><Btn>Approve</Btn></Act>

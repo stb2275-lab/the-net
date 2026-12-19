@@ -59,6 +59,8 @@ test('click test pass 2 findings are fixed', async () => {
     await q.goto(WEB + '/portal/admin?tab=testimonials');
     const pend = q.getByTestId('testimonial-pending').filter({ hasText: `Clear advice and quick answers ${stamp}.` });
     assert.match(await pend.innerText(), /Sent through the member's link/i);
+    const today = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date());
+    assert.match(await pend.innerText(), new RegExp(`Received ${today}\\.`));
     await pend.getByRole('button', { name: 'Approve', exact: true }).click();
     await q.getByText('Approved. It now shows on the member page and the business was told.').waitFor();
     await v.goto(WEB + `/m/${a.slug}`);
@@ -78,6 +80,13 @@ test('click test pass 2 findings are fixed', async () => {
     await p.goto(WEB + `/portal/events?id=${id}`);
     assert.match(await p.getByTestId('event-status').innerText(), /^Ended\./);
     assert.match(await p.getByTestId('invite-closed').innerText(), /This event has ended, so invites are closed\./);
+    const steps = await p.getByTestId('member-steps').innerText();
+    assert.match(steps, /Ended\. It stays on the events calendar/);
+    assert.match(steps, /Invites are closed because the event has ended\./);
+    assert.match(steps, /No co-hosts on this event\./);
+    assert.doesNotMatch(steps, /register|fill the room|Invite a member business/i);
+    assert.equal(await p.getByTestId('partner-search').count(), 0);
+    assert.equal(await p.getByRole('button', { name: /Invite partner|Invite co-host/i }).count(), 0);
 
     // P2-W05 and P2-W06: the invited business has no Withdraw, and the next step links to messages and rooms.
     const pad = n => String(n).padStart(2, '0'); const d = new Date(Date.now() + 20 * 864e5); const deadline = new Date(`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T17:00:00Z`).toISOString();

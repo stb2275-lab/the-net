@@ -352,6 +352,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M148 | Sponsorship includes membership on the phone (website RR-223) | 1 | 6db7e39 | READY FOR VERIFICATION |
 | RR-M149 | Monthly dues and ended memberships on the phone (website RR-224, RR-225, click P4-M01, P4-M02) | 1 | 92273af | READY FOR VERIFICATION |
 | RR-M150 | Sponsored membership and card level note on the phone (website RR-226, click P4-M03) | 1 | 4b332fc | READY FOR VERIFICATION |
+| RR-M151 | Spotlight results on the phone (website RR-227) | 1 | 8186644 | READY FOR VERIFICATION |
 | RR-194 | Click test pass 1, findings W-03 to W-06 and W-08 to W-14 (no register line) | 1 | a50a4e3 | READY FOR VERIFICATION |
 | RR-195 | Click test pass 1, finding W-01, and the menu part of W-02 (no register line) | 1 | b544a75 | READY FOR VERIFICATION |
 | RR-196 | Click test pass 1, findings W-02 (tabs) and W-07 (no register line) | 1 | 457dbfd | READY FOR VERIFICATION |

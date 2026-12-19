@@ -7,6 +7,7 @@ import { spotlightSync } from '../src/routes/v1/spotlight.js';
 type M = { user: User; business: { id: string } };
 let t: TestApp; let admin: User; let marketer: User; let a: M; let b: M; let assoc: string;
 const inj = (u: User | null, method: string, url: string, payload?: unknown) => t.app.inject({ method: method as any, url: '/v1/spotlight' + url, headers: u ? u.auth : { 'x-thenet-association': 'the-net' }, payload: payload as any });
+const wording = async (u: User, id: string) => { const rev = (await t.db.system(s => s.query('select editorial_revision r from spotlight_features where id = $1', [id]))).rows[0].r; const r = await inj(u, 'POST', `/features/${id}/wording`, { revision: rev, approve: true }); expect(r.statusCode, r.body).toBe(200); };
 const monthAhead = (n: number) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
 const story = 'A family business that has served Dallas homes and offices for three decades.';
 
@@ -47,6 +48,8 @@ describe('P-01 Spotlight scheduling', () => {
     expect((await inj(marketer, 'POST', `/features/${fA}/status`, { action: 'approve' })).statusCode).toBe(403);
     expect((await inj(admin, 'POST', `/features/${fA}/status`, { action: 'approve' })).json().error).toBe('consent_required');
     await inj(a.user, 'POST', `/interviews/${ivA}`, { action: 'consent' });
+    expect((await inj(admin, 'POST', `/features/${fA}/status`, { action: 'approve' })).json().error).toBe('wording_approval_required');
+    await wording(a.user, fA);
     expect((await inj(admin, 'POST', `/features/${fA}/status`, { action: 'approve' })).statusCode).toBe(200);
     expect(((await inj(admin, 'GET', '/features/admin')).json().features as any[]).find(f => f.id === fA).status).toBe('scheduled');
     expect(((await inj(null, 'GET', '/features?limit=60')).json().features as any[]).some(f => f.id === fA)).toBe(false);
@@ -70,6 +73,7 @@ describe('P-01 Spotlight scheduling', () => {
     const prev = (await t.db.system(s => s.query(`insert into spotlight_features(association_id, month, business_id, interview_id, headline, story, created_by, status, published_at, publish_at, expires_at)
       values ($1, date_trunc('month', now() at time zone 'America/Chicago')::date - interval '1 month', $2, $3, 'Beta Bakery last month', $4, $5, 'published', now() - interval '30 days', now() - interval '40 days', now() + interval '1 day') returning id`, [assoc, b.business.id, ivB, story, admin.id]))).rows[0].id;
     const cur = (await inj(admin, 'POST', '/features', { month: monthAhead(20), businessId: a.business.id, interviewId: ivA, headline: 'Alpha Roofing goes live', story, publishAt: new Date(Date.now() + 3600e3).toISOString(), submit: true })).json().id;
+    await wording(a.user, cur);
     expect((await inj(admin, 'POST', `/features/${cur}/status`, { action: 'approve' })).statusCode).toBe(200);
     let pub = (await inj(null, 'GET', '/features?limit=60')).json().features as any[];
     expect(pub.some(f => f.id === cur)).toBe(false);

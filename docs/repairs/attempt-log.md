@@ -365,5 +365,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-214 | Click test recheck P2-W02 remainder and P2-W07 | 1 | c8cbce6 | READY FOR VERIFICATION |
 | RR-215 | Matchmaker candidate cap order effect | 1 | 4b39335 | READY FOR VERIFICATION |
 | RR-216 | V30 0050 notification digests and message readiness | 1 | 73178ba, 9765184 | READY FOR VERIFICATION |
+| RR-217 | V30 0040/0052 owner approval of Spotlight wording | 1 | 3526cc0 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

@@ -4,6 +4,7 @@ import { makeApp, makeAdmin, makeActiveMember, register, makeBusiness, type Test
 type M = { user: User; business: { id: string } };
 let t: TestApp; let admin: User; let a: M; let b: M; let c: M; let applicant: User;
 const inj = (u: User | null, method: string, url: string, payload?: unknown) => t.app.inject({ method: method as any, url: '/v1/spotlight' + url, headers: u ? u.auth : {}, payload: payload as any });
+const wording = async (u: User, id: string) => { const rev = (await t.db.system(s => s.query('select editorial_revision r from spotlight_features where id = $1', [id]))).rows[0].r; const r = await inj(u, 'POST', `/features/${id}/wording`, { revision: rev, approve: true }); expect(r.statusCode, r.body).toBe(200); };
 const nextMonth = () => { const d = new Date(); d.setUTCMonth(d.getUTCMonth() + 1, 1); return d.toISOString().slice(0, 10); };
 
 beforeAll(async () => {
@@ -34,6 +35,8 @@ describe('Spotlight', () => {
     feature = f.json().id;
     expect((await inj(admin, 'POST', `/features/${feature}/publish`, { publish: true })).json().error).toBe('consent_required');
     expect((await inj(a.user, 'POST', `/interviews/${interview}`, { action: 'consent' })).statusCode).toBe(200);
+    expect((await inj(admin, 'POST', `/features/${feature}/publish`, { publish: true })).json().error).toBe('wording_approval_required');
+    await wording(a.user, feature);
     expect((await inj(admin, 'POST', `/features/${feature}/publish`, { publish: true })).statusCode).toBe(200);
     const pub = (await inj(null, 'GET', '/features')).json().features;
     expect(pub.some((x: {id:string}) => x.id === feature)).toBe(false); // future month
@@ -49,6 +52,7 @@ describe('Spotlight', () => {
     expect(f.statusCode).toBe(201);
     const before = (await inj(null, 'GET', '/features')).json().features;
     expect(before.some((x: { id: string }) => x.id === f.json().id)).toBe(false);
+    await wording(b.user, f.json().id);
     expect((await inj(admin, 'POST', `/features/${f.json().id}/publish`, { publish: true })).statusCode).toBe(200);
     const pub = (await inj(null, 'GET', '/features')).json().features;
     expect(pub.some((x: { id: string }) => x.id === f.json().id)).toBe(true);

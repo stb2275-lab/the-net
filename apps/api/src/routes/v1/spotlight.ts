@@ -629,20 +629,27 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- collaboration rooms
   const enc = (room: string, body: string) => app.crypto.encrypt(body, 'room:' + room);
   const dec = (room: string, blob: string) => { try { return app.crypto.decrypt(blob, 'room:' + room); } catch { return null; } };
-  app.get('/rooms', { schema: { tags: ['rooms'] } }, async (req) => {
+  // RR-219 (C21-0042): local rooms carry a city. Members see local rooms for their own businesses' cities first (nearMe), and can filter by ?city.
+  app.get('/rooms', { schema: { tags: ['rooms'], querystring: z.object({ city: z.string().trim().max(80).optional() }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
-      const r = (await t.query(`select r.*, i.name_en industry, app.room_member_count(r.id) members, app.room_member(r.id) joined, exists (select 1 from collab_room_members hm where hm.room_id = r.id and hm.user_id = $1 and hm.role = 'host') host
-        from collab_rooms r left join industries i on i.id = r.industry_id where r.status = 'active' order by joined desc, r.created_at desc limit 200`, [a.userId])).rows;
-      return { rooms: r.map(x => ({ id: x.id, name: x.name, kind: x.kind, industry: x.industry, description: x.description, members: x.members, joined: x.joined, host: x.host, openToJoin: x.open_to_join })), me: a.userId };
+      const mine = (await t.query(`select distinct b.city from businesses b join business_members m on m.business_id = b.id and m.user_id = $1 and m.status = 'active' where b.city is not null and length(trim(b.city)) > 1 order by 1`, [a.userId])).rows.map(x => x.city as string);
+      const r = (await t.query(`select r.*, i.name_en industry, app.room_member_count(r.id) members, app.room_member(r.id) joined, exists (select 1 from collab_room_members hm where hm.room_id = r.id and hm.user_id = $1 and hm.role = 'host') host,
+          (r.kind = 'local' and lower(r.city) = any($2::text[])) near_me
+        from collab_rooms r left join industries i on i.id = r.industry_id where r.status = 'active' and ($3::text is null or (r.kind = 'local' and lower(r.city) = lower($3)))
+        order by joined desc, near_me desc, r.created_at desc limit 200`, [a.userId, mine.map(c => c.toLowerCase()), req.query.city || null])).rows;
+      return { rooms: r.map(x => ({ id: x.id, name: x.name, kind: x.kind, industry: x.industry, city: x.city, nearMe: x.near_me, description: x.description, members: x.members, joined: x.joined, host: x.host, openToJoin: x.open_to_join })),
+        myCities: mine, me: a.userId };
     });
   });
-  app.post('/rooms', { schema: { tags: ['rooms'], body: z.object({ name: z.string().trim().min(3).max(120), kind: z.enum(['industry', 'project']), industryId: z.number().int().optional(),
-    description: z.string().max(2000).optional(), openToJoin: z.boolean().default(true), businessId: uuid.optional(), inviteBusinessId: uuid.optional() }) } }, async (req, reply) => {
+  app.post('/rooms', { schema: { tags: ['rooms'], body: z.object({ name: z.string().trim().min(3).max(120), kind: z.enum(['industry', 'project', 'local']), industryId: z.number().int().optional(),
+    city: z.string().trim().min(2).max(80).optional(), description: z.string().max(2000).optional(), openToJoin: z.boolean().default(true), businessId: uuid.optional(), inviteBusinessId: uuid.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
+    if (b.kind === 'local' && !b.city) throw bad('city_required', 'Name the city for a local room.');
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
-      const r = (await t.query('insert into collab_rooms(name, kind, industry_id, description, open_to_join, created_by) values ($1,$2,$3,$4,$5,$6) returning id', [b.name, b.kind, b.industryId ?? null, b.description ?? null, b.openToJoin, a.userId])).rows[0];
+      const r = (await t.query('insert into collab_rooms(name, kind, industry_id, city, description, open_to_join, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id',
+        [b.name, b.kind, b.industryId ?? null, b.kind === 'local' ? b.city : null, b.description ?? null, b.openToJoin, a.userId])).rows[0];
       await t.query(`insert into collab_room_members(room_id, user_id, business_id, role) values ($1,$2,$3,'host')`, [r.id, a.userId, b.businessId ?? null]);
       if (b.inviteBusinessId) await inviteToRoom(t, r.id, b.inviteBusinessId, b.businessId ?? null, null);
       return r;

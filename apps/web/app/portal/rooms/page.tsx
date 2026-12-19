@@ -74,7 +74,7 @@ function RoomPlans({ id, back, pl }: { id: string; back: string; pl: Awaited<Ret
 type Inv = { id: string; roomId: string; roomName: string; business: { id: string; name: string }; from: { name: string; business: string | null }; note: string | null; status: string };
 
 export default async function Rooms({ searchParams }: { searchParams: SP }) {
-  const sp = (await searchParams) as Awaited<SP> & { invite?: string };
+  const sp = (await searchParams) as Awaited<SP> & { invite?: string; city?: string };
   const { biz } = await portalContext('/portal/rooms');
   const back = `/portal/rooms${sp.id ? `?id=${sp.id}` : ''}`;
   if (sp.id) {
@@ -94,14 +94,15 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
         <p className="small"><Link href="/portal/whiteboard">Start a board for this room</Link> from the Whiteboard page; boards for your own business stay there.</p></div> : null}
       {r.ok && pl ? <RoomPlans id={sp.id} back={back} pl={pl} /> : null}</>);
   }
-  const [rooms, pairs, invs] = await Promise.all([api<{ rooms: any[] }>('/v1/spotlight/rooms'), biz ? api<{ pairings: any[] }>(`/v1/spotlight/pairings?businessId=${biz.id}`) : null,
+  const [rooms, pairs, invs] = await Promise.all([api<{ rooms: any[]; myCities: string[] }>(`/v1/spotlight/rooms${sp.city ? `?city=${encodeURIComponent(sp.city)}` : ''}`), biz ? api<{ pairings: any[] }>(`/v1/spotlight/pairings?businessId=${biz.id}`) : null,
     api<{ received: Inv[]; sent: Inv[] }>('/v1/spotlight/room-invites')]);
   const invited = sp.invite && /^[0-9a-f-]{36}$/.test(sp.invite) ? await api<{ business: { name: string } }>(`/v1/businesses/${sp.invite}`) : null;
+  const local = rooms.ok ? rooms.data.rooms.filter(r => r.kind === 'local') : [];
   const pending = invs.ok ? invs.data.received.filter(x => x.status === 'pending') : [];
   const hosted = rooms.ok ? rooms.data.rooms.filter(r => r.host) : [];
   return (
     <>
-      <Title sub="Industry rooms and project rooms for members working together, plus your monthly pairings." steps={['Join your industry room or start a project room.', 'Invite the members you are working with.', 'Share posts, tasks and documents inside the room.']}>Collaboration Rooms</Title>
+      <Title sub="Industry rooms, local rooms for your city and project rooms for members working together, plus your monthly pairings." steps={['Join your industry room or your city\'s local room, or start a project room.', 'Invite the members you are working with.', 'Share posts, tasks and documents inside the room.']}>Collaboration Rooms</Title>
       <Flash sp={sp} />
       {invited ? (!invited.ok ? <ApiNotice error={invited} /> : <div className="panel" data-testid="room-invite-panel"><h2>Invite {invited.data.business.name} to collaborate</h2>
         <p className="small muted">They get a notice and join the room when someone on their team accepts.</p>
@@ -123,15 +124,23 @@ export default async function Rooms({ searchParams }: { searchParams: SP }) {
         )) : <p className="muted small">No invitations waiting.</p>}
         {invs.ok && invs.data.sent.length ? <details><summary className="small">Invitations I sent</summary>{invs.data.sent.map(x => <div key={x.id} className="row small" data-testid="room-invite-sent"><span>{x.business.name} · {x.roomName}</span><Tag>{human(x.status)}</Tag></div>)}</details> : null}
       </div>
+      {rooms.ok ? <div className="panel" data-testid="local-rooms"><h2>Local rooms</h2>
+        <p className="small muted">Rooms for business owners in one city. {rooms.data.myCities.length ? `Your businesses are in ${rooms.data.myCities.join(', ')}.` : 'Add your city to your business profile to see your local rooms first.'}</p>
+        {local.length ? local.map(r => <div key={r.id} className="row" data-testid="local-room" data-city={r.city}><div><a href={`/portal/rooms?id=${r.id}`}><b>{r.name}</b></a> {r.nearMe ? <Tag gold>Your city</Tag> : null}<div className="small muted">{r.city} · {r.members === 1 ? '1 member' : `${r.members} members`}</div></div>
+          {!r.joined && r.openToJoin ? <Act path={`/v1/spotlight/rooms/${r.id}/join`} back="/portal/rooms">{biz ? <input type="hidden" name="businessId" value={biz.id} /> : null}<Btn kind="line">Join</Btn></Act> : r.joined ? <Tag gold>Joined</Tag> : <Tag>By invitation</Tag>}</div>)
+          : <p className="muted small">{sp.city ? `No local room for ${sp.city} yet. Open one below.` : 'No local rooms yet. Open one below for your city.'}</p>}
+        <form method="get" action="/portal/rooms" className="row"><Field label="Find a city" name="city" defaultValue={sp.city ?? ''} /><Btn kind="line">Show</Btn>{sp.city ? <a href="/portal/rooms" className="small">Show all</a> : null}</form>
+      </div> : null}
       <div className="grid g2">
         <div className="panel"><h2>Rooms</h2>{!rooms.ok ? <ApiNotice error={rooms} /> : rooms.data.rooms.length ? rooms.data.rooms.map(r => (
-          <div key={r.id} className="row"><div><a href={`/portal/rooms?id=${r.id}`}><b>{r.name}</b></a> <Tag>{human(r.kind)}</Tag><div className="small muted">{r.industry ?? ''} {r.members} members</div></div>
+          <div key={r.id} className="row"><div><a href={`/portal/rooms?id=${r.id}`}><b>{r.name}</b></a> <Tag>{human(r.kind)}</Tag>{r.openToJoin ? null : <> <Tag>By invitation</Tag></>}<div className="small muted">{r.city ?? r.industry ?? ''} {r.members === 1 ? '1 member' : `${r.members} members`}</div></div>
             {!r.joined && r.openToJoin ? <Act path={`/v1/spotlight/rooms/${r.id}/join`} back="/portal/rooms">{biz ? <input type="hidden" name="businessId" value={biz.id} /> : null}<Btn kind="line">Join</Btn></Act> : r.joined ? <Tag gold>Joined</Tag> : null}</div>
         )) : <p className="muted">No rooms yet.</p>}</div>
         <div>
           <Act path="/v1/spotlight/rooms" back="/portal/rooms" className="panel" bools={['openToJoin']}><h2>Open a room</h2>
-            <Field label="Name" name="name" required /><Pick label="Type" name="kind" options={[['project', 'Project'], ['industry', 'Industry']]} required />
-            <Field label="Purpose" name="description" type="textarea" rows={3} /><Check name="openToJoin:b" label="Any member can join" />
+            <Field label="Name" name="name" required /><Pick label="Type" name="kind" options={[['project', 'Project'], ['industry', 'Industry'], ['local', 'Local (one city)']]} required />
+            <Field label="City (local rooms only)" name="city" defaultValue={sp.city ?? ''} />
+            <Field label="Purpose" name="description" type="textarea" rows={3} /><Check name="openToJoin:b" label="Any member can join (leave unchecked for a private room you invite members into)" />
             {biz ? <input type="hidden" name="businessId" value={biz.id} /> : null}<Btn>Open room</Btn></Act>
           <div className="panel"><h2>Monthly pairings</h2>{!pairs ? <p className="muted">Pairings are made between member businesses.</p> : !pairs.ok ? <ApiNotice error={pairs} /> : pairs.data.pairings.length ? pairs.data.pairings.map((p: any) => (
             <div key={p.id} className="row"><div><b>{p.partner?.name ?? p.with ?? 'Partner'}</b><div className="small muted">{p.month}</div></div>{p.roomId ? <a href={`/portal/rooms?id=${p.roomId}`}>Open room</a> : null}</div>

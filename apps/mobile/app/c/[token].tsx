@@ -38,6 +38,8 @@ export default function CardScan() {
           {data.phone ? <P onPress={() => Linking.openURL('tel:' + data.phone)}>{data.phone}</P> : null}
           {data.email ? <P onPress={() => Linking.openURL('mailto:' + data.email)}>{data.email}</P> : null}
           {data.address ? <P>{data.address}</P> : null}
+          {/* Website RR-181: the website shows as text only; THE NET does not link visitors away to it. */}
+          {data.website ? <P muted testID="card-website">{data.website}</P> : null}
         </Card>
         <Button kind="line" title={t.saveContact} onPress={() => Linking.openURL(url(`/v1/cards/scan/${encodeURIComponent(token)}/vcard${q}`))} />
         {msg ? <Notice tone={msg.tone} testID="exchange-result">{msg.text}</Notice> : null}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Screen, H2, P, Card, Field, Button, ListItem, LoadState, Notice, Eyebrow, Divider } from '../../src/components/ui';
 import { TallyCard } from '../../src/components/blocks';
 import { api } from '../../src/lib/api';
@@ -21,6 +22,12 @@ export default function Revenue() {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Business[]>([]);
   const [from, setFrom] = useState<Business | null>(null);
+  // "We did business" on an inquiry opens this form with that member business chosen (website RR-181, /portal/numbers?fromBiz=).
+  const { fromBiz } = useLocalSearchParams<{ fromBiz?: string }>();
+  useEffect(() => {
+    if (!fromBiz || !/^[0-9a-f-]{36}$/.test(fromBiz) || fromBiz === business?.id) return;
+    api<{ business: Business }>(`/v1/businesses/${fromBiz}`).then(r => setFrom(r.business)).catch(() => {});
+  }, [fromBiz, business?.id]);
   const [amount, setAmount] = useState('');
   const [earned, setEarned] = useState(todayIso());
   const [note, setNote] = useState('');

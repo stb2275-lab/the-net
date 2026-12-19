@@ -13,7 +13,7 @@ import type { Strings } from '../../src/lib/strings';
 
 type Guest = { id: string; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; listing: { id: string; name: string } };
 type PageQ = { id: string; page: string; via: string; spotlight: string | null; campaign?: string | null; name: string; email: string; message: string; createdAt: string; crmContactId: string | null; signedIn: boolean };
-type Inq = { id: string; kind: string; status: string; message: string; sellerReply: string | null; preferredAt: string | null; quantity: number | null; createdAt: string; listing: { name: string }; seller: { name: string }; from: { name: string | null; business: string | null } };
+type Inq = { id: string; kind: string; status: string; message: string; sellerReply: string | null; preferredAt: string | null; quantity: number | null; createdAt: string; listing: { name: string }; seller: { businessId: string; name: string }; from: { name: string | null; businessId: string | null; business: string | null } };
 
 // Storefront inquiries from GET /v1/ecosystem/inquiries: what the business received (reply, decline, close) and what the member sent (withdraw).
 export default function Inquiries() {
@@ -89,6 +89,12 @@ export default function Inquiries() {
           </Row>
         </> : null}
         {box === 'sent' && !closed(q.status) ? <Button small kind="line" title={t.withdraw} onPress={act(q.id, 'withdraw')} testID="inquiry-withdraw" /> : null}
+        {/* Website RR-181: record what a deal with a member business brought in. The deal itself is settled between the two businesses, not through THE NET. */}
+        {q.status !== 'withdrawn' && business && (box === 'received' ? q.from.businessId : q.seller.businessId) ? <>
+          <P accessibilityRole="link" testID="did-business" style={{ fontSize: 14, textDecorationLine: 'underline', fontWeight: '700' }}
+            onPress={() => router.push({ pathname: '/business/revenue', params: { fromBiz: box === 'received' ? q.from.businessId! : q.seller.businessId } })}>{t.wdbLink}</P>
+          {box === 'received' ? <P muted style={{ fontSize: 13 }} testID="did-business-note">{t.wdbNote.replace('{business}', q.from.business ?? '')}</P> : null}
+        </> : null}
       </Card>)}
     </Screen>
   );

@@ -62,7 +62,7 @@ export default function Profile() {
   const [basics, setBasics] = useState({ name: '', city: '', summary: '', services: '' });
   const [social, setSocial] = useState('');
   const [handles, setHandles] = useState<Record<string, string>>({});
-  const [pageF, setPageF] = useState({ tagline: '', booking: '', buttons: [] as string[], lang: 'en' as 'en' | 'es' });
+  const [pageF, setPageF] = useState({ tagline: '', buttons: [] as string[], lang: 'en' as 'en' | 'es' });
   const [lang, setLang] = useState<'en' | 'es'>(locale);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export default function Profile() {
     setSocial((b.socialLinks ?? []).join(', '));
     setHandles(Object.fromEntries(HANDLE_PLATFORMS.map(([k]) => [k, b.socialHandles?.[k] ?? ''])));
     const p = data.edit.page;
-    setPageF({ tagline: p?.tagline ?? '', booking: p?.booking_url ?? '', buttons: p?.buttons ?? [], lang: p?.default_locale ?? 'en' });
+    setPageF({ tagline: p?.tagline ?? '', buttons: p?.buttons ?? [], lang: p?.default_locale ?? 'en' });
   }, [data]);
   const run = async (key: string, f: () => Promise<unknown>) => {
     setBusy(key); setMsg(null);
@@ -95,8 +95,7 @@ export default function Profile() {
   // Social handles, the same as the website's My Profile (website RR-163): one save, a box left empty is cleared.
   const saveHandles = () => run('handles', () => api(`/v1/businesses/${biz}/social-handles`, { method: 'PUT', body: Object.fromEntries(HANDLE_PLATFORMS.map(([k]) => [k, (handles[k] ?? '').trim()]).filter(([, v]) => v)) }));
   const savePage = async () => {
-    if (pageF.booking.trim() && !/^https:\/\//.test(pageF.booking.trim())) { setMsg({ tone: 'error', text: t.pfHttps }); return; }
-    await run('page', () => api(`/v1/pages/${biz}`, { method: 'PUT', body: { tagline: pageF.tagline.trim() || null, bookingUrl: pageF.booking.trim() || null, buttons: pageF.buttons, defaultLocale: pageF.lang } }));
+    await run('page', () => api(`/v1/pages/${biz}`, { method: 'PUT', body: { tagline: pageF.tagline.trim() || null, buttons: pageF.buttons, defaultLocale: pageF.lang } }));
   };
   const live = data?.edit.page?.status === 'published';
   const publish = () => run('publish', () => api(`/v1/pages/${biz}/publish`, { body: { publish: !live } }));
@@ -139,7 +138,6 @@ export default function Profile() {
         <Card testID="pf-page">
           <H2>{t.pfPageSettings}</H2>
           <Field label={t.pfTagline} value={pageF.tagline} onChangeText={v => setPageF({ ...pageF, tagline: v })} maxLength={200} testID="pf-tagline" />
-          <Field label={t.pfBooking} value={pageF.booking} onChangeText={v => setPageF({ ...pageF, booking: v })} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} testID="pf-booking" />
           <P muted style={{ fontSize: 13 }}>{t.pfButtons}</P>
           <Row style={{ marginBottom: 8 }}>{BUTTONS.map(b => <Chip key={b} label={tx[`pfBtn_${b}`]!} active={pageF.buttons.includes(b)} onPress={() => toggleBtn(b)} testID={`pf-btn-${b}`} />)}</Row>
           <P muted style={{ fontSize: 13 }}>{t.pfDefaultLang}</P>

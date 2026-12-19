@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Share } from 'react-native';
+import { Linking, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { WEB_URL } from '../../src/lib/config';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -20,6 +20,7 @@ import { PageCards } from '../../src/components/pagecards';
 const hostOf = (u: string) => u.replace(/^https?:\/\//i, '').split(/[/?#:]/)[0]!.replace(/^www\./i, '').toLowerCase();
 
 type Ind = { id: number; nameEn: string; nameEs: string };
+type Contact = { personName?: string | null; personTitle?: string | null; phone?: string | null; email?: string | null; address?: string | null; hours?: string | null };
 
 export default function MemberScreen() {
   const { slug, src, preview, lang } = useLocalSearchParams<{ slug: string; src?: string; preview?: string; lang?: string }>();
@@ -28,6 +29,10 @@ export default function MemberScreen() {
   const [err, setErr] = useState<string | null>(null);
   const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
   const b = data?.business;
+  // Website RR-181: items from fellow members this business features, and its contact details and hours by its card's who-sees settings.
+  const featured = useLoad(() => b ? api<{ listings: PublicListing[] }>(`/v1/listings/featured-on/${b.id}`).then(r => r.listings).catch(() => [] as PublicListing[]) : Promise.resolve([] as PublicListing[]), [b?.id, me?.user.id]);
+  const contact = useLoad(() => b ? api<{ contact: Contact | null }>(`/v1/cards/page/${b.id}`).then(r => r.contact).catch(() => null) : Promise.resolve(null), [b?.id, me?.user.id]);
+  const [askOpen, setAskOpen] = useState(false);
   const listings = useLoad(() => b ? api<{ listings: PublicListing[] }>(`/v1/listings?businessId=${b.id}&limit=30`).then(r => r.listings) : Promise.resolve([] as PublicListing[]), [b?.id, me?.user.id]);
   // Follow a member business (website RR-58: GET /v1/social/following reads the state and the follower count; POST /v1/social/follow changes it).
   const fol = useLoad(() => b ? api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${b.id}`) : Promise.resolve(null), [b?.id, me?.user.id]);
@@ -83,6 +88,15 @@ export default function MemberScreen() {
         {b.serviceArea ? <P muted>{t.serviceArea}: {b.serviceArea}</P> : null}
         {b.socialLinks?.length ? <P style={{ fontSize: 14 }} testID="social-links">{b.socialLinks.map((u, i) => <React.Fragment key={u}>{i ? ', ' : ''}<P accessibilityRole="link" testID="social-link" style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(u)}>{hostOf(u)}</P></React.Fragment>)}</P> : null}
         {tagList(b.socialHandles).length ? <P style={{ fontSize: 14 }} testID="social-handles">{`${t.socTagUs}: `}{tagList(b.socialHandles).map((x, n) => <React.Fragment key={x.platform}>{n ? ' · ' : ''}<P accessibilityRole="link" testID={`social-handle-${x.platform}`} style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(handleUrl(x.platform, x.handle))}>{`${x.label} ${x.tag}`}</P></React.Fragment>)}</P> : null}
+        {/* Website RR-181: visitors stay on THE NET. The request goes through the question form on this page. */}
+        {own ? null : askOpen ? <AskBusiness name={b.name} slug={b.slug} qr={src === 'qr'} /> : <Button kind="gold" title={t.mpRequestBooking} onPress={() => setAskOpen(true)} testID="request-booking" />}
+        {contact.data && Object.values(contact.data).some(Boolean) ? <Card testID="page-contact">
+          {contact.data.personName ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcContact}: `}</Text>{`${contact.data.personName}${contact.data.personTitle ? `, ${contact.data.personTitle}` : ''}`}</P> : null}
+          {contact.data.phone ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcPhone}: `}</Text><Text accessibilityRole="link" testID="page-phone" style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(`tel:${contact.data!.phone!.replace(/[^0-9+]/g, '')}`)}>{contact.data.phone}</Text></P> : null}
+          {contact.data.email ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcEmail}: `}</Text><Text accessibilityRole="link" testID="page-email" style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(`mailto:${contact.data!.email}`)}>{contact.data.email}</Text></P> : null}
+          {contact.data.address ? <P><Text style={{ fontWeight: '700' }}>{`${t.pcAddress}: `}</Text>{contact.data.address}</P> : null}
+          {contact.data.hours ? <P testID="page-hours"><Text style={{ fontWeight: '700' }}>{`${t.pcHours}: `}</Text>{contact.data.hours}</P> : null}
+        </Card> : null}
         {story.data ? <StoryPage p={story.data} /> : null}
         <PageCards businessId={b.id} name={b.name} />
         {fby.data && fby.data.total > 0 ? <Card testID="featured-by">
@@ -93,9 +107,11 @@ export default function MemberScreen() {
             {fby.data.total > fby.data.people.length ? <P muted testID="featured-by-more">{t.fbyMore.replace('{n}', String(fby.data.total - fby.data.people.length))}</P> : null}
           </Row>
         </Card> : null}
-        {listings.data?.length ? <><H2>{t.productsTitle}</H2>{listings.data.map(l => <ListingCard key={l.id} l={l} own={!!me?.businesses.some(x => x.id === b.id)} />)}</> : null}
+        {listings.data?.length ? <View testID="storefront"><H2>{t.productsTitle}</H2>{listings.data.map(l => <ListingCard key={l.id} l={l} own={own} />)}
+          <P muted style={{ fontSize: 13 }} testID="storefront-note">{t.sfOwnNote.replace(/\{name\}/g, b.name)}</P></View> : null}
+        {featured.data?.length ? <View testID="featured-members"><H2>{t.sfFeatured}</H2>{featured.data.map(l => <ListingCard key={l.id} l={l} by own={!!me?.businesses.some(x => x.id === l.businessId)} />)}</View> : null}
         {err ? <Notice tone="error">{err}</Notice> : null}
-        {own ? null : <AskBusiness name={b.name} slug={b.slug} qr={src === 'qr'} />}
+        {own || askOpen ? null : <AskBusiness name={b.name} slug={b.slug} qr={src === 'qr'} />}
         {me ? <Button kind="dark" title={t.messageMember} onPress={message} testID="member-message" /> : null}
         {me && !own && me.businesses.length ? <Button kind="line" title={t.nwRequestMeeting} testID="member-request-o2o" onPress={() => router.push({ pathname: '/business/network', params: { tab: 'meetings', to: b.id, toName: b.name } })} /> : null}
         {/* Website RR-123 (S25-0100, 0101, 0211): connect, refer and share. A signed-out visitor signs in first. */}

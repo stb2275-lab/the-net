@@ -6,12 +6,15 @@ import { api, authHeaders, url } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
+import { CardSettings, type CardData } from '../../src/components/cardsettings';
 
-type Mine = { card: { token: string; link: string; active: boolean; scans: number; preview: { member: { business: string; personName: string | null; personTitle: string | null } } } | null; listed: boolean };
+type Mine = { card: (CardData & { token: string; link: string; active: boolean; scans: number; preview: { member: { business: string; personName: string | null; personTitle: string | null } } }) | null; listed: boolean };
 
 export default function MyCard() {
   const { t } = useI18n();
-  const { business } = useSession();
+  const { business, me } = useSession();
+  const role = me?.businesses.find(x => x.id === business?.id)?.role;
+  const manage = role === 'owner' || role === 'manager';
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   useEffect(() => { authHeaders().then(setHeaders); }, []);
   const { data, error, loading, reload } = useLoad(() => api<Mine>(`/v1/cards/mine?businessId=${business!.id}`), [business?.id], 'card-' + business?.id);
@@ -31,6 +34,7 @@ export default function MyCard() {
         <P muted selectable>{c.link}</P>
         <Button title={t.share} onPress={() => Share.share({ message: c.link, url: c.link })} testID="card-share" />
       </> : null}
+      {data ? manage ? <CardSettings key={business!.id} biz={business!.id} c={c ?? null} onSaved={reload} /> : <P muted testID="card-owner-only">{t.cdsOwnerOnly}</P> : null}
     </Screen>
   );
 }

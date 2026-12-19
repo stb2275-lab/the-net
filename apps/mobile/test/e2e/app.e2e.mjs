@@ -2395,12 +2395,9 @@ test('my profile: business basics, story page settings, story sections in Englis
   const biz = (await ok('GET', `/v1/businesses/by-slug/${b.slug}`, { token })).business;
   assert.deepEqual([biz.city, biz.summary, biz.services], ['Fort Worth', `We build storefront signs for Dallas businesses ${fx.tag}.`, 'Storefront signs, vehicle wraps, window graphics']);
 
-  // Page settings: a booking link must be https; buttons and default language save.
+  // Page settings: tagline, buttons and default language save. No booking link (website RR-181: visitors stay on THE NET).
   await tid('pf-tagline').fill(`Signs that bring customers in ${fx.tag}`);
-  await tid('pf-booking').fill('http://example.com/book');
-  await tid('pf-page-save').click();
-  await tid('pf-msg').filter({ hasText: 'Use a link that starts with https://' }).waitFor();
-  await tid('pf-booking').fill('https://example.com/book');
+  assert.equal(await tid('pf-booking').count(), 0);
   for (const k of ['contact', 'quote', 'meeting', 'products', 'refer', 'share', 'follow', 'story']) {
     const on = (await tid(`pf-btn-${k}`).getAttribute('aria-selected')) === 'true';
     if (on !== ['quote', 'meeting'].includes(k)) await tid(`pf-btn-${k}`).click();
@@ -2409,7 +2406,7 @@ test('my profile: business basics, story page settings, story sections in Englis
   await tid('pf-page-save').click();
   await tid('pf-msg').filter({ hasText: 'Saved.' }).waitFor();
   let e = await edit();
-  assert.deepEqual([e.page.tagline, e.page.booking_url, e.page.buttons, e.page.default_locale], [`Signs that bring customers in ${fx.tag}`, 'https://example.com/book', ['quote', 'meeting'], 'es']);
+  assert.deepEqual([e.page.tagline, e.page.booking_url, e.page.buttons, e.page.default_locale], [`Signs that bring customers in ${fx.tag}`, null, ['quote', 'meeting'], 'es']);
 
   // Story sections: English for members only, Spanish for everyone; the Spanish editor shows the English text.
   let sec = tid('pf-section-who_i_am');
@@ -6505,7 +6502,7 @@ test('Purpose lines on the phone: each member screen the website explains (RR-16
     ['/business/profile', null, ['Fill in your business details.', 'Add a logo or photo.', 'Press Preview my page to see it as visitors do.']],
     ['/business/referrals', "Send business to another member, and see business sent to you. Contact details reach the receiver only after acceptance and only with the prospect's permission.", []],
     ['/business/rooms', null, ['Join your industry room or start a project room.', 'Invite the members you are working with.', 'Share posts, tasks and documents inside the room.']],
-    ['/business/store', 'Products and services shown on your member page. Checkout stays off until payment terms are approved, so buyers request a quote, book or contact you.', ['Add a product or service.', 'Choose whether buyers ask for a quote, book a time or contact you.', 'Requests arrive in Inquiries and Bookings.']],
+    ['/business/store', 'Products and services shown on your member page. THE NET does not take payments for members or send buyers to outside websites, so buyers request a quote, a booking or information right here.', ['Add a product or service.', 'Choose whether buyers ask for a quote, book a time or contact you.', 'Requests arrive in Inquiries and Bookings.']],
     ['/business/workflows', null, ['Pick a ready-made flow or start blank.', 'Choose what starts it, such as a new contact.', 'Choose what happens, such as a task or a drafted email.', 'Turn it on.']],
     ['/business/weekly', "Each week the office features up to five member businesses on everyone's Home page, with a ready post members can share. Ask for a week here. Only your business and the office see your requests.", []],
     ['/business/whiteboard', 'Plan together on a shared board. Business boards are private to your team; room boards are shared with the members of that collaboration room. Room boards are also inside each room.', []],
@@ -6973,6 +6970,87 @@ test('membership change and visibility on the phone (website Settings, Membershi
   await tid('vis-posts').filter({ hasText: 'Posts that featured you' }).getByText(String(v.postsFeaturingYou), { exact: true }).waitFor();
   await tid('vis-followers').getByText(String(v.newFollowers), { exact: true }).waitFor();
   if (v.reachByWeek.length) assert.equal(await tid('vis-week').count(), v.reachByWeek.length); else await tid('vis-no-weeks').waitFor();
+});
+
+test('storefront showcase on the phone (website RR-181): on-site buttons only, contact details and hours on the member page, a featured fellow member product, and We did business opening the revenue form with that member chosen', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const a = fx.a, b = fx.b;
+  // Buy now and Visit website are refused by the API.
+  for (const primaryAction of ['buy_now', 'visit_website'])
+    assert.equal((await call('POST', '/v1/listings', { token: a.user.token, body: { businessId: a.business.id, kind: 'service', name: `Refused ${fx.tag}`, pricingMode: 'request', primaryAction } })).status, 400);
+  const item = `Window cleaning consult ${fx.tag}`;
+  const l = await ok('POST', '/v1/listings', { token: a.user.token, body: { businessId: a.business.id, kind: 'consultation', name: item, pricingMode: 'request', primaryAction: 'schedule_consultation' } });
+  await ok('POST', `/v1/listings/${l.id}/publish`, { token: a.user.token, body: { publish: true } });
+
+  // Storefront: the four buttons, the new line, and featuring Alpha's item on Beta's page.
+  await go('/business/store');
+  await tid('page-purpose').filter({ hasText: 'THE NET does not take payments for members or send buyers to outside websites' }).waitFor();
+  await tid('store-new-open').click();
+  assert.equal(await page.locator('[data-testid^="lact-"]').count(), 4);
+  for (const x of ['Request a quote', 'Book a time', 'Schedule a consultation', 'Ask a question']) await page.locator('[data-testid^="lact-"]').filter({ hasText: x }).waitFor();
+  await ok('PUT', `/v1/listings/featured-on/${b.business.id}`, { token, body: { listingIds: [] } });
+  await go('/business/store');
+  await tid('feature-none').filter({ hasText: 'You are not featuring anyone yet.' }).waitFor();
+  await tid('feature-q').fill(item);
+  await tid('feature-search').click();
+  await tid('feature-candidate').filter({ hasText: item }).getByTestId('feature-add').click();
+  await tid('feature-picked').filter({ hasText: `${a.name} · Price on request` }).waitFor();
+  assert.deepEqual((await ok('GET', `/v1/listings/featured-on/${b.business.id}`, { token })).listings.map(x => x.id), [l.id]);
+
+  // Card settings: business hours for everyone, shown on the member page too.
+  await go('/business/card');
+  await tid('card-settings').waitFor();
+  const hours = `Mon to Fri 8 AM to 5 PM ${fx.tag}`;
+  await tid('cds-phone').fill('214-555-0182');
+  await tid('cds-phone-public').click();
+  await tid('cds-hours').fill(hours);
+  await tid('cds-hours-public').click();
+  assert.equal(await tid('card-on-page').getAttribute('aria-checked'), 'true');
+  await tid('cds-save').click();
+  await tid('card-settings-msg').filter({ hasText: 'Saved.' }).waitFor();
+  const c = (await ok('GET', `/v1/cards/mine?businessId=${b.business.id}`, { token })).card;
+  assert.deepEqual([c.hours, c.hoursLevel, c.phone, c.phoneLevel, c.onPage], [hours, 'public', '214-555-0182', 'public', true]);
+  const pc = (await ok('GET', `/v1/cards/page/${b.business.id}`, {})).contact;
+  assert.equal(pc.hours, hours);
+
+  // Beta's own page: the contact panel with hours, the featured item from Alpha with its own button, and no request button for the owner.
+  await go(`/m/${b.business.slug}`);
+  await tid('page-hours').filter({ hasText: hours }).waitFor();
+  await tid('page-phone').filter({ hasText: '214-555-0182' }).waitFor();
+  const f = tid('featured-members');
+  await f.getByText('From fellow members we recommend').waitFor();
+  const fi = f.getByTestId('featured-member-item').filter({ hasText: item });
+  await fi.getByTestId('featured-member-from').filter({ hasText: `from ${a.name}` }).waitFor();
+  await fi.getByTestId('inquiry-open').filter({ hasText: 'Schedule a consultation' }).waitFor();
+  assert.equal(await tid('request-booking').count(), 0);
+  assert.equal(await tid('story-book').count(), 0);
+
+  // Alpha's page: Request a quote or booking opens the question form on the page; the item button is named by its action.
+  await go(`/m/${a.business.slug}`);
+  await tid('listing-card').filter({ hasText: item }).getByTestId('inquiry-open').filter({ hasText: 'Schedule a consultation' }).waitFor();
+  await tid('storefront-note').filter({ hasText: `Ask ${a.name} here and they answer you on THE NET. Any purchase is arranged directly with ${a.name}.` }).waitFor();
+  assert.equal(await tid('ask-business').count(), 1);
+  await tid('request-booking').filter({ hasText: 'Request a quote or booking' }).click();
+  await tid('ask-business').waitFor();
+  assert.equal(await tid('ask-business').count(), 1);
+  assert.equal(await tid('request-booking').count(), 0);
+
+  // We did business: Beta's question to Alpha (sent) and Alpha's question to Beta (received) both open the revenue form with the other member chosen.
+  const mine = await ok('POST', '/v1/listings', { token, body: { businessId: b.business.id, kind: 'service', name: `Breakfast catering ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_quote' } });
+  await ok('POST', `/v1/listings/${mine.id}/publish`, { token, body: { publish: true } });
+  await ok('POST', `/v1/ecosystem/listings/${l.id}/inquiries`, { token, body: { kind: 'inquiry', message: `Sent did business ${fx.tag}`, consent: true, fromBusinessId: b.business.id } });
+  await ok('POST', `/v1/ecosystem/listings/${mine.id}/inquiries`, { token: a.user.token, body: { kind: 'inquiry', message: `Received did business ${fx.tag}`, consent: true, fromBusinessId: a.business.id } });
+  await go('/business/inquiries');
+  const rrow = tid('inquiry-row').filter({ hasText: `Received did business ${fx.tag}` });
+  await rrow.getByTestId('did-business-note').filter({ hasText: `The deal itself is settled between you and ${a.name}, not through THE NET.` }).waitFor();
+  await rrow.getByTestId('did-business').filter({ hasText: 'We did business' }).click();
+  await tid('revenue-from').filter({ hasText: a.name }).waitFor();
+  await go('/business/inquiries');
+  await tid('inq-sent').click();
+  await tid('inquiry-row').filter({ hasText: `Sent did business ${fx.tag}` }).getByTestId('did-business').click();
+  await tid('revenue-from').filter({ hasText: a.name }).waitFor();
+  await ok('PUT', `/v1/listings/featured-on/${b.business.id}`, { token, body: { listingIds: [] } });
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

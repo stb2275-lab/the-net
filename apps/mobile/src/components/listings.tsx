@@ -8,12 +8,17 @@ import { errorText } from '../lib/errors';
 import { money, zonedIso } from '../lib/format';
 import { Row, Chip } from './ui';
 import { color } from '../theme';
+import { router } from 'expo-router';
 
 export type PublicListing = { id: string; kind: string; name: string; description: string | null; pricingMode: 'fixed' | 'range' | 'request'; priceCents: number | null;
-  priceMinCents: number | null; priceMaxCents: number | null; memberPriceCents?: number | null };
+  priceMinCents: number | null; priceMaxCents: number | null; memberPriceCents?: number | null; primaryAction?: string | null; businessId?: string; businessName?: string | null; businessSlug?: string | null };
+
+// Storefront buttons keep the buyer on THE NET (website RR-181, Steven 19 Dec 2026): each opens the question form for that item; nothing is sold or paid here.
+export const LISTING_ACTIONS = ['request_quote', 'book_now', 'schedule_consultation', 'request_information'] as const;
+export const actionLabel = (t: Record<string, unknown>, a?: string | null) => (t[`lsAct_${a ?? ''}`] as string | undefined) ?? (t.lsActFallback as string);
 
 // A member business's published product or service with an inquiry form (POST /v1/ecosystem/listings/:id/inquiries). No payment happens in the app.
-export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
+export function ListingCard({ l, own, by }: { l: PublicListing; own: boolean; by?: boolean }) {
   const { t, locale } = useI18n();
   const { me, business } = useSession();
   const [open, setOpen] = useState(false);
@@ -44,9 +49,10 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
     catch (e) { setNote({ tone: 'error', text: errorText(e, t) }); }
   };
   return (
-    <Card testID="listing-card">
+    <Card testID={by ? 'featured-member-item' : 'listing-card'}>
       <Eyebrow>{({ physical: t.kindPhysical, digital: t.kindDigital, service: t.kindService, consultation: t.kindConsultation } as Record<string, string>)[l.kind] ?? l.kind}</Eyebrow>
       <Text style={{ fontSize: 16, fontWeight: '700', color: color.emerald950 }}>{l.name}</Text>
+      {by && l.businessSlug ? <P style={{ fontSize: 13 }} testID="featured-member-from">{t.lsFrom.split('{name}')[0]}<Text accessibilityRole="link" style={{ textDecorationLine: 'underline' }} onPress={() => router.push(`/m/${l.businessSlug}`)}>{l.businessName}</Text>{t.lsFrom.split('{name}')[1]}</P> : null}
       <P muted>{price}{l.memberPriceCents != null ? ` · ${t.memberPrice} ${money(l.memberPriceCents, locale)}` : ''}</P>
       {l.description ? <P style={{ fontSize: 14 }}>{l.description}</P> : null}
       {note ? <Notice tone={note.tone} testID="inquiry-result">{note.text}</Notice> : null}
@@ -64,7 +70,7 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
         <P testID="inquiry-consent" accessibilityRole="checkbox" accessibilityState={{ checked: consent }} aria-checked={consent} onPress={() => setConsent(c => !c)}>{consent ? '☑' : '☐'} {t.inquiryConsent}</P>
         <Button small title={t.send} disabled={msg.trim().length < 5 || !consent} onPress={send} testID="inquiry-send" />
         <Button small kind="line" title={t.cancel} onPress={() => setOpen(false)} />
-      </> : <Button small kind="line" title={t.inquire} onPress={openForm} testID="inquiry-open" /> : null}
+      </> : <Button small kind="line" title={actionLabel(t as unknown as Record<string, unknown>, l.primaryAction)} onPress={openForm} testID="inquiry-open" /> : null}
       {!me ? open ? <>
         <Field label={t.gqName} value={gName} onChangeText={setGName} maxLength={120} autoComplete="name" testID="guest-name" />
         <Field label={t.gqEmail} value={gEmail} onChangeText={setGEmail} maxLength={254} autoCapitalize="none" keyboardType="email-address" autoComplete="email" testID="guest-email" />
@@ -73,7 +79,7 @@ export function ListingCard({ l, own }: { l: PublicListing; own: boolean }) {
         <Button small title={t.gqSend} disabled={!guestOk} onPress={sendGuest} testID="guest-send" />
         <Button small kind="line" title={t.cancel} onPress={() => setOpen(false)} />
         <P muted style={{ fontSize: 13 }}>{t.gqMembers}</P>
-      </> : <Button small kind="line" title={t.gqAsk} onPress={openForm} testID="guest-open" /> : null}
+      </> : <Button small kind="line" title={actionLabel(t as unknown as Record<string, unknown>, l.primaryAction)} onPress={openForm} testID="guest-open" /> : null}
     </Card>
   );
 }

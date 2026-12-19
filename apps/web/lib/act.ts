@@ -5,7 +5,7 @@ import { api } from './api';
 import { OK_MSGS } from './okmsg';
 
 // One form handler for portal pages. Hidden fields name the API call; other fields become the JSON body.
-// Field suffixes: :n number, :c dollars to cents, :b checkbox, :a comma list, :dt local date and time (Central), :j JSON.
+// Field suffixes (a name like list[0].field builds a list of objects): :n number, :c dollars to cents, :b checkbox, :a comma list, :dt local date and time (Central), :j JSON.
 const TZ = 'America/Chicago';
 function centralToIso(local: string) {
   const guess = new Date(local + 'Z');
@@ -33,6 +33,10 @@ export async function formAction(form: FormData) {
       continue;
     }
     if (s === '') continue;
+    // RR-179: a list of objects, such as credentials[0].label. Empty rows are dropped after the loop.
+    const li = /^(\w+)\[(\d+)\]\.(\w+)$/.exec(k);
+    if (li) { const [, o, i, sub] = li as unknown as [string, string, string, string]; const arr = (Array.isArray(body[o]) ? body[o] : []) as Record<string, unknown>[];
+      arr[Number(i)] = { ...(arr[Number(i)] ?? {}), [sub]: s }; body[o] = arr; continue; }
     if (k.includes('.')) { const [o, sub] = k.split('.') as [string, string]; const obj = (body[o] ?? {}) as Record<string, unknown>;
       obj[sub] = kind === 'n' ? Number(s) : kind === 'a' ? [...(Array.isArray(obj[sub]) ? obj[sub] as string[] : []), ...s.split(',').map(x => x.trim()).filter(Boolean)] : s; body[o] = obj; continue; }
     if (kind === 'n') body[k] = Number(s);
@@ -42,6 +46,7 @@ export async function formAction(form: FormData) {
     else if (kind === 'j') body[k] = JSON.parse(s);
     else body[k] = s;
   }
+  for (const [k, v] of Object.entries(body)) if (Array.isArray(v) && v.some(x => x === undefined || (x && typeof x === 'object'))) body[k] = v.filter(x => x && typeof x === 'object');
   // A single date-time field is sent as one value unless the field name ends in s (a list of proposed times).
   for (const [raw] of form.entries()) { const [k, kind] = raw.split(':'); if (kind === 'dt' && k && !k.endsWith('s') && Array.isArray(body[k])) body[k] = (body[k] as string[])[0]; }
   // A path may name a form field in braces, such as /v1/x/{userId}; the value moves from the body into the path.

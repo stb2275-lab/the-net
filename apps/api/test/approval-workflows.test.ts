@@ -3,7 +3,7 @@
 // administrator approving again does not count twice; a second administrator completes it. Rejecting clears the recorded approvals.
 // Changing a setting needs association.manage and is audited. Every setting is put back to one at the end.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, makeBusiness, register, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeBusiness, register, type TestApp, type User, approveInstructor } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let admin2: User; let m1: User; let m2: User; let host: M;
@@ -14,6 +14,7 @@ const setKind = (kind: string, k: number) => go(admin, 'PUT', `/v1/admin/approva
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t); admin2 = await makeAdmin(t); m1 = await makeAdmin(t, 'membership_admin'); m2 = await makeAdmin(t, 'membership_admin');
   host = await makeActiveMember(t, admin, `Approvals Host ${n}`);
+  await approveInstructor(t, admin, host.user, ['operations']);
 });
 afterAll(async () => {
   for (const k of ['membership_application', 'course', 'event']) await setKind(k, 1);

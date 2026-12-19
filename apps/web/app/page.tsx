@@ -17,7 +17,7 @@ export const metadata = pageMeta(HOME_TITLE, "A business network ecosystem where
 
 export default async function Home() {
   const [events, members, inds, me, refs, hlR, secR] = await Promise.all([
-    api<{ events: any[] }>('/v1/events?limit=2', { auth: false }),
+    api<{ events: any[] }>('/v1/events?limit=12', { auth: false }),
     api<{ businesses: any[] }>('/v1/businesses?limit=3&verifiedOnly=true', { auth: false }),
     api<{ industries: { id: number; name: string; parentId: number | null }[] }>('/v1/industries', { auth: false }),
     currentUser(),
@@ -29,7 +29,7 @@ export default async function Home() {
   const rev = revR.ok ? revR.data.network : null;
   const hl = hlR.ok ? hlR.data.events : {};
   const industries = inds.ok ? inds.data.industries.filter(i => !i.parentId).map(i => ({ id: i.id, name: i.name })) : [];
-  const next = events.ok ? events.data.events.slice(0, 2) : [];
+  const next = events.ok ? events.data.events.filter(e => e.status !== 'canceled').slice(0, 2) : [];
   const featured = members.ok ? members.data.businesses : [];
   // RR-102: the administrators' homepage settings decide which sections show, in what order, with what heading.
   const DEFAULT_ORDER = ['tally', 'spotlight', 'members', 'find', 'products', 'posts', 'stories', 'communities', 'events', 'how', 'features', 'join'];
@@ -44,8 +44,9 @@ export default async function Home() {
         <div className="wrap" style={{ textAlign: 'center' }}>
           <div className="eyebrow">Member-to-Member Revenue</div>
           <h2 id="tally-title">{h('tally')}</h2>
-          <p className="tally-figure" style={{ fontSize: 'clamp(2.4rem, 6vw, 4rem)', fontWeight: 600, margin: '8px 0' }}>
-            {rev && rev.amountCents != null ? (rev.amountCents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }) : 'Counting'}</p>
+          {rev && rev.amountCents != null
+            ? <p className="tally-figure">{(rev.amountCents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}</p>
+            : <p className="tally-figure tally-wait">The count opens at {rev?.shownFrom ?? 3} member reports</p>}
           <p className="small muted">{rev && rev.amountCents != null ? `Reported by ${rev.businesses} member businesses from relationships made in THE NET, added up as reported.`
             : `The running total appears once ${rev?.shownFrom ?? 3} member businesses have reported revenue from relationships made in THE NET.`}</p>
         </div>

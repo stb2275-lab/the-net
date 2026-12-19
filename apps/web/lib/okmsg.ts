@@ -2,6 +2,8 @@
 // Only these fixed sentences can show, so a link cannot put its own words on the page.
 export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   invites: { text: 'Invites sent: {0}. Already invited or opted out: {1}.', fields: ['sent', 'alreadyInvitedOrOptedOut'] },
+  campaignSaved: { text: 'Message saved.', fields: [] },
+  campaignSent: { text: 'Sent to {0} businesses, {1} people. Still to send: {2}.', fields: ['sent', 'people', 'remaining'] },
   cardAdded: { text: 'Card added. It shows on your member page.', fields: [] },
   vendorSaved: { text: 'Vendor details saved. Members see them on the Sponsors page.', fields: [] },
   published: { text: 'Published. Members can now see it and register. Next, send invites.', fields: [] },
@@ -11,6 +13,9 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   registered: { text: 'You are registered.', fields: [] },
   thanksSent: { text: 'Thank-you note sent to {0} guests who came.', fields: ['sent'] },
   surveySent: { text: 'Survey sent to {0} guests who came. Answers show here as they come in.', fields: ['sent'] },
+  teachApplied: { text: 'Application sent to the education office. You will get a notification when it is reviewed.', fields: [] },
+  instructorReviewed: { text: 'Decision saved and the instructor was notified.', fields: [] },
+  courseSent: { text: 'Course sent to the education office for review.', fields: [] },
   surveyAnswered: { text: 'Thank you. Your answers went to the host.', fields: [] },
 };
 export function okText(key: string | undefined, vals: string | undefined) {

@@ -133,8 +133,11 @@ label { display: block; font: 600 12px/1.4 var(--sans); letter-spacing: .06em; c
 
 /* notices and empty states */
 .notice { border-left: 2px solid var(--gold-500); background: rgba(201,169,110,.1); padding: 14px 18px; border-radius: 0 12px 12px 0; font-size: 14px; }
-.empty { text-align: center; padding: 44px 24px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--ink-soft); background: rgba(255,255,255,.5); }
-.dark .empty { border-color: rgba(201,169,110,.3); color: var(--ivory-200); background: transparent; }
+.empty { position: relative; text-align: center; padding: 48px 28px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink-soft); background: linear-gradient(180deg, #fff 0%, var(--ivory-50) 100%); box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 10px 30px -22px rgba(7,32,25,.35); }
+.empty::before { content: ''; display: block; width: 44px; height: 1px; margin: 0 auto 18px; background: var(--gold-500); }
+.empty h3 { font-size: 26px; color: var(--ink); }
+.dark .empty { border-color: rgba(201,169,110,.3); color: var(--ivory-200); background: transparent; box-shadow: none; }
+.dark .empty h3 { color: var(--ivory-50); }
 .status { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--gold-500); }
 .status.live i { background: #3fae7a; }
@@ -329,3 +332,16 @@ h1, h2, h3, .panel, .card, .row { overflow-wrap: break-word; }
 .bcard-fields > div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
 .bcard-fields dt { color: var(--muted, #6b6b6b); font-size: .85rem; }
 .bcard-fields dd { margin: 0; overflow-wrap: anywhere; }
+
+/* revenue tally */
+.revenue-tally .tally-figure { font-family: var(--serif); font-weight: 500; font-size: clamp(44px, 7vw, 76px); line-height: 1.05; color: var(--emerald-800); margin: 10px 0 12px; letter-spacing: .01em; }
+.revenue-tally .tally-figure.tally-wait { font-style: italic; font-size: clamp(26px, 3.4vw, 36px); color: var(--gold-700); }
+/* event rows */
+.event > div > a:first-child { text-decoration: none; font-family: var(--serif); font-size: 22px; line-height: 1.2; color: var(--ink); }
+.event > div > a:first-child b { font-weight: 600; }
+.event > div > a:first-child:hover { color: var(--emerald-600); }
+.event > div > a.small { color: var(--gold-700); text-decoration: none; border-bottom: 1px solid rgba(156,124,69,.35); }
+.event { transition: border-color .2s, box-shadow .2s; }
+.event:hover { border-color: var(--gold-400); box-shadow: 0 12px 30px -24px rgba(7,32,25,.45); }
+/* long buttons wrap on phones instead of running off the screen */
+@media (max-width: 640px) { .btn { white-space: normal; text-align: center; justify-content: center; line-height: 1.3; max-width: 100%; } }

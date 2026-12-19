@@ -21,7 +21,7 @@ const MSG: Record<string, string> = {
   proposal_expired: 'The deadline on this invitation has passed. Suggest a new deadline instead.',
   invalid_action: 'That step is not available for this invitation now.',
 };
-const ACTION_WORD: Record<string, string> = { accept: 'accepted your invitation to collaborate', decline: 'declined your invitation to collaborate', counter: 'suggested changes to a collaboration', revoke: 'ended a collaboration with you' };
+const ACTION_WORD: Record<string, string> = { accept: 'accepted your invitation to collaborate', decline: 'declined your invitation to collaborate', counter: 'suggested changes to a collaboration', revoke: 'ended a collaboration with you', complete: 'marked your collaboration done' };
 async function memberBiz(t: Tx, id: string) {
   await requireBizRole(t, id, manage);
   if (!(await t.query('select app.biz_in_assoc($1) and app.biz_listed($1) ok', [id])).rows[0].ok) throw forbidden('membership_required');
@@ -38,7 +38,9 @@ export const connectionRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       const id = req.params.businessId; await requireBizRole(t, id, manage);
       const rows = (await t.query('select app.member_connection_view(id,$1) connection from member_connections where sender_id=$1 or recipient_id=$1 order by changed_at desc limit 200', [id])).rows;
-      return { connections: rows.map(x => x.connection).filter(Boolean) };
+      const connections = rows.map(x => x.connection).filter(Boolean);
+      const completed = (await t.query(`select count(*)::int n from member_connections where status = 'completed' and (sender_id = $1 or recipient_id = $1)`, [id])).rows[0].n as number;
+      return { connections, completed };
     });
   });
   app.post('/:businessId', { config: { rateLimit: { max: 30, timeWindow: '1 hour' } }, schema: { tags: ['connections'], params: biz, body: z.object({
@@ -56,11 +58,11 @@ export const connectionRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(result);
   });
   app.post('/:businessId/:id', { schema: { tags: ['connections'], params: biz.extend({ id: uuid }), body: z.object({ revision: z.number().int().positive(),
-    action: z.enum(['accept', 'decline', 'counter', 'revoke']), purpose: z.string().trim().min(3).max(2000).optional(), role: z.string().trim().min(1).max(160).optional(), deadline: instant.optional() }) } }, async (req) => {
+    action: z.enum(['accept', 'decline', 'counter', 'revoke', 'complete']), outcome: z.string().trim().max(500).optional(), purpose: z.string().trim().min(3).max(2000).optional(), role: z.string().trim().min(1).max(160).optional(), deadline: instant.optional() }) } }, async (req) => {
     const u = req.requireUser(), id = req.params.businessId, b = req.body;
     return app.db.tx(req.ctx(), async t => {
       await requireBizRole(t, id, manage);
-      const x = (await t.query('select app.change_member_connection($1,$2,$3,$4,$5,$6,$7) result', [req.params.id, id, b.revision, b.action, b.purpose ?? null, b.role ?? null, b.deadline ?? null])).rows[0].result;
+      const x = (await t.query('select app.change_member_connection($1,$2,$3,$4,$5,$6,$7) result', [req.params.id, id, b.revision, b.action, b.action === 'complete' ? (b.outcome ?? null) : (b.purpose ?? null), b.role ?? null, b.deadline ?? null])).rows[0].result;
       if (x.error) throw fail(x.error);
       await audit(t, { actor: u.userId, action: 'connection.' + b.action, targetType: 'member_connection', targetId: x.id, businessId: id });
       const from = (await t.query('select display_name from businesses where id=$1', [id])).rows[0]?.display_name ?? 'A member business';

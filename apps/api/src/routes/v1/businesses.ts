@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { slugify } from '../../lib/slug.js';
 import { bad, notFound } from '../../lib/errors.js';
+import { fullAccess, VISITOR_PREVIEW } from '../../lib/access.js';
 import { requireBizRole } from '../../lib/guard.js';
 
 const https = z.string().trim().max(400).regex(/^https:\/\//, 'Links must start with https://');
@@ -110,26 +111,31 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
     if (q.sort === 'shares') {
       if (!q.industryId) throw bad('industry_required', 'Choose an industry to sort by shares.');
       if (q.cursor && !/^o:\d{1,6}$/.test(q.cursor)) throw bad('bad_cursor', 'This page link is out of date.');
-      const off = q.cursor ? Number(q.cursor.slice(2)) : 0;
       const m = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()) + '-01';
       return app.db.tx(req.ctx(), async t => {
+        const full = await fullAccess(t);
+        const off = full && q.cursor ? Number(q.cursor.slice(2)) : 0;
+        const limit = full ? q.limit : Math.min(q.limit, VISITOR_PREVIEW.members);
         const where = [`b.status = 'active'`, `app.biz_listed(b.id)`, `exists (select 1 from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = b.id and (i.id = $2 or i.parent_id = $2))`];
         const vals: unknown[] = [m, q.industryId];
         if (q.q) { vals.push(q.q); where.push(`(b.search @@ websearch_to_tsquery('simple', $${vals.length}) or b.display_name % $${vals.length})`); }
         if (q.city) { vals.push('%' + q.city + '%'); where.push(`(b.city ilike $${vals.length} or b.service_area ilike $${vals.length})`); }
         if (q.scope) { vals.push(q.scope); where.push(`b.service_scope = $${vals.length}`); }
         if (q.verifiedOnly) where.push(`b.verification_status = 'verified'`);
-        vals.push(q.limit + 1); const lim = vals.length; vals.push(off);
+        vals.push(limit + 1); const lim = vals.length; vals.push(off);
         const r = await t.query(`with given as (
             select business_id from app.month_shares_given($1::date)
           ), g as (select business_id, count(*)::int n from given group by business_id)
           select b.*, coalesce(g.n, 0) shares_given from businesses b left join g on g.business_id = b.id where ${where.join(' and ')}
           order by coalesce(g.n, 0) desc, b.display_name, b.id limit $${lim} offset $${vals.length}`, vals);
-        const rows = r.rows.slice(0, q.limit);
-        return { sort: 'shares', month: m.slice(0, 7), businesses: rows.map(b => ({ ...publicBusiness(b), sharesGiven: b.shares_given })), nextCursor: r.rows.length > q.limit ? `o:${off + q.limit}` : null };
+        const rows = r.rows.slice(0, limit); const more = r.rows.length > limit;
+        return { sort: 'shares', month: m.slice(0, 7), businesses: rows.map(b => ({ ...publicBusiness(b), sharesGiven: b.shares_given })),
+          nextCursor: full && more ? `o:${off + limit}` : null, preview: full ? null : { limit, more } };
       });
     }
     return app.db.tx(req.ctx(), async t => {
+      const full = await fullAccess(t);
+      const limit = full ? q.limit : Math.min(q.limit, VISITOR_PREVIEW.members);
       const where = [`b.status = 'active'`, `app.biz_listed(b.id)`];
       const vals: unknown[] = [];
       if (q.q) { vals.push(q.q); where.push(`(b.search @@ websearch_to_tsquery('simple', $${vals.length}) or b.display_name % $${vals.length})`); }
@@ -137,11 +143,11 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
       if (q.city) { vals.push('%' + q.city + '%'); where.push(`(b.city ilike $${vals.length} or b.service_area ilike $${vals.length})`); }
       if (q.scope) { vals.push(q.scope); where.push(`b.service_scope = $${vals.length}`); }
       if (q.verifiedOnly) where.push(`b.verification_status = 'verified'`);
-      if (q.cursor) { vals.push(q.cursor); where.push(`b.display_name || '|' || b.id > $${vals.length}`); }
-      vals.push(q.limit + 1);
+      if (q.cursor && full) { vals.push(q.cursor); where.push(`b.display_name || '|' || b.id > $${vals.length}`); }
+      vals.push(limit + 1);
       const r = await t.query(`select b.* from businesses b where ${where.join(' and ')} order by b.display_name || '|' || b.id limit $${vals.length}`, vals);
-      const rows = r.rows.slice(0, q.limit);
-      return { businesses: rows.map(publicBusiness), nextCursor: r.rows.length > q.limit ? `${rows.at(-1)!.display_name}|${rows.at(-1)!.id}` : null };
+      const rows = r.rows.slice(0, limit); const more = r.rows.length > limit;
+      return { businesses: rows.map(publicBusiness), nextCursor: full && more ? `${rows.at(-1)!.display_name}|${rows.at(-1)!.id}` : null, preview: full ? null : { limit, more } };
     });
   });
 

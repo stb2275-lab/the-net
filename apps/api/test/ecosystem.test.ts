@@ -53,7 +53,7 @@ describe('saved items and introductions', () => {
     expect((await inj(b.user, 'POST', `/intros/${id}`, { action: 'accept' })).statusCode).toBe(200);
     const av = (await inj(a.user, 'GET', `/intros?businessId=${a.business.id}`)).json();
     expect(av.sent[0]).toMatchObject({ id, status: 'accepted' });
-    expect((await inj(outsider, 'POST', `/intros/${id}`, { action: 'withdraw' })).statusCode).toBe(404);
+    expect([403, 404]).toContain((await inj(outsider, 'POST', `/intros/${id}`, { action: 'withdraw' })).statusCode); // a non-member outsider is refused at the member tools gate (W-01)
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, register, makeBusiness, makeAdmin, enableMfa, type TestApp, type User } from './helpers.js';
+import { makeApp, register, makeBusiness, makePaidBusiness, makeAdmin, enableMfa, type TestApp, type User } from './helpers.js';
 import { ACTIONS, TRIGGERS } from '../src/lib/workflows/catalog.js';
 import { contactLinkToken, processEvents, runDue, scanTimeTriggers, unsubscribeToken, validateDefinition, definitionSchema } from '../src/lib/workflows/engine.js';
 
@@ -31,9 +31,9 @@ async function settings() {
 beforeAll(async () => {
   t = await makeApp();
   owner = await register(t, 'Workflow Owner');
-  biz = await makeBusiness(t, owner, 'Lone Star Roofing');
+  biz = await makePaidBusiness(t, owner, 'Lone Star Roofing');
   other = await register(t, 'Other Owner');
-  otherBiz = await makeBusiness(t, other, 'Other Company');
+  otherBiz = await makePaidBusiness(t, other, 'Other Company');
   await settle(); // clear events from setup
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
@@ -46,7 +46,8 @@ describe('GoHighLevel parity catalog', () => {
     expect(ACTIONS.length).toBe(71);
     expect(new Set(TRIGGERS.map(x => x.key)).size).toBe(TRIGGERS.length);
     expect(new Set(ACTIONS.map(x => x.key)).size).toBe(ACTIONS.length);
-    for (const e of [...TRIGGERS, ...ACTIONS]) expect(['built', 'partial', 'planned', 'external']).toContain(e.status);
+    for (const e of [...TRIGGERS, ...ACTIONS]) expect(['built', 'partial', 'planned', 'external', 'not_offered']).toContain(e.status);
+    for (const k of ['payment.order_form', 'payment.order']) expect(TRIGGERS.find(e => e.key === k)?.status).toBe('not_offered');
   });
   it('serves the catalog with its sources', async () => {
     const r = await t.app.inject({ method: 'GET', url: '/v1/crm/workflow-catalog', headers: owner.auth });
@@ -409,7 +410,7 @@ describe('opportunities, time triggers, forms, inbound and outbound webhooks', (
   });
 
   it('copy contact only reaches a business the workflow owner manages in the same association', async () => {
-    const second = await makeBusiness(t, owner, 'Lone Star Gutters');
+    const second = await makePaidBusiness(t, owner, 'Lone Star Gutters');
     const wf = await workflow('Copy', { triggers: [{ type: 'contact.tag', filters: { all: [{ field: 'event.tag', op: 'eq', value: 'copy' }] } }], start: 'a',
       steps: [{ id: 'a', type: 'copy_contact', config: { targetBusinessId: second.id }, next: 'b' }, { id: 'b', type: 'copy_contact', config: { targetBusinessId: otherBiz.id }, next: null }] });
     const c = await contact({ firstName: 'Wes', email: 'wes@example.org', emailOk: true });

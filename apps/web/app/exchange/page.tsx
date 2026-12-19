@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { money } from '@/lib/format';
+import { kindLabel, money } from '@/lib/format';
 import { ApiNotice, Empty, Feature, PageHead } from '@/components/Bits';
 import { pageMeta } from '@/lib/seo';
 
@@ -16,7 +16,7 @@ import { JoinTeaser } from '@/components/JoinTeaser';
 export default async function Exchange({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const sp = await searchParams;
   const full = await fullAccess();
-  const r = await api<{ listings: any[] }>(`/v1/listings?limit=30${sp.q ? `&q=${encodeURIComponent(sp.q.slice(0, 120))}` : ''}`, { auth: false });
+  const r = await api<{ listings: any[]; preview?: { more: boolean } | null }>(`/v1/listings?limit=30${sp.q ? `&q=${encodeURIComponent(sp.q.slice(0, 120))}` : ''}`);
   return (
     <>
       <PageHead eyebrow="Business Exchange" title="Members buy from members" lede="Products and services from member storefronts, the Business Wanted board and bartering between member businesses." />
@@ -35,7 +35,7 @@ export default async function Exchange({ searchParams }: { searchParams: Promise
             <div className="grid g3">
               {r.data.listings.slice(0, full ? undefined : PREVIEW.listings).map(l => (
                 <div key={l.id} className="card">
-                  <span className="tag">{l.kind}</span>
+                  <span className="tag">{kindLabel(l.kind)}</span>
                   <h3 style={{ marginTop: 12 }}>{l.name}</h3>
                   <p className="small muted">{l.description?.slice(0, 160)}</p>
                   <div className="row" style={{ borderTop: '1px solid var(--ivory-200)' }}>
@@ -48,7 +48,7 @@ export default async function Exchange({ searchParams }: { searchParams: Promise
               ))}
             </div>
           ) : null}
-          {r.ok && !full && r.data.listings.length > PREVIEW.listings ? <JoinTeaser title="Members see every storefront">The full Exchange, the Business Wanted board and trading services with other members are for members.</JoinTeaser> : null}
+          {r.ok && !full && (r.data.preview?.more || r.data.listings.length > PREVIEW.listings) ? <JoinTeaser title="Members see every storefront">The full Exchange, the Business Wanted board and trading services with other members are for members.</JoinTeaser> : null}
           {r.ok && !r.data.listings.length ? <Empty title="Storefronts open as members publish them">Member pricing is shown to signed-in active members.</Empty> : null}
         </div>
       </section>

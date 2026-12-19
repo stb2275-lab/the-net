@@ -121,8 +121,8 @@ export const networkingRoutes: FastifyPluginAsyncZod = async (app) => {
       const words = (s: string) => [...new Set((s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []))].slice(0, 12);
       const offerW = words(me?.offers ?? ''), seekW = words(me?.seeks ?? '');
       const fit = offerW.length || seekW.length ? (await t.query(`select b.id,
-          (cardinality($2::text[]) > 0 and (select bool_or(lower(concat_ws(' ', b.seeks_from_members, b.target_customers)) like '%' || w || '%') from unnest($2::text[]) w)) wants_mine,
-          (cardinality($3::text[]) > 0 and (select bool_or(lower(concat_ws(' ', b.services_text, b.summary, b.offers_to_members)) like '%' || w || '%') from unnest($3::text[]) w)) offers_wanted
+          (cardinality($2::text[]) > 0 and (select bool_or(lower(concat_ws(' ', b.seeks_from_members, b.target_customers)) ~ ('\\m' || w || '\\M')) from unnest($2::text[]) w)) wants_mine,
+          (cardinality($3::text[]) > 0 and (select bool_or(lower(concat_ws(' ', b.services_text, b.summary, b.offers_to_members)) ~ ('\\m' || w || '\\M')) from unnest($3::text[]) w)) offers_wanted
         from businesses b where b.id = any($1::uuid[])`, [meet.map(m => m.id), offerW, seekW])).rows : [];
       const fitBy = new Map(fit.map(f => [f.id, f]));
       const rot = (id: string) => { let h = 0; for (const c of id + weekStart) h = (h * 31 + c.charCodeAt(0)) | 0; return h; };
@@ -211,9 +211,9 @@ export const networkingRoutes: FastifyPluginAsyncZod = async (app) => {
             and not exists (select 1 from rel where rel.other = b.id)
             and not exists (select 1 from business_members bm where bm.business_id = b.id and bm.user_id = $4 and bm.status = 'active'))
         select c.*,
-          array(select w from unnest($5::text[]) w where c.wants like '%' || w || '%') wants_mine,
-          array(select w from unnest($6::text[]) w where c.offers like '%' || w || '%') offers_wanted,
-          array(select w from unnest($7::text[]) w where c.target like '%' || w || '%') same_target
+          array(select w from unnest($5::text[]) w where c.wants ~ ('\\m' || w || '\\M')) wants_mine,
+          array(select w from unnest($6::text[]) w where c.offers ~ ('\\m' || w || '\\M')) offers_wanted,
+          array(select w from unnest($7::text[]) w where c.target ~ ('\\m' || w || '\\M')) same_target
         from c limit 2000`, [biz, me?.primary_industry_id ?? null, me?.city ?? '', a.userId, offerW, seekW, targetW])).rows;
       const sub = /(subcontract|subcontrat|sub-contract)/;
       const supplierW = /(supplier|supply|supplies|wholesale|distribut|proveedor|suministro|mayoreo)/;

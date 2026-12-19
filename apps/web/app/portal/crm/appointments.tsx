@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { dateParts } from '@/lib/format';
+import { dateParts, plural } from '@/lib/format';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Tag, human } from '@/components/portal/Kit';
 
@@ -87,7 +87,7 @@ export async function MemberRecord({ bizId, contactId }: { bizId: string; contac
       <p className="small"><b>Feed posts:</b> {m.posts.count}{m.posts.recent.length ? ` · latest: ${m.posts.recent[0].excerpt}` : ''}</p>
       <p className="small"><b>Discussions:</b> {m.discussions.count} topics, {m.discussions.replies} replies{m.discussions.recent.length ? ` · latest: ${m.discussions.recent[0].title}` : ''}</p>
       <p className="small"><b>Communities:</b> {m.communities.length ? m.communities.map((c: any) => c.name).join(', ') : 'None'}</p>
-      {m.classroom ? <p className="small" data-testid="member-record-classroom"><b>Classroom:</b> {m.classroom.lessonsCompleted} lessons completed · {m.classroom.courses.length
+      {m.classroom ? <p className="small" data-testid="member-record-classroom"><b>Classroom:</b> {plural(m.classroom.lessonsCompleted, 'lesson')} completed · {m.classroom.courses.length
         ? `courses completed: ${m.classroom.courses.map((c: any) => `${c.title ?? 'Course'} (${dateParts(c.completedAt).full}, certificate ${c.certificateNo})`).join('; ')}` : 'no courses completed yet'}</p> : null}
       <p className="small"><b>Storefront inquiries to you:</b> {m.inquiries.length ? m.inquiries.map((i: any) => `${i.listing ?? 'Listing'} (${human(i.kind)}, ${human(i.status)}, ${dateParts(i.createdAt).full})`).join('; ') : 'None'}</p>
     </div>

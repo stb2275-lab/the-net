@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { api, currentUser } from '@/lib/api';
-import { dateParts } from '@/lib/format';
+import { dateParts, dots, eventPlace } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Flash, Check, Pick } from '@/components/portal/Kit';
 import { pageMeta } from '@/lib/seo';
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: P) {
   const r = await api<{ event: any }>(`/v1/events/${id}`, { auth: false });
   if (!r.ok) return { title: 'Event' };
   const e = r.data.event; const d = dateParts(e.startsAt, e.timeZone);
-  const desc = `${d.long} ${d.time} · ${e.venueName ?? (e.hasVirtualLink ? 'Online' : '')} · Hosted by ${e.organizerName}`;
+  const desc = dots(`${d.long} ${d.time}`, eventPlace(e), `Hosted by ${e.organizerName}`);
   return pageMeta(e.title, desc, `/events/${id}`);
 }
 
@@ -50,12 +50,12 @@ export default async function EventPage({ params, searchParams }: P) {
           {cohosts.length ? <span data-testid="cohosts"> with {cohosts.map((c: any, i: number) => <span key={c.businessId}>{i ? (i === cohosts.length - 1 ? ' and ' : ', ') : ''}<Link href={`/m/${c.slug}`} data-testid="cohost">{c.name}</Link></span>)}</span> : null}</p>
         <h1>{e.title}</h1>
         {e.status === 'canceled' ? <div className="notice" role="alert" data-testid="canceled-notice"><b>This event was canceled.</b>{e.canceledReason ? ` ${e.canceledReason}` : ''}</div> : null}
-        <p className="lede">{d.long} · {d.time} · {e.venueName ?? (e.hasVirtualLink ? 'Online' : '')}{e.address ? ` · ${e.address}` : ''}</p>
+        <p className="lede">{dots(d.long, d.time, e.venueName || (!e.address && e.hasVirtualLink ? 'Online' : ''), e.address)}</p>
         {e.description ? <p style={{ whiteSpace: 'pre-wrap' }}>{e.description}</p> : null}
         {memberEvent ? null : <p className="small muted">{e.spotsLeft != null ? (e.spotsLeft > 0 ? `${e.spotsLeft} spots left` : 'Full. New registrations join the waitlist.') : 'Open registration'}</p>}
         <p><a className="btn btn-line" href={`/api/events/${id}/ics`}>Add to my calendar</a></p>
         <Flash sp={sp as any} />
-        {memberEvent ? (e.status === 'published' ? <div className="panel" data-testid="contact-host"><h2>{host?.attendLine ?? 'To attend, contact the host.'}</h2>
+        {memberEvent ? (e.status === 'published' ? <div className="panel" id="host" data-testid="contact-host"><h2>{host?.attendLine ?? 'To attend, contact the host.'}</h2>
             <p className="small muted">This is a member's event. Members put on events together and invite each other, and THE NET helps people find them. THE NET does not sign anyone up, so reach out to {e.organizerName} directly.</p>
             {host?.contact && Object.keys(host.contact).length ? <dl className="bcard-fields" data-testid="host-contact">
               {host.contact.personName ? <div><dt>Contact</dt><dd>{host.contact.personName}{host.contact.personTitle ? `, ${host.contact.personTitle}` : ''}</dd></div> : null}

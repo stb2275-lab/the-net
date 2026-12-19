@@ -67,6 +67,18 @@ export async function makeBusiness(t: TestApp, u: User, name = 'Test Business') 
   return r.json() as { id: string; slug: string };
 }
 
+/** A business with a paid (active) membership written straight to the database, for tests of member tools that do not test joining.
+ *  Click test W-01: member tool writes need an active membership (app.member_tools_ok). */
+export async function makePaidBusiness(t: TestApp, u: User, name = 'Test Business') {
+  const b = await makeBusiness(t, u, name);
+  await t.db.system(async s => {
+    await s.query(`update businesses set status = 'active' where id = $1`, [b.id]);
+    await s.query(`insert into memberships (business_id, status, started_at, paid_through) values ($1, 'active', now(), current_date + 30)
+      on conflict (business_id) do update set status = 'active', paid_through = current_date + 30`, [b.id]);
+  });
+  return b;
+}
+
 /** Takes a business from application to an active membership through the real endpoints. */
 export async function makeActiveMember(t: TestApp, admin: User, name = 'Member Business') {
   const u = await register(t, name + ' Owner');

@@ -38,10 +38,15 @@ export const PORTAL: { group: string; links: { href: string; label: string; icon
     { href: '/portal/settings', label: 'Membership and Settings', icon: 'user', hint: 'Membership, notifications and account' }, { href: '/portal/payments', label: 'Payments', icon: 'store', hint: 'Dues and payment records' } ] },
 ];
 
-export function SideNav({ name, business }: { name: string; business: string | null }) {
+// Click test W-01: an applicant who has not paid sees only these pages. W-02: Admin Console and Moderation show only to office staff.
+export const UNPAID_OPEN = ['/portal', '/portal/notifications', '/portal/profile', '/portal/incubator', '/portal/settings', '/portal/payments', '/portal/team-accept', '/portal/appeal'];
+const STAFF_ONLY = ['/portal/admin', '/portal/moderation'];
+export const openToUnpaid = (path: string) => UNPAID_OPEN.some(h => h === '/portal' ? path === '/portal' : path === h || path.startsWith(h + '/'));
+export function SideNav({ name, business, limited = false, staff = false }: { name: string; business: string | null; limited?: boolean; staff?: boolean }) {
   const path = usePathname();
+  const groups = PORTAL.map(g => ({ ...g, links: g.links.filter(l => (staff || !STAFF_ONLY.includes(l.href)) && (!limited || UNPAID_OPEN.includes(l.href))) })).filter(g => g.links.length);
   const [open, setOpen] = useState(false);
-  const current = PORTAL.flatMap(g => g.links).filter(l => l.href === '/portal' ? path === '/portal' : path.startsWith(l.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  const current = groups.flatMap(g => g.links).filter(l => l.href === '/portal' ? path === '/portal' : path.startsWith(l.href)).sort((a, b) => b.href.length - a.href.length)[0];
   return (
     <aside className={`side${open ? ' open' : ''}`} aria-label="Member portal">
       <div className="who"><b>{name}</b><span className="small">{business ?? 'No business yet'}</span></div>
@@ -49,7 +54,7 @@ export function SideNav({ name, business }: { name: string; business: string | n
         <span><span className="small">Member portal</span><b>{current?.label ?? 'Menu'}</b></span><Icon name={open ? 'close' : 'menu'} size={18} />
       </button>
       <nav id="portal-nav" onClick={() => setOpen(false)}>
-        {PORTAL.map(g => (
+        {groups.map(g => (
           <div key={g.group} style={{ display: 'contents' }}>
             <div className="grp">{g.group}</div>
             {g.links.map(l => (

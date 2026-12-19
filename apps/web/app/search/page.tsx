@@ -28,9 +28,9 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
   const pq = new URLSearchParams({ limit: '10' }); if (tag) pq.set('hashtag', tag); else if (q) pq.set('q', q);
   const [full, inds] = await Promise.all([fullAccess(), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
   const [biz, lis, posts] = any ? await Promise.all([
-    api<{ businesses: any[] }>(`/v1/businesses?${bq}`, { auth: false }),
-    q && !tag && !city && !ind ? api<{ listings: any[] }>(`/v1/listings?${lq}`, { auth: false }) : Promise.resolve(null),
-    q && !city && !ind ? api<{ posts: any[] }>(`/v1/social/feed?${pq}`, { auth: false }) : Promise.resolve(null),
+    api<{ businesses: any[]; preview?: { more: boolean } | null }>(`/v1/businesses?${bq}`),
+    q && !tag && !city && !ind ? api<{ listings: any[]; preview?: { more: boolean } | null }>(`/v1/listings?${lq}`) : Promise.resolve(null),
+    q && !city && !ind ? api<{ posts: any[]; preview?: { more: boolean } | null }>(`/v1/social/feed?${pq}`) : Promise.resolve(null),
   ]) : [null, null, null];
   const top = inds.ok ? inds.data.industries.filter((i: any) => !i.parentId) : [];
   const tags = posts?.ok ? [...new Set(posts.data.posts.flatMap((p: any) => p.hashtags ?? []))].slice(0, 12) as string[] : [];
@@ -80,7 +80,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
               : <p className="muted">No public post matches.</p>}
             {posts.ok && posts.data.posts.length === 10 ? <p><Link href={tag ? `/social?tag=${encodeURIComponent(tag)}` : `/social?q=${encodeURIComponent(q)}`}>See more posts</Link></p> : null}
           </div> : null}
-          {!full && any && ((biz?.ok && biz.data.businesses.length > PREVIEW.members) || (lis?.ok && lis.data.listings.length > PREVIEW.listings) || (posts?.ok && posts.data.posts.length > PREVIEW.posts))
+          {!full && any && ((biz?.ok && (biz.data.preview?.more || biz.data.businesses.length > PREVIEW.members)) || (lis?.ok && (lis.data.preview?.more || lis.data.listings.length > PREVIEW.listings)) || (posts?.ok && (posts.data.preview?.more || posts.data.posts.length > PREVIEW.posts)))
             ? <JoinTeaser title="Members see every result">You're seeing the first few. Members search everyone in the network and every post and offer.</JoinTeaser> : null}
         </div>
       </section>

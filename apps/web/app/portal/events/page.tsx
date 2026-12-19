@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { portalContext, people, directory, type SP } from '@/lib/portal';
-import { dateParts } from '@/lib/format';
+import { dateParts, dots, eventPlace } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, StatusTag, Tabs, human } from '@/components/portal/Kit';
@@ -49,10 +49,10 @@ async function Calendar({ back }: { back: string }) {
       const d = dateParts(e.startsAt, e.timeZone);
       return (
         <div key={e.id} className="row">
-          <div><b>{d.long} · {e.title}</b> <Tag>{human(e.kind)}</Tag><div className="small muted">{e.organizerName ?? ''} · {e.venueName ?? 'Online'} · {d.time}{e.spotsLeft != null ? ` · ${e.spotsLeft} spots left` : ''}{e.waitlisted ? ` · ${e.waitlisted} on the waitlist` : ''}</div>
+          <div><b>{d.long} · {e.title}</b> <Tag>{human(e.kind)}</Tag><div className="small muted">{dots(e.organizerName, eventPlace(e), d.time)}{e.spotsLeft != null ? ` · ${e.spotsLeft} spots left` : ''}{e.waitlisted ? ` · ${e.waitlisted} on the waitlist` : ''}</div>
             <a className="small" href={`/api/events/${e.id}/ics`}>Add to my calendar</a></div>
           {mineIds.has(e.id) ? <div style={{ textAlign: 'right' }}><Tag gold>Signed up</Tag> <a className="small" href={`/events/${e.id}#ticket`}>My ticket</a>{myReg.get(e.id) ? <Act path={`/v1/events/registrations/${myReg.get(e.id)}/cancel`} back={back}><Btn kind="line">Cancel</Btn></Act> : null}</div> : e.status === 'canceled' ? <Tag>Canceled</Tag>
-            : <a className="btn btn-gold" href={`/events/${e.id}`}>Register</a>}
+            : e.networkEvent ? <a className="btn btn-gold" href={`/events/${e.id}`}>Register</a> : <a className="btn btn-line" href={`/events/${e.id}#host`} data-testid="contact-host-link">Contact the host</a>}
         </div>);
     })}<p className="small muted">This list shows the next 60 days. Later events are in the <a href="/portal/events?tab=calendar&view=month">month view</a>.</p></div>
   );
@@ -67,7 +67,7 @@ async function Invites({ back }: { back: string }) {
       const d = dateParts(i.startsAt, i.timeZone);
       return (
         <div key={i.id} className="row"><div><b>{i.title}</b> {i.response ? <Tag gold>{i.response === 'going' ? 'Going' : i.response === 'maybe' ? 'Maybe' : 'Can’t make it'}</Tag> : <Tag>Waiting for your answer</Tag>}
-          <div className="small muted">{d.long} {d.time} · {i.venueName ?? 'Online'} · from {i.invitedBy ?? i.organizer}</div></div>
+          <div className="small muted">{dots(`${d.long} ${d.time}`, eventPlace(i), `from ${i.invitedBy ?? i.organizer}`)}</div></div>
           {!i.networkEvent && i.status !== 'canceled' ? <div className="small" data-testid="invite-contact-host">To attend, contact the host. <Link href={`/events/${i.eventId}`}>See how to reach {i.organizer}</Link>.</div> : null}
           {i.status === 'canceled' ? <Tag>Canceled</Tag> : <div className="btns">
             <Act path={`/v1/events/invites/${i.id}/respond`} back={back}><input type="hidden" name="response" value="going" />{i.networkEvent ? <Check label="The host may follow up with me after the event (shares my name and email with the host)." name="followupConsent:b" /> : null}<Btn>I’m in</Btn></Act>
@@ -240,7 +240,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
   const member = e.networkEvent === false;
   return (
     <>
-      <Title sub={`${d.long} ${d.time} · ${e.venueName ?? 'Online'} · ${human(e.status)}`}>{e.title}</Title>
+      <Title sub={dots(`${d.long} ${d.time}`, eventPlace(e), human(e.status))}>{e.title}</Title>
       <Flash sp={sp} />
       {e.description ? <p>{e.description}</p> : null}
       {!owner && member ? <p className="small" data-testid="invite-contact-host">To attend, contact the host. <Link href={`/events/${id}`}>See how to reach {e.organizerName}</Link>.</p> : null}

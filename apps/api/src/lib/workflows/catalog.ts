@@ -2,9 +2,10 @@
 // Sources: help.gohighlevel.com "A List of Workflow Triggers" (article 155000002292) and "What Are Workflow Actions? (Complete List)"
 // (article 155000002294), both read 2026-12-15. Three triggers appear only on a secondary list (growthable.io) and are marked GHL-S.
 // Status: built = runs in the engine and is covered by tests; partial = runs with a stated limit; planned = waits on a THE NET module
-// in a later phase; external = needs an account, credential or approval that belongs to the owner or a third party.
+// in a later phase; external = needs an account, credential or approval that belongs to the owner or a third party;
+// not_offered = left out on purpose by an owner decision (Steven, 19 December 2026 02:24 UTC: members' own sales do not go through THE NET).
 
-export type Avail = 'built' | 'partial' | 'planned' | 'external';
+export type Avail = 'built' | 'partial' | 'planned' | 'external' | 'not_offered';
 export interface CatalogEntry { kind: 'trigger' | 'action'; ghlCategory: string; ghl: string; key: string; status: Avail; phase: number; note: string; source: 'GHL' | 'GHL-S' }
 
 const T = (ghlCategory: string, ghl: string, key: string, status: Avail, phase: number, note: string, source: 'GHL' | 'GHL-S' = 'GHL'): CatalogEntry => ({ kind: 'trigger', ghlCategory, ghl, key, status, phase, note, source });
@@ -51,8 +52,8 @@ export const TRIGGERS: CatalogEntry[] = [
   T('Courses', 'User Login', 'course.login', 'planned', 4, 'Academy sign-in'),
   T('Payments', 'Invoice', 'payment.invoice', 'planned', 3, 'Waits on invoices in the Economic Impact Engine and Stripe test mode'),
   T('Payments', 'Payment Received', 'payment.received', 'planned', 3, 'Waits on Stripe test mode; live payments need approval (EXTERNAL)'),
-  T('Payments', 'Order Form Submission', 'payment.order_form', 'planned', 3, 'Waits on storefront checkout'),
-  T('Payments', 'Order Submitted', 'payment.order', 'planned', 3, 'Waits on storefront checkout'),
+  T('Payments', 'Order Form Submission', 'payment.order_form', 'not_offered', 3, "Not offered: members' own sales do not go through THE NET. Storefront items take questions and quote or booking requests, which go to the member's inquiries and CRM"),
+  T('Payments', 'Order Submitted', 'payment.order', 'not_offered', 3, "Not offered: members' own sales do not go through THE NET. Storefront items take questions and quote or booking requests, which go to the member's inquiries and CRM"),
   T('Payments', 'Documents & Contracts', 'payment.document', 'planned', 3, 'Waits on quotes and contracts'),
   T('Payments', 'Subscription Status Change', 'payment.subscription', 'planned', 3, 'Waits on Stripe test mode'),
   T('Payments', 'Refund', 'payment.refund', 'planned', 3, 'Waits on Stripe test mode'),

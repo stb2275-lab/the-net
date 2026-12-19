@@ -60,6 +60,10 @@ export function parseQuizText(text: string) {
 
 export const classroomRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- courses
+  // Click test W-10: the public Academy shows every published course, members-only ones included, without their lessons.
+  app.get('/catalog', { schema: { tags: ['classroom'] } }, async (req) => app.db.tx(req.ctx(), async t => ({
+    courses: (await t.query('select * from app.public_course_catalog()')).rows.map(c => ({ id: c.id, title: c.title, summary: c.summary, category: c.category,
+      access: c.access, teacher: c.teacher, instructor: c.teacher?.name ?? null, lessons: c.lessons })) })));
   app.get('/courses', { schema: { tags: ['classroom'], querystring: z.object({ category: z.enum(CATEGORIES).optional(), mine: z.coerce.boolean().default(false), pending: z.coerce.boolean().default(false) }) } }, async (req) => {
     const q = req.query; const uid = req.auth?.userId ?? null;
     return app.db.tx(req.ctx(), async t => {

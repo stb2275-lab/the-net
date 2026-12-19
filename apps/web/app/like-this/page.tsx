@@ -23,7 +23,7 @@ export default async function LikeThis({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   if (!sp.kind || !KINDS.includes(sp.kind) || !sp.id || !/^[0-9a-f-]{36}$/.test(sp.id)) {
     // Opened without a starting point: choose a member business to start from.
-    const d = await api<{ businesses: { id: string; name: string; city: string | null }[] }>('/v1/businesses?limit=50', { auth: false });
+    const d = await api<{ businesses: { id: string; name: string; city: string | null }[] }>('/v1/businesses?limit=50');
     const list = d.ok ? d.data.businesses : [];
     return (
       <section className="section">

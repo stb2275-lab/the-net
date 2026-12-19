@@ -6,7 +6,8 @@ import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from '.
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let a: M; let b: M; let c: M; let ind: number;
 const n = Math.random().toString(36).slice(2, 7);
-const go = (url: string) => t.app.inject({ method: 'GET', url, headers: { 'x-thenet-association': 'the-net' } });
+// RR-198: paging the directory is for paid members (visitors get the first few only), so these calls are made as member a.
+const go = (url: string) => t.app.inject({ method: 'GET', url, headers: a.user.auth });
 const sys = (q: string, p: unknown[] = []) => t.db.system(x => x.query(q, p));
 const share = (from: M, to: M, i: number, at = 'now()') => sys(`insert into shares(association_id, business_id, user_id, featured_business_id, platform, url, created_at)
   select association_id, $1, $2, $3, 'linkedin', $4, ${at} from businesses where id = $1`, [from.business.id, from.user.id, to.business.id, `https://www.linkedin.com/posts/sort-${n}-${i}`]);

@@ -19,7 +19,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
   const byShares = !!(sp.industry && /^\d+$/.test(sp.industry));
   if (byShares) { qs.set('industryId', sp.industry!); qs.set('sort', 'shares'); }
   if (sp.city) qs.set('city', sp.city.slice(0, 80)); // RR-147 (S25-0204): search by location (city or service area).
-  const [full, list, inds] = await Promise.all([fullAccess(), api<{ businesses: any[] }>(`/v1/businesses?${qs}`, { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
+  const [full, list, inds] = await Promise.all([fullAccess(), api<{ businesses: any[]; nextCursor?: string | null; preview?: { more: boolean } | null }>(`/v1/businesses?${qs}`), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
   const top = inds.ok ? inds.data.industries.filter(i => !i.parentId) : [];
   const indName = (id: number) => inds.ok ? inds.data.industries.find(i => i.id === id)?.name : undefined;
   const chip = (id?: string) => { const p = new URLSearchParams(); if (sp.q) p.set('q', sp.q); if (sp.city) p.set('city', sp.city); if (id) p.set('industry', id); const s = p.toString(); return `/members${s ? `?${s}` : ''}`; };
@@ -61,7 +61,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
                 </Link>
               ))}
             </div>
-            {!full && list.data.businesses.length > PREVIEW.members ? <JoinTeaser title="That's just the first few">Members see the whole directory, every search result and who does what across Dallas–Fort Worth. Join and you're in it too.</JoinTeaser> : null}</>
+            {!full && (list.data.preview?.more || list.data.businesses.length > PREVIEW.members) ? <JoinTeaser title="That's just the first few">Members see the whole directory, every search result and who does what across Dallas–Fort Worth. Join and you're in it too.</JoinTeaser> : null}</>
           )}
           {byShares ? null : <p className="small muted" style={{ marginTop: 24 }}>Pick an industry to see the members who gave the most shares this month first.</p>}
         </div>

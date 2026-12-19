@@ -32,3 +32,26 @@ export function productFor(method: string, url: string): Product | null {
   const path = url.split('?')[0]!.replace(/\/+$/, '');
   return PRODUCTS.find(p => p.match(method.toUpperCase(), path)) ?? null;
 }
+
+// Click test W-01 (Steven, 19 December 2026 03:07 UTC): membership is paid, so an applicant who has not paid (or whose membership ended)
+// can look but cannot save anything in the member tools. Writes under these prefixes need an active member or an office role
+// (app.member_tools_ok). Applying, paying, the applicant's own business profile and page, account settings and public forms stay open.
+const MEMBER_TOOL_WRITES = ['/v1/cards', '/v1/grants', '/v1/spotlight', '/v1/listings', '/v1/promotions', '/v1/sponsorship', '/v1/crm', '/v1/brand-kit',
+  '/v1/cross-promotions', '/v1/ecosystem', '/v1/referrals', '/v1/messages', '/v1/network', '/v1/classroom', '/v1/social', '/v1/media', '/v1/share-kit',
+  '/v1/networking', '/v1/event-partners', '/v1/offers', '/v1/revenue-reports', '/v1/agents', '/v1/economic', '/v1/campaign-rehearsals'];
+const MEMBER_TOOL_OPEN = [/^\/v1\/spotlight\/sponsors\/inquiries$/];
+export function memberToolWrite(method: string, url: string) {
+  if (method.toUpperCase() === 'GET' || method.toUpperCase() === 'HEAD' || method.toUpperCase() === 'OPTIONS') return false;
+  const path = url.split('?')[0]!.replace(/\/+$/, '');
+  if (MEMBER_TOOL_OPEN.some(r => r.test(path))) return false;
+  return MEMBER_TOOL_WRITES.some(x => path === x || path.startsWith(x + '/')) || (path === '/v1/events' || /^\/v1\/events\/[0-9a-f-]{36}\/(invites|publish)$/.test(path));
+}
+
+// Steven, 19 December 2026 (03:07 UTC): visitors who have not paid get a limited look. Verifier note on RR-187: the cap must hold in the
+// API too, not only on the website. A caller without full access (signed out, or signed in without a paid membership and without an
+// admin role) gets only the first few rows of the public directory, storefront and Social lists, and no further pages. A single member
+// page and that member's own listings and posts stay open (Steven chose that on 19 December, 03:42 UTC).
+export const VISITOR_PREVIEW = { members: 8, posts: 5, listings: 6 } as const;
+export async function fullAccess(t: { query: (sql: string) => Promise<{ rows: any[] }> }): Promise<boolean> {
+  return !!(await t.query('select app.member_tools_ok() as ok')).rows[0]?.ok;
+}

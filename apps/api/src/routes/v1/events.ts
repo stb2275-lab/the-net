@@ -108,7 +108,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post('/', { schema: { tags: ['events'], body: eventBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (!validTz(b.timeZone)) throw bad('bad_time_zone');
-    if (new Date(b.endsAt) <= new Date(b.startsAt)) throw bad('end_before_start');
+    if (new Date(b.endsAt) <= new Date(b.startsAt)) throw bad('end_before_start', 'The end must be after the start.');
     if (['webinar', 'virtual_meeting'].includes(b.kind) && !b.virtualUrl) throw bad('virtual_link_required');
     if (!b.virtualUrl && !b.address) throw bad('location_required', 'Add an address or a virtual meeting link.');
     if (b.guestEligibility === 'public' && b.visibility !== 'public') throw bad('public_guests_need_public_site', PUBLIC_GUESTS);
@@ -288,6 +288,10 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       return { ok: true, canceled: targets.length };
     });
   });
+
+  // Click test W-12: how many upcoming events are open to members only, so a visitor does not read an active calendar as empty. Count only.
+  app.get('/members-only-count', { schema: { tags: ['events'] } }, async (req) => app.db.tx(req.ctx(), async t =>
+    ({ count: (await t.query('select app.members_only_upcoming_events() n')).rows[0].n as number })));
 
   app.get('/', { schema: { tags: ['events'], querystring: z.object({ from: z.string().datetime({ offset: true }).optional(), to: z.string().datetime({ offset: true }).optional(),
     kind: z.enum(KINDS).optional(), industryId: z.coerce.number().int().optional(), businessId: uuid.optional(), q: z.string().max(120).optional(), mine: z.coerce.boolean().optional(), hosting: z.coerce.boolean().optional(),

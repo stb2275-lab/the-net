@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
-import { dateParts } from '@/lib/format';
+import { dateParts, plural } from '@/lib/format';
 import { ACADEMY_CATS as CATS, catName, EDUCATION_ONLY } from '@/lib/academy';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
@@ -35,7 +35,7 @@ async function Courses({ q, cat, chips = true }: { q: string; cat?: string; chip
       {CATS.map(([k, l]) => <a key={k} className="chip" href={`/portal/classroom?cat=${k}`} aria-current={cat === k ? 'true' : undefined}>{l}</a>)}</nav> : null}
     <div className="grid g3">{r.data.courses.length ? r.data.courses.map(c => (
     <a key={c.id} href={`/portal/classroom?id=${c.id}`} className="panel" style={{ textDecoration: 'none' }} data-testid="course-card"><Tag gold>{catName(c.category)}</Tag> {c.status !== 'published' ? <Tag>{human(c.status)}</Tag> : null}<h2 style={{ marginTop: 10 }}>{c.title}</h2>
-      <p className="small muted" data-testid="course-teacher">{c.teacher?.line ?? c.instructor} · {c.lessons} lessons{c.minLevel > 1 ? ` · opens at level ${c.minLevel}` : ''}</p><p className="small">{c.summary}</p>
+      <p className="small muted" data-testid="course-teacher">{c.teacher?.line ?? c.instructor} · {plural(c.lessons, 'lesson')}{c.minLevel > 1 ? ` · opens at level ${c.minLevel}` : ''}</p><p className="small">{c.summary}</p>
       <div className="small"><b>{c.completedLessons}</b> of {c.lessons} done</div></a>)) : <div className="panel"><p className="muted">No published courses in this category yet.</p></div>}</div></>);
 }
 function Teacher({ t }: { t: any }) {

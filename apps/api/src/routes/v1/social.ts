@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
 import { bad, notFound, forbidden } from '../../lib/errors.js';
+import { fullAccess, VISITOR_PREVIEW } from '../../lib/access.js';
 import { requireActiveMember, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import { notifyChange } from '../../lib/realtime.js';
@@ -248,26 +249,32 @@ export const socialRoutes: FastifyPluginAsyncZod = async (app) => {
       if (q.q) { v.push(q.q); w.push(`(p.search @@ websearch_to_tsquery('simple', $${v.length}) or b.display_name ilike '%' || $${v.length} || '%')`); }
       if (q.businessId) { v.push(q.businessId); w.push(`p.business_id = $${v.length}`); }
       if (q.authorId) { v.push(q.authorId); w.push(`p.author_user_id = $${v.length}`); }
-      if (q.before) { v.push(q.before); w.push(`p.published_at < $${v.length}`); }
+      // A visitor (no paid membership, no admin role) sees only the first few posts of the network feed, no later pages and no
+      // pinned row. One member's own posts (businessId or authorId) stay open like the member page.
+      const full = q.businessId || q.authorId ? true : await fullAccess(t);
+      const limit = full ? q.limit : Math.min(q.limit, VISITOR_PREVIEW.posts);
+      if (q.before && full) { v.push(q.before); w.push(`p.published_at < $${v.length}`); }
       const ranked = q.order === 'ranked' || q.filter === 'trending';
       const orderBy = q.filter === 'trending' ? `(coalesce(ps.reactions,0) + 2*coalesce(ps.comments,0) + 3*coalesce(ps.reposts,0)) desc, p.published_at desc`
         : ranked ? `${RANK_SQL} desc, p.published_at desc` : `p.published_at desc, p.id desc`;
-      v.push(q.limit, q.offset);
+      v.push(full ? q.limit : limit + 1, full ? q.offset : 0);
       const sql = `${BASE} left join follows f on f.follower_id = $1 and ((f.target_type = 'user' and f.target_id = p.author_user_id) or (f.target_type = 'business' and f.target_id = p.business_id))
         left join (select $2::int as industry_id, $3::text as city) vb on true
         where ${w.map(x => `(${x})`).join(' and ')} order by ${orderBy} limit $${v.length - 1} offset $${v.length}`;
       const r = await t.query(sql, v);
       // A post that matched two follow rows (author and business) is listed once.
-      const seen = new Set<string>(); const rows = r.rows.filter(x => !seen.has(x.id) && seen.add(x.id));
+      const seen = new Set<string>(); const all = r.rows.filter(x => !seen.has(x.id) && seen.add(x.id));
+      const more = !full && all.length > limit; const rows = full ? all : all.slice(0, limit);
       // RR-142: counts for the three question filters (All questions, Waiting for an answer, Answered), live questions the reader can see.
       const questionCounts = q.filter === 'questions' ? (await t.query(`select count(*)::int total, count(*) filter (where ${ANSWERED_SQL})::int answered from posts p
         where p.kind = 'question' and p.status = 'published'`)).rows.map(x => ({ all: x.total, waiting: x.total - x.answered, answered: x.answered }))[0] : undefined;
       // RR-143: live pinned posts lead the All view on its first page; the page lists them once, at the top.
-      const first = q.filter === 'all' && !q.offset && !q.before && !q.q && !q.hashtag && !q.category && !q.businessId && !q.authorId;
+      const first = full && q.filter === 'all' && !q.offset && !q.before && !q.q && !q.hashtag && !q.category && !q.businessId && !q.authorId;
       const pinRows = first ? (await t.query(`${BASE} where p.status = 'published' and ${PIN_LIVE} order by p.pinned_at desc limit ${MAX_PINS}`)).rows : [];
       const canPin = viewer ? !!(await t.query(`select app.has_perm('content.moderate') ok`)).rows[0]?.ok : false;
       return { pinned: await postView(t, pinRows, viewer), posts: await postView(t, rows.filter(x => !pinRows.some(y => y.id === x.id)), viewer), canPin,
-        order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null, ...(questionCounts ? { questionCounts } : {}) };
+        order: ranked ? 'ranked' : 'chronological', ranking: ranked ? 'docs/feed-ranking.md' : null, ...(questionCounts ? { questionCounts } : {}),
+        preview: full ? null : { limit, more } };
     });
   });
 

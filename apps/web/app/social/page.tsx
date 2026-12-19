@@ -24,7 +24,7 @@ export default async function TheNetSocial({ searchParams }: { searchParams: Pro
   const tag = sp.tag && /^#?[\p{L}\p{N}_]{1,59}$/u.test(sp.tag) ? sp.tag.replace(/^#/, '').toLowerCase() : '';
   if (tag) qs.set('hashtag', tag);
   if (sp.before && !Number.isNaN(Date.parse(sp.before))) qs.set('before', new Date(sp.before).toISOString());
-  const [full, r] = await Promise.all([fullAccess(), api<{ posts: Post[] }>(`/v1/social/feed?${qs}`, { auth: false })]);
+  const [full, r] = await Promise.all([fullAccess(), api<{ posts: Post[]; preview?: { limit: number; more: boolean } | null }>(`/v1/social/feed?${qs}`)]);
   const all = r.ok ? r.data.posts : [];
   const posts = full ? all : all.slice(0, PREVIEW.posts);
   const more = full && posts.length === 30 ? `/social?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(tag ? { tag } : {}), before: posts[posts.length - 1].publishedAt })}` : null;
@@ -46,7 +46,7 @@ export default async function TheNetSocial({ searchParams }: { searchParams: Pro
               {p.hashtags?.length ? <p className="small" style={{ margin: 0 }}>{p.hashtags.map(h => <Link key={h} href={`/social?tag=${encodeURIComponent(h)}`} style={{ marginRight: 8 }} data-testid="post-tag">#{h}</Link>)}</p> : null}
             </article>
           )) : <Empty title={sp.q || tag ? 'No posts match that search' : 'No public posts yet'}>Members publish posts from the member portal.</Empty>}
-          {!full && all.length > PREVIEW.posts ? <JoinTeaser title="There's a lot more going on in here">Members see every post, every win and every ask from businesses across the network, and get to post their own.</JoinTeaser> : null}
+          {!full && ((r.ok && r.data.preview?.more) || all.length > PREVIEW.posts) ? <JoinTeaser title="There's a lot more going on in here">Members see every post, every win and every ask from businesses across the network, and get to post their own.</JoinTeaser> : null}
           {more ? <Link className="btn btn-line" href={more}>Older posts</Link> : null}
           <PostImpressions />
         </div>

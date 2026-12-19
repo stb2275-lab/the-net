@@ -11,3 +11,17 @@ export const dateParts = (iso: string, tz = 'America/Chicago') => {
   };
 };
 export const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]!.toUpperCase()).join('');
+
+// Click test W-04/W-05: where an event is. The venue, else the street address, else Online when it has a link; never a blank between dots.
+export const eventPlace = (e: { venueName?: string | null; address?: string | null; hasVirtualLink?: boolean }) =>
+  e.venueName || e.address || (e.hasVirtualLink ? 'Online' : '');
+export const dots = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
+// Click test W-09: "1 lesson", "2 lessons".
+export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+// Click test W-13: a storefront item kind as a word, not a code ("service" -> "Service").
+export const kindLabel = (k: string | null | undefined) => (k ?? '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+// Click test W-08: "2027-02-01T00:00:00.000Z" or "2027-02" shown as "February 2027".
+export const monthLabel = (v: string | null | undefined) => {
+  const m = /^(\d{4})-(\d{2})/.exec(v ?? ''); if (!m) return v ?? '';
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 15)).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+};

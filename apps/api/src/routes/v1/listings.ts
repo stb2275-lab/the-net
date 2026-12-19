@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prohibitedCheck } from '../../lib/prohibited.js';
 import { audit } from '../../lib/audit.js';
 import { bad, notFound } from '../../lib/errors.js';
+import { fullAccess, VISITOR_PREVIEW } from '../../lib/access.js';
 import { requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notifyChange } from '../../lib/realtime.js';
 import type { Tx } from '../../db.js';
@@ -136,10 +137,14 @@ export const listingRoutes: FastifyPluginAsyncZod = async (app) => {
       if (q.maxCents != null) { v.push(q.maxCents); w.push(`coalesce(l.price_cents, l.price_min_cents) <= $${v.length}`); }
       if (q.collectionId) { v.push(q.collectionId); w.push(`exists (select 1 from collection_items ci where ci.listing_id = l.id and ci.collection_id = $${v.length})`); }
       if (q.saved) { w.push(`exists (select 1 from saved_listings s where s.listing_id = l.id and s.user_id = app.uid())`); }
-      v.push(q.limit, q.offset);
+      // One member's own storefront (businessId) stays open like the member page; the network-wide list is capped for visitors.
+      const full = q.businessId ? true : await fullAccess(t);
+      const limit = full ? q.limit : Math.min(q.limit, VISITOR_PREVIEW.listings);
+      v.push(limit + 1, full ? q.offset : 0);
       const r = await t.query(`${SELECT} where ${w.join(' and ')} order by l.featured desc, l.published_at desc limit $${v.length - 1} offset $${v.length}`, v);
       const member = (await t.query('select app.active_member() as m')).rows[0].m;
-      return { listings: r.rows.map(l => listingView(l, member)) };
+      const more = r.rows.length > limit;
+      return { listings: r.rows.slice(0, limit).map(l => listingView(l, member)), preview: full ? null : { limit, more } };
     });
   });
 

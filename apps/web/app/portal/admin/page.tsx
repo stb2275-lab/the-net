@@ -3,7 +3,7 @@ import { IncubatorAdmin } from '@/components/portal/IncubatorAdmin';
 import { WorkforceAdmin } from '@/components/portal/WorkforceAdmin';
 import { api } from '@/lib/api';
 import { portalContext, directory, type SP } from '@/lib/portal';
-import { dateParts, money } from '@/lib/format';
+import { dateParts, money, plural } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Hidden, Tag, Tabs, human } from '@/components/portal/Kit';
@@ -111,7 +111,7 @@ async function Courses({ back }: { back: string }) {
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   return r.data.courses.length ? (<>{r.data.courses.map(c => (
-    <div key={c.id} className="panel"><h3>{c.title} <Tag>{human(c.category)}</Tag></h3><div className="small muted">{c.instructor} · {c.lessons} lessons · {human(c.access)}</div><p className="small">{c.summary}</p>
+    <div key={c.id} className="panel"><h3>{c.title} <Tag>{human(c.category)}</Tag></h3><div className="small muted">{c.instructor} · {plural(c.lessons, 'lesson')} · {human(c.access)}</div><p className="small">{c.summary}</p>
       <div className="btns"><a className="btn btn-line" href={`/portal/classroom?id=${c.id}`}>Open course</a>
         <Act path={`/v1/classroom/courses/${c.id}/status`} back={back}><input type="hidden" name="status" value="published" /><Btn>Publish</Btn></Act>
         <Act path={`/v1/classroom/courses/${c.id}/status`} back={back}><input type="hidden" name="status" value="draft" /><Btn kind="quiet">Return to the instructor</Btn></Act></div></div>))}</>)

@@ -217,7 +217,7 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
                 {(t.benefits ?? []).length ? <p className="small">{t.benefits.join('. ')}</p> : null}</div></div>)) : <p className="muted">The network office has not published tiers yet.</p>}</div>
           </div>
           {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorSide businessId={biz.id} back={HERE} /> : null}
-          {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorAgreements businessId={biz.id} canAccept={biz.role === 'owner'} back={HERE} /> : null}
+          {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorAgreements businessId={biz.id} canAccept={biz.role === 'owner'} back={HERE} live={mine.some(a => a.status === 'approved')} /> : null}
           <div className="grid g2">
             <div className="panel"><h2>Your applications</h2>{mine.length ? mine.map(a => (
               <div key={a.id} className="row"><span><b>{a.tier}</b><span className="small muted"> · {dateParts(a.createdAt).long}</span></span><span><StatusTag kind="sponsor" status={a.status} gold /> <a href={`${HERE}?app=${a.id}#application`}>Open</a></span></div>)) : <p className="muted">No applications.</p>}</div>

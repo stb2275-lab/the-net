@@ -28,7 +28,7 @@ export async function SponsorAgreements({businessId,canAccept=false,offset=0,bac
     <p className="small muted">The amount is the exact full-term total, not a recurring charge. The business owner must accept the immutable offer. Only externally received payments may be recorded.</p><Btn>Send agreement for acceptance</Btn>
   </Act>}
   {admin&&apps&&!apps.ok&&<ApiNotice error={apps}/>}
-  {!agreements.length&&<div className="panel"><p className="muted">No agreements on this page. {admin?'Approve a sponsor application before offering terms.':(live?'No terms yet. Your approved application covers your sponsorship until the office sends terms for a period.':'After your application is approved, the network office can send you terms here.')}</p></div>}
+  {!agreements.length&&<div className="panel"><p className="muted">{admin?(approved.length?'No agreements offered yet.':'No agreements offered yet. Approve a sponsor application before offering terms.'):(live?'No terms yet. Your approved application covers your sponsorship until the office sends terms for a period.':'After your application is approved, the network office can send you terms here.')}</p></div>}
   <div className="grid g2" style={{marginTop:12,alignItems:'start'}}>
   {agreements.map(g=><article key={g.id} className="panel">
    <div className="row"><h3>{admin?g.business+' · ':''}{g.tier}</h3><Tag gold={g.status==='active'}>{human(g.status)}</Tag></div>

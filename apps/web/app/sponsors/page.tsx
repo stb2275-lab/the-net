@@ -21,7 +21,7 @@ const REASONS: [string, string][] = [
 const REPORT = ['Placements seen', 'Placements clicked', 'Sponsor profile visits', 'Inquiries', 'Member offers claimed', 'Reach at sponsored events', 'Introductions made',
   'Business members reported doing with you (shown once three or more members report)', 'Package delivered so far', 'Compared with last month and the year to date'];
 const STEPS: [string, string][] = [
-  ['Apply', 'A member business chooses a sponsor package in the member portal and sends its application. Not a member yet? Use the form to talk with the sponsorship office first.'],
+  ['Apply', 'Sign up your business, skip the dues step (every sponsor package includes membership), choose a sponsor package in the member portal and send the application. Questions first? Use the form to talk with the sponsorship office.'],
   ['Receive your agreement', 'The network office reviews the application and places the sponsorship agreement in your portal as a PDF.'],
   ['Sign in the portal', 'An owner or manager of your business opens the agreement and signs it in the portal.'],
   ['Approval', 'The network office approves the signed agreement, your sponsorship starts on its first day and your monthly reports begin.'],

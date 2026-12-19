@@ -10,6 +10,8 @@ export const dateParts = (iso: string, tz = 'America/Chicago') => {
     full: new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: tz }).format(d),
   };
 };
+// Click test P4-W02/W04: a calendar date from a date column ("2027-01-18" or "2027-01-18T00:00:00.000Z") shown as that same day in Central time.
+export const dayParts = (v: string) => dateParts(v.slice(0, 10) + 'T12:00:00');
 export const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]!.toUpperCase()).join('');
 
 // Click test W-04/W-05: where an event is. The venue, else the street address, else Online when it has a link; never a blank between dots.

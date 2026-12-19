@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
-import { dateParts, money } from '@/lib/format';
+import { dateParts, dayParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, StatusTag, Tabs, human } from '@/components/portal/Kit';
@@ -74,13 +74,14 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
       <div className="panel"><h2>{bizName}</h2>
         {m ? <>
           <div className="row"><span>Status</span><StatusTag kind="membership" status={m.status} gold /></div>
-          <div className="row"><span>Membership type</span><span>{m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : 'Not chosen yet'}</span></div>
-          {m.paidThrough ? <div className="row"><span>Paid through</span><span>{dateParts(m.paidThrough).long}</span></div> : null}
+          {m.sponsorship ? <div className="row" data-testid="membership-sponsored"><span>Membership</span><span>Included with your {m.sponsorship.tier} sponsorship through {dayParts(m.sponsorship.endsOn).full}</span></div>
+            : <div className="row"><span>Membership level</span><span>{m.plan ? `${m.plan.name} · ${amt(m.plan.priceCents, m.plan.interval)}` : 'Not chosen yet'}</span></div>}
+          {m.paidThrough ? <div className="row"><span>Paid through</span><span>{dayParts(m.paidThrough).full}</span></div> : null}
           {m.grace ? <div className="row" data-testid="dues-grace"><span>Grace period</span><span>Dues past due since {dateParts(m.grace.pastDueSince + 'T12:00:00').full}, grace period until {dateParts(m.grace.lastDay + 'T12:00:00').full}</span></div> : null}
-          {m.currentPeriodEnd ? <div className="row"><span>Current period ends</span><span>{dateParts(m.currentPeriodEnd).long}</span></div> : null}
+          
           {m.onCardSubscription ? <div className="row" data-testid="dues-renewal"><span>Renewal</span><span>{m.autoRenew ? `Renews automatically on your card each ${m.plan?.interval === 'year' ? 'year' : 'month'}` : 'Renewal stopped. No more charges after the current period.'}</span></div> : null}
-          {m.cancelAtPeriodEnd && m.status !== 'canceled' ? <p className="small" data-testid="membership-ending">This membership is set to end {m.paidThrough ? <>after {dateParts(m.paidThrough).long}</> : 'at the close of the current period'}.</p> : null}
-          {payOn && canPay && !m.onCardSubscription && m.status !== 'suspended' && !m.complimentary ? <div style={{ marginTop: 12 }}>
+          {m.cancelAtPeriodEnd && m.status !== 'canceled' ? <p className="small" data-testid="membership-ending">This membership is set to end {m.paidThrough ? <>after {dayParts(m.paidThrough).full}</> : 'at the close of the current period'}.</p> : null}
+          {payOn && canPay && !m.onCardSubscription && !m.sponsorship && m.status !== 'suspended' && !m.complimentary ? <div style={{ marginTop: 12 }}>
             {(pg?.drive?.running && !pg.drive.amountOpen) || m.plan?.priceCents ? <PayButton purpose="dues" back="/portal/settings" label="Pay dues by card" fields={{ businessId: bizId }} />
               : <p className="small muted">Card payment opens once the membership office sets the dues amount.</p>}</div> : null}
           <p className="small"><a href="/portal/payments">Payment history</a></p>
@@ -91,6 +92,8 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
       <div className="panel"><h2>Change your membership</h2>
         {!isOwner ? <p className="muted">Only the business owner can cancel or resume the membership.</p> : !m ? null : m.status === 'canceled' ? (
           <p className="small" data-testid="membership-ended">Your membership has ended. Your records stay available to download. To come back, pay your dues again above.</p>
+        ) : m.sponsorship ? (
+          <p className="small" data-testid="membership-sponsored-change">This membership comes with your sponsorship and ends with it. No dues are charged. To change or end it, talk with your sponsor manager or the membership office.</p>
         ) : m.cancelAtPeriodEnd ? (
           <Act path="/v1/membership/resume" back={back} ok="membershipResumed"><input type="hidden" name="businessId" value={bizId} /><p className="small">{m.onCardSubscription ? 'Resume to turn the automatic renewal back on and keep your listing, story page and records active.' : 'Resume to keep your listing, story page and records active.'}</p><Btn>Resume membership</Btn></Act>
         ) : (
@@ -100,7 +103,8 @@ async function Membership({ bizId, bizName, back, isOwner, canPay }: { bizId: st
             <label className="small chk"><input type="checkbox" required /> I understand my listing and member access end with the current period.</label>
             <div style={{ marginTop: 10 }}><Btn kind="line">Cancel at period end</Btn></div></Act>
         )}
-        {isOwner && m && pg?.types?.length && !['canceled', 'suspended', 'expired'].includes(m.status) ? (
+        {isOwner && m && m.onCardSubscription && !m.sponsorship ? <p className="small" data-testid="level-change-office" style={{ marginTop: 18 }}>Your card renews at your current level. To move to another level, contact the membership office and they will change it for you.</p> : null}
+        {isOwner && m && !m.onCardSubscription && !m.sponsorship && pg?.types?.length && !['canceled', 'suspended', 'expired'].includes(m.status) ? (
           <Act path="/v1/membership/choose-type" back={back}><h3 style={{ marginTop: 18 }}>Membership type</h3><input type="hidden" name="businessId" value={bizId} />
             <select name="planId" defaultValue={m.plan?.id ?? ''} required aria-label="Membership type"><option value="" disabled>Choose a type</option>
               {pg.types.map((x: any) => <option key={x.id} value={x.id}>{x.name}, {amt(x.priceCents, x.interval)}</option>)}</select>

@@ -51,6 +51,9 @@ describe('Sponsorship includes membership', () => {
     const a = (await sys('select status, pay_outside_note from membership_applications where id = $1', [appl.json().applicationId])).rows[0];
     expect(a).toMatchObject({ status: 'approved', pay_outside_note: 'Dues are included in the sponsorship package' });
     expect(await tools(u)).toBe(true);
+    // Click test P4-W06: the member's own status says the membership comes with the sponsorship.
+    const st = (await t.app.inject({ method: 'GET', url: `/v1/membership/status?businessId=${b.id}`, headers: u.auth })).json().membership;
+    expect(st.sponsorship).toEqual({ tier: expect.any(String), endsOn: future(60) });
     const note = (await sys(`select title from notifications where user_id = $1 and title like 'Your sponsorship has been activated%'`, [u.id])).rows[0];
     expect(note.title).toBe('Your sponsorship has been activated, and your membership with it');
     expect((await spn(admin, 'POST', `/agreements/${id}/end`, { reason: 'Sponsor asked to stop early' })).statusCode).toBe(200);

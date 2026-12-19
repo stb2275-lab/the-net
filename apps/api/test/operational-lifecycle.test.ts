@@ -38,7 +38,11 @@ describe('Notification digests and message readiness', () => {
     const email = (await t.db.system(s => s.query('select email from crm_contacts where id = $1', [contactId]))).rows[0].email;
     const id = (await t.db.system(s => s.query(`insert into outbound_messages(business_id, crm_contact_id, channel, to_address, template_key, body_text, dedupe_key)
       values ($1, $2, 'email', $3, 'crm_campaign', 'Hello', $4) returning id`, [a.business.id, contactId, email, 'readiness-test-' + contactId]))).rows[0].id;
-    await evaluateOutboundReadiness(t.db);
+    // Each pass checks up to 250 waiting messages, oldest check first, so a shared test database can need several passes.
+    for (let i = 0; i < 40; i++) {
+      await evaluateOutboundReadiness(t.db);
+      if ((await t.db.system(s => s.query('select 1 from outbound_readiness where message_id = $1', [id]))).rowCount) break;
+    }
     const row = (await t.db.system(s => s.query('select r.disposition, r.reason, m.status, m.sent_at, m.attempts from outbound_readiness r join outbound_messages m on m.id = r.message_id where r.message_id = $1', [id]))).rows[0];
     expect(['ready_for_provider', 'blocked', 'deferred']).toContain(row.disposition);
     expect(row).toMatchObject({ status: 'queued', sent_at: null, attempts: 0 });

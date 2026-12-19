@@ -1,8 +1,10 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
 import { bad, notFound, forbidden, conflict } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
+import { audit } from '../../lib/audit.js';
 import type { Tx } from '../../db.js';
 import { loadPage } from './pages.js';
 import { award } from './classroom.js';
@@ -407,7 +409,11 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- sponsors
   app.get('/sponsors/tiers', { schema: { tags: ['sponsors'] } }, async (req) => app.db.tx(req.ctx(), async t => {
     const r = (await t.query('select * from sponsor_tiers where active order by rank, name')).rows;
-    return { tiers: r.map(x => ({ id: x.id, key: x.key, name: x.name, priceCents: x.price_cents == null ? null : Number(x.price_cents), interval: x.interval, benefits: x.benefits })) };
+    const spots = new Map((await t.query('select * from app.sponsor_package_spots()')).rows.map(x => [x.tier_key, x]));
+    // RR-190: package fields from the sponsor program plan. Prices and limits are the office's to set; empty fields stay empty.
+    return { tiers: r.map(x => ({ id: x.id, key: x.key, name: x.name, rank: x.rank, kind: x.kind, priceCents: x.price_cents == null ? null : Number(x.price_cents), interval: x.interval, benefits: x.benefits,
+      fits: x.fits, activeLimit: x.active_limit, categoryExclusive: x.category_exclusive, placements: x.placements, introsPerQuarter: x.intros_per_quarter, speakingSeats: x.speaking_seats,
+      spotlightInterviews: x.spotlight_interviews, deliverablesTemplate: x.deliverables_template, active: spots.get(x.key)?.active ?? 0, spotsLeft: spots.get(x.key)?.spots_left ?? null })) };
   }));
   app.get('/sponsors/current', { schema: { tags: ['sponsors'] } }, async (req) => app.db.tx(req.ctx(), async t => {
     // RR-53: a sponsorship run through the agreement desk shows only while an agreement is active today (null from app.sponsor_live means none is).
@@ -479,14 +485,80 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       return { vendor: vendorRow(v) };
     });
   });
-  app.post('/sponsors/tiers', { schema: { tags: ['sponsors'], body: z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{1,29}$/), name: z.string().min(2).max(60), rank: z.number().int().default(100),
-    priceCents: z.number().int().min(0).optional(), interval: z.enum(['month', 'quarter', 'year', 'event']).optional(), benefits: z.array(z.string().max(200)).max(20).default([]) }) } }, async (req, reply) => {
+  const pkg = { kind: z.enum(['annual', 'program', 'event']).default('annual'), fits: z.string().trim().max(300).optional(), activeLimit: z.number().int().min(1).max(1000).optional(),
+    categoryExclusive: z.boolean().default(false), placements: z.array(z.string().trim().min(1).max(80)).max(20).default([]), introsPerQuarter: z.number().int().min(0).max(100).optional(),
+    speakingSeats: z.number().int().min(0).max(100).optional(), spotlightInterviews: z.number().int().min(0).max(100).optional(), deliverablesTemplate: z.array(z.string().trim().min(1).max(200)).max(20).default([]) };
+  const tierBody = z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{1,29}$/), name: z.string().min(2).max(60), rank: z.number().int().default(100),
+    priceCents: z.number().int().min(0).optional(), interval: z.enum(['month', 'quarter', 'year', 'event']).optional(), benefits: z.array(z.string().max(200)).max(20).default([]), ...pkg });
+  const tierArgs = (b: z.infer<typeof tierBody>) => [b.key, b.name, b.rank, b.priceCents ?? null, b.interval ?? null, b.benefits, b.kind, b.fits || null, b.activeLimit ?? null, b.categoryExclusive,
+    [...new Set(b.placements)], b.introsPerQuarter ?? null, b.speakingSeats ?? null, b.spotlightInterviews ?? null, [...new Set(b.deliverablesTemplate)]];
+  app.post('/sponsors/tiers', { schema: { tags: ['sponsors'], body: tierBody } }, async (req, reply) => {
     req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'sponsors.manage');
-      return (await t.query(`insert into sponsor_tiers(key, name, rank, price_cents, interval, benefits) values ($1,$2,$3,$4,$5,$6) returning id`, [b.key, b.name, b.rank, b.priceCents ?? null, b.interval ?? null, b.benefits])).rows[0];
+      return (await t.query(`insert into sponsor_tiers(key, name, rank, price_cents, interval, benefits, kind, fits, active_limit, category_exclusive, placements, intros_per_quarter, speaking_seats,
+        spotlight_interviews, deliverables_template) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id`, tierArgs(b))).rows[0];
     });
     return reply.code(201).send(out);
+  });
+  // RR-190: the office edits a package. The key stays as it was, because agreements carry it.
+  app.post('/sponsors/tiers/:id', { schema: { tags: ['sponsors'], params: z.object({ id: uuid }), body: tierBody.omit({ key: true }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'sponsors.manage');
+      const old = (await t.query('select key from sponsor_tiers where id = $1', [req.params.id])).rows[0];
+      if (!old) throw notFound('tier');
+      const args = tierArgs({ ...b, key: old.key } as any);
+      await t.query(`update sponsor_tiers set name = $1, rank = $2, price_cents = $3, interval = $4, benefits = $5, kind = $6, fits = $7, active_limit = $8, category_exclusive = $9, placements = $10,
+        intros_per_quarter = $11, speaking_seats = $12, spotlight_interviews = $13, deliverables_template = $14 where id = $15`, [...args.slice(1), req.params.id] as any[]);
+      await audit(t, { actor: a.userId, action: 'sponsor.tier_updated', targetType: 'sponsor_tier', targetId: req.params.id, detail: { name: b.name } });
+      return { ok: true };
+    });
+  });
+  // RR-190: network facts for the public sponsor page, from records only.
+  app.get('/sponsors/facts', { schema: { tags: ['sponsors'] } }, async (req) => app.db.tx(req.ctx(), async t => {
+    const f = (await t.query('select * from app.sponsor_network_facts()')).rows[0];
+    return { memberBusinesses: f.member_businesses, industries: f.industries, networkEvents: f.network_events, spotlightFeatures: f.spotlight_features, reportedCents: Number(f.reported_cents) };
+  }));
+  // RR-190: a company asks the sponsorship office for a conversation. It need not be a member yet. This starts the sponsor pipeline (Inquiry).
+  app.post('/sponsors/inquiries', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } }, schema: { tags: ['sponsors'], body: z.object({ company: z.string().trim().min(2).max(160),
+    contactName: z.string().trim().min(2).max(120), email: z.string().trim().email().max(200), phone: z.string().trim().max(40).optional(), interest: z.string().trim().max(60).optional(),
+    message: z.string().trim().max(2000).optional() }) } }, async (req, reply) => {
+    const b = req.body;
+    const out = await app.db.tx(req.ctx(), async t => {
+      // No RETURNING: the person asking cannot read inquiries back, so the id is made here.
+      const r = { id: randomUUID() };
+      await t.query(`insert into sponsor_inquiries(id, company, contact_name, email, phone, interest, message) values ($1,$2,$3,$4,$5,$6,$7)`,
+        [r.id, b.company, b.contactName, b.email, b.phone || null, b.interest || null, b.message || null]);
+      return { id: r.id, stage: 'inquiry', assoc: (await t.query('select app.cur_assoc() a')).rows[0].a as string };
+    });
+    await app.db.system(async s => {
+      const office = (await s.query(`select distinct a.user_id from admin_role_assignments a join admin_roles r on r.id = a.role_id where a.revoked_at is null
+        and ('*' = any(r.permissions) or 'sponsors.manage' = any(r.permissions)) and (a.association_id is null or a.association_id = $1)`, [out.assoc])).rows;
+      for (const o of office) await notify(s, { userId: o.user_id, event: 'sponsor.inquiry', title: `Sponsorship inquiry from ${b.company}`, link: '/portal/sponsors?view=office&tab=inquiries', dedupeKey: `spinq:${out.id}:${o.user_id}` });
+    });
+    return reply.code(201).send({ id: out.id, stage: out.stage });
+  });
+  app.get('/sponsors/inquiries', { schema: { tags: ['sponsors'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'sponsors.manage');
+      const r = (await t.query(`select i.*, (select display_name from users where id = i.manager_id) manager from sponsor_inquiries i order by (i.stage = 'closed'), i.created_at desc limit 200`)).rows;
+      return { inquiries: r.map(x => ({ id: x.id, company: x.company, contactName: x.contact_name, email: x.email, phone: x.phone, interest: x.interest, message: x.message, stage: x.stage,
+        closeReason: x.close_reason, managerId: x.manager_id, manager: x.manager, createdAt: x.created_at })) };
+    });
+  });
+  app.post('/sponsors/inquiries/:id', { schema: { tags: ['sponsors'], params: z.object({ id: uuid }), body: z.object({ stage: z.enum(['inquiry', 'conversation', 'proposal_sent', 'closed']),
+    managerId: uuid.optional(), closeReason: z.string().trim().max(300).optional() }) } }, async (req) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'sponsors.manage');
+      if (b.stage === 'closed' && !b.closeReason) throw bad('close_reason_required', 'Say why the inquiry is closed.');
+      const r = await t.query(`update sponsor_inquiries set stage = $2, manager_id = coalesce($3, manager_id), close_reason = $4, updated_at = now() where id = $1`, [req.params.id, b.stage, b.managerId ?? null, b.stage === 'closed' ? b.closeReason : null]);
+      if (!r.rowCount) throw notFound('inquiry');
+      await audit(t, { actor: a.userId, action: 'sponsor.inquiry_moved', targetType: 'sponsor_inquiry', targetId: req.params.id, detail: { stage: b.stage } });
+      return { ok: true, stage: b.stage };
+    });
   });
   app.post('/sponsors/applications', { schema: { tags: ['sponsors'], body: z.object({ businessId: uuid, tierId: uuid, message: z.string().max(2000).optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;

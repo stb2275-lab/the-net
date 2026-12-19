@@ -17,10 +17,10 @@ export async function SponsorVendors() {
           {v ? <>
             {v.buys ? <p><b>What they buy.</b> {v.buys}</p> : null}
             {v.vendorSteps ? <p><b>How to get on their vendor list.</b> {v.vendorSteps}</p> : null}
+            {v.programsUrl ? <p data-testid="sponsor-programs"><b>Their supplier programs.</b> Listed on their own site at {v.programsUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}. Ask the contact below for details.</p> : null}
             {v.contactName || v.contactPhone ? <p data-testid="sponsor-vendor-contact"><b>Contact.</b> {[v.contactName, v.contactTitle].filter(Boolean).join(', ')}{v.contactPhone ? <> · <a href={`tel:${v.contactPhone.replace(/[^0-9+]/g, '')}`}>{v.contactPhone}</a></> : null}</p> : null}
           </> : <p className="small muted">This sponsor has not added its vendor details yet.</p>}
           <div className="row" style={{ justifyContent: 'flex-start', gap: 8 }}>
-            {v?.programsUrl ? <a className="btn btn-gold" href={v.programsUrl} target="_blank" rel="noopener noreferrer" data-testid="sponsor-programs">Open programs</a> : null}
             <Link className="btn btn-line" href={`/sponsors/${s.slug}`}>View profile</Link>
           </div>
         </div>); })}</div> : <p className="muted">No active sponsors yet.</p>}

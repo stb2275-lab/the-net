@@ -110,6 +110,7 @@ async function SponsorView({ id, me }: { id: string; me: string }) {
   );
 }
 
+const INQ_STAGE: Record<string, string> = { inquiry: 'Inquiry', conversation: 'Conversation', proposal_sent: 'Proposal sent', closed: 'Closed' };
 async function OfficeView({ app: pick }: { app?: string }) {
   const [apps, docs] = await Promise.all([api<{ applications: any[] }>('/v1/spotlight/sponsors/applications'), api<{ documents: any[] }>('/v1/sponsorship/nonprofit-documents')]);
   if (!apps.ok) return <ApiNotice error={apps} />;
@@ -117,8 +118,18 @@ async function OfficeView({ app: pick }: { app?: string }) {
   const chosen = pick ? await api<{ application: any }>(`/v1/sponsorship/applications/${pick}`) : null;
   const a = chosen && chosen.ok ? chosen.data.application : null;
   const back = a ? `${OFFICE}&app=${a.id}` : OFFICE;
+  const inq = await api<{ inquiries: any[] }>('/v1/spotlight/sponsors/inquiries');
   return (
     <>
+      {inq.ok ? <div className="panel" data-testid="sp-inquiries"><h2>Inquiries from the sponsor page</h2>
+        {inq.data.inquiries.length ? inq.data.inquiries.map(i => <div key={i.id} className="row" style={{ alignItems: 'flex-start' }} data-testid="sp-inquiry-row">
+          <div><b>{i.company}</b> <Tag>{INQ_STAGE[i.stage] ?? i.stage}</Tag><div className="small">{i.contactName} · {i.email}{i.phone ? ` · ${i.phone}` : ''}{i.interest ? ` · interested in ${i.interest}` : ''}</div>
+            {i.message ? <div className="small muted">{i.message}</div> : null}{i.manager ? <div className="small muted">Sponsor manager: {i.manager}</div> : null}{i.closeReason ? <div className="small muted">Closed: {i.closeReason}</div> : null}</div>
+          {i.stage !== 'closed' ? <span style={{ display: 'grid', gap: 6 }}>
+            {i.stage === 'inquiry' ? <Act path={`/v1/spotlight/sponsors/inquiries/${i.id}`} back={OFFICE} inline><input type="hidden" name="stage" value="conversation" /><Btn kind="line">Start the conversation</Btn></Act> : null}
+            {i.stage === 'conversation' ? <Act path={`/v1/spotlight/sponsors/inquiries/${i.id}`} back={OFFICE} inline><input type="hidden" name="stage" value="proposal_sent" /><Btn kind="line">Proposal sent</Btn></Act> : null}
+            <Act path={`/v1/spotlight/sponsors/inquiries/${i.id}`} back={OFFICE}><input type="hidden" name="stage" value="closed" /><div style={{ display: 'flex', gap: 6, alignItems: 'end' }}><Field label="Why it's closed" name="closeReason" required /><Btn kind="quiet">Close</Btn></div></Act>
+          </span> : null}</div>) : <p className="muted">No inquiries yet.</p>}</div> : null}
       <div className="grid g2">
         <div className="panel"><h2>Sponsor applications</h2>{list.length ? list.map(x => (
           <div key={x.id} className="row"><span><b>{x.business}</b> <Tag gold>{x.tier}</Tag></span><span><StatusTag kind="sponsor" status={x.status} /> <a href={`${OFFICE}&app=${x.id}`}>Open</a></span></div>))

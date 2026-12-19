@@ -126,6 +126,8 @@ export async function buildApp(cfg: Config, db: Db, jobs: JobQueue): Promise<Fas
     const pgCode = (err as { code?: string }).code;
     if (pgCode === '42501') return reply.code(403).send({ error: 'forbidden', message: 'You do not have permission to do that.' });
     if (pgCode === '23502' && /association_required/.test((err as Error).message)) return reply.code(400).send({ error: 'association_required', message: 'Choose a network first.' });
+    // RR-190: sponsor package rules enforced in the database (tier full, category taken) come back as a 409 with the rule's own wording.
+    if (pgCode === 'P0001' && /^sponsor_[a-z_]+$/.test((err as Error).message)) return reply.code(409).send({ error: (err as Error).message, message: (err as { hint?: string }).hint ?? 'That sponsorship is not available.' });
     if (pgCode === '23505') return reply.code(409).send({ error: 'duplicate', message: 'That record already exists.' });
     if (pgCode === '23514' || pgCode === '22P02' || pgCode === '23503') return reply.code(400).send({ error: 'invalid_input', message: 'Some fields are invalid.' });
     // RR-177: a request Fastify cannot read (an empty JSON body, a body that is not JSON, the wrong content type, a body that is too large)

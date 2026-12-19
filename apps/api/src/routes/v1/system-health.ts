@@ -1,6 +1,40 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { requirePerm } from '../../lib/guard.js';
 import { QUEUES } from '../../jobs/boss.js';
+import type { FastifyInstance } from 'fastify';
+import type { Tx } from '../../db.js';
+
+// RR-230 (V30I-0679, V30I-0729, S25-0873): the outside service inventory, ported from V30 GET /v1/admin/integrations. It reads the host
+// settings and the emergency controls only: it never calls, probes, sends to or buys from a provider, so providerVerified is always false.
+// configured says whether the credentials the service needs are set on the host (never the values); paused says an emergency control is on.
+export async function integrationInventory(app: FastifyInstance, t: Tx) {
+  const c = app.cfg;
+  const pauses = new Map((await t.query('select key, enabled from platform_controls')).rows.map((x: any) => [x.key as string, !!x.enabled]));
+  const aiApproved = !!(await t.query('select enabled from agent_provider where association_id = app.cur_assoc()')).rows[0]?.enabled;
+  const row = (key: string, label: string, mode: string, configured: boolean, paused: boolean, note: string, detail: string) => ({ key, label, mode, configured, paused, providerVerified: false, note, detail });
+  return [
+    row('payments', 'Card payments', c.PAYMENTS_LIVE, !!c.STRIPE_SECRET_KEY && !!c.STRIPE_WEBHOOK_SECRET, !!pauses.get('payments.paused'),
+      c.PAYMENTS_LIVE === 'live' ? 'Live' : c.PAYMENTS_LIVE === 'test' ? 'Test mode, no real charges' : 'Off',
+      'Hosted test checkout, monthly renewals and signed webhook handling exist. Live billing is off; the provider connection has not been checked from here.'),
+    row('communications', 'Email and texts', c.COMMUNICATIONS_MODE, false, !!pauses.get('communications.paused'),
+      c.COMMUNICATIONS_MODE === 'production' ? 'Sending to real people' : c.COMMUNICATIONS_MODE === 'sandbox' ? 'Sandbox, nothing reaches real people' : 'Kept in the outgoing queue, nothing is sent',
+      'The outgoing queue and consent checks exist. No email or text delivery service is connected.'),
+    row('storage', 'File storage', c.S3_BUCKET ? 'configured' : 'off', app.storage.configured, false,
+      app.storage.configured ? 'Private file storage credentials are set' : 'Off; uploads answer that storage is not set up yet',
+      'Private object storage needs credentials on the host and the owner\'s go-ahead for paid storage.'),
+    row('malware', 'Malware scanning of uploads', c.MALWARE_SCAN, !!c.CLAMAV_HOST, false,
+      c.MALWARE_SCAN === 'required' ? 'Required; uploads wait for a scan' : 'Skipped in development',
+      'The scanner connection and quarantine still need an operator check.'),
+    row('voice', 'Voice agent', c.VOICE_MODE, c.VOICE_MODE === 'test' && !!c.TWILIO_AUTH_TOKEN, false,
+      c.VOICE_MODE === 'test' ? 'Test mode' : 'Off', 'Test only; no live phone service.'),
+    row('ai', 'AI assistant', c.ANTHROPIC_API_KEY ? 'configured' : 'not_configured', !!c.ANTHROPIC_API_KEY && c.NODE_ENV !== 'test', !!pauses.get('ai.paused'),
+      c.ANTHROPIC_API_KEY ? 'A key is set' : 'No key set; AI features answer that they are not available',
+      aiApproved ? 'The network approved AI use; the provider connection has not been checked from here.' : 'The network has not approved AI use yet.'),
+    row('indexing', 'Search engine indexing', c.PUBLIC_INDEXING, c.PUBLIC_INDEXING === 'on', !!pauses.get('publishing.public_paused'),
+      c.PUBLIC_INDEXING === 'on' ? 'Public pages may be indexed' : 'Search engines asked not to index',
+      'An indexing preference only; public hosting and DNS are not checked from here.'),
+  ];
+}
 
 // RR-107 (PROMPT 18 S25-0608): the system health view. One read for administrators with security.manage: the database answers and how
 // fast, the migrations applied, each background job queue (waiting, running, failed and completed in 24 hours, oldest job past its start
@@ -30,14 +64,7 @@ export const systemHealthRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       const m = h.messages;
       const c = app.cfg;
-      const services = [
-        { key: 'payments', label: 'Card payments', mode: c.PAYMENTS_LIVE, note: c.PAYMENTS_LIVE === 'live' ? 'Live' : c.PAYMENTS_LIVE === 'test' ? 'Test mode, no real charges' : 'Off' },
-        { key: 'communications', label: 'Email and texts', mode: c.COMMUNICATIONS_MODE, note: c.COMMUNICATIONS_MODE === 'production' ? 'Sending to real people' : c.COMMUNICATIONS_MODE === 'sandbox' ? 'Sandbox, nothing reaches real people' : 'Kept in the outgoing queue, nothing is sent' },
-        { key: 'malware', label: 'Malware scanning of uploads', mode: c.MALWARE_SCAN, note: c.MALWARE_SCAN === 'required' ? 'Required; uploads wait for a scan' : 'Skipped in development' },
-        { key: 'voice', label: 'Voice agent', mode: c.VOICE_MODE, note: c.VOICE_MODE === 'test' ? 'Test mode' : 'Off' },
-        { key: 'ai', label: 'AI assistant', mode: c.ANTHROPIC_API_KEY ? 'configured' : 'not_configured', note: c.ANTHROPIC_API_KEY ? 'A key is set' : 'No key set; AI features answer that they are not available' },
-        { key: 'indexing', label: 'Search engine indexing', mode: c.PUBLIC_INDEXING, note: c.PUBLIC_INDEXING === 'on' ? 'Public pages may be indexed' : 'Search engines asked not to index' },
-      ];
+      const services = await integrationInventory(app, t);
       const attention: string[] = [];
       for (const j of jobs) if (j.behind) attention.push(`Jobs in ${j.name} have waited more than 15 minutes; check that the worker is running.`);
       for (const j of jobs) if (j.failed24h) attention.push(`${j.failed24h} ${j.failed24h === 1 ? 'job' : 'jobs'} failed in ${j.name} in the last 24 hours.`);

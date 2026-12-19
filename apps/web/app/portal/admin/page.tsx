@@ -812,7 +812,9 @@ async function SystemHealth() {
           {h.controlsOn.length ? h.controlsOn.map((c: any) => <p key={c.key}><b>{c.key}</b> since {at(c.since)}. {c.reason}</p>) : <p className="muted">None. Controls are on the <a href="/portal/admin?tab=controls">Controls and audit</a> tab.</p>}
         </div>
         <div className="panel" data-testid="health-services"><h2>Outside services</h2>
-          {h.services.map((s: any) => <div key={s.key} className="row"><div><b>{s.label}</b><div className="small muted">{s.note}</div></div></div>)}
+          <p className="small muted">Read from the server settings only. Nothing here contacts a provider, so no connection is marked checked.</p>
+          {h.services.map((s: any) => <div key={s.key} className="row" data-testid="health-service" data-key={s.key}><div><b>{s.label}</b><div className="small muted">{s.note}</div>{s.detail ? <div className="small">{s.detail}</div> : null}</div>
+            <div className="small" style={{ textAlign: 'right' }}>{s.configured ? <Tag gold>Credentials set</Tag> : <Tag>No credentials</Tag>}{s.paused ? <Tag>Paused by an emergency control</Tag> : null}<div className="muted">Connection not checked</div></div></div>)}
           <p className="small muted">These settings change only on the server. Nothing paid or live is turned on from here.</p>
         </div>
       </div>

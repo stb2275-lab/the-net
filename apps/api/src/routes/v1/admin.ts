@@ -1,3 +1,4 @@
+import { integrationInventory } from './system-health.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
@@ -282,6 +283,15 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'audit.read');
       const r = await app.db.system(s => s.query('select * from app.audit_verify()'));
       return { intact: r.rows[0].ok, firstBadId: r.rows[0].first_bad_id === null ? null : Number(r.rows[0].first_bad_id) };
+    });
+  });
+
+  // RR-230 (V30I-0679): redacted outside service inventory, as in V30. Reads settings only; never probes, sends or purchases.
+  app.get('/integrations', { schema: { tags: ['admin'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'security.manage');
+      return { integrations: await integrationInventory(app, t), externalDeliveryEnabled: false };
     });
   });
 

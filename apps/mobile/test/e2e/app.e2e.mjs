@@ -7005,11 +7005,12 @@ test('membership change and visibility on the phone (website Settings, Membershi
     await tid('membership-cancel-reason').fill('Testing the phone');
     await tid('membership-cancel-sure').click();
     await tid('membership-cancel').click();
-    await tid('membership-change-msg').filter({ hasText: 'Saved.' }).waitFor();
+    await tid('membership-change-msg').filter({ hasText: 'Canceled. Your membership stays active until the end of the period you paid for, then ends. You can resume before then.' }).waitFor();
     let st = (await ok('GET', `/v1/membership/status?businessId=${biz}`, { token })).membership;
     assert.equal(st.cancelAtPeriodEnd, true); assert.notEqual(st.status, 'canceled');
-    await tid('membership').getByText('This membership is set to end at the close of the current period.', { exact: false }).waitFor();
+    await tid('membership-ending').getByText(/^This membership is set to end (after .+|at the close of the current period)\.$/).waitFor();
     await tid('membership-resume').click();
+    await tid('membership-change-msg').filter({ hasText: 'Resumed. Your membership continues.' }).waitFor();
     await tid('membership-cancel').waitFor();
     st = (await ok('GET', `/v1/membership/status?businessId=${biz}`, { token })).membership;
     assert.equal(st.cancelAtPeriodEnd, false);
@@ -8497,6 +8498,66 @@ test('sponsorship includes membership on the phone (website RR-223): a company t
     await v.getByTestId('sp-join').getByText('Not a member yet: sign up your business').waitFor();
     await v.getByTestId('sp-membership-included').getByText('Every sponsor package includes a paid membership for your business, so a company does not need to join first. Sign up your business, skip the dues step, and apply to sponsor in the portal. The membership runs as long as the sponsorship.').waitFor();
   } finally { await vctx.close(); }
+});
+
+test('monthly dues on the phone (website RR-224): a card subscription shows that dues renew on the card, canceling says it stops the renewal and refuses without card payments turned on, the type chooser is hidden, an ended membership has no Resume, a level shows who it is for, and first dues with the application are labeled in payment history', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const biz = fx.b.business.id;
+  const OWNER = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sql = q => execFileSync('psql', [OWNER, '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  const key = 'mdues' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20);
+  const oldEnd = sql(`select coalesce(current_period_end::text, '') from memberships where business_id = '${biz}'`);
+  const oldStatus = sql(`select status from memberships where business_id = '${biz}'`);
+  let appPay = null;
+  // A test-mode subscription id stands in for a card subscription; no Stripe keys are set here, so Stripe is never called.
+  sql(`update memberships set stripe_subscription_id = 'sub_test_${key}', current_period_end = now() + interval '30 days' where business_id = '${biz}'`);
+  const levelName = `Level Small ${fx.tag}`;
+  const plan = sql(`insert into membership_plans(association_id, key, name_en, name_es, price_cents, billing_interval, active, tier_rank, who_for) select association_id, '${key}', '${levelName}', '${levelName}', 4500, 'month', true, 8, 'businesses with 1 to 5 employees' from businesses where id = '${biz}' returning id`).split('\n')[0];
+  try {
+    const st = (await ok('GET', `/v1/membership/status?businessId=${biz}`, { token })).membership;
+    assert.deepEqual([st.onCardSubscription, st.autoRenew], [true, true]);
+    const types = (await ok('GET', '/v1/membership/program', { token })).types;
+    assert.equal(types.find(x => x.id === plan)?.whoFor, 'businesses with 1 to 5 employees');
+    await go('/business/settings');
+    await tid('dues-renewal').getByText(st.plan?.interval === 'year' ? 'Renewal: Renews automatically on your card each year' : 'Renewal: Renews automatically on your card each month').waitFor();
+    await tid('membership-change').getByText('Canceling stops the automatic renewal on your card. Your membership runs to the end of the period you paid for, and your records stay available to export.').waitFor();
+    // Card subscriptions change type through the card, so the chooser is hidden (the API answers subscription_in_place).
+    assert.equal(await tid('membership-type').count(), 0, 'no type chooser on a card subscription');
+    await tid('membership-cancel-sure').click();
+    await tid('membership-cancel').click();
+    await tid('membership-change-msg').getByText('Card payments are not turned on here, so the renewal cannot be changed right now.').waitFor();
+    assert.equal((await ok('GET', `/v1/membership/status?businessId=${biz}`, { token })).membership.cancelAtPeriodEnd, false);
+    // With the renewal stopped (as the office or Stripe would record it), the card line says so and Resume explains it turns renewal back on.
+    sql(`update memberships set cancel_at_period_end = true where business_id = '${biz}'`);
+    await go('/business/settings');
+    await tid('dues-renewal').getByText('Renewal: Renewal stopped. No more charges after the current period.').waitFor();
+    await tid('membership-change').getByText('Resume to turn the automatic renewal back on and keep your listing, story page and records active.').waitFor();
+    await tid('membership-ending').getByText(/^This membership is set to end (after|at the close)/).waitFor();
+    // Website RR-225: once the period is over the membership is canceled; there is nothing to resume.
+    sql(`update memberships set status = 'canceled' where business_id = '${biz}'`);
+    await go('/business/settings');
+    await tid('membership-ended').getByText('Your membership has ended. Your records stay available to download. To come back, pay your dues again.').waitFor();
+    assert.equal(await tid('membership-resume').count(), 0, 'no Resume after the membership ended');
+    assert.equal(await tid('membership-ending').count(), 0, 'no set to end line after it ended');
+    // Without a card subscription the chooser is back and a level shows who it is for.
+    sql(`update memberships set status = '${oldStatus}', stripe_subscription_id = null, cancel_at_period_end = false where business_id = '${biz}'`);
+    await go('/business/settings');
+    await tid('membership-type').filter({ hasText: levelName }).click();
+    await tid('membership-type-for').getByText('For businesses with 1 to 5 employees').waitFor();
+    // Click test P4-M02: first dues paid with the application read as such in payment history.
+    appPay = sql(`insert into payments(association_id, business_id, user_id, purpose, reference_id, description, amount_cents, status, created_at, paid_at)
+      select association_id, id, '${fx.b.user.id}', 'application', id, 'Application dues ${fx.tag}', 4500, 'paid', now(), now() from businesses where id = '${biz}' returning id`).split('\n')[0];
+    await go('/business/payments');
+    await tid('payment').filter({ hasText: `First dues with your application: Application dues ${fx.tag}` }).filter({ hasText: 'Paid · test' }).waitFor();
+  } finally {
+    if (appPay) sql(`delete from payments where id = '${appPay}'`);
+    sql(`update memberships set status = '${oldStatus}', stripe_subscription_id = null, cancel_at_period_end = false, canceled_at = null, current_period_end = ${oldEnd ? `'${oldEnd}'` : 'null'} where business_id = '${biz}'`);
+    sql(`delete from membership_plans where id = '${plan}'`);
+  }
+  await go('/business/settings');
+  await tid('membership-change').waitFor();
+  assert.equal(await tid('dues-renewal').count(), 0, 'no card subscription, no renewal line');
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

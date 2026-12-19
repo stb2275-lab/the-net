@@ -12,7 +12,7 @@ import { statusMeaning } from '../lib/statusmeaning';
 
 type Grace = { pastDueSince: string; lastDay: string };
 export type Membership = { status: string; plan: { name: string; priceCents: number | null; interval: string | null } | null; paidThrough: string | null;
-  currentPeriodEnd: string | null; grace: Grace | null; cancelAtPeriodEnd: boolean; complimentary: { until: string | null } | null };
+  currentPeriodEnd: string | null; grace: Grace | null; cancelAtPeriodEnd: boolean; autoRenew?: boolean; onCardSubscription?: boolean; complimentary: { until: string | null } | null };
 
 export const useMembership = (biz: string | undefined) =>
   useLoad(() => biz ? api<{ membership: Membership | null }>(`/v1/membership/status?businessId=${biz}`).then(r => r.membership) : Promise.resolve(null), [biz]);
@@ -48,7 +48,9 @@ export function MembershipCard({ biz, name }: { biz: string; name: string }) {
         {m.paidThrough ? <P>{`${t.mbsPaidThrough}: ${d(m.paidThrough)}`}</P> : null}
         {m.grace ? <P testID="dues-grace" style={{ color: color.emerald950 }}>{`${t.mbsGrace}: ${t.mbsGraceRow.replace('{since}', day(m.grace.pastDueSince, locale)).replace('{last}', day(m.grace.lastDay, locale))}`}</P> : null}
         {m.currentPeriodEnd ? <P>{`${t.mbsPeriodEnds}: ${d(m.currentPeriodEnd)}`}</P> : null}
-        {m.cancelAtPeriodEnd ? <P muted>{t.mbsCancelAtEnd}</P> : null}
+        {/* Website RR-224: monthly (or yearly) dues renew on the card through Stripe, in test mode. */}
+        {m.onCardSubscription ? <P testID="dues-renewal">{`${t.mbsRenewal}: ${m.autoRenew ? (m.plan?.interval === 'year' ? t.mbsRenewYear : t.mbsRenewMonth) : t.mbsRenewStopped}`}</P> : null}
+        {m.cancelAtPeriodEnd && m.status !== 'canceled' ? <P muted testID="membership-ending">{m.paidThrough ? t.mbsEndsAfter.replace('{d}', d(m.paidThrough)) : t.mbsCancelAtEnd}</P> : null}
         <Text accessibilityRole="link" testID="mbs-payments" style={{ textDecorationLine: 'underline', marginTop: 6 }} onPress={() => router.push('/business/payments')}>{t.mbsPayments}</Text>
       </> : <P muted testID="mbs-none">{t.mbsNone}</P>}
       {apps.length ? <>

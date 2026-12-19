@@ -10,7 +10,7 @@ import { useMembership } from './membership';
 // The rest of the website's Settings, Membership tab (/portal/settings): the membership drive, Change your membership (cancel at period end,
 // resume, membership type) for the business owner, and What your membership includes. Same API: /v1/membership/program, /access,
 // /cancel, /resume, /choose-type. No payment is taken here.
-type Plan = { id: string; name: string; nameEs: string | null; priceCents: number | null; interval: string | null };
+type Plan = { id: string; name: string; nameEs: string | null; priceCents: number | null; interval: string | null; whoFor?: string | null };
 type Program = { drive: { running: boolean; name: string; lastDay: string; amountOpen: boolean; priceCents: number | null; interval: string | null } | null; types: Plan[] };
 type Access = { driveOn: boolean; tiersEnforced: boolean; inDrive: boolean; products: { key: string; label: string; allowed: boolean }[] };
 
@@ -27,9 +27,9 @@ export function MembershipMore({ biz, role, onChanged }: { biz: string; role: st
   const m = ms.data; const p = pg.data; const a = ac.data;
   const owner = role === 'owner';
   const amt = (c: number | null, i: string | null) => c == null ? t.mbsAmountTbd : `${money(c, locale)} ${i === 'year' ? t.mbsPerYear : i === 'month' ? t.mbsPerMonth : t.mbsOneTime}`;
-  const done = (f: () => Promise<unknown>) => async () => {
+  const done = (f: () => Promise<unknown>, ok: string = t.mcSaved) => async () => {
     setMsg(null);
-    try { await f(); setMsg({ tone: 'ok', text: t.mcSaved }); setReason(''); setSure(false); ms.reload(); ac.reload(); onChanged?.(); }
+    try { await f(); setMsg({ tone: 'ok', text: ok }); setReason(''); setSure(false); ms.reload(); ac.reload(); onChanged?.(); }
     catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
   const chosen = plan ?? (m?.plan as { id?: string } | null)?.id ?? null;
@@ -44,20 +44,21 @@ export function MembershipMore({ biz, role, onChanged }: { biz: string; role: st
       <Card testID="membership-change">
         <H2>{t.mcTitle}</H2>
         {msg ? <Notice tone={msg.tone} testID="membership-change-msg">{msg.text}</Notice> : null}
-        {!owner ? <P muted testID="membership-owner-only">{t.mcOwnerOnly}</P> : !m ? null : m.cancelAtPeriodEnd || m.status === 'canceled' ? <>
-          <P style={{ fontSize: 14 }}>{t.mcResumeNote}</P>
-          <Button title={t.mcResume} onPress={done(() => api('/v1/membership/resume', { body: { businessId: biz } }))} testID="membership-resume" />
+        {!owner ? <P muted testID="membership-owner-only">{t.mcOwnerOnly}</P> : !m ? null : m.status === 'canceled' ? <P style={{ fontSize: 14 }} testID="membership-ended">{t.mcEnded}</P> : m.cancelAtPeriodEnd ? <>
+          <P style={{ fontSize: 14 }}>{m.onCardSubscription ? t.mcResumeNoteCard : t.mcResumeNote}</P>
+          <Button title={t.mcResume} onPress={done(() => api('/v1/membership/resume', { body: { businessId: biz } }), t.mcResumedOk)} testID="membership-resume" />
         </> : <>
-          <P style={{ fontSize: 14 }}>{t.mcCancelNote}</P>
+          <P style={{ fontSize: 14 }}>{m.onCardSubscription ? t.mcCancelNoteCard : t.mcCancelNote}</P>
           <Field label={t.mcReason} value={reason} onChangeText={setReason} multiline maxLength={500} testID="membership-cancel-reason" />
           <Chip label={t.mcUnderstand} active={sure} onPress={() => setSure(!sure)} testID="membership-cancel-sure" />
           <Button kind="line" title={t.mcCancel} disabled={!sure}
-            onPress={done(() => api('/v1/membership/cancel', { body: { businessId: biz, ...(reason.trim() ? { reason: reason.trim() } : {}) } }))} testID="membership-cancel" />
+            onPress={done(() => api('/v1/membership/cancel', { body: { businessId: biz, ...(reason.trim() ? { reason: reason.trim() } : {}) } }), t.mcCanceledOk)} testID="membership-cancel" />
         </>}
-        {owner && m && p?.types.length && !['canceled', 'suspended', 'expired'].includes(m.status) ? <>
+        {owner && m && !m.onCardSubscription && p?.types.length && !['canceled', 'suspended', 'expired'].includes(m.status) ? <>
           <Eyebrow>{t.mcTypeTitle}</Eyebrow>
           <Row style={{ marginBottom: 8 }}>{p.types.map(x => <Chip key={x.id} label={`${locale === 'es' && x.nameEs ? x.nameEs : x.name}, ${amt(x.priceCents, x.interval)}`} active={chosen === x.id}
             onPress={() => setPlan(x.id)} testID="membership-type" />)}</Row>
+          {p.types.find(x => x.id === chosen)?.whoFor ? <P style={{ fontSize: 13 }} testID="membership-type-for">{t.mcFor.replace('{w}', p.types.find(x => x.id === chosen)!.whoFor!)}</P> : null}
           <P muted style={{ fontSize: 13 }}>{t.mcTypeNote}</P>
           <Button small kind="line" title={t.mcTypeSave} disabled={!chosen} onPress={done(() => api('/v1/membership/choose-type', { body: { businessId: biz, planId: chosen } }))} testID="membership-type-save" />
         </> : null}

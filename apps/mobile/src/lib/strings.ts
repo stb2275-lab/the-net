@@ -2691,6 +2691,18 @@ export const en = {
   sxIncludes: "Every sponsor package includes a paid membership for your business, for as long as the sponsorship runs.",
   fjSponsor: "Joining as a sponsor? Every sponsor package includes membership, so you can skip this step and apply to sponsor instead.",
   fjSponsorGo: "Apply to sponsor",
+  mbsRenewal: "Renewal",
+  mbsRenewMonth: "Renews automatically on your card each month",
+  mbsRenewYear: "Renews automatically on your card each year",
+  mbsRenewStopped: "Renewal stopped. No more charges after the current period.",
+  mcCancelNoteCard: "Canceling stops the automatic renewal on your card. Your membership runs to the end of the period you paid for, and your records stay available to export.",
+  mcResumeNoteCard: "Resume to turn the automatic renewal back on and keep your listing, story page and records active.",
+  mcFor: "For {w}",
+  mbsEndsAfter: "This membership is set to end after {d}.",
+  mcEnded: "Your membership has ended. Your records stay available to download. To come back, pay your dues again.",
+  mcResumedOk: "Resumed. Your membership continues.",
+  mcCanceledOk: "Canceled. Your membership stays active until the end of the period you paid for, then ends. You can resume before then.",
+  payFor_application: "First dues with your application",
 };
 
 export type Strings = typeof en;
@@ -5386,6 +5398,18 @@ export const es: Strings = {
   sxIncludes: "Cada paquete de patrocinio incluye una membresía pagada para su negocio, mientras dure el patrocinio.",
   fjSponsor: "¿Se une como patrocinador? Cada paquete de patrocinio incluye la membresía, así que puede omitir este paso y solicitar patrocinar.",
   fjSponsorGo: "Solicitar patrocinar",
+  mbsRenewal: "Renovación",
+  mbsRenewMonth: "Se renueva automáticamente en su tarjeta cada mes",
+  mbsRenewYear: "Se renueva automáticamente en su tarjeta cada año",
+  mbsRenewStopped: "Renovación detenida. No habrá más cargos después del periodo actual.",
+  mcCancelNoteCard: "Cancelar detiene la renovación automática en su tarjeta. Su membresía sigue hasta el final del periodo que pagó, y sus registros siguen disponibles para exportar.",
+  mcResumeNoteCard: "Reanude para volver a activar la renovación automática y mantener activos su listado, su página de historia y sus registros.",
+  mcFor: "Para {w}",
+  mbsEndsAfter: "Esta membresía terminará después del {d}.",
+  mcEnded: "Su membresía ha terminado. Sus registros siguen disponibles para descargar. Para regresar, pague sus cuotas de nuevo.",
+  mcResumedOk: "Reanudada. Su membresía continúa.",
+  mcCanceledOk: "Cancelada. Su membresía sigue activa hasta el final del periodo que pagó y luego termina. Puede reanudarla antes de esa fecha.",
+  payFor_application: "Primeras cuotas con su solicitud",
 };
 
 export const dictionaries = { en, es };

@@ -337,6 +337,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M133 | CRM Conversation inbox and the website catalog and report wording on the phone (website RR-202, RR-203) | 1 | 8ae98fc | READY FOR VERIFICATION |
 | RR-M134 | Testimonial requests on the phone (website RR-204) | 1 | f08043b | READY FOR VERIFICATION |
 | RR-M135 | Event meeting board with guest notes and CRM follow-ups on the phone (website RR-206) | 1 | 04722b8 | READY FOR VERIFICATION |
+| RR-M136 | Business launch requests and Collaborations on the phone (website RR-207, RR-208) | 1 | 5113164 | READY FOR VERIFICATION |
 | RR-194 | Click test pass 1, findings W-03 to W-06 and W-08 to W-14 (no register line) | 1 | a50a4e3 | READY FOR VERIFICATION |
 | RR-195 | Click test pass 1, finding W-01, and the menu part of W-02 (no register line) | 1 | b544a75 | READY FOR VERIFICATION |
 | RR-196 | Click test pass 1, findings W-02 (tabs) and W-07 (no register line) | 1 | 457dbfd | READY FOR VERIFICATION |

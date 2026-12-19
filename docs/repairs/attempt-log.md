@@ -331,5 +331,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M127 | Paid membership and the limited visitor preview | 1 | 86d79af | READY FOR VERIFICATION |
 | RR-M128 | THE NET Incubator and the Tax Credit Workforce page | 1 | 1530a6e | READY FOR VERIFICATION |
 | RR-M129 | Click test pass 1: signed-out My Business screens and the event row dot | 1 | a5ed19c | READY FOR VERIFICATION |
+| RR-M130 | Reworked sponsor program on the phone | 1 | 32b9a43 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

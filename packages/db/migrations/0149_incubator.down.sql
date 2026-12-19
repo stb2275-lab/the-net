@@ -1,0 +1,14 @@
+drop table if exists incubator_progress, incubator_attendance, incubator_sessions, incubator_enrollments, incubator_applications, incubator_mentors, incubator_track_items, incubator_cohorts;
+drop function if exists app.incubator_cohort_counts();
+drop function if exists app.incubator_public_mentors();
+drop function if exists app.incubator_certificate(text);
+drop function if exists app.incubator_graduate(uuid);
+drop function if exists app.incubator_session_roster(uuid);
+drop function if exists app.incubator_email(uuid);
+drop function if exists app.incubator_person(uuid);
+drop function if exists app.incubator_business(uuid);
+drop function if exists app.incubator_in_cohort(uuid);
+drop function if exists app.incubator_mentors_enrollment(uuid);
+drop function if exists app.incubator_my_mentor_id();
+delete from admin_role_assignments where role_id in (select id from admin_roles where key = 'incubator_admin');
+delete from admin_roles where key = 'incubator_admin';

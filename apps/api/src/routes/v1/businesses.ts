@@ -150,7 +150,9 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
       const b = (await t.query(`select b.* from businesses b where b.slug = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.slug])).rows[0];
       if (!b) throw notFound('business');
       const inds = (await t.query('select bi.industry_id, bi.trades, i.slug, i.name_en, i.name_es from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = $1', [b.id])).rows;
-      return { business: publicBusiness(b), industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
+      // RR-188: the Incubator graduate badge on the member page.
+      const grad = (await t.query('select app.incubator_graduate($1) g', [b.id])).rows[0].g;
+      return { business: { ...publicBusiness(b), incubatorGraduate: !!grad }, industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
     });
   });
 

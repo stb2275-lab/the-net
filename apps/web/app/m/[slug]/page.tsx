@@ -85,7 +85,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             <div className="member" style={{ marginBottom: 16 }}>
               <div className="avatar lg">{initials(biz.name)}</div>
               <div><h2 style={{ margin: 0 }}>{biz.name}</h2><div className="small muted">{[biz.city, biz.region].filter(Boolean).join(', ')}</div>
-                {biz.verified ? <span className="tag gold" style={{ marginTop: 8 }}>Verified member</span> : null}</div>
+                {biz.verified ? <span className="tag gold" style={{ marginTop: 8 }}>Verified member</span> : null}{biz.incubatorGraduate ? <> <a className="tag gold" style={{ marginTop: 8 }} href="/incubator" data-testid="incubator-graduate">THE NET Incubator graduate</a></> : null}</div>
             </div>
             {story ? <p>{typeof story === 'string' ? story : story.text}</p> : null}
             {biz.services ? <p className="small muted">{biz.services}</p> : null}

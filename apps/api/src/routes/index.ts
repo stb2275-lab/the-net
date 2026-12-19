@@ -3,6 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { authRoutes } from './v1/auth.js';
 import { businessRoutes } from './v1/businesses.js';
 import { membershipRoutes } from './v1/membership.js';
+import { incubatorRoutes } from './v1/incubator.js';
+import { workforceRoutes } from './v1/workforce.js';
 import { adminRoutes } from './v1/admin.js';
 import { adminMessageRoutes } from './v1/admin-messages.js';
 import { leadershipRoutes } from './v1/leadership.js';
@@ -89,6 +91,8 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(networkRevenueRoutes, { prefix: '/network-revenue' });
     await v1.register(businessRoutes, { prefix: '/businesses' });
     await v1.register(membershipRoutes, { prefix: '/membership' });
+    await v1.register(incubatorRoutes, { prefix: '/incubator' });
+    await v1.register(workforceRoutes, { prefix: '/workforce' });
     await v1.register(adminRoutes, { prefix: '/admin' });
     await v1.register(adminMessageRoutes, { prefix: '/admin-messages' });
     await v1.register(leadershipRoutes, { prefix: '/leadership' });

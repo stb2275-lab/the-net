@@ -172,6 +172,10 @@ export default async function Home() {
             <Feature icon="members" title="Send referrals" href="/members">When someone needs what a member does, send them over. Bring three businesses in and you get introductions back.</Feature>
             <Feature icon="crm" title="Take on work together" href="/community">Team up in a shared room to bid on a job, teach a class or run a project.</Feature>
           </div>
+          <div className="grid g2" style={{ marginTop: 28 }} data-testid="home-programs">
+            <Feature icon="academy" title="Incubator" href="/incubator">New and young business owners train with members who volunteer, get a mentor and graduate.</Feature>
+            <Feature icon="members" title="Tax Credit Workforce" href="/workforce">Thinking about hiring someone with a record? See the tax credit, the free bond and who will send you good people.</Feature>
+          </div>
         </div>
       </section>
       {sections.filter(x => x.visible && blocks[x.key]).map(x => <Fragment key={x.key}>{blocks[x.key]}</Fragment>)}

@@ -170,7 +170,30 @@ function AdResults({ biz }: { biz: string }) {
 
 type MonthRep = { business: { id: string; name: string }; month: string; from: string; to: string; months: string[]; partial: boolean;
   totals: { impressions: number; clicks: number; inquiries: number; sponsorPageVisits: number; sponsorPageQuestions: number; memberPageVisits: number; productViews: number; productInquiries: number; conversions: number; conversionValueCents: number };
-  placements: Results['placements']; definitions: Record<string, string> };
+  placements: Results['placements']; definitions: Record<string, string>;
+  program?: Program; priorMonth?: { month: string; totals: MonthRep['totals']; program: Program }; yearToDate?: { from: string; to: string; totals: MonthRep['totals']; program: Program } };
+type Program = { offersClaimed: number; sponsoredEvents: number; eventRegistrations: number; eventCheckIns: number; introductionsProposed: number; acceptedIntroductions: number;
+  memberReportedCents: number | null; deliverablesDone: number; deliverablesTotal: number };
+type Col = { totals: MonthRep['totals']; program: Program };
+
+// Website RR-193: this month next to the month before and the year to date, with the program measures from the sponsor plan.
+function ProgramTable({ r }: { r: MonthRep }) {
+  const { t, locale } = useI18n();
+  if (!r.program || !r.priorMonth || !r.yearToDate) return null;
+  const cols: Col[] = [{ totals: r.totals, program: r.program }, r.priorMonth, r.yearToDate];
+  const heads = [monthLabel(r.month, locale), monthLabel(r.priorMonth.month, locale), t.sprYtd];
+  const rows: [string, (x: Col) => string][] = [[t.smrSeen, x => String(x.totals.impressions)], [t.smrClicks, x => String(x.totals.clicks)], [t.smrPlacementQs, x => String(x.totals.inquiries)],
+    [t.smrSponsorVisits, x => String(x.totals.sponsorPageVisits)], [t.sprOffers, x => String(x.program.offersClaimed)], [t.sprEvents, x => String(x.program.sponsoredEvents)],
+    [t.sprSignups, x => String(x.program.eventRegistrations)], [t.sprCheckins, x => String(x.program.eventCheckIns)], [t.sprProposed, x => String(x.program.introductionsProposed)],
+    [t.sprAccepted, x => String(x.program.acceptedIntroductions)], [t.sprReported, x => x.program.memberReportedCents == null ? t.sprWait : money(x.program.memberReportedCents, locale)],
+    [t.sprDeliv, x => t.sprOf.replace('{a}', String(x.program.deliverablesDone)).replace('{b}', String(x.program.deliverablesTotal))]];
+  return <View testID="sponsor-program-results" style={{ marginVertical: 10 }}>
+    {rows.map(([l, f]) => <View key={l} testID="spr-row" style={{ marginBottom: 6 }}>
+      <P style={{ fontWeight: '700', fontSize: 14 }}>{l}</P>
+      <P style={{ fontSize: 13 }} testID="spr-values">{cols.map((c, i) => `${heads[i]}: ${f(c)}`).join(' · ')}</P>
+    </View>)}
+  </View>;
+}
 
 // Website RR-145 (EIE-0467 and others): one Central month of the business's sponsor results, any of the last 12 months (GET /v1/governance/ads/report).
 function MonthReport({ biz }: { biz: string }) {
@@ -189,6 +212,7 @@ function MonthReport({ biz }: { biz: string }) {
     <Row style={{ marginBottom: 8 }}>{data.months.map(m => <Chip key={m} label={monthLabel(m, locale)} active={data.month === m} onPress={() => setMonth(m)} testID={`smr-month-${m}`} />)}</Row>
     <P muted style={{ fontSize: 13 }} testID="smr-period">{`${monthLabel(data.month, locale)}, ${day(data.from, locale)} ${t.gvTo} ${day(data.to, locale)}${data.partial ? `, ${t.smrToDate}` : ''}.`}</P>
     {figs.map(([l, v]) => <P key={l} testID="smr-fig">{`${l}: ${v}`}</P>)}
+    <ProgramTable r={data} />
     {data.placements.length ? data.placements.map(p => <View key={p.id} testID="smr-placement" style={{ marginTop: 8 }}>
       <P style={{ fontWeight: '700' }}>{`${p.headline} · ${tx[`gvSlot_${p.slot}`] ?? p.slot}`}</P>
       <P muted style={{ fontSize: 13 }}>{`${p.startsOn} ${t.gvTo} ${p.endsOn} · ${tx[`gvAdSt_${p.status}`] ?? p.status}`}</P>

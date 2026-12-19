@@ -7427,6 +7427,152 @@ test('click test pass 1 fixes on the phone (M-01, M-03): signed out, every My Bu
   for (const x of await tid('event-row-where').allTextContents()) assert.ok(!/^\s*·/.test(x), `row starts with a dot: ${x}`);
 });
 
+test('reworked sponsor program on the phone (website RR-190, RR-192, RR-193): a visitor reads the sponsor page with the office package and asks for a conversation, a member opens to sponsor introductions and answers two, the sponsor sees its manager, sends feedback and the accepted introduction, and the month report shows the program rows', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const admin = fx.admin.token; const a = fx.a; const b = fx.b; const c = fx.c;
+  const pkgName = `Program ${fx.tag}`.slice(0, 60);
+  await ok('POST', '/v1/spotlight/sponsors/tiers', { token: admin, body: { key: 'mpg' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20), name: pkgName, kind: 'program', fits: 'Companies backing new owners',
+    activeLimit: 3, categoryExclusive: true, placements: ['Home page', 'Events'], introsPerQuarter: 4, speakingSeats: 1, spotlightInterviews: 2, benefits: [`Name on the Incubator ${fx.tag}`] } });
+  const tiers = (await ok('GET', '/v1/spotlight/sponsors/tiers')).tiers;
+  const mine = tiers.find(x => x.name === pkgName);
+  const facts = await ok('GET', '/v1/spotlight/sponsors/facts');
+  const current = (await ok('GET', '/v1/spotlight/sponsors/current')).sponsors;
+
+  // A visitor with no session: Discover opens the sponsor page, which matches the API, and the conversation request reaches the office.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage(); const gid = (id) => g.getByTestId(id);
+  try {
+    await g.goto(`${APP}/discover`); await g.waitForLoadState('networkidle');
+    await gid('discover-sponsors').click();
+    await gid('sponsors-page').waitFor();
+    await g.getByText('Sponsor the network where businesses grow each other').waitFor();
+    const shown = [facts.memberBusinesses, facts.industries, facts.networkEvents, facts.spotlightFeatures, facts.reportedCents].filter(n => n > 0).length;
+    assert.equal(await gid('sp-fact').count(), shown);
+    if (facts.memberBusinesses > 0) { const f0 = (await gid('sp-fact').first().innerText()).split('\n').map(x => x.trim()).filter(Boolean); assert.deepEqual(f0, [String(facts.memberBusinesses), 'member businesses']); }
+    assert.equal(await gid('sp-reason').count(), 5);
+    await gid('sp-reason').filter({ hasText: 'You have a person, not a portal' }).waitFor();
+    assert.equal(await gid('sp-package').count(), tiers.length);
+    const card = gid('sp-package').filter({ hasText: pkgName });
+    assert.equal(await card.getByTestId('sp-price').innerText(), 'Price on request');
+    await card.getByText('Fits: Companies backing new owners').waitFor();
+    assert.deepEqual(await card.getByTestId('sp-line').allInnerTexts(), ['• One sponsor per business category', '• 2 Spotlight interviews a year', '• One speaking or panel seat a year',
+      '• Up to 4 introductions a quarter with members who said yes to them', '• Shown in: Home page, Events', `• Name on the Incubator ${fx.tag}`, '• Monthly sponsor report']);
+    assert.equal(await card.getByTestId('sp-spots').innerText(), mine.spotsLeft == null ? 'Open' : mine.spotsLeft === 1 ? '1 spot open' : `${mine.spotsLeft} spots open`);
+    assert.equal(mine.spotsLeft, 3);
+    assert.equal(await gid('sp-report-line').count(), 10);
+    await gid('sp-report-sample').getByText('Every number comes from records on THE NET. Nothing is estimated.', { exact: false }).waitFor();
+    assert.equal(await gid('sp-current-row').count(), current.length);
+    if (!current.length) await gid('sp-founding').waitFor();
+    assert.equal(await gid('sp-step').count(), 5);
+    assert.equal(await gid('sp-send').isDisabled(), true);
+    await gid('sp-company').fill(`Acme Lending ${fx.tag}`);
+    await gid('sp-name').fill('Dana Reyes');
+    await gid('sp-email').fill('dana@example.com');
+    await gid('sp-interest').filter({ hasText: pkgName }).click();
+    await gid('sp-message').fill('Backing the Incubator next year.');
+    await gid('sp-send').click();
+    await gid('sp-sent').filter({ hasText: 'Thanks. The sponsorship office has your request and will reach out.' }).waitFor();
+    const inq = (await ok('GET', '/v1/spotlight/sponsors/inquiries', { token: admin })).inquiries.find(x => x.company === `Acme Lending ${fx.tag}`);
+    assert.deepEqual([inq.contactName, inq.email, inq.interest, inq.message, inq.stage], ['Dana Reyes', 'dana@example.com', pkgName, 'Backing the Incubator next year.', 'inquiry']);
+    await gid('sp-start').click();
+    await g.waitForURL(/sign-in/);
+  } finally { await gctx.close(); }
+
+  // Gamma becomes an active sponsor: an agreement on its approved application, accepted by its owner and activated by the office.
+  const gApp = await ok('POST', '/v1/spotlight/sponsors/applications', { token: c.user.token, body: { businessId: c.business.id, tierId: mine.id } });
+  const gPdf = Buffer.from('%PDF-1.4\n% ' + gApp.id + '\n%%EOF').toString('base64');
+  const gDoc = await ok('POST', `/v1/sponsorship/applications/${gApp.id}/agreement`, { token: admin, body: { title: 'Sponsorship agreement', fileName: 'a.pdf', contentBase64: gPdf } });
+  await ok('POST', `/v1/sponsorship/applications/${gApp.id}/sign`, { token: c.user.token, body: { fullName: 'Owner Name', title: 'Owner', agreementSha256: gDoc.sha256, agree: true } });
+  await ok('POST', `/v1/sponsorship/applications/${gApp.id}/decision`, { token: admin, body: { decision: 'approved', note: 'Approved' } });
+  const cday = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(d);
+  const gAg = await ok('POST', '/v1/spotlight/sponsors/agreements', { token: admin, body: { applicationId: gApp.id, startsOn: cday(new Date()), endsOn: cday(new Date(Date.now() + 60 * 864e5)), amountCents: 0, slot: 'home', exclusive: false, terms: `Program sponsorship ${fx.tag}.`, deliverables: ['Name on the Incubator page'] } });
+  await ok('POST', `/v1/spotlight/sponsors/agreements/${gAg.id}/respond`, { token: c.user.token, body: { decision: 'accept', attest: true } });
+  await ok('POST', `/v1/spotlight/sponsors/agreements/${gAg.id}/activate`, { token: admin, body: { confirmed: true } });
+  try {
+  // Alpha says yes to sponsor introductions on the phone, accepts one from Gamma and declines a second with a note.
+  const prefs = async () => ok('GET', `/v1/spotlight/sponsors/intro-prefs?businessId=${a.business.id}`, { token: a.user.token });
+  await page.evaluate(x => sessionStorage.setItem('thenet.session', x), a.user.token);
+  try {
+    await go('/business/sponsorship');
+    await tid('sp-intros').waitFor();
+    assert.equal(await tid('sp-intros-status').innerText(), (await prefs()).open ? 'You are open to sponsor introductions.' : 'You are not taking sponsor introductions.');
+    if (!(await prefs()).open) {
+      await tid('sp-intros-toggle').filter({ hasText: 'Yes, introduce me to sponsors' }).click();
+      await tid('sp-intros-status').filter({ hasText: 'You are open to sponsor introductions.' }).waitFor();
+    }
+    assert.equal((await prefs()).open, true);
+    const one = await ok('POST', '/v1/spotlight/sponsors/introductions', { token: admin, body: { sponsorBusinessId: c.business.id, memberBusinessId: a.business.id, purpose: `Gamma insures member events ${fx.tag}` } });
+    await go('/business/sponsorship');
+    const row = tid('sp-intro-for-you').filter({ hasText: `Gamma insures member events ${fx.tag}` });
+    await row.filter({ hasText: c.name }).waitFor();
+    await row.getByTestId('sp-intro-accept').click();
+    await row.getByTestId('sp-intro-state').filter({ hasText: 'Accepted' }).waitFor();
+    const two = await ok('POST', '/v1/spotlight/sponsors/introductions', { token: admin, body: { sponsorBusinessId: c.business.id, memberBusinessId: a.business.id, purpose: `Second idea for the two ${fx.tag}` } });
+    await go('/business/sponsorship');
+    const row2 = tid('sp-intro-for-you').filter({ hasText: `Second idea for the two ${fx.tag}` });
+    await row2.getByTestId('sp-intro-note').fill('Not this quarter');
+    await row2.getByTestId('sp-intro-decline').click();
+    await row2.getByTestId('sp-intro-state').filter({ hasText: 'Declined' }).waitFor();
+    await row2.getByText('Your note: Not this quarter').waitFor();
+    const list = (await prefs()).introductions;
+    assert.deepEqual([list.find(x => x.id === one.id).status, list.find(x => x.id === two.id).status, list.find(x => x.id === two.id).declineNote], ['accepted', 'declined', 'Not this quarter']);
+  } finally { await page.evaluate(x => sessionStorage.setItem('thenet.session', x), token); }
+
+  // Gamma, the active sponsor: its manager, the half-year feedback form and the introduction Alpha accepted.
+  const rel = () => ok('GET', `/v1/spotlight/sponsors/my-relationship?businessId=${c.business.id}`, { token: c.user.token });
+  assert.equal((await rel()).active, true);
+  await ok('PUT', `/v1/spotlight/sponsors/${c.business.id}/manager`, { token: admin, body: { managerId: fx.admin.id } });
+  const r1 = await rel();
+  await page.evaluate(x => sessionStorage.setItem('thenet.session', x), c.user.token);
+  try {
+  await go('/business/sponsorship');
+  await tid('sp-mine').waitFor();
+  assert.equal(await tid('sp-mine-manager').innerText(), `Your sponsor manager is ${r1.manager}. Reach them through the network office.`);
+  const [y, h] = r1.period.split('-H');
+  const half = `${h === '1' ? 'January to June' : 'July to December'} ${y}`;
+  if (r1.feedbackDue) {
+    await tid('sp-feedback').getByText(`How is the sponsorship going? (${half})`).waitFor();
+    assert.equal(await tid('sp-feedback-send').isDisabled(), true);
+    await tid('sp-goals-partly').click();
+    await tid('sp-most').fill('The Spotlight interview');
+    await tid('sp-feedback-send').click();
+    await tid('sp-mine-msg').filter({ hasText: 'Thank you. Your feedback went to your sponsor manager.' }).waitFor();
+  }
+  await tid('sp-feedback-done').filter({ hasText: `Feedback sent for ${half}. Thank you.` }).waitFor();
+  const r2 = await rel();
+  assert.equal(r2.feedbackDue, false);
+  assert.equal(r2.feedback[0].goalsMet, 'partly');
+  assert.equal(await tid('sp-mine-intro').count(), r2.introductions.length);
+  await tid('sp-mine-intro').filter({ hasText: `${a.name} · Gamma insures member events ${fx.tag}` }).waitFor();
+  assert.equal(await tid('sp-mine-intro').filter({ hasText: `Second idea for the two ${fx.tag}` }).count(), 0, 'a declined introduction is not shown to the sponsor');
+
+  // The monthly sponsor report on Governance, Ads: the program rows for this month, last month and the year to date, as the API gives them.
+    const rep = await ok('GET', `/v1/governance/ads/report?businessId=${c.business.id}`, { token: c.user.token });
+    assert.ok(rep.program && rep.priorMonth && rep.yearToDate);
+    await go('/business/governance?tab=ads');
+    const P = tid('sponsor-program-results');
+    await P.waitFor();
+    const mon = (m) => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const cols = [rep, rep.priorMonth, rep.yearToDate]; const heads = [mon(rep.month), mon(rep.priorMonth.month), 'Year to date'];
+    const val = { Seen: x => x.totals.impressions, Clicks: x => x.totals.clicks, 'Questions from placements': x => x.totals.inquiries, 'Sponsor page visits': x => x.totals.sponsorPageVisits,
+      'Member offers claimed': x => x.program.offersClaimed, 'THE NET events that named you': x => x.program.sponsoredEvents, 'Sign-ups at those events': x => x.program.eventRegistrations,
+      'Check-ins at those events': x => x.program.eventCheckIns, 'Introductions proposed': x => x.program.introductionsProposed, 'Introductions members accepted': x => x.program.acceptedIntroductions,
+      'Business members reported doing with you': x => x.program.memberReportedCents == null ? 'Shown once 3 members report' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: x.program.memberReportedCents % 100 === 0 ? 0 : 2 }).format(x.program.memberReportedCents / 100),
+      'Package deliverables done': x => `${x.program.deliverablesDone} of ${x.program.deliverablesTotal}` };
+    const rows = await P.getByTestId('spr-row').all();
+    assert.equal(rows.length, 12);
+    for (const [i, l] of Object.keys(val).entries()) {
+      assert.equal(await rows[i].locator('div').first().innerText(), l);
+      assert.equal(await rows[i].getByTestId('spr-values').innerText(), cols.map((x, k) => `${heads[k]}: ${val[l](x)}`).join(' · '));
+    }
+  } finally { await page.evaluate(x => sessionStorage.setItem('thenet.session', x), token); }
+  } finally {
+    await call('POST', `/v1/spotlight/sponsors/agreements/${gAg.id}/end`, { token: admin, body: { reason: 'End of the phone test' } });
+    await call('POST', `/v1/sponsorship/applications/${gApp.id}/decision`, { token: admin, body: { decision: 'ended', note: 'Term over' } });
+  }
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

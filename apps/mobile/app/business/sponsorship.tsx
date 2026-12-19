@@ -12,6 +12,7 @@ import { saveBytes } from '../../src/lib/files';
 import { statusMeaning } from '../../src/lib/statusmeaning';
 import { SponsorVendors, SponsorVendorForm } from '../../src/components/sponsorvendors';
 import { withMember } from '../../src/components/membergate';
+import { MemberIntros, SponsorSide } from '../../src/components/sponsorrelations';
 
 // Becoming a sponsor of THE NET, the same steps as the website's /portal/sponsors: apply for a tier, open the agreement the network office
 // uploads, sign it with full name and title, and after approval download the 501(c)(3) documents and accept the term agreement.
@@ -103,6 +104,7 @@ function Sponsorship() {
       <LoadState loading={base.loading} error={base.error} offline={base.offline} onRetry={base.reload} hasData={!!base.data} />
       {msg ? <Notice tone={msg.tone} testID="sx-msg">{msg.text}</Notice> : null}
       {base.data ? <>
+        {business ? <MemberIntros key={'mi' + business.id} businessId={business.id} /> : null}
         {a ? <Card testID="sx-application">
           <H2>{`${a.tier} ${t.sxSponsorship}`}</H2>
           <P testID="sx-status" style={{ fontWeight: '700' }}>{tx[`sxSt_${a.status}`] ?? a.status}</P>
@@ -147,6 +149,7 @@ function Sponsorship() {
           {(x.benefits ?? []).length ? <P style={{ fontSize: 13 }}>{(x.benefits ?? []).join('. ')}</P> : null}
         </Card>) : <P muted>{t.sxNoTiers}</P>}
 
+        {business && apps.some(x => x.status === 'approved' || x.status === 'ended') ? <SponsorSide key={'ss' + business.id} businessId={business.id} /> : null}
         {hasTerms ? <>
           <H2>{t.sxTerms}</H2>
           {ag.error ? <Notice tone="error">{errorText(ag.error, t)}</Notice> : null}

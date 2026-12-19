@@ -56,6 +56,7 @@ function Nav() {
         <Stack.Screen name="incubator/certificate/[code]" options={{ title: t.inCertTitle }} />
         <Stack.Screen name="workforce" options={{ title: t.discoverWorkforce }} />
         <Stack.Screen name="spotlight/ask/[id]" options={{ title: t.spotlightOfMonth }} />
+        <Stack.Screen name="sponsors/index" options={{ title: t.spgEyebrow }} />
         <Stack.Screen name="sponsors/[slug]" options={{ title: t.sponsorProfile }} />
         <Stack.Screen name="c/[token]" options={{ title: t.businessCard }} />
         <Stack.Screen name="f/[token]" options={{ title: t.lqTitle }} />

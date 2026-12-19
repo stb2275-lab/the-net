@@ -48,7 +48,7 @@ export type Target =
   | { screen: 'members'; tab: 'members' | 'social' | 'map' | 'chapters' }
   | { screen: 'publishing' }
   | { screen: 'scoreboard' }
-  | { screen: 'publicPage'; path: '/communities' | '/government-bids' | '/grant-opportunities' | '/media' | '/contact' | '/about' | '/products' | '/academy' | '/community' | '/incubator' | '/workforce' }
+  | { screen: 'publicPage'; path: '/communities' | '/government-bids' | '/grant-opportunities' | '/media' | '/contact' | '/about' | '/products' | '/academy' | '/community' | '/incubator' | '/workforce' | '/sponsors' }
   | { screen: 'incubator'; tab?: 'apply' | 'mentor' }
   | { screen: 'incubatorCert'; code: string }
   | { screen: 'shares' }
@@ -241,7 +241,7 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   if (a === 'scoreboard' && !b) return { screen: 'scoreboard' };
   // Website RR-100 public pages: industry communities, open government bids and grant opportunities.
   // The Event Gallery (/media) and the membership office form (/contact).
-  if ((a === 'communities' || a === 'government-bids' || a === 'grant-opportunities' || a === 'media' || a === 'contact' || a === 'about' || a === 'products' || a === 'academy' || a === 'community' || a === 'incubator' || a === 'workforce') && !b) return { screen: 'publicPage', path: `/${a}` as '/communities' };
+  if ((a === 'communities' || a === 'government-bids' || a === 'grant-opportunities' || a === 'media' || a === 'contact' || a === 'about' || a === 'products' || a === 'academy' || a === 'community' || a === 'incubator' || a === 'workforce' || a === 'sponsors') && !b) return { screen: 'publicPage', path: `/${a}` as '/communities' };
   // Website RR-188 and RR-189: the Incubator (public page, certificate check, portal page) and the Tax Credit Workforce page.
   if (a === 'incubator' && b === 'certificate' && c && /^[A-Za-z0-9]{10}$/.test(c)) return { screen: 'incubatorCert', code: c.toUpperCase() };
   if (a === 'portal' && b === 'incubator' && !c) { const tb = new URLSearchParams(query).get('tab'); return tb === 'apply' || tb === 'mentor' ? { screen: 'incubator', tab: tb } : { screen: 'incubator' }; }

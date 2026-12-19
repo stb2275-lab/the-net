@@ -82,13 +82,13 @@ describe('recognition', () => {
 
 describe('credentials', () => {
   it('numbers stay private and a different reviewer verifies', async () => {
-    const cr = (await inj(a.user, 'POST', '/credentials', { businessId: a.business.id, kind: 'Contractor license', issuer: 'City of Dallas', number: 'TX-55-1234', expiresOn: '2030-01-01' })).json().id;
+    const cr = (await inj(a.user, 'POST', '/credentials', { businessId: a.business.id, kind: 'Contractor license', issuer: 'City of Dallas', jurisdiction: 'Dallas, Texas', scope: 'Commercial contractor', number: 'TX-55-1234', expiresOn: '2030-01-01', showOnProfile: true })).json().id;
     const own = (await inj(a.user, 'GET', `/credentials?businessId=${a.business.id}`)).json().credentials[0];
     expect(own).toMatchObject({ numberLast4: '1234', status: 'submitted' });
     expect((await inj(a.user, 'GET', `/credentials/${cr}/number`)).json().number).toBe('TX-55-1234');
     expect((await inj(c.user, 'GET', `/credentials?businessId=${a.business.id}`)).json().credentials).toHaveLength(0);
     expect((await inj(c.user, 'GET', `/credentials/${cr}/number`)).statusCode).toBe(404);
-    expect((await inj(admin2, 'POST', `/credentials/${cr}/review`, { decision: 'verified', note: 'Checked the city license lookup.' })).statusCode).toBe(200);
+    expect((await inj(admin2, 'POST', `/credentials/${cr}/review`, { decision: 'verified', method: 'issuer_lookup', note: 'Checked the city license lookup.' })).statusCode).toBe(200);
     const seen = (await inj(c.user, 'GET', `/credentials?businessId=${a.business.id}`)).json().credentials[0];
     expect(seen).toMatchObject({ status: 'verified', numberLast4: null });
   });

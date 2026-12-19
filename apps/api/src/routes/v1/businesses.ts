@@ -1,3 +1,4 @@
+import { publicCredentialBadges } from '../../lib/verification.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
@@ -51,7 +52,7 @@ const handle = (re: RegExp, label: string) => z.string().trim().transform(v => v
 export const publicBusiness = (b: Record<string, any>) => ({
   id: b.id, slug: b.slug, name: b.display_name, primaryIndustryId: b.primary_industry_id, summary: b.summary, services: b.services_text,
   offersToMembers: b.offers_to_members, seeksFromMembers: b.seeks_from_members, website: b.website, city: b.city, region: b.region, country: b.country,
-  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, qualifications: b.qualifications ?? null, socialLinks: b.social_links ?? [], verified: b.verification_status === 'verified',
+  serviceArea: b.service_area, serviceScope: b.service_scope, businessSize: b.business_size, referralPreferences: b.referral_preferences, availabilityStatus: b.availability_status, qualifications: b.qualifications ?? null, socialLinks: b.social_links ?? [], verified: (b.effective_verification ?? b.verification_status) === 'verified',
   logoAssetId: b.logo_asset_id,
   socialHandles: socialHandles(b),
 });
@@ -121,12 +122,12 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
         if (q.q) { vals.push(q.q); where.push(`(b.search @@ websearch_to_tsquery('simple', $${vals.length}) or b.display_name % $${vals.length})`); }
         if (q.city) { vals.push('%' + q.city + '%'); where.push(`(b.city ilike $${vals.length} or b.service_area ilike $${vals.length})`); }
         if (q.scope) { vals.push(q.scope); where.push(`b.service_scope = $${vals.length}`); }
-        if (q.verifiedOnly) where.push(`b.verification_status = 'verified'`);
+        if (q.verifiedOnly) where.push(`app.business_verification_state(b.id) = 'verified'`);
         vals.push(limit + 1); const lim = vals.length; vals.push(off);
         const r = await t.query(`with given as (
             select business_id from app.month_shares_given($1::date)
           ), g as (select business_id, count(*)::int n from given group by business_id)
-          select b.*, coalesce(g.n, 0) shares_given from businesses b left join g on g.business_id = b.id where ${where.join(' and ')}
+          select b.*, app.business_verification_state(b.id) effective_verification, coalesce(g.n, 0) shares_given from businesses b left join g on g.business_id = b.id where ${where.join(' and ')}
           order by coalesce(g.n, 0) desc, b.display_name, b.id limit $${lim} offset $${vals.length}`, vals);
         const rows = r.rows.slice(0, limit); const more = r.rows.length > limit;
         return { sort: 'shares', month: m.slice(0, 7), businesses: rows.map(b => ({ ...publicBusiness(b), sharesGiven: b.shares_given })),
@@ -142,10 +143,10 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
       if (q.industryId) { vals.push(q.industryId); where.push(`exists (select 1 from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = b.id and (i.id = $${vals.length} or i.parent_id = $${vals.length}))`); }
       if (q.city) { vals.push('%' + q.city + '%'); where.push(`(b.city ilike $${vals.length} or b.service_area ilike $${vals.length})`); }
       if (q.scope) { vals.push(q.scope); where.push(`b.service_scope = $${vals.length}`); }
-      if (q.verifiedOnly) where.push(`b.verification_status = 'verified'`);
+      if (q.verifiedOnly) where.push(`app.business_verification_state(b.id) = 'verified'`);
       if (q.cursor && full) { vals.push(q.cursor); where.push(`b.display_name || '|' || b.id > $${vals.length}`); }
       vals.push(limit + 1);
-      const r = await t.query(`select b.* from businesses b where ${where.join(' and ')} order by b.display_name || '|' || b.id limit $${vals.length}`, vals);
+      const r = await t.query(`select b.*, app.business_verification_state(b.id) effective_verification from businesses b where ${where.join(' and ')} order by b.display_name || '|' || b.id limit $${vals.length}`, vals);
       const rows = r.rows.slice(0, limit); const more = r.rows.length > limit;
       return { businesses: rows.map(publicBusiness), nextCursor: full && more ? `${rows.at(-1)!.display_name}|${rows.at(-1)!.id}` : null, preview: full ? null : { limit, more } };
     });
@@ -153,12 +154,12 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get('/by-slug/:slug', { schema: { tags: ['businesses'], params: z.object({ slug: z.string().max(80) }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {
-      const b = (await t.query(`select b.* from businesses b where b.slug = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.slug])).rows[0];
+      const b = (await t.query(`select b.*, app.business_verification_state(b.id) effective_verification from businesses b where b.slug = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.slug])).rows[0];
       if (!b) throw notFound('business');
       const inds = (await t.query('select bi.industry_id, bi.trades, i.slug, i.name_en, i.name_es from business_industries bi join industries i on i.id = bi.industry_id where bi.business_id = $1', [b.id])).rows;
       // RR-188: the Incubator graduate badge on the member page.
       const grad = (await t.query('select app.incubator_graduate($1) g', [b.id])).rows[0].g;
-      return { business: { ...publicBusiness(b), incubatorGraduate: !!grad }, industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
+      return { business: { ...publicBusiness(b), incubatorGraduate: !!grad }, verifiedCredentials: await publicCredentialBadges(t, b.id), industries: inds.map(i => ({ id: i.industry_id, slug: i.slug, nameEn: i.name_en, nameEs: i.name_es, trades: i.trades })) };
     });
   });
 
@@ -227,7 +228,7 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
   // RR-87: a listed member business by id (the public fields only), for Invite to collaborate.
   app.get('/:id', { schema: { tags: ['businesses'], params: z.object({ id: z.string().uuid() }) } }, async (req) => {
     return app.db.tx(req.ctx(), async t => {
-      const b = (await t.query(`select b.* from businesses b where b.id = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.id])).rows[0];
+      const b = (await t.query(`select b.*, app.business_verification_state(b.id) effective_verification from businesses b where b.id = $1 and (app.biz_listed(b.id) or app.in_biz(b.id))`, [req.params.id])).rows[0];
       if (!b) throw notFound('business');
       return { business: publicBusiness(b) };
     });

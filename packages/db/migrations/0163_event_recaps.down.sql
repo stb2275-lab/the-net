@@ -1,0 +1,11 @@
+drop policy em_recap_read on event_media;
+drop policy em_recap_insert on event_media;
+drop policy em_recap_update on event_media;
+alter table event_media drop column caption,drop column rights_confirmed_by,drop column rights_confirmed_at,drop column recap_state,drop column removed_reason,drop column added_at;
+create policy em_read on event_media for select using (exists (select 1 from events e where e.id = event_id));
+create policy em_write on event_media for all using (app.event_owner(event_id)) with check (app.event_owner(event_id));
+drop function app.event_recap_asset(uuid,uuid,text);
+drop function app.event_recap_staff(uuid);
+drop function app.event_recap_host(uuid);
+drop function app.event_recap_visible(uuid);
+select app.grant_runtime();

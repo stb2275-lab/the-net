@@ -49,6 +49,10 @@ await boss.work('membership.dues_grace', async () => { await db.system(t => appl
 await boss.work('notifications.digest', async () => { await queueNotificationDigests(db, cfg); });
 // Classification only. There is no sending service handler.
 await boss.work('outbox.readiness', async () => { await evaluateOutboundReadiness(db); });
+// RR-231: data retention. Only categories the office gave a keep period are trimmed; blank keeps everything (the default).
+await boss.work('retention.apply', async () => { await db.system(async t => {
+  for (const r of (await t.query('select category from retention_policies where keep_days is not null')).rows) await t.query('select app.retention_apply($1)', [r.category]);
+}); });
 
 // Schedules are idempotent: pg-boss keeps one schedule per queue name.
 await boss.schedule('posts.publish_due', '* * * * *');
@@ -73,6 +77,7 @@ await boss.schedule('privacy.expire_copies', '23 * * * *');
 await boss.schedule('membership.comp_end', '7 * * * *');
 // RR-126: dues grace period and lapse after it.
 await boss.schedule('membership.dues_grace', '11 * * * *');
+await boss.schedule('retention.apply', '47 8 * * *');
 await boss.schedule('notifications.digest', '*/10 * * * *');
 await boss.schedule('outbox.readiness', '*/2 * * * *');
 

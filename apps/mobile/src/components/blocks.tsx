@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Image, Linking, Pressable, Share, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Card, Eyebrow, H2, P, Row, Button } from './ui';
@@ -16,6 +16,8 @@ const price = (i: { pricingMode: string; priceCents: number | null }, l: 'en' | 
 
 export function SpotlightCard({ x, full }: { x: Spotlight; full?: boolean }) {
   const { t, locale } = useI18n();
+  // Website RR-227: showing the full story counts one visit for the business's Spotlight results (POST /v1/pages/views kind spotlight); its own team is not counted.
+  useEffect(() => { if (full) api('/v1/pages/views', { body: { kind: 'spotlight', featureId: x.id } }).catch(() => {}); }, [full, x.id]);
   return (
     <Card dark testID="spotlight-feature">
       {x.coverUrl ? <Image source={{ uri: x.coverUrl }} accessibilityLabel={`${x.business.name}, ${t.spotlightOfMonth}`} style={{ width: '100%', height: 200, borderRadius: 10, marginBottom: space(3) }} resizeMode="cover" /> : null}

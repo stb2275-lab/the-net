@@ -8583,6 +8583,45 @@ test('monthly dues on the phone (website RR-224): a card subscription shows that
   assert.equal(await tid('dues-renewal').count(), 0, 'no card subscription, no renewal line');
 });
 
+test('Spotlight results on the phone (website RR-227): showing a Spotlight story counts a visit, and the featured business reads its visits, questions and deals won on the Interviews screen as the API reports them', async () => {
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const a = fx.a;
+  // The page member (not on Alpha's team) opens the Spotlight stories; the phone posts one Spotlight visit for Alpha's story.
+  const sent = page.waitForRequest(r => r.url().includes('/v1/pages/views') && r.method() === 'POST' && (r.postData() ?? '').includes('"spotlight"') && (r.postData() ?? '').includes(fx.spotApp));
+  await go('/spotlight');
+  await tid('spotlight-feature').filter({ hasText: `Alpha Roofing ${fx.tag} keeps Dallas dry` }).first().waitFor();
+  const req = await sent;
+  assert.deepEqual(JSON.parse(req.postData()), { kind: 'spotlight', featureId: fx.spotApp });
+  const resp = await req.response();
+  assert.ok(resp && resp.status() < 300, `view answered ${resp?.status()}`);
+  const feats = (await ok('GET', `/v1/spotlight/features/results?businessId=${a.business.id}`, { token: a.user.token })).features;
+  const f = feats.find(x => x.id === fx.spotApp);
+  assert.ok(f, 'the Spotlight that ran is in the results');
+  assert.ok(f.results.views >= 1 && f.results.views7 >= 1, 'the visit was counted');
+  const n = (k, one, many) => k === 1 ? one : many.replace('{n}', String(k));
+  const line = [`${n(f.results.views, '1 visit', '{n} visits')} (${f.results.views7} in the last 7 days)`, n(f.results.questions, '1 question', '{n} questions'),
+    n(f.results.wonDeals, '1 deal won', '{n} deals won') + (f.results.wonDeals ? ` worth $${(f.results.wonValueCents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '')].join(' · ');
+  // A visitor that is not on the team does not see another business's results.
+  const denied = await call('GET', `/v1/spotlight/features/results?businessId=${a.business.id}`, { token: me });
+  assert.equal(denied.status, 403);
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go('/business/interviews');
+    await tid('spotlight-results').getByText('Visits count each visitor once a day on the website and the phone app. Your own team is not counted.', { exact: false }).waitFor();
+    assert.equal(await tid('spotlight-result').count(), feats.length);
+    const row = tid('spotlight-result').filter({ hasText: `${f.headline}` });
+    await row.getByTestId('spotlight-result-figures').getByText(line, { exact: true }).waitFor();
+    await row.getByTestId('spotlight-result-questions').click();
+    await page.waitForURL(/\/business\/inquiries/);
+    await tid('inq-pages').waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  // A business with no Spotlight that ran shows no results panel.
+  await go('/business/interviews');
+  await tid('iv-form').waitFor();
+  assert.equal(await tid('spotlight-results').count(), 0);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

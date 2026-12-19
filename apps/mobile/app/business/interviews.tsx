@@ -6,7 +6,8 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
-import { dateTime, monthLabel } from '../../src/lib/format';
+import { dateTime, monthLabel, money } from '../../src/lib/format';
+import { router } from 'expo-router';
 import { useSession } from '../../src/lib/session';
 import { withMember } from '../../src/components/membergate';
 import { ApiError } from '../../src/lib/api';
@@ -18,6 +19,8 @@ type Feature = { id: string; month: string; headline: string; videoUrl: string |
 // Website RR-217 (V30 0040, 0052): the featured business reads its Spotlight before it runs, and the owner approves the exact headline and story
 // (GET /v1/spotlight/features/mine, POST /v1/spotlight/features/:id/wording). THE NET schedules it only once the current revision is approved.
 type MyFeature = { id: string; month: string; headline: string; story: string | null; status: string; revision: number; wordingApproved: boolean };
+// Website RR-227: how each Spotlight that ran did (GET /v1/spotlight/features/results, owner or manager).
+type Result = { id: string; month: string; headline: string; status: string; results: { views: number; views7: number; visitors: number; questions: number; questions7: number; wonDeals: number; wonValueCents: number } };
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function Interviews() {
@@ -28,6 +31,7 @@ function Interviews() {
   const manager = owner || business?.role === 'manager';
   const iv = useLoad(() => business ? api<{ interviews: Interview[] }>(`/v1/spotlight/interviews?businessId=${business.id}`).then(r => r.interviews) : Promise.resolve(null), [business?.id], 'iv-' + (business?.id ?? ''));
   const ft = useLoad(() => api<{ features: Feature[] }>('/v1/spotlight/features?limit=12').then(r => r.features), [], 'iv-features');
+  const res = useLoad(() => business && manager ? api<{ features: Result[] }>(`/v1/spotlight/features/results?businessId=${business.id}`).then(r => r.features).catch(() => null) : Promise.resolve(null), [business?.id, manager], 'iv-results-' + (business?.id ?? ''));
   const my = useLoad(() => business && manager ? api<{ features: MyFeature[]; canApprove: boolean }>(`/v1/spotlight/features/mine?businessId=${business.id}`) : Promise.resolve(null), [business?.id, manager], 'iv-mine-' + (business?.id ?? ''));
   const word = async (f: MyFeature, approve: boolean) => {
     setMsg(null); setBusy(true);
@@ -68,6 +72,19 @@ function Interviews() {
           {f.status === 'published' ? null : my.data!.canApprove
             ? <Button small kind={f.wordingApproved ? 'line' : undefined} busy={busy} title={f.wordingApproved ? t.spwTakeBack : t.spwApprove} onPress={() => word(f, !f.wordingApproved)} testID={f.wordingApproved ? 'spw-take-back' : 'spw-approve'} />
             : <P muted style={{ fontSize: 13 }} testID="spw-owner">{f.wordingApproved ? t.spwOwnerApproved : t.spwWaitOwner}</P>}
+        </Card>)}
+      </Card> : null}
+      {res.data?.length ? <Card testID="spotlight-results">
+        <H2>{t.srsTitle}</H2>
+        <P muted style={{ fontSize: 13 }}>{t.srsLine}</P>
+        {res.data.map(f => <Card key={f.id} testID="spotlight-result">
+          <P style={{ fontWeight: '700' }}>{`${monthLabel(f.month, locale)}: ${f.headline}`}</P>
+          <P style={{ fontSize: 14 }} testID="spotlight-result-figures">{[
+            `${f.results.views === 1 ? t.srsVisit1 : t.srsVisits.replace('{n}', String(f.results.views))} ${t.srsLast7.replace('{n}', String(f.results.views7))}`,
+            f.results.questions === 1 ? t.srsQuestion1 : t.srsQuestions.replace('{n}', String(f.results.questions)),
+            (f.results.wonDeals === 1 ? t.srsDeal1 : t.srsDeals.replace('{n}', String(f.results.wonDeals))) + (f.results.wonDeals ? ` ${t.srsWorth.replace('{v}', money(f.results.wonValueCents, locale))}` : ''),
+          ].join(' · ')}</P>
+          <Button small kind="line" title={t.srsSeeQuestions} onPress={() => router.push('/business/inquiries?tab=pages')} testID="spotlight-result-questions" />
         </Card>)}
       </Card> : null}
       {manager ? <Card testID="iv-form">

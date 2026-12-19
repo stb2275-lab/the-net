@@ -2707,6 +2707,17 @@ export const en = {
   mbsSponsored: "Included with your {tier} sponsorship through {d}",
   mcSponsored: "This membership comes with your sponsorship and ends with it. No dues are charged. To change or end it, talk with your sponsor manager or the membership office.",
   mcLevelOffice: "Your card renews at your current level. To move to another level, contact the membership office and they will change it for you.",
+  srsTitle: "Your Spotlight results",
+  srsLine: "Visits count each visitor once a day on the website and the phone app. Your own team is not counted. Questions are the ones people sent from your Spotlight page. Deals won are deals you marked won in your CRM for someone who first asked through your Spotlight.",
+  srsVisit1: "1 visit",
+  srsVisits: "{n} visits",
+  srsLast7: "({n} in the last 7 days)",
+  srsQuestion1: "1 question",
+  srsQuestions: "{n} questions",
+  srsDeal1: "1 deal won",
+  srsDeals: "{n} deals won",
+  srsWorth: "worth {v}",
+  srsSeeQuestions: "See questions",
 };
 
 export type Strings = typeof en;
@@ -5418,6 +5429,17 @@ export const es: Strings = {
   mbsSponsored: "Incluida con su patrocinio {tier} hasta el {d}",
   mcSponsored: "Esta membresía viene con su patrocinio y termina con él. No se cobran cuotas. Para cambiarla o terminarla, hable con su encargado de patrocinio o con la oficina de membresía.",
   mcLevelOffice: "Su tarjeta se renueva en su nivel actual. Para pasar a otro nivel, comuníquese con la oficina de membresía y ellos lo cambiarán por usted.",
+  srsTitle: "Resultados de su Spotlight",
+  srsLine: "Las visitas cuentan a cada visitante una vez al día en el sitio web y en la aplicación del teléfono. Su propio equipo no se cuenta. Las preguntas son las que la gente envió desde su página de Spotlight. Los negocios ganados son los que usted marcó como ganados en su CRM para alguien que preguntó primero a través de su Spotlight.",
+  srsVisit1: "1 visita",
+  srsVisits: "{n} visitas",
+  srsLast7: "({n} en los últimos 7 días)",
+  srsQuestion1: "1 pregunta",
+  srsQuestions: "{n} preguntas",
+  srsDeal1: "1 negocio ganado",
+  srsDeals: "{n} negocios ganados",
+  srsWorth: "por {v}",
+  srsSeeQuestions: "Ver preguntas",
 };
 
 export const dictionaries = { en, es };

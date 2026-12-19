@@ -32,7 +32,7 @@ describe('success stories', () => {
     const s = (await t.app.inject({ method: 'GET', url: '/v1/site/homepage', headers: { 'x-thenet-association': 'the-net' } })).json().sections;
     const keys = s.map((x: any) => x.key);
     if (!saved.length) expect(keys.indexOf('stories')).toBe(keys.indexOf('posts') + 1);
-    expect(s.find((x: any) => x.key === 'stories')).toMatchObject({ label: 'Business success stories', defaultHeading: 'Business success stories' });
+    expect(s.find((x: any) => x.key === 'stories')).toMatchObject({ label: 'Business success stories', defaultHeading: 'Member wins' });
     await expect(sys(`insert into homepage_sections (association_id, key, position) select id, 'nonsense', 3 from associations limit 1`)).rejects.toThrow(/homepage_sections_key_check/);
   });
 });

@@ -30,8 +30,8 @@ test('an administrator hides, reorders and renames homepage sections and the hom
     await v.goto(WEB + '/');
     const html = await v.content();
     assert.ok(html.includes('Coming up at THE NET'));
-    assert.ok(!html.includes('Everything a member uses, in one place'));
-    assert.ok(html.includes('Membership, by design'));
+    assert.ok(!html.includes('What you get as a member'));
+    assert.ok(html.includes('How joining works'));
     assert.ok(html.indexOf('Coming up at THE NET') < html.indexOf('Our members'), 'events now come before the member directory');
     assert.ok(html.indexOf('revenue-tally') < html.indexOf('Coming up at THE NET'), 'the revenue total stays first');
   } finally {

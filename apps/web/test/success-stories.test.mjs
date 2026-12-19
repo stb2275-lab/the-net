@@ -22,7 +22,7 @@ test('a public success story shows on the homepage', async () => {
     await guest.goto(WEB + '/');
     const sec = guest.getByTestId('home-stories');
     await sec.waitFor();
-    assert.match(await sec.innerText(), /Business success stories/);
+    assert.match(await sec.innerText(), /Member wins/);
     const story = sec.getByTestId('home-story').filter({ hasText: String(stamp) });
     assert.equal(await story.count(), 1);
     assert.match(await story.innerText(), new RegExp(biz.name));

@@ -13,7 +13,7 @@ import { FREE_REASONS, freeReasonLabel } from '@/lib/free-reasons';
 import { LaunchRequests } from '@/components/portal/LaunchRequests';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['office-crm', 'Membership office CRM'], ['testimonials', 'Testimonials'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['promotion', 'Weekly promotion'], ['incubator', 'Incubator'], ['workforce', 'Workforce partners'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['campaigns', 'Member campaigns'], ['launches', 'Launch calendar'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['promotion', 'Weekly promotion'], ['incubator', 'Incubator'], ['workforce', 'Workforce partners'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['campaigns', 'Member campaigns'], ['launches', 'Launch calendar'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['retention', 'Data retention'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -63,6 +63,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'chapters' && <ChaptersAdmin back={back} />}
       {tab === 'deletions' && <Deletions back={back} status={sp.status ?? 'requested'} />}
       {tab === 'privacy' && <PrivacyReview back={back} />}
+      {tab === 'retention' && <Retention back={back} sp={sp as any} />}
       {tab === 'controls' && <Controls back={back} />}
     </>
   );
@@ -466,6 +467,43 @@ async function Deletions({ back, status }: { back: string; status: string }) {
 }
 
 const PRIVACY_KINDS: Record<string, string> = { export: 'Copy of account data', correct: 'Correction', opt_out_sale_share: 'Do not sell or share', delete: 'Deletion (older request)', access: 'Access (older request)' };
+// RR-231 (C21-0362, V30I-0728): how long short-lived records are kept, with a dry run before anything is removed.
+const RET_LABEL: Record<string, [string, string]> = {
+  read_notifications: ['Read notifications', 'Notices a person has already read.'],
+  finished_messages: ['Sent message copies', 'Copies of emails and texts that were sent, failed or were stopped. Automation messages are always kept.'],
+  page_visits: ['Page visit counts', 'Daily visit counts for member pages, products, events, sponsor pages and Spotlight stories.'],
+  ad_counts: ['Sponsored placement counts', 'Daily times-shown and click counts for sponsored placements.'],
+};
+async function Retention({ back, sp }: { back: string; sp: Record<string, string | undefined> }) {
+  const keys = Object.keys(RET_LABEL);
+  const proposed = keys.filter(k => sp[`try_${k}`]).map(k => `${k}=${encodeURIComponent(String(sp[`try_${k}`]))}`).join('&');
+  const r = await api<{ categories: any[]; alwaysKept: string[]; proposed: Record<string, number> }>(`/v1/admin/retention${proposed ? `?${proposed}` : ''}`);
+  if (guard(r)) return <Denied />;
+  if (!r.ok) return <ApiNotice error={r} />;
+  const d = r.data;
+  return (<>
+    <div className="panel" data-testid="retention"><h2>Data retention</h2>
+      <p className="small muted">Choose how long each kind of short-lived record is kept. Blank keeps it forever, which is how every kind starts. Try a period first to see how many records it would remove; nothing is removed until you press Remove now or the nightly job runs for a kind that has a period.</p>
+      <form method="get" action="/portal/admin" className="row" style={{ gap: 8, flexWrap: 'wrap', borderBottom: 0 }} data-testid="retention-try"><input type="hidden" name="tab" value="retention" />
+        {d.categories.map(c => <label key={c.category} className="small">{RET_LABEL[c.category]?.[0]} (days, at least {c.minDays})<input name={`try_${c.category}`} type="number" min={c.minDays} max={3650} defaultValue={d.proposed?.[c.category] ?? c.keepDays ?? ''} /></label>)}
+        <button className="btn btn-line">Show what would be removed</button></form>
+      {d.categories.map(c => (
+        <div key={c.category} className="row" data-testid="retention-row" data-category={c.category} style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}>
+          <b>{RET_LABEL[c.category]?.[0] ?? c.category}</b><div className="small muted">{RET_LABEL[c.category]?.[1]}</div>
+          <div className="small">{c.keepDays ? `Kept ${c.keepDays} days.` : 'Kept forever.'} {d.proposed?.[c.category] || c.keepDays ? `${plural(c.wouldRemove, 'record')} older than ${d.proposed?.[c.category] ?? c.keepDays} days ${d.proposed?.[c.category] ? 'would be' : 'can be'} removed now.` : ''}{c.reason ? ` Reason: ${c.reason}` : ''}</div></div>
+          <div style={{ minWidth: 320 }}>
+            <Act path={`/v1/admin/retention/${c.category}`} method="PUT" back={back} ok="retentionSaved"><div className="row" style={{ gap: 6, borderBottom: 0 }}>
+              <input name="keepDays:n" type="number" min={c.minDays} max={3650} defaultValue={c.keepDays ?? ''} aria-label={`Days to keep ${RET_LABEL[c.category]?.[0]}`} placeholder="Forever" />
+              <input name="reason" required minLength={10} aria-label={`Reason for ${RET_LABEL[c.category]?.[0]}`} placeholder="Reason (kept in the audit log)" /><Btn kind="line">Save</Btn></div></Act>
+            {c.keepDays ? <Act path={`/v1/admin/retention/${c.category}/apply`} back={back} ok="retentionApplied"><div className="row" style={{ gap: 6, borderBottom: 0 }}>
+              <input name="reason" required minLength={10} aria-label={`Reason to remove old ${RET_LABEL[c.category]?.[0]}`} placeholder="Reason (kept in the audit log)" /><Btn kind="quiet">Remove now</Btn></div></Act> : null}
+          </div></div>))}
+    </div>
+    <div className="panel" data-testid="retention-kept"><h2>Always kept</h2><p className="small muted">These are never removed by a retention setting.</p>
+      <ul className="small">{d.alwaysKept.map(x => <li key={x}>{x}</li>)}</ul></div>
+  </>);
+}
+
 async function PrivacyReview({ back }: { back: string }) {
   const r = await api<{ requests: any[] }>('/v1/privacy/review');
   if (guard(r)) return <Denied />;
@@ -812,7 +850,9 @@ async function SystemHealth() {
           {h.controlsOn.length ? h.controlsOn.map((c: any) => <p key={c.key}><b>{c.key}</b> since {at(c.since)}. {c.reason}</p>) : <p className="muted">None. Controls are on the <a href="/portal/admin?tab=controls">Controls and audit</a> tab.</p>}
         </div>
         <div className="panel" data-testid="health-services"><h2>Outside services</h2>
-          {h.services.map((s: any) => <div key={s.key} className="row"><div><b>{s.label}</b><div className="small muted">{s.note}</div></div></div>)}
+          <p className="small muted">Read from the server settings only. Nothing here contacts a provider, so no connection is marked checked.</p>
+          {h.services.map((s: any) => <div key={s.key} className="row" data-testid="health-service" data-key={s.key}><div><b>{s.label}</b><div className="small muted">{s.note}</div>{s.detail ? <div className="small">{s.detail}</div> : null}</div>
+            <div className="small" style={{ textAlign: 'right' }}>{s.configured ? <Tag gold>Credentials set</Tag> : <Tag>No credentials</Tag>}{s.paused ? <Tag>Paused by an emergency control</Tag> : null}<div className="muted">Connection not checked</div></div></div>)}
           <p className="small muted">These settings change only on the server. Nothing paid or live is turned on from here.</p>
         </div>
       </div>

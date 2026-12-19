@@ -1,3 +1,4 @@
+import { integrationInventory } from './system-health.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { audit } from '../../lib/audit.js';
@@ -282,6 +283,50 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'audit.read');
       const r = await app.db.system(s => s.query('select * from app.audit_verify()'));
       return { intact: r.rows[0].ok, firstBadId: r.rows[0].first_bad_id === null ? null : Number(r.rows[0].first_bad_id) };
+    });
+  });
+
+  // RR-230 (V30I-0679): redacted outside service inventory, as in V30. Reads settings only; never probes, sends or purchases.
+  app.get('/integrations', { schema: { tags: ['admin'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'security.manage');
+      return { integrations: await integrationInventory(app, t), externalDeliveryEnabled: false };
+    });
+  });
+
+  // RR-231 (C21-0362, V30I-0728, EIE-0606): data retention by category, with a dry-run plan before anything is removed.
+  const CATS = ['read_notifications', 'finished_messages', 'page_visits', 'ad_counts'] as const;
+  const plan = async (t: any, proposed: Record<string, number> = {}) => (await t.query('select app.retention_plan($1::jsonb) p', [JSON.stringify(proposed)])).rows[0].p;
+  app.get('/retention', { schema: { tags: ['admin'], querystring: z.object(Object.fromEntries(CATS.map(c => [c, z.coerce.number().int().min(1).max(3650).optional()]))) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'security.manage');
+      const proposed = Object.fromEntries(Object.entries(req.query).filter(([, v]) => v != null)) as Record<string, number>;
+      return { categories: await plan(t, proposed), proposed, alwaysKept: ['Payments, dues and refunds', 'CRM deals, revenue and referral records', 'Agreements and signed documents', 'Consent records', 'The audit log', 'Automation messages (the per-contact message limit counts them)'] };
+    });
+  });
+  app.put('/retention/:category', { schema: { tags: ['admin'], params: z.object({ category: z.enum(CATS) }), body: z.object({ keepDays: z.number().int().max(3650).nullable().optional(), reason: z.string().trim().min(10).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'security.manage');
+      const min = (await t.query('select min_days from retention_policies where category = $1', [req.params.category])).rows[0].min_days as number;
+      if (req.body.keepDays != null && req.body.keepDays < min) throw bad('keep_days_too_short', `Keep these records at least ${min} days.`);
+      // A blank period (left out or null) keeps the records forever.
+      await t.query('select app.retention_set($1, $2, $3)', [req.params.category, req.body.keepDays ?? null, req.body.reason]);
+      await audit(t, { actor: a.userId, action: 'retention.set', targetType: 'retention', targetId: req.params.category, detail: { keepDays: req.body.keepDays ?? null, reason: req.body.reason } });
+      return { categories: await plan(t) };
+    });
+  });
+  app.post('/retention/:category/apply', { schema: { tags: ['admin'], params: z.object({ category: z.enum(CATS) }), body: z.object({ reason: z.string().trim().min(10).max(500) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'security.manage');
+      const keep = (await t.query('select keep_days from retention_policies where category = $1', [req.params.category])).rows[0].keep_days;
+      if (keep == null) throw conflict('no_retention_setting', 'Set how long to keep these records first. Blank keeps them forever.');
+      const removed = Number((await t.query('select app.retention_apply($1) n', [req.params.category])).rows[0].n);
+      await audit(t, { actor: a.userId, action: 'retention.apply', targetType: 'retention', targetId: req.params.category, detail: { removed, keepDays: keep, reason: req.body.reason } });
+      return { removed, categories: await plan(t) };
     });
   });
 

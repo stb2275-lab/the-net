@@ -1,0 +1,9 @@
+# Secrets scan settings. Keeps every default rule and allows only one known made-up value:
+# the /f/<token> link parser test in the phone app uses the sample token below. It is not a credential.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up sample token in the phone link parser unit test"
+regexTarget = "match"
+regexes = ['''Ab3_dEf-GhIjKlMnOpQr''']

@@ -37,7 +37,7 @@ describe('System health view', () => {
     expect(h.audit).toEqual({ intact: true, firstBadId: null });
     const on = (await sys('select key from platform_controls where enabled order by key')).rows.map(x => x.key);
     expect(h.controlsOn.map((x: any) => x.key)).toEqual(on);
-    expect(h.services.map((s: any) => s.key)).toEqual(['payments', 'communications', 'malware', 'voice', 'ai', 'indexing']);
+    expect(h.services.map((s: any) => s.key)).toEqual(['payments', 'communications', 'storage', 'malware', 'voice', 'ai', 'indexing']);
     expect(h.services.find((s: any) => s.key === 'payments')).toMatchObject({ mode: 'off', note: 'Off' });
     expect(h.services.find((s: any) => s.key === 'communications')).toMatchObject({ mode: 'outbox_only' });
     expect(JSON.stringify(h)).not.toContain('body_text');

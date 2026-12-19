@@ -39,8 +39,8 @@ test('introductions only with members who said yes, a named sponsor manager, tou
   assert.ok(tier.id, JSON.stringify(tier));
   const sp = await memberBusiness(h, 'Rel Sponsor Co');
   const mem = await memberBusiness(h, 'Rel Member Co');
-  // Introductions are for members in good standing: stand in for the dues payment (Stripe test mode is not wired into this test).
-  { const db = new Client({ connectionString: DB }); await db.connect(); try { await db.query(`update memberships set status = 'active' where business_id = $1`, [mem.bizId]); } finally { await db.end(); } }
+  // Introductions and sponsor applications are for members in good standing (RR-195): stand in for the dues payment (Stripe test mode is not wired into this test).
+  { const db = new Client({ connectionString: DB }); await db.connect(); try { await db.query(`update memberships set status = 'active' where business_id = any($1)`, [[mem.bizId, sp.bizId]]); } finally { await db.end(); } }
   const appId = (await (await post('/v1/spotlight/sponsors/applications', sp.h, { businessId: sp.bizId, tierId: tier.id })).json()).id;
   const up = await (await post(`/v1/sponsorship/applications/${appId}/agreement`, h, { title: 'Rel agreement', fileName: 'rel.pdf', contentBase64: pdf('rel ' + stamp) })).json();
   assert.ok((await post(`/v1/sponsorship/applications/${appId}/sign`, sp.h, { fullName: 'Rel Owner', title: 'Owner', agreementSha256: up.sha256, agree: true })).status < 300);

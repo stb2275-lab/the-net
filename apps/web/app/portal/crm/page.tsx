@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import { errorText, api } from '@/lib/api';
 import { portalContext } from '@/lib/portal';
 import { dateParts, money } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
@@ -24,24 +25,33 @@ const SOURCE_LABELS: [string, string][] = [['manual', 'Added by hand'], ['import
   ['spotlight', 'Spotlight'], ['social', 'Social'], ['qr', 'QR code'], ['matchmaker', 'Matchmaking'], ['email_campaign', 'Email campaign'], ['website', 'Website'], ['bring_three', 'Bring Three'],
   ['bid', 'Bid'], ['grant', 'Grant'], ['sponsor', 'Sponsor'], ['other', 'Other']];
 
+// RR-196 (click test W-07): every save says whether it worked.
+function after(r: { ok: boolean; message?: string; error?: string }, form: FormData) {
+  const back = String(form.get('_back') ?? '/portal/crm'); const b = back.startsWith('/portal/crm') ? back : '/portal/crm';
+  const sep = b.includes('?') ? '&' : '?';
+  redirect(r.ok ? `${b}${sep}ok=1` : `${b}${sep}err=${encodeURIComponent(((r as any).error ? errorText(r as any) : (r as any).message) ?? 'That did not go through. Check what you entered and try again.')}`);
+}
 async function addContact(form: FormData) {
   'use server';
   const b = String(form.get('businessId'));
   const v = (k: string) => { const x = String(form.get(k) ?? '').trim(); return x || undefined; };
-  await api(`/v1/crm/${b}/contacts`, { method: 'POST', body: { firstName: v('firstName'), lastName: v('lastName'), email: v('email'), phone: v('phone'), source: 'manual',
+  const r = await api(`/v1/crm/${b}/contacts`, { method: 'POST', body: { firstName: v('firstName'), lastName: v('lastName'), email: v('email'), phone: v('phone'), source: 'manual',
     emailOk: form.get('emailOk') === 'on', smsOk: form.get('smsOk') === 'on' } });
   revalidatePath('/portal/crm');
+  after(r, form);
 }
 async function addTask(form: FormData) {
   'use server';
   const title = String(form.get('title') ?? '').trim();
-  if (title) await api(`/v1/crm/${String(form.get('businessId'))}/tasks`, { method: 'POST', body: { title } });
+  const r = title ? await api(`/v1/crm/${String(form.get('businessId'))}/tasks`, { method: 'POST', body: { title } }) : { ok: false as const, message: 'Write what needs doing first.' };
   revalidatePath('/portal/crm');
+  after(r, form);
 }
 async function doneTask(form: FormData) {
   'use server';
-  await api(`/v1/crm/${String(form.get('businessId'))}/tasks/${String(form.get('id'))}`, { method: 'PATCH', body: { status: 'done' } });
+  const r = await api(`/v1/crm/${String(form.get('businessId'))}/tasks/${String(form.get('id'))}`, { method: 'PATCH', body: { status: 'done' } });
   revalidatePath('/portal/crm');
+  after(r, form);
 }
 
 export default async function Crm({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; err?: string; ok?: string; msg?: string; month?: string; contact?: string; pipelineId?: string; tag?: string; source?: string; segment?: string }> }) {

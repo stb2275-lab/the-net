@@ -86,6 +86,18 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     return { ok: true };
   });
 
+  // RR-196 (click test W-02): which of the named office permissions this session holds, so pages show office controls only to the
+  // people who can use them. The server still checks each action; this only decides what is shown.
+  app.get('/permissions', { schema: { tags: ['auth'], querystring: z.object({ perms: z.string().regex(/^[a-z_.]+(,[a-z_.]+){0,29}$/) }) } }, async (req) => {
+    const a = req.requireUser();
+    const list = [...new Set(req.query.perms.split(','))];
+    if (!a.mfa) return { mfa: false, perms: Object.fromEntries(list.map(p => [p, false])) };
+    return app.db.tx(req.ctx(), async t => {
+      const r = (await t.query('select p, app.has_perm(p) ok from unnest($1::text[]) p', [list])).rows;
+      return { mfa: true, perms: Object.fromEntries(r.map(x => [x.p, !!x.ok])) };
+    });
+  });
+
   app.get('/me', { schema: { tags: ['auth'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {

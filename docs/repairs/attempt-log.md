@@ -333,5 +333,12 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M129 | Click test pass 1: signed-out My Business screens and the event row dot | 1 | a5ed19c | READY FOR VERIFICATION |
 | RR-M130 | Reworked sponsor program on the phone | 1 | 32b9a43 | READY FOR VERIFICATION |
 | RR-M131 | Website click test fixes, the paid member gate and visitor list caps on the phone, and the ticket line | 1 | 2a375c6 | READY FOR VERIFICATION |
+| RR-194 | Click test pass 1, findings W-03 to W-06 and W-08 to W-14 (no register line) | 1 | a50a4e3 | READY FOR VERIFICATION |
+| RR-195 | Click test pass 1, finding W-01, and the menu part of W-02 (no register line) | 1 | b544a75 | READY FOR VERIFICATION |
+| RR-196 | Click test pass 1, findings W-02 (tabs) and W-07 (no register line) | 1 | 457dbfd | READY FOR VERIFICATION |
+| RR-197 | Sponsor plan Section 9 item 6 (program underwriting), promised on the public Sponsors page | 1 | d14bd98, 0a3dd72 | READY FOR VERIFICATION |
+| RR-198 | Verifier note on RR-187 (visitor preview not enforced by the API) | 1 | 9c29c03 | READY FOR VERIFICATION |
+| RR-199 | Sponsor plan Section 9 item 9 (acknowledgment wording check) | 1 | 457dbfd | READY FOR VERIFICATION |
+| RR-200 | Found in the full website run at 1f7cd05 (no register line) | 1 | dedd945 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

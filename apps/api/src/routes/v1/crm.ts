@@ -698,17 +698,27 @@ export const crmRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------- marketing returns (MT-0005 to MT-0010)
   // A deal counts for a campaign when it is assigned to it, or, when the deal has no campaign of its own, when its contact belongs to the campaign.
-  const DEAL_OF = `(o.campaign_id = c.id or (o.campaign_id is null and x.merged_into is null and x.source_detail = 'campaign:' || c.id::text))`;
   // Private to the business owner and managers. Spend, impressions and ad clicks are typed in by hand. A contact belongs to a campaign when its
   // source detail names the campaign (set by the campaign link or chosen on the contact); its deals count for that campaign. Won value is the deal value.
   const marketingReport = async (t: Tx, biz: string) => {
     if (!['owner', 'manager'].includes((await role(t, biz)) ?? '')) throw forbidden();
-    const campaigns = (await t.query(`select c.id, c.name, c.channel, m.spend_cents, m.impressions, m.ad_clicks, m.captured_on,
-        (select count(*)::int from link_clicks k join tracked_links l on l.id = k.link_id where l.campaign_id = c.id and not k.is_bot) tracked_clicks,
-        (select count(*)::int from crm_contacts x where x.business_id = c.business_id and x.merged_into is null and (x.source_detail = 'campaign:' || c.id::text)) leads,
-        (select count(*)::int from crm_opportunities o left join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and ${DEAL_OF}) won,
-        (select coalesce(sum(o.value_cents), 0) from crm_opportunities o left join crm_contacts x on x.id = o.contact_id where o.business_id = c.business_id and o.status = 'won' and lower(o.currency) = 'usd' and ${DEAL_OF}) won_value
-      from crm_campaigns c left join crm_campaign_metrics m on m.campaign_id = c.id where c.business_id = $1 order by c.created_at desc`, [biz])).rows;
+    // Counted once per business and grouped by campaign (the per-campaign subqueries took over 8 seconds for a business with hundreds of
+    // campaigns and deals). A deal's own campaign wins, else its unmerged contact's campaign source.
+    const campaigns = (await t.query(`with clicks as (
+          select l.campaign_id, count(*)::int n from link_clicks k join tracked_links l on l.id = k.link_id
+          where not k.is_bot and l.campaign_id in (select id from crm_campaigns where business_id = $1) group by l.campaign_id),
+        leads as (
+          select substr(x.source_detail, 10) cid, count(*)::int n from crm_contacts x
+          where x.business_id = $1 and x.merged_into is null and x.source_detail like 'campaign:%' group by 1),
+        won as (
+          select coalesce(o.campaign_id::text, case when x.merged_into is null and x.source_detail like 'campaign:%' then substr(x.source_detail, 10) end) cid,
+            count(*)::int n, coalesce(sum(o.value_cents) filter (where lower(o.currency) = 'usd'), 0) v
+          from crm_opportunities o left join crm_contacts x on x.id = o.contact_id where o.business_id = $1 and o.status = 'won' group by 1)
+      select c.id, c.name, c.channel, m.spend_cents, m.impressions, m.ad_clicks, m.captured_on,
+        coalesce(k.n, 0) tracked_clicks, coalesce(ld.n, 0) leads, coalesce(w.n, 0) won, coalesce(w.v, 0) won_value
+      from crm_campaigns c left join crm_campaign_metrics m on m.campaign_id = c.id
+        left join clicks k on k.campaign_id = c.id left join leads ld on ld.cid = c.id::text left join won w on w.cid = c.id::text
+      where c.business_id = $1 order by c.created_at desc`, [biz])).rows;
     const plan = (await t.query('select id, month::text, objective, channel, budget_cents, lead_goal, status from crm_marketing_plan where business_id = $1 order by month, created_at', [biz])).rows;
     const sources = (await t.query('select source, count(*)::int contacts from crm_contacts where business_id = $1 and merged_into is null group by source order by contacts desc, source', [biz])).rows;
     return {

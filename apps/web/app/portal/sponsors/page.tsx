@@ -10,6 +10,7 @@ import { Act, Btn, Field, Pick, Flash, Tag, StatusTag, human } from '@/component
 import { PayButton } from '../payments/PayButton';
 import { SponsorVendors, SponsorVendorForm } from '@/components/portal/SponsorVendors';
 import { SponsorRelationship, SponsorSide, MemberIntros } from '@/components/portal/SponsorRelations';
+import { UnderwritingOffice, UnderwritingSide } from '@/components/portal/SponsorUnderwriting';
 
 // Sponsorship join steps (Steven, 16 December 2026): clear steps to join inside the portal; the 501(c)(3) documents are provided once the contract
 // agreement is signed and the sponsorship is approved, then they are sent to the sponsor here with a notice. THE NET writes no contract or tax text:
@@ -123,6 +124,7 @@ async function OfficeView({ app: pick, rel }: { app?: string; rel?: string }) {
   return (
     <>
       {rel ? <SponsorRelationship biz={rel} back={back} /> : null}
+      {rel ? <UnderwritingOffice biz={rel} back={back} /> : null}
       {inq.ok ? <div className="panel" id="inquiries" data-testid="sp-inquiries"><h2>Inquiries from the sponsor page</h2>
         {inq.data.inquiries.length ? inq.data.inquiries.map(i => <div key={i.id} className="row" style={{ alignItems: 'flex-start' }} data-testid="sp-inquiry-row">
           <div><b>{i.company}</b> <Tag>{INQ_STAGE[i.stage] ?? i.stage}</Tag><div className="small">{i.contactName} · {i.email}{i.phone ? ` · ${i.phone}` : ''}{i.interest ? ` · interested in ${i.interest}` : ''}</div>
@@ -217,6 +219,7 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
                 {(t.benefits ?? []).length ? <p className="small">{t.benefits.join('. ')}</p> : null}</div></div>)) : <p className="muted">The network office has not published tiers yet.</p>}</div>
           </div>
           {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorSide businessId={biz.id} back={HERE} /> : null}
+          {biz ? <UnderwritingSide businessId={biz.id} back={HERE} /> : null}
           {biz && mine.some(a => a.status === 'approved' || a.status === 'ended') ? <SponsorAgreements businessId={biz.id} canAccept={biz.role === 'owner'} back={HERE} live={mine.some(a => a.status === 'approved')} /> : null}
           <div className="grid g2">
             <div className="panel"><h2>Your applications</h2>{mine.length ? mine.map(a => (

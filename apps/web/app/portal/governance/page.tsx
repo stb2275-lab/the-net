@@ -4,6 +4,7 @@ import { dateParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Tag, Tabs, human } from '@/components/portal/Kit';
+import { perms } from '@/lib/perms';
 
 const TABS: [string, string][] = [['board', 'Board portal'], ['committees', 'Committees'], ['recognition', 'Recognition awards'], ['credentials', 'Credentials'], ['policy', 'Government affairs'], ['groupbuy', 'Group buying'], ['ads', 'Advertising']];
 const SLOTS: [string, string][] = [['home', 'Home page'], ['feed', 'Member feed'], ['events', 'Events'], ['directory_footer', 'Directory footer'], ['newsletter', 'Newsletter'],
@@ -76,6 +77,7 @@ async function Board({ back }: { back: string }) {
 }
 
 async function Committees({ back, id }: { back: string; id?: string }) {
+  const can = (await perms('committees.manage'))['committees.manage'];
   const r = await api<{ committees: any[] }>('/v1/governance/committees');
   if (!r.ok) return <ApiNotice error={r} />;
   const ppl = await people();
@@ -102,13 +104,14 @@ async function Committees({ back, id }: { back: string; id?: string }) {
         <div key={c.id} className="panel"><h3>{c.name} {c.mine ? <Tag gold>You serve</Tag> : null}</h3><p className="small">{c.charter}</p>
           <div className="small muted">{c.members.map((m: any) => `${m.name}${m.role === 'chair' ? ' (chair)' : ''}`).join(' · ') || 'No members yet'}</div>
           <a className="small" href={`/portal/governance?tab=committees&id=${c.id}`}>Records</a></div>)) : <div className="panel"><p className="muted">No committees yet.</p></div>}</div>
-      <Act path="/v1/governance/committees" back={back} className="panel"><h2>Form a committee</h2><Field label="Name" name="name" required /><Field label="Charter" name="charter" type="textarea" rows={4} required />
-        <Pick label="Chair" name="chairUserId" options={ppl} /><Btn>Create committee</Btn></Act>
+      {can ? <Act path="/v1/governance/committees" back={back} className="panel"><h2>Form a committee</h2><Field label="Name" name="name" required /><Field label="Charter" name="charter" type="textarea" rows={4} required />
+        <Pick label="Chair" name="chairUserId" options={ppl} /><Btn>Create committee</Btn></Act> : null}
     </div>
   );
 }
 
 async function Recognition({ back }: { back: string }) {
+  const can = (await perms('awards.manage'))['awards.manage'];
   const r = await api<{ categories: string[]; awards: any[] }>('/v1/governance/awards');
   if (!r.ok) return <ApiNotice error={r} />;
   const ppl = await people();
@@ -124,9 +127,9 @@ async function Recognition({ back }: { back: string }) {
           {a.nominations != null ? <div className="btns">{a.status === 'nominations' ? <Act path={`/v1/governance/awards/${a.id}/status`} back={back}><input type="hidden" name="status" value="review" /><Btn kind="line">Close nominations and review</Btn></Act> : null}
             {a.status === 'review' ? <Act path={`/v1/governance/awards/${a.id}/decide`} back={back}><Pick label="Honoree" name="honoreeUserId" options={ppl} required /><Field label="Reason for the decision" name="reason" required /><Btn>Record decision</Btn></Act> : null}</div> : null}
         </div>)) : <div className="panel"><p className="muted">No awards open.</p></div>}</div>
-      <Act path="/v1/governance/awards" back={back} className="panel"><h2>Open an award</h2><Pick label="Category" name="category" options={r.data.categories} required /><Field label="Title" name="title" required />
+      {can ? <Act path="/v1/governance/awards" back={back} className="panel"><h2>Open an award</h2><Pick label="Category" name="category" options={r.data.categories} required /><Field label="Title" name="title" required />
         <Field label="Criteria" name="criteria" type="textarea" rows={3} required /><div className="grid g2"><Field label="Period" name="period" placeholder="2027" required /><Field label="Nominations close" name="nominationsClose" type="date" /></div>
-        <p className="small muted">Nominators, the nominee and anyone with a declared conflict cannot decide. Honorees choose whether the award is announced.</p><Btn>Open award</Btn></Act>
+        <p className="small muted">Nominators, the nominee and anyone with a declared conflict cannot decide. Honorees choose whether the award is announced.</p><Btn>Open award</Btn></Act> : null}
     </div>
   );
 }
@@ -157,6 +160,7 @@ async function Credentials({ back, bizId }: { back: string; bizId: string | null
 }
 
 async function Policy({ back }: { back: string }) {
+  const can = (await perms('policy.manage'))['policy.manage'];
   const r = await api<{ stages: string[]; following: string[]; items: any[] }>('/v1/governance/policy');
   if (!r.ok) return <ApiNotice error={r} />;
   return (
@@ -170,17 +174,18 @@ async function Policy({ back }: { back: string }) {
             {p.positionStatus === 'draft' ? <Act path={`/v1/governance/policy/${p.id}/approve-position`} back={back}><Btn kind="line">Approve position</Btn></Act> : null}
           </div>)) : <div className="panel"><p className="muted">No items tracked yet.</p></div>}
       </div>
-      <Act path="/v1/governance/policy" back={back} className="panel"><h2>Track a bill, rule or hearing</h2>
+      {can ? <Act path="/v1/governance/policy" back={back} className="panel"><h2>Track a bill, rule or hearing</h2>
         <div className="grid g2"><Field label="Jurisdiction" name="jurisdiction" placeholder="Texas Legislature" required /><Field label="Bill or docket number" name="ident" required /></div>
         <Field label="Title" name="title" required /><div className="grid g2"><Pick label="Stage" name="stage" options={r.data.stages} required /><Field label="Official link" name="officialUrl" type="url" placeholder="https://" required /></div>
         <Field label="Plain summary" name="summary" type="textarea" rows={3} required /><Field label="Topics, separated by commas" name="topics:a" />
         <div className="grid g2"><Field label="Meeting or hearing date" name="meetingOn" type="date" /><Field label="Public comments close" name="commentClosesOn" type="date" /></div>
-        <Field label="Proposed association position" name="position" type="textarea" rows={3} /><p className="small muted">A position stays private until a second administrator approves it.</p><Btn>Add item</Btn></Act>
+        <Field label="Proposed association position" name="position" type="textarea" rows={3} /><p className="small muted">A position stays private until a second administrator approves it.</p><Btn>Add item</Btn></Act> : null}
     </div>
   );
 }
 
 async function GroupBuy({ back, bizId }: { back: string; bizId: string | null }) {
+  const can = (await perms('groupbuy.manage'))['groupbuy.manage'];
   const r = await api<{ groupBuys: any[] }>(`/v1/governance/group-buys${bizId ? `?businessId=${bizId}` : ''}`);
   if (!r.ok) return <ApiNotice error={r} />;
   return (
@@ -197,13 +202,16 @@ async function GroupBuy({ back, bizId }: { back: string; bizId: string | null })
             {g.currentTotal != null && !g.finalOfferId ? <Act path={`/v1/governance/group-buys/${g.id}/offers`} back={back}><div className="grid g3"><Field label="Supplier" name="supplier" required /><Field label="Unit price in dollars" name="unitPriceCents:c" type="number" step="0.01" min={0.01} required /><Field label="Minimum quantity" name="minQty:n" type="number" min={1} /></div><Field label="Delivery terms" name="deliveryTerms" required /><Btn kind="line">Record supplier offer</Btn></Act> : null}
           </div>);
       }) : <div className="panel"><p className="muted">No group purchases yet.</p></div>}</div>
-      <Act path="/v1/governance/group-buys" back={back} className="panel"><h2>Start a group purchase</h2><Field label="Title" name="title" required /><div className="grid g2"><Field label="Item" name="item" required /><Field label="Unit" name="unit" placeholder="case" required /></div>
+      {can ? <Act path="/v1/governance/group-buys" back={back} className="panel"><h2>Start a group purchase</h2><Field label="Title" name="title" required /><div className="grid g2"><Field label="Item" name="item" required /><Field label="Unit" name="unit" placeholder="case" required /></div>
         <Field label="Details" name="details" type="textarea" rows={3} /><Field label="Interest closes on" name="interestClosesOn" type="date" />
-        <p className="small muted">Each member’s quantity stays private. If the total misses the supplier minimum, the purchase is cancelled and nobody is charged.</p><Btn>Start</Btn></Act>
+        <p className="small muted">Each member’s quantity stays private. If the total misses the supplier minimum, the purchase is cancelled and nobody is charged.</p><Btn>Start</Btn></Act> : null}
     </div>
   );
 }
 
+// Sponsor plan item 9: points at placement words that Treas. Reg. 1.513-4(c)(2)(v) lists as advertising. The office decides.
+const ACK_KIND: Record<string, string> = { price: 'Price or savings words', comparative: 'Comparative or qualitative words', endorsement: 'Endorsement words', inducement: 'Call to buy' };
+const ACK_NOTE = 'If sponsorship payments go to a 501(c)(3) organization, IRC 513(i) and Treas. Reg. 1.513-4(c)(2)(v) treat these kinds of words as advertising, not acknowledgment. A sponsor acknowledgment carries the name, logo, a tagline without comparative words, and a neutral description. Priced or comparative content belongs on the sponsor profile page.';
 async function Ads({ back, bizId, bizName, month, report }: { back: string; bizId: string | null; bizName: string; month?: string; report?: string }) {
   const r = await api<{ note: string; canReview: boolean; ads: any[] }>('/v1/governance/ads');
   if (!r.ok) return <ApiNotice error={r} />;
@@ -232,6 +240,9 @@ async function Ads({ back, bizId, bizName, month, report }: { back: string; bizI
       <div className="panel"><h2>Placements</h2><p className="small muted">{r.data.note}</p>{r.data.ads.length ? r.data.ads.map(a => (
         <div key={a.id} className="row" style={{ display: 'block' }}><div><b>{a.headline}</b> <Tag gold>{human(a.status)}</Tag> <Tag>{SLOTS.find(s => s[0] === a.slot)?.[1]}</Tag></div>
           <div className="small muted">{a.sponsor} · {a.startsOn} to {a.endsOn} · {a.clicks} clicks{a.exclusive ? ' · exclusive' : ''}{a.reviewNote ? ` · ${a.reviewNote}` : ''}</div>
+          {a.wordingCheck?.length ? <div className="small" data-testid="ack-check" style={{ marginTop: 6, padding: '8px 10px', border: '1px solid var(--gold-500, #c9a227)', borderRadius: 6 }}>
+            <b>Wording check before approval.</b> {a.wordingCheck.map((f: { kind: string; words: string[] }) => `${ACK_KIND[f.kind] ?? f.kind}: ${f.words.join(', ')}`).join('. ')}.
+            <div className="muted">{ACK_NOTE}</div></div> : null}
           {r.data.canReview ? <div className="btns">{(['approved', 'rejected', 'paused', 'ended'] as const).filter(d => d !== a.status).map(d => <Act key={d} path={`/v1/governance/ads/${a.id}/review`} back={back}><input type="hidden" name="decision" value={d} /><Btn kind="quiet">{human(d)}</Btn></Act>)}</div> : null}</div>)) : <p className="muted">No placements yet.</p>}</div>
       <Act path="/v1/governance/ads" back={back} className="panel"><h2>Request a placement</h2><div className="grid g2"><Field label="Sponsor name" name="sponsorName" defaultValue={bizName} required /><Pick label="Where it shows" name="slot" options={SLOTS} required /></div>
         {bizId ? <input type="hidden" name="businessId" value={bizId} /> : null}

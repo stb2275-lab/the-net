@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { api } from './api';
+import { api, errorText } from './api';
 import { OK_MSGS } from './okmsg';
 
 // One form handler for portal pages. Hidden fields name the API call; other fields become the JSON body.
@@ -55,7 +55,7 @@ export async function formAction(form: FormData) {
   revalidatePath(back.split('?')[0]!);
   const sep = back.includes('?') ? '&' : '?';
   // Click test W-08: never show a bare error code. An API error with no sentence gets a plain one that still names what failed.
-  if (!r.ok) redirect(`${back}${sep}err=${encodeURIComponent(r.message ?? plainError(r.error))}`);
+  if (!r.ok) redirect(`${back}${sep}err=${encodeURIComponent(errorText(r) ?? plainError(r.error))}`);
   const dest = next ? next.replace('{id}', String(r.data?.id ?? r.data?.workflow?.id ?? r.data?.call?.id ?? r.data?.runId ?? r.data?.contactId ?? '')) : back;
   const okKey = String(form.get('_ok') ?? '');
   let okQ = 'ok=1';

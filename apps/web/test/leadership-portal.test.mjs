@@ -60,7 +60,8 @@ test('leaders sign in on their own page, mail each other with To and CC, and mem
     await op.fill('textarea[name=body]', 'Thank you. Reviewed.');
     await op.getByRole('button', { name: 'Send reply' }).click();
     await op.waitForURL(/ok=1/);
-    await lp.goto(WEB + '/portal/crm?tab=leadership');
+    // RR-195: this leader has no paid membership, so the CRM (a member tool) is closed to them; the leadership portal is not.
+    await lp.goto(WEB + '/portal/leadership');
     await lp.getByText(subject).click();
     await lp.getByText('Thank you. Reviewed.').waitFor();
     assert.ok(await lp.getByRole('link', { name: 'Email everyone on this thread' }).isVisible());

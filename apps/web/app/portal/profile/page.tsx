@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
-import { api } from '@/lib/api';
+import { redirect } from 'next/navigation';
+import { errorText, api } from '@/lib/api';
 import { HANDLE_PLATFORMS } from '@/lib/handles';
 import { portalContext, bizListed } from '@/lib/portal';
 import { Title } from '@/components/portal/Title';
@@ -14,8 +15,10 @@ import { SIZE_LABELS, AVAIL_LABELS, SCOPE_LABELS } from '@/lib/match-profile';
 async function save(form: FormData) {
   'use server';
   const id = String(form.get('id'));
-  await api(`/v1/businesses/${id}`, { method: 'PATCH', body: { displayName: String(form.get('name')).slice(0, 160), city: String(form.get('city')).slice(0, 80), summary: String(form.get('summary')).slice(0, 2000), servicesText: String(form.get('services')).slice(0, 4000) } });
+  const r = await api(`/v1/businesses/${id}`, { method: 'PATCH', body: { displayName: String(form.get('name')).slice(0, 160), city: String(form.get('city')).slice(0, 80), summary: String(form.get('summary')).slice(0, 2000), servicesText: String(form.get('services')).slice(0, 4000) } });
   revalidatePath('/portal/profile');
+  // RR-196 (click test W-07): say whether the save worked.
+  redirect(r.ok ? '/portal/profile?ok=1' : `/portal/profile?err=${encodeURIComponent(((r as any).error ? errorText(r as any) : (r as any).message) ?? 'That did not go through. Check what you entered and try again.')}`);
 }
 
 const SECTION_LABELS: Record<string, string> = { who_i_am: 'Who I am', how_started: 'How I started', why_started: 'Why I started', problem_solved: 'The problem I solve', products_services: 'Products and services',

@@ -18,9 +18,11 @@ const guard = (r: { ok: boolean; status?: number }) => !r.ok && (r.status === 40
 
 export default async function Admin({ searchParams }: { searchParams: Promise<Awaited<SP> & { month?: string; feature?: string; status?: string; call?: string }> }) {
   const sp = await searchParams;
-  await portalContext('/portal/admin');
+  const { me } = await portalContext('/portal/admin');
   const tab = sp.tab ?? 'applications';
   const back = `/portal/admin?tab=${tab}`;
+  // RR-196 (click test W-02): a member without an office role sees no admin tab and no admin control, whatever ?tab= says.
+  if (!me.adminRoles.length) return (<><Title sub="Administration for THE NET.">Admin console</Title><Denied /></>);
   return (
     <>
       <Title sub="Administration for THE NET. Every action is permission checked on the server and written to the audit log.">Admin console</Title>

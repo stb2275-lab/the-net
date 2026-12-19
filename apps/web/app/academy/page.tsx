@@ -4,12 +4,13 @@ import { Icon } from '@/components/Icon';
 import { pageMeta } from '@/lib/seo';
 import { api } from '@/lib/api';
 import { ACADEMY_CATS, EDUCATION_ONLY } from '@/lib/academy';
+import { underwriters, UnderwriterLine } from '@/components/Underwriter';
 
 export const metadata = pageMeta('Academy', 'Courses presented by THE NET and taught by approved members and partners. Education only, not legal, tax, investment, lending or counseling advice.', '/academy');
 export const dynamic = 'force-dynamic';
 
 export default async function Academy() {
-  const r = await api<{ courses: any[] }>('/v1/classroom/catalog', { auth: false });
+  const [r, uw] = await Promise.all([api<{ courses: any[] }>('/v1/classroom/catalog', { auth: false }), underwriters('academy')]);
   const courses = r.ok ? r.data.courses : [];
   const cats = ACADEMY_CATS.map(([k, l]) => ({ k, l, list: courses.filter(c => c.category === k) }));
   return (
@@ -21,6 +22,7 @@ export default async function Academy() {
           {courses.length ? cats.filter(c => c.list.length).map(c => (
             <div key={c.k} style={{ marginBottom: 32 }} data-testid="academy-cat">
               <h2 style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ color: 'var(--gold-700)' }}><Icon name="academy" /></span>{c.l}</h2>
+              <UnderwriterLine u={uw.find(u => u.academyCategory === c.k)} what={`The ${c.l} category`} />
               <div className="grid g3">{c.list.map(x => (
                 <div key={x.id} className="card" style={{ padding: 18 }} data-testid="academy-course"><b>{x.title}</b>{x.access !== 'free' ? <span className="tag" style={{ marginLeft: 8 }} data-testid="course-members">For members</span> : null}
                   <div className="small muted" style={{ marginTop: 4 }}>{x.teacher?.line ?? x.instructor} · {plural(x.lessons, 'lesson')}</div>

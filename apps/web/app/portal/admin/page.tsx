@@ -912,7 +912,7 @@ async function CrmPermissions({ q }: { q?: string }) {
       <form className="row" style={{ borderBottom: 0, gap: 8 }} action="/portal/admin"><input type="hidden" name="tab" value="crmperms" />
         <input name="q" defaultValue={q ?? ''} aria-label="Search businesses or people" placeholder="Business or person" /><button className="btn btn-line">Search</button></form>
       {d.teams.length ? d.teams.map((b: any) => <div key={b.businessId} className="row" data-testid="crm-team" style={{ alignItems: 'flex-start' }}><div style={{ flex: 1 }}>
-        <b>{b.slug ? <a href={`/m/${b.slug}`}>{b.name}</a> : b.name}</b>
+        <b>{b.slug && b.listed ? <a href={`/m/${b.slug}`} data-testid="crm-team-page">{b.name}</a> : <span data-testid="crm-team-name">{b.name}</span>}</b>{b.listed ? null : <span className="small muted"> Not in the directory yet</span>}
         {b.people.map((p: any) => <div key={p.userId} className="row" data-testid="crm-team-person" data-role={p.role} style={{ alignItems: 'center' }}><span>{p.name} <Tag>{CRM_ROLE_LABEL[p.role] ?? p.role}</Tag></span>
           {d.canChange && p.role !== 'owner' ? <Act path="/v1/admin/crm-permissions/members" back={back} inline><input type="hidden" name="businessId" value={b.businessId} /><input type="hidden" name="userId" value={p.userId} />
             <select name="role" aria-label={`New CRM role for ${p.name}`} defaultValue={p.role} required>{['manager', 'sales_rep', 'assistant', 'finance'].map(k => <option key={k} value={k}>{CRM_ROLE_LABEL[k]}</option>)}<option value="remove">Remove access</option></select>

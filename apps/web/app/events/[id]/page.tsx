@@ -31,6 +31,8 @@ export default async function EventPage({ params, searchParams }: P) {
   const e = r.data.event; const d = dateParts(e.startsAt, e.timeZone);
   // RR-184: a member's event is an announcement. People attend by contacting the host; THE NET registers nobody for it.
   const memberEvent = e.networkEvent === false;
+  // Full audit A-W02: once an event has ended, sign-up, the follow-up box and the host contact panel are closed; the page says so and keeps the recap.
+  const ended = ['published', 'completed'].includes(e.status) && Date.parse(e.endsAt) <= Date.now();
   const host = r.data.host; const cohosts = r.data.cohosts ?? [];
   const back = `/events/${id}${ref ? `?ref=${ref}` : ''}`;
   const mine = r.data.myRegistration;
@@ -53,10 +55,11 @@ export default async function EventPage({ params, searchParams }: P) {
         {e.status === 'canceled' ? <div className="notice" role="alert" data-testid="canceled-notice"><b>This event was canceled.</b>{e.canceledReason ? ` ${e.canceledReason}` : ''}</div> : null}
         <p className="lede">{dots(d.long, d.time, e.venueName || (!e.address && e.hasVirtualLink ? 'Online' : ''), e.address)}</p>
         {e.description ? <p style={{ whiteSpace: 'pre-wrap' }}>{e.description}</p> : null}
-        {memberEvent ? null : <p className="small muted">{e.spotsLeft != null ? (e.spotsLeft > 0 ? `${e.spotsLeft} spots left` : 'Full. New registrations join the waitlist.') : 'Open registration'}</p>}
-        <p><a className="btn btn-line" href={`/api/events/${id}/ics`}>Add to my calendar</a></p>
+        {ended ? <div className="notice" data-testid="event-ended"><b>The event has ended.</b> {mine && ['confirmed', 'waitlisted'].includes(mine.status) ? (mine.checked_in_at ? 'You were checked in. ' : mine.status === 'confirmed' ? 'You were registered. ' : '') : ''}<Link href="/events">See what's coming up on the events calendar</Link>.</div> : null}
+        {memberEvent || ended ? null : <p className="small muted">{e.spotsLeft != null ? (e.spotsLeft > 0 ? `${e.spotsLeft} spots left` : 'Full. New registrations join the waitlist.') : 'Open registration'}</p>}
+        {ended ? null : <p><a className="btn btn-line" href={`/api/events/${id}/ics`}>Add to my calendar</a></p>}
         <Flash sp={sp as any} />
-        {memberEvent ? (e.status === 'published' ? <div className="panel" id="host" data-testid="contact-host"><h2>{host?.attendLine ?? 'To attend, contact the host.'}</h2>
+        {ended ? null : memberEvent ? (e.status === 'published' ? <div className="panel" id="host" data-testid="contact-host"><h2>{host?.attendLine ?? 'To attend, contact the host.'}</h2>
             <p className="small muted">This is a member's event. Members put on events together and invite each other, and THE NET helps people find them. THE NET does not sign anyone up, so reach out to {e.organizerName} directly.</p>
             {host?.contact && Object.keys(host.contact).length ? <dl className="bcard-fields" data-testid="host-contact">
               {host.contact.personName ? <div><dt>Contact</dt><dd>{host.contact.personName}{host.contact.personTitle ? `, ${host.contact.personTitle}` : ''}</dd></div> : null}

@@ -5,6 +5,7 @@ import { bad, notFound, forbidden } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import type { Tx } from '../../db.js';
+import { meetingWhiteboardRoutes } from './meeting-whiteboard.js';
 import { ensurePipeline } from './crm.js';
 
 // Network ecosystem extras: contact page, saved items, introductions and matches, storefront inquiries, whiteboards, government bids,
@@ -42,6 +43,7 @@ export const BID_CHECKLIST = ['Registration current where the agency requires it
   'Submission sent and confirmation saved'];
 
 export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
+  await app.register(meetingWhiteboardRoutes);
   // ---------------------------------------------------------------- contact page (public, nothing is emailed)
   app.post('/contact', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, schema: { tags: ['ecosystem'], body: z.object({
     name: z.string().trim().min(2).max(120), email: z.string().trim().email().max(254), phone: z.string().trim().max(40).optional(), businessName: z.string().trim().max(160).optional(),
@@ -297,14 +299,14 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   // ---------------------------------------------------------------- whiteboards
-  const LANES = ['ideas', 'doing', 'done', 'questions', 'decisions'] as const;
+  const LANES = ['offers', 'needs', 'ideas', 'doing', 'done', 'questions', 'decisions'] as const;
   const COLORS = ['ivory', 'gold', 'emerald', 'rose', 'slate'] as const;
   app.get('/whiteboards', { schema: { tags: ['ecosystem'], querystring: z.object({ businessId: uuid.optional(), roomId: uuid.optional() }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const r = await t.query(`select w.*, (select count(*)::int from whiteboard_notes n where n.board_id = w.id) notes, cr.name room_name from whiteboards w left join collab_rooms cr on cr.id = w.room_id
         where not w.archived and ($1::uuid is null or w.business_id = $1) and ($2::uuid is null or w.room_id = $2) order by w.updated_at desc limit 100`, [req.query.businessId ?? null, req.query.roomId ?? null]);
-      return { boards: r.rows.map(w => ({ id: w.id, title: w.title, businessId: w.business_id, roomId: w.room_id, roomName: w.room_name, notes: w.notes, updatedAt: w.updated_at })) };
+      return { boards: r.rows.map(w => ({ id: w.id, title: w.title, businessId: w.business_id, roomId: w.room_id, roomName: w.room_name, eventId:w.event_id, notes: w.notes, updatedAt: w.updated_at })) };
     });
   });
   app.post('/whiteboards', { schema: { tags: ['ecosystem'], body: z.object({ title: z.string().trim().min(1).max(120), businessId: uuid.optional(), roomId: uuid.optional() }) } }, async (req, reply) => {
@@ -325,16 +327,17 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       const w = (await t.query('select * from whiteboards where id = $1', [req.params.id])).rows[0];
       if (!w) throw notFound('whiteboard');
-      const n = await t.query(`select n.*, pp.display_name author from whiteboard_notes n left join public_people pp on pp.id = n.author_user_id where n.board_id = $1 order by n.lane, n.sort, n.created_at`, [w.id]);
-      return { board: { id: w.id, title: w.title, businessId: w.business_id, roomId: w.room_id, archived: w.archived, createdBy: w.created_by },
-        lanes: LANES, notes: n.rows.map(x => ({ id: x.id, lane: x.lane, body: x.body, color: x.color, linkUrl: x.link_url, author: x.author, mine: x.author_user_id === a.userId, updatedAt: x.updated_at })) };
+      const n = await t.query(`select n.*, pp.display_name author, ct.id task_id, ct.status task_status, ct.due_at task_due, lead.display_name lead_name from whiteboard_notes n left join public_people pp on pp.id = n.author_user_id left join crm_tasks ct on ct.id=n.followup_task_id and ct.business_id=$2 left join public_people lead on lead.id=ct.assigned_to where n.board_id = $1 order by n.lane, n.sort, n.created_at`, [w.id,w.business_id]);
+      const canConvert=!!(w.business_id&&(await t.query("select app.launch_member($1) ok",[w.business_id])).rows[0]?.ok);
+      return { board: { id: w.id, title: w.title, businessId: w.business_id, roomId: w.room_id,eventId:w.event_id, archived: w.archived, createdBy: w.created_by,canArchive:w.created_by===a.userId,canConvert },
+        lanes: LANES, notes: n.rows.map(x => ({ id: x.id, lane: x.lane, body: x.body, color: x.color, linkUrl: x.link_url, author: x.author, mine: x.author_user_id === a.userId, updatedAt: x.updated_at,converted:!!x.followup_task_id,followup:x.task_id?{id:x.task_id,status:x.task_status,dueAt:x.task_due,lead:x.lead_name}:null })) };
     });
   });
   app.post('/whiteboards/:id/notes', { schema: { tags: ['ecosystem'], params: z.object({ id: uuid }), body: z.object({ lane: z.enum(LANES).default('ideas'), body: z.string().trim().min(1).max(1000),
     color: z.enum(COLORS).default('ivory'), linkUrl: https.optional() }) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
-      const w = (await t.query('select id, archived from whiteboards where id = $1', [req.params.id])).rows[0];
+      const w = (await t.query('select id, archived from whiteboards where id = $1 and association_id=app.cur_assoc() for update', [req.params.id])).rows[0];
       if (!w) throw notFound('whiteboard'); if (w.archived) throw bad('board_archived');
       const id = randomUUID();
       await t.query(`insert into whiteboard_notes(id, board_id, author_user_id, lane, body, color, link_url, sort) values ($1,$2,$3,$4,$5,$6,$7,
@@ -348,6 +351,10 @@ export const ecosystemRoutes: FastifyPluginAsyncZod = async (app) => {
     color: z.enum(COLORS).optional(), remove: z.boolean().optional() }) } }, async (req) => {
     req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
+      const w=(await t.query('select w.id,w.archived from whiteboards w join whiteboard_notes n on n.board_id=w.id where n.id=$1 and w.association_id=app.cur_assoc() for update of w',[req.params.nid])).rows[0];
+      if(!w)throw notFound('note');if(w.archived)throw bad('board_archived');
+      const note=(await t.query('select followup_task_id from whiteboard_notes where id=$1 and board_id=$2 for update',[req.params.nid,w.id])).rows[0];
+      if(!note)throw notFound('note');if(note.followup_task_id)throw bad('followup_linked','The linked CRM task controls this completed source note.');
       if (b.remove) { const r = await t.query('delete from whiteboard_notes where id = $1', [req.params.nid]); if (!r.rowCount) throw forbidden('note_author_only', 'Only the author or the board creator can remove a note.'); return { ok: true }; }
       const r = await t.query('update whiteboard_notes set lane = coalesce($2, lane), body = coalesce($3, body), color = coalesce($4, color) where id = $1 returning board_id', [req.params.nid, b.lane ?? null, b.body ?? null, b.color ?? null]);
       if (!r.rowCount) throw notFound('note');

@@ -232,5 +232,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-221 | Click test pass 3 website findings P3-W01..W06 | 1 | 5c2c448 | READY FOR VERIFICATION |
 | RR-222 | Completed collaborations (S25-0392) | 1 | 3a1088b | READY FOR VERIFICATION |
 | RR-223 | Sponsorship includes membership (Steven 12:06Z) | 1 | 82e2b0a | READY FOR VERIFICATION |
+| RR-224 | Monthly recurring dues and chamber-style levels (Steven 12:26Z, 12:28Z) | 1 | 12a949f | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

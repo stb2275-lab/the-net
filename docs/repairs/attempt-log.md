@@ -306,5 +306,8 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M118 | Sponsor vendor details and member page cards | 1 | 8bef724 | READY FOR VERIFICATION |
 | RR-M119 | Academy on the phone: categories, instructors, live class and quiz builder | 1 | acaa92b | READY FOR VERIFICATION |
 | RR-M120 | Find business relationships on the phone | 1 | acaa92b | READY FOR VERIFICATION |
+| RR-M121 | Membership drive, change your membership and what it includes on the phone | 1 | 1458b2f | READY FOR VERIFICATION |
+| RR-M122 | Visibility from other members on My Numbers | 1 | 1458b2f | READY FOR VERIFICATION |
+| RR-M123 | No links to members' own websites | 1 | 1458b2f | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

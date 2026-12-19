@@ -207,4 +207,69 @@ export const sponsorRelationRoutes: FastifyPluginAsyncZod = async app => {
       return { status };
     });
   });
+  // Sponsor plan Section 9 item 6 (Steven, 19 December 2026 03:30 UTC): program underwriting. A sponsor puts its name behind the Incubator,
+  // one Academy category or the Tax Credit Workforce program for a term. The office records the term (prices are set by the office outside
+  // this record; no money moves here). The program page names the underwriter while the term runs; the sponsor and the office see what the
+  // program did during the term, counted from THE NET's own records.
+  const PROGRAMS = ['incubator', 'academy', 'workforce'] as const;
+  const uwView = (u: any) => ({ id: u.id, businessId: u.business_id, business: u.business ?? null, program: u.program, academyCategory: u.academy_category,
+    startsOn: String(u.starts_on instanceof Date ? u.starts_on.toISOString() : u.starts_on).slice(0, 10), endsOn: String(u.ends_on instanceof Date ? u.ends_on.toISOString() : u.ends_on).slice(0, 10),
+    note: u.note, status: u.status, createdAt: u.created_at });
+
+  app.get('/sponsors/underwriters', { schema: { tags: ['sponsors'], querystring: z.object({ program: z.enum(PROGRAMS).optional() }) } }, async req =>
+    app.db.tx(req.ctx(), async t => {
+      const r = (await t.query('select * from app.program_underwriters($1)', [req.query.program ?? null])).rows;
+      return { underwriters: r.map(x => ({ program: x.program, academyCategory: x.academy_category, name: x.name, slug: x.slug,
+        endsOn: String(x.ends_on instanceof Date ? x.ends_on.toISOString() : x.ends_on).slice(0, 10) })) };
+    }));
+
+  app.get('/sponsors/underwritings', { schema: { tags: ['sponsors'], querystring: z.object({ businessId: uuid.optional() }) } }, async req => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      if (req.query.businessId) await requireBizRole(t, req.query.businessId, ['owner', 'manager']); else await requirePerm(req, t, 'sponsors.manage');
+      const r = (await t.query(`select u.* from sponsor_underwritings u where ($1::uuid is null or u.business_id = $1) order by u.status, u.starts_on desc limit 200`, [req.query.businessId ?? null])).rows;
+      const names = new Map((await app.db.system(s => s.query('select id, display_name from businesses where id = any($1)', [[...new Set(r.map(x => x.business_id))]]))).rows.map(x => [x.id, x.display_name]));
+      for (const x of r) x.business = names.get(x.business_id) ?? null;
+      return { underwritings: r.map(uwView) };
+    });
+  });
+
+  app.post('/sponsors/underwritings', { schema: { tags: ['sponsors'], body: z.object({ businessId: uuid, program: z.enum(PROGRAMS), academyCategory: z.string().regex(/^[a-z_]{2,40}$/).optional(),
+    startsOn: day, endsOn: day, note: z.string().trim().max(500).optional() }) } }, async (req, reply) => {
+    const a = req.requireUser(); const b = req.body;
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'sponsors.manage');
+      if (b.endsOn <= b.startsOn) throw bad('end_before_start', 'The end of the term must be after the start.');
+      if (b.program === 'academy' && !b.academyCategory) throw bad('academy_category_required', 'Choose the Academy category this sponsor underwrites.');
+      if (b.program === 'academy' && !(await t.query(`select 1 from courses where category = $1 and status = 'published' limit 1`, [b.academyCategory])).rowCount)
+        throw bad('academy_category_unknown', 'That Academy category has no published courses.');
+      const name = (await app.db.system(s => s.query('select display_name from businesses where id = $1 and association_id = $2', [b.businessId, req.association?.id ?? null]))).rows[0]?.display_name;
+      if (!name) throw notFound('business');
+      const r = (await t.query(`insert into sponsor_underwritings(business_id, program, academy_category, starts_on, ends_on, note, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning *`,
+        [b.businessId, b.program, b.program === 'academy' ? b.academyCategory : null, b.startsOn, b.endsOn, b.note || null, a.userId])).rows[0];
+      await audit(t, { actor: a.userId, action: 'sponsor.underwriting_recorded', targetType: 'sponsor_underwriting', targetId: r.id, businessId: b.businessId,
+        detail: { program: b.program, academyCategory: r.academy_category, startsOn: b.startsOn, endsOn: b.endsOn } });
+      reply.code(201); return { underwriting: uwView({ ...r, business: name }) };
+    });
+  });
+
+  app.post('/sponsors/underwritings/:id/withdraw', { schema: { tags: ['sponsors'], params: z.object({ id: uuid }) } }, async req => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'sponsors.manage');
+      const r = (await t.query(`update sponsor_underwritings set status = 'withdrawn' where id = $1 and status = 'active' returning business_id`, [req.params.id])).rows[0];
+      if (!r) throw notFound('underwriting');
+      await audit(t, { actor: a.userId, action: 'sponsor.underwriting_withdrawn', targetType: 'sponsor_underwriting', targetId: req.params.id, businessId: r.business_id });
+      return { status: 'withdrawn' };
+    });
+  });
+
+  app.get('/sponsors/underwritings/:id/report', { schema: { tags: ['sponsors'], params: z.object({ id: uuid }) } }, async req => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = (await t.query('select app.underwriting_report($1) r', [req.params.id]).catch(e => { if ((e as { code?: string }).code === '42501') return { rows: [{ r: null }] }; throw e; })).rows[0].r;
+      if (!r) throw notFound('underwriting');
+      return { report: r };
+    });
+  });
 };

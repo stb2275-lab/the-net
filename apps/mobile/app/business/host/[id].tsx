@@ -69,6 +69,8 @@ function HostEvent() {
   // Website RR-184: a member event is announce, invite and co-host only. No RSVP list, door list, follow-up, after-event or results.
   const member = e?.networkEvent === false;
   const live = e && !['canceled', 'completed'].includes(e.status);
+  // Website RR-213/214 (click test P2-W02): once a published event has ended, invites, edits and new co-hosts close.
+  const over = !!e && e.status === 'published' && Date.parse(e.endsAt ?? e.startsAt) <= Date.now();
   return (
     <Screen testID="host-event" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
@@ -77,7 +79,7 @@ function HostEvent() {
         <H1>{e.title}</H1>
         <P muted testID="host-status">{[dateTime(e.startsAt, locale, e.timeZone), eventPlace(e, t.virtual), statusLabel(t, e.status)].filter(Boolean).join(' · ')}</P>
         {msg ? <Notice tone={msg.tone} testID="host-msg">{msg.text}</Notice> : null}
-        <StatusBox status={e.status} member={member} />
+        <StatusBox status={e.status} member={member} ended={over} />
         {member ? <MemberSteps e={e} sum={data!.sum} partners={data!.partners} /> : <HostSteps e={e} sum={data!.sum} att={data!.att} partners={data!.partners} />}
         <Row style={{ marginBottom: 12 }}>
           <Chip label={`${t.invited} ${data!.sum.invited}`} onPress={() => {}} testID="sum-invited" />
@@ -88,7 +90,7 @@ function HostEvent() {
         </Row>
         {e.status === 'draft' ? <Button title={t.publish} onPress={publish} testID="host-publish" /> : null}
         <Button kind="line" title={t.viewEventPage} onPress={() => router.push(`/events/${e.id}`)} testID="host-view" />
-        {e.status === 'published' ? <Card testID="host-invites">
+        {e.status === 'published' && !over ? <Card testID="host-invites">
           <H2>{t.sendInvites}</H2>
           <P muted style={{ fontSize: 13 }}>{t.inviteWho}</P>
           <Row style={{ marginBottom: 8 }}>{AUD.map(a => <Chip key={a} label={{ network: t.audNetwork, industry: t.audIndustry, city: t.audCity, followers: t.audFollowers, attendees_of_past: t.audPast, selected: t.audSelected }[a]}
@@ -111,10 +113,10 @@ function HostEvent() {
           </> : null}
         </Card> : live ? <Card testID="invite-closed">
           <H2>{t.sendInvites}</H2>
-          <P muted>{t.invitesClosed}</P>
+          <P muted>{over ? t.invitesEnded : t.invitesClosed}</P>
         </Card> : null}
-        {live ? <EditDetails key={`${e.id}-${e.status}-${e.visibility}-${e.startsAt}`} e={e} onSaved={reload} onMsg={setMsg} /> : null}
-        {member ? <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} member /> : null}
+        {live && !over ? <EditDetails key={`${e.id}-${e.status}-${e.visibility}-${e.startsAt}`} e={e} onSaved={reload} onMsg={setMsg} /> : null}
+        {member ? <WebsitePartners eventId={e.id} visibility={e.visibility} status={over ? 'completed' : e.status} hostBiz={business?.id} member /> : null}
         <MeetingBoardPanel eventId={e.id} status={e.status} />
         {recapOpen(e) ? <EventRecapPanel eventId={e.id} editor /> : null}
         {member ? null : <><Card testID="host-rsvps">
@@ -127,7 +129,7 @@ function HostEvent() {
         <FollowUp att={data!.att} />
         <AfterEvent eventId={e.id} />
         <EventResults id={e.id} />
-        <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} /></>}
+        <WebsitePartners eventId={e.id} visibility={e.visibility} status={over ? 'completed' : e.status} hostBiz={business?.id} /></>}
         {live ? <Card testID="host-cancel">
           <H2>{t.cancelEvent}</H2>
           <Field label={member ? t.cancelReasonMember : t.cancelReason} value={reason} onChangeText={setReason} maxLength={1000} testID="host-cancel-reason" />

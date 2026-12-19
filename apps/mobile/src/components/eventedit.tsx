@@ -13,10 +13,12 @@ export function WhoHelp({ member }: { member?: boolean }) {
 }
 
 // Website RR-164 (E-06, E-07): where the event stands and what the host can do next.
-export function StatusBox({ status, member }: { status: string; member?: boolean }) {
+export function StatusBox({ status, member, ended }: { status: string; member?: boolean; ended?: boolean }) {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
-  const text = (member ? tx[`evStM_${status}`] : undefined) ?? tx[`evSt_${status}`];
+  // Website RR-213 (click test P2-W02): a published event whose end time has passed is over, not open for sign-up.
+  const st = status === 'published' && ended ? 'ended' : status;
+  const text = (member ? tx[`evStM_${st}`] : undefined) ?? tx[`evSt_${st}`];
   return text ? <Card testID="event-status"><P>{text}</P></Card> : null;
 }
 

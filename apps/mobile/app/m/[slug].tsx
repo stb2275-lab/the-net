@@ -31,7 +31,7 @@ export default function MemberScreen() {
   const { t, locale } = useI18n();
   const { me } = useSession();
   const [err, setErr] = useState<string | null>(null);
-  const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[]; verifiedCredentials?: VCred[] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
+  const { data, error, loading, offline, reload } = useLoad(() => api<{ business: Business; industries: Ind[]; verifiedCredentials?: VCred[]; testimonials?: PagePayload['testimonials'] }>(`/v1/businesses/by-slug/${encodeURIComponent(slug)}`), [slug], 'member-' + slug);
   const b = data?.business;
   // Website RR-181: items from fellow members this business features, and its contact details and hours by its card's who-sees settings.
   const featured = useLoad(() => b ? api<{ listings: PublicListing[] }>(`/v1/listings/featured-on/${b.id}`).then(r => r.listings).catch(() => [] as PublicListing[]) : Promise.resolve([] as PublicListing[]), [b?.id, me?.user.id]);
@@ -107,7 +107,9 @@ export default function MemberScreen() {
           <P muted style={{ fontSize: 13 }}>{t.vcCheckedLine}</P>
           {data.verifiedCredentials.map(c => <P key={c.id} testID="verified-credential" style={{ fontSize: 14, marginTop: 6 }}><Text style={{ fontWeight: '700' }}>{credKindLabel(t, c.kind)}</Text>{`\n${c.issuer}${c.jurisdiction ? `, ${c.jurisdiction}` : ''}${c.scope ? `. ${c.scope}` : ''}. ${t.vcCheckedThrough.replace('{d}', c.validUntil)}`}</P>)}
         </Card> : null}
-        {story.data ? <StoryPage p={story.data} /> : null}
+        {/* Website RR-213 (click test P2-W01): approved testimonials show even before the business publishes its showcase page. */}
+        {story.data ? <StoryPage p={story.data.testimonials?.length || !data?.testimonials?.length ? story.data : { ...story.data, testimonials: data.testimonials }} />
+          : data?.testimonials?.length ? <StoryPage p={{ page: null, sections: [], projects: [], testimonials: data.testimonials }} /> : null}
         <PageCards businessId={b.id} name={b.name} />
         {fby.data && fby.data.total > 0 ? <Card testID="featured-by">
           <H2>{t.fbyTitle}</H2>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { Text } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Screen, P, H2, Row, LoadState, Card, Button, Field, Notice, Eyebrow } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
@@ -66,6 +67,11 @@ function Collaborations() {
       setCounter(null); reload();
     } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
+  const message = (c: C) => async () => {
+    setMsg(null);
+    try { const r = await api<{ id: string }>('/v1/network/message-business', { body: { businessId: c.partnerId } }); router.push({ pathname: '/conversation/[id]', params: { id: r.id, title: c.partnerName } }); }
+    catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
+  };
   const open = (data ?? []).filter(c => ['pending', 'accepted'].includes(c.status));
   const closed = (data ?? []).filter(c => !['pending', 'accepted'].includes(c.status));
   const card = (c: C) => (
@@ -90,8 +96,9 @@ function Collaborations() {
         </> : null}
       </> : null}
       {c.status === 'pending' && c.myProposal ? <P muted style={{ fontSize: 13 }} testID="connection-waiting">{t.clbWaiting.replace('{b}', c.partnerName)}</P> : null}
-      {c.status === 'accepted' ? <P style={{ fontSize: 13 }} testID="connection-next">{t.clbNext.replace('{b}', c.partnerName)}</P> : null}
-      {['pending', 'accepted'].includes(c.status) ? <Button small kind="line" title={c.status === 'accepted' ? t.clbEnd : t.clbWithdraw} onPress={act(c, 'revoke')} testID="connection-revoke" /> : null}
+      {c.status === 'accepted' ? <P style={{ fontSize: 13 }} testID="connection-next">{t.clbNextA}<Text accessibilityRole="link" testID="connection-message" style={{ textDecorationLine: 'underline' }} onPress={message(c)}>{t.clbNextMsg.replace('{b}', c.partnerName)}</Text>{t.clbNextOr}<Text accessibilityRole="link" testID="connection-room" style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/business/rooms')}>{t.clbNextRoom}</Text>{t.clbNextB}</P> : null}
+      {/* Website RR-213: Withdraw shows only to the side whose proposal is waiting. */}
+      {c.status === 'accepted' || (c.status === 'pending' && c.myProposal) ? <Button small kind="line" title={c.status === 'accepted' ? t.clbEnd : t.clbWithdraw} onPress={act(c, 'revoke')} testID="connection-revoke" /> : null}
     </Card>
   );
   return (

@@ -10,6 +10,9 @@ import { useSession } from '../../../src/lib/session';
 import { errorText } from '../../../src/lib/errors';
 import { dateTime } from '../../../src/lib/format';
 import type { Post } from '../../../src/lib/types';
+import { Linking } from 'react-native';
+import { ApiError } from '../../../src/lib/api';
+import { WEB_URL } from '../../../src/lib/config';
 import { Text } from 'react-native';
 
 type C = { id: string; parentId: string | null; body: string | null; createdAt: string; author: { id: string; name: string } };
@@ -47,7 +50,15 @@ export default function PostScreen() {
   const ordered = q?.answerId ? [...tops.filter(c => c.id === q.answerId), ...tops.filter(c => c.id !== q.answerId)] : tops;
   return (
     <Screen testID="post" refreshing={loading} onRefresh={reload} edges={['bottom']}>
-      <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />
+      {/* Website RR-213 (click test P2-W04): a visitor who opens a members-only post is asked to sign in or join. */}
+      {!me && error instanceof ApiError && (error.status === 404 || error.status === 403) ? <Card testID="post-members-only">
+        <H2>{t.pmTitle}</H2>
+        <P>{t.pmLine}</P>
+        <Row>
+          <Button small title={t.pmSignIn} onPress={() => router.push('/sign-in')} testID="post-sign-in" />
+          <Button small kind="line" title={t.pmJoin} onPress={() => Linking.openURL(`${WEB_URL}/join`)} testID="post-join" />
+        </Row>
+      </Card> : <LoadState loading={loading} error={error} onRetry={reload} hasData={!!data} />}
       {data ? <>
         <PostCard p={data.post} count={data.post.status === undefined || data.post.status === 'published'} />
         {q ? <H2>{t.qaAnswersTitle}</H2> : null}

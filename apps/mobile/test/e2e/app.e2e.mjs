@@ -7990,6 +7990,8 @@ test('collaboration invitations on the phone (website RR-208): a member business
     await go('/business/collaborations');
     const theirs = tid('connection').filter({ hasText: work });
     await theirs.getByTestId('connection-role').getByText('Role they asked you to play: Co-presenter').waitFor();
+    // Website RR-213: Withdraw is only for the side whose proposal is waiting.
+    assert.equal(await theirs.getByTestId('connection-revoke').count(), 0);
     await theirs.getByTestId('connection-counter').click();
     await theirs.getByTestId('counter-role').fill('Host and co-presenter');
     await theirs.getByTestId('counter-date').fill(due2);
@@ -8006,6 +8008,12 @@ test('collaboration invitations on the phone (website RR-208): a member business
   await tid('clb-msg').getByText('Accepted. You are now working together on this.').waitFor();
   await mine.getByText('Working together').waitFor();
   await mine.getByTestId('connection-next').getByText(`Next, message ${a.name} or open a collaboration room to plan it together.`).waitFor();
+  await mine.getByTestId('connection-room').getByText('open a collaboration room').click();
+  await page.waitForURL(/\/business\/rooms/);
+  await go('/business/collaborations');
+  await mine.getByTestId('connection-message').getByText(`message ${a.name}`).click();
+  await page.waitForURL(/\/conversation\//);
+  await go('/business/collaborations');
   await mine.getByTestId('connection-revoke').getByText('End this collaboration').click();
   await mine.getByText('Ended').waitFor();
   assert.equal(await mine.getByTestId('connection-revoke').count(), 0);
@@ -8188,6 +8196,66 @@ test('verification center on the phone (website RR-211): the owner asks for an i
   await bv.getByText('Not verified').first().waitFor();
   // Leave no checked credentials behind for later tests.
   for (const c of [id.id, reg.id]) await ok('POST', `/v1/governance/credentials/${c}/withdraw`, { token: me, body: {} });
+});
+
+test('click test pass 2 fixes on the phone (website RR-213, RR-214): ended events say so and close invites, edits and new co-hosts; a visitor opening a members-only post is asked to sign in or join; an approved testimonial shows on a member page without a showcase page', async () => {
+  const a = fx.a, c = fx.c;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const OWN = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const mk = async (title) => {
+    const start = new Date(Date.now() + 5 * 864e5);
+    const ev = await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'networking', title, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX' } });
+    return ev.id;
+  };
+  const member = await mk(`Ended member night ${fx.tag}`);
+  const net = await mk(`Ended network night ${fx.tag}`); await asNet(net, 20);
+  for (const id of [member, net]) await ok('POST', `/v1/events/${id}/publish`, { token: a.user.token });
+  execFileSync('psql', [OWN, '-qtAX', '-c', `update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id in ('${member}', '${net}')`]);
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go(`/business/host/${member}`);
+    await tid('event-status').getByText('Ended. This event is over. You can add photos and videos from it below.').waitFor();
+    await page.getByText('Ended. It stays on the events calendar and your page as a past event.').first().waitFor();
+    await page.getByText('Invites are closed because the event has ended.').first().waitFor();
+    await page.getByText('No co-hosts on this event.').first().waitFor();
+    await tid('invite-closed').getByText('This event has ended, so invites are closed.').waitFor();
+    for (const x of ['host-invites', 'ep-invite', 'edit-details']) assert.equal(await tid(x).count(), 0, x);
+    await go(`/business/host/${net}`);
+    await tid('event-status').getByText('Ended. Sign-up and invites are closed. Add photos and videos and follow up below.').waitFor();
+    await page.getByText('Ended. Sign-up is closed.').first().waitFor();
+    await page.getByText('Invites are closed because the event has ended.').first().waitFor();
+    await page.getByText('No partner businesses on this event.').first().waitFor();
+    assert.equal(await tid('host-invites').count(), 0);
+    assert.equal(await tid('ep-invite').count(), 0);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  // A members-only post, opened by a visitor.
+  const text = `Members only note ${fx.tag}`;
+  const post = await ok('POST', '/v1/social/posts', { token: c.user.token, body: { kind: 'announcement', body: text, visibility: 'members', businessId: c.business.id, action: 'publish' } });
+  const vctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  try {
+    const v = await vctx.newPage();
+    await v.goto(`${APP}/social/p/${post.id}`); await v.waitForLoadState('networkidle');
+    const box = v.getByTestId('post-members-only');
+    await box.getByText('This post is for members').waitFor();
+    await box.getByText('Posts in THE NET Social that a member shared with members only are open to signed-in members.').waitFor();
+    await v.getByTestId('post-join').getByText('Join THE NET').waitFor();
+    assert.ok(!(await v.content()).includes(text));
+    await v.getByTestId('post-sign-in').getByText('Sign in').click();
+    await v.waitForURL(/\/sign-in$/);
+  } finally { await vctx.close(); }
+  await go(`/social/p/${post.id}`);
+  await page.getByText(text).first().waitFor();
+  assert.equal(await tid('post-members-only').count(), 0);
+  // Gamma's approved testimonial shows on its member page even with no showcase page.
+  const words = `Gamma fixed our walk-in cooler the same day ${fx.tag}`;
+  const tm = await ok('POST', `/v1/pages/${c.business.id}/testimonials`, { token: c.user.token, body: { giverName: `Lee Park ${fx.tag}`, relationship: 'customer', body: words, consentEvidence: 'Email from the customer saying we may share it.', receivedAt: '2026-12-10' } });
+  await go(`/m/${c.business.slug}`);
+  await page.getByText(c.name).first().waitFor();
+  assert.equal(await tid('story-testimonial').filter({ hasText: words }).count(), 0, 'pending testimonials stay off the page');
+  await ok('POST', `/v1/pages/testimonials/${tm.id}/review`, { token: fx.admin.token, body: { decision: 'approved' } });
+  await go(`/m/${c.business.slug}`);
+  await tid('story-testimonial').filter({ hasText: words }).filter({ hasText: `Lee Park ${fx.tag}, customer` }).waitFor();
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

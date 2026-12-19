@@ -29,9 +29,9 @@ export function HostSteps({ e, sum, att, partners }: { e: { status: string; star
   const pn = (n: number) => (n === 1 ? t.hgP_partnerOne : t.hgP_partnerMany.replace('{n}', String(n)));
   const rows: [typeof KEYS[number], boolean, string][] = [
     ['create', true, t.hgP_created],
-    ['publish', live, e.status === 'draft' ? t.hgP_draft : e.status === 'pending_approval' ? t.hgP_pending : e.status === 'canceled' ? t.hgP_canceled : t.hgP_live],
-    ['invite', sum.invited > 0, sum.invited > 0 ? t.hgP_invited.replace('{i}', String(sum.invited)).replace('{g}', String(sum.going)).replace('{w}', String(sum.noResponse)).replace('{r}', String(confirmed.length)) : live ? t.hgP_inviteLive : t.hgP_inviteLater],
-    ['partner', partners.approved > 0, partners.approved || partners.invited ? (partners.invited ? t.hgP_partnersInvited.replace('{n}', String(partners.invited)) : t.hgP_partners).replace('{a}', pn(partners.approved)).replace('{r}', String(partners.regs)) : t.hgP_partnerOptional],
+    ['publish', live, e.status === 'draft' ? t.hgP_draft : e.status === 'pending_approval' ? t.hgP_pending : e.status === 'canceled' ? t.hgP_canceled : ended && live ? t.hgP_ended : t.hgP_live],
+    ['invite', sum.invited > 0, sum.invited > 0 ? t.hgP_invited.replace('{i}', String(sum.invited)).replace('{g}', String(sum.going)).replace('{w}', String(sum.noResponse)).replace('{r}', String(confirmed.length)) : ended && live ? t.hgP_inviteEnded : live ? t.hgP_inviteLive : t.hgP_inviteLater],
+    ['partner', partners.approved > 0, partners.approved || partners.invited ? (partners.invited ? t.hgP_partnersInvited.replace('{n}', String(partners.invited)) : t.hgP_partners).replace('{a}', pn(partners.approved)).replace('{r}', String(partners.regs)) : ended && live ? t.hgP_partnerEndedNone : t.hgP_partnerOptional],
     ['checkin', inn.length > 0, started ? t.hgP_checked.replace('{c}', String(inn.length)).replace('{n}', String(confirmed.length)) : t.hgP_checkLater],
     ['follow', ended && follow.length > 0, ended ? (follow.length ? t.hgP_follow.replace('{n}', String(follow.length)) : t.hgP_followNone) : t.hgP_followLater],
   ];
@@ -87,14 +87,15 @@ export function HowMemberEvents() {
   </Card>;
 }
 
-export function MemberSteps({ e, sum, partners }: { e: { id: string; status: string }; sum: { invited: number; going: number; noResponse: number }; partners: { approved: number; invited: number } }) {
+export function MemberSteps({ e, sum, partners }: { e: { id: string; status: string; startsAt: string; endsAt?: string | null }; sum: { invited: number; going: number; noResponse: number }; partners: { approved: number; invited: number } }) {
   const { t } = useI18n();
   const tr = t as unknown as Record<string, string>;
   const live = e.status === 'published' || e.status === 'completed';
+  const over = live && Date.parse(e.endsAt ?? e.startsAt) <= Date.now();
   const rows: [typeof MKEYS[number], boolean, string][] = [
-    ['post', live, e.status === 'draft' ? t.hgP_draft : e.status === 'pending_approval' ? t.hmP_pending : e.status === 'canceled' ? t.hgP_canceled : t.hmP_live],
-    ['partner', partners.approved > 0, partners.approved || partners.invited ? (partners.approved === 1 ? t.hmP_cohostOne : t.hmP_cohosts.replace('{n}', String(partners.approved))) + (partners.invited ? t.hmP_cohostsInvited.replace('{n}', String(partners.invited)) : '') : t.hmP_cohostNone],
-    ['invite', sum.invited > 0, sum.invited > 0 ? t.hmP_invited.replace('{i}', String(sum.invited)).replace('{g}', String(sum.going)).replace('{w}', String(sum.noResponse)) : live ? t.hgP_inviteLive : t.hgP_inviteLater],
+    ['post', live, e.status === 'draft' ? t.hgP_draft : e.status === 'pending_approval' ? t.hmP_pending : e.status === 'canceled' ? t.hgP_canceled : over ? t.hmP_ended : t.hmP_live],
+    ['partner', partners.approved > 0, partners.approved || partners.invited ? (partners.approved === 1 ? t.hmP_cohostOne : t.hmP_cohosts.replace('{n}', String(partners.approved))) + (partners.invited ? t.hmP_cohostsInvited.replace('{n}', String(partners.invited)) : '') : over ? t.hmP_cohostEndedNone : t.hmP_cohostNone],
+    ['invite', sum.invited > 0, sum.invited > 0 ? t.hmP_invited.replace('{i}', String(sum.invited)).replace('{g}', String(sum.going)).replace('{w}', String(sum.noResponse)) : over ? t.hgP_inviteEnded : live ? t.hgP_inviteLive : t.hgP_inviteLater],
     ['share', live, live ? t.hmP_share.replace('{link}', `/events/${e.id}`) : t.hmP_shareLater],
     ['contact', true, t.hmP_contact],
   ];

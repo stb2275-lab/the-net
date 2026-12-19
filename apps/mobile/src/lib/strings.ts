@@ -2627,7 +2627,7 @@ export const en = {
   spwTitle: "Your Spotlight before it runs",
   spwLine: "Read the headline and story THE NET wrote about your business. It can only be scheduled after the owner of the business approves this exact wording. If THE NET changes anything, it comes back to you to approve again.",
   spwSt_draft: "Being written",
-  spwSt_pending_approval: "Waiting for THE NET to approve",
+  spwSt_pending_approval: "Waiting for your approval",
   spwSt_scheduled: "Scheduled",
   spwSt_published: "Running now",
   spwApprovedTag: "Wording approved",
@@ -2675,6 +2675,8 @@ export const en = {
   lrCityField: "City (local rooms only)",
   lrInvitation: "By invitation",
   lrCityNeeded: "Name the city for a local room.",
+  spwApprovedWait: "Approved by you, waiting for THE NET to schedule it",
+  vcRenewLater: "You can ask to renew the check from {d}, 30 days before it ends.",
 };
 
 export type Strings = typeof en;
@@ -5306,7 +5308,7 @@ export const es: Strings = {
   spwTitle: "Su Spotlight antes de publicarse",
   spwLine: "Lea el titular y la historia que THE NET escribió sobre su negocio. Solo se puede programar después de que el dueño del negocio apruebe exactamente este texto. Si THE NET cambia algo, vuelve a usted para aprobarlo de nuevo.",
   spwSt_draft: "En redacción",
-  spwSt_pending_approval: "Esperando la aprobación de THE NET",
+  spwSt_pending_approval: "Esperando su aprobación",
   spwSt_scheduled: "Programado",
   spwSt_published: "Publicado ahora",
   spwApprovedTag: "Texto aprobado",
@@ -5354,6 +5356,8 @@ export const es: Strings = {
   lrCityField: "Ciudad (solo salas locales)",
   lrInvitation: "Solo por invitación",
   lrCityNeeded: "Indique la ciudad de una sala local.",
+  spwApprovedWait: "Aprobado por usted, esperando que THE NET lo programe",
+  vcRenewLater: "Puede pedir que se renueve la verificación a partir del {d}, 30 días antes de que termine.",
 };
 
 export const dictionaries = { en, es };

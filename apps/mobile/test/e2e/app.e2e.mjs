@@ -8197,6 +8197,21 @@ test('verification center on the phone (website RR-211): the owner asks for an i
   await msg('Saved.');
   await rq.getByText('Withdrawn').first().waitFor();
   await bv.getByText('Not verified').first().waitFor();
+  // Website RR-221 (click test P3-W06): once THE NET verifies the business, the request is hidden until the last 30 days of the check.
+  await tid('bv-identity').filter({ hasText: `Texas DPS ${fx.tag}, through ` }).click();
+  await tid('bv-registration').filter({ hasText: `Texas Secretary of State ${fx.tag}, through ` }).click();
+  await tid('bv-attest').click();
+  await tid('bv-send').click();
+  await msg('Saved.');
+  const again = (await ok('GET', `/v1/governance/business-verification?businessId=${b.id}`, { token: me })).requests.find(r => r.status === 'submitted');
+  await ok('POST', `/v1/governance/business-verification/${again.id}/review`, { token: adm, body: { decision: 'verified', note: 'Checked both records against the state lookup.' } });
+  const vv = await ok('GET', `/v1/governance/business-verification?businessId=${b.id}`, { token: me });
+  assert.equal(vv.business.status, 'verified'); assert.equal(vv.business.canAsk, false);
+  await go('/business/governance?tab=credentials');
+  await tid('verification-renew-later').getByText(`You can ask to renew the check from ${vv.business.renewFrom}, 30 days before it ends.`).waitFor();
+  assert.equal(await tid('bv-send').count(), 0);
+  assert.equal(await tid('bv-first').count(), 0);
+  assert.equal((await call('POST', '/v1/governance/business-verification', { token: me, body: { businessId: b.id, identityCredentialId: id.id, registrationCredentialId: reg.id, attest: true } })).json.error, 'already_verified');
   // Leave no checked credentials behind for later tests.
   for (const c of [id.id, reg.id]) await ok('POST', `/v1/governance/credentials/${c}/withdraw`, { token: me, body: {} });
 });
@@ -8332,7 +8347,7 @@ test('Spotlight wording on the phone (website RR-217): the owner reads the headl
   await item.getByTestId('spw-approve').click();
   await tid('iv-msg').getByText('Approved. THE NET can now schedule your Spotlight with this wording.').waitFor();
   await item.getByTestId('spw-take-back').waitFor();
-  assert.match(await item.textContent(), /Wording approved/);
+  assert.match(await item.textContent(), /Approved by you, waiting for THE NET to schedule it/);
   const mine = await ok('GET', `/v1/spotlight/features/mine?businessId=${b.business.id}`, { token });
   assert.equal(mine.features.find(x => x.id === f).wordingApproved, true);
   await item.getByTestId('spw-take-back').click();
@@ -8341,6 +8356,10 @@ test('Spotlight wording on the phone (website RR-217): the owner reads the headl
   assert.equal((await ok('GET', `/v1/spotlight/features/mine?businessId=${b.business.id}`, { token })).features.find(x => x.id === f).wordingApproved, false);
   // A business that is not the featured one cannot read it.
   assert.equal((await call('GET', `/v1/spotlight/features/mine?businessId=${b.business.id}`, { token: fx.c.user.token })).status, 403);
+  // Website RR-221 (click test P3-M01): sent for approval, it waits for the owner, not for THE NET.
+  await ok('POST', `/v1/spotlight/features/${f}/status`, { token: fx.admin.token, body: { action: 'submit' } });
+  await go('/business/interviews');
+  assert.match(await tid('my-spotlight-item').filter({ hasText: headline }).textContent(), /Waiting for your approval/);
   await ok('POST', `/v1/spotlight/features/${f}/status`, { token: fx.admin.token, body: { action: 'withdraw' } });
 });
 

@@ -62,7 +62,7 @@ function Interviews() {
         <H2>{t.spwTitle}</H2>
         <P muted style={{ fontSize: 13 }}>{t.spwLine}</P>
         {my.data.features.map(f => <Card key={f.id} testID="my-spotlight-item">
-          <Eyebrow>{[monthLabel(f.month, locale), tx[`spwSt_${f.status}`] ?? f.status, f.wordingApproved ? t.spwApprovedTag : ''].filter(Boolean).join(' · ')}</Eyebrow>
+          <Eyebrow>{[monthLabel(f.month, locale), f.wordingApproved && ['draft', 'pending_approval'].includes(f.status) ? t.spwApprovedWait : tx[`spwSt_${f.status}`] ?? f.status].join(' · ')}</Eyebrow>
           <P style={{ fontWeight: '700' }} testID="my-spotlight-headline">{f.headline}</P>
           {f.story ? <P style={{ fontSize: 14 }} testID="my-spotlight-story">{f.story}</P> : null}
           {f.status === 'published' ? null : my.data!.canApprove

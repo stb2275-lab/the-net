@@ -50,7 +50,7 @@ export function CredentialsTab({ setMsg }: { setMsg: SetMsg }) {
     if (!business || !manages) return null;
     const [c, ev, rq] = await Promise.all([api<{ kinds: string[]; credentials: Cred[] }>(`/v1/governance/credentials?businessId=${business.id}`),
       api<{ assets: { id: string; name: string }[] }>(`/v1/governance/credentials/evidence-options?businessId=${business.id}`),
-      api<{ business: { status: string; expires: string | null } | null; requests: BizReq[] }>(`/v1/governance/business-verification?businessId=${business.id}`)]);
+      api<{ business: { status: string; expires: string | null; renewFrom?: string | null; canAsk?: boolean } | null; requests: BizReq[] }>(`/v1/governance/business-verification?businessId=${business.id}`)]);
     return { ...c, assets: ev.assets, verification: rq };
   }, [business?.id, manages], `gov-cred-${business?.id ?? ''}`);
   const { busy, run } = useAct(setMsg, reload);
@@ -92,7 +92,7 @@ export function CredentialsTab({ setMsg }: { setMsg: SetMsg }) {
         {c.scope ? <P style={{ fontSize: 13 }} testID="credential-scope">{c.scope}</P> : null}
         {c.numberLast4 ? <P muted style={{ fontSize: 13 }} testID="credential-last4">{t.vcEnding.replace('{n}', c.numberLast4)}</P> : null}
         {c.expiresOn ? <P muted style={{ fontSize: 13 }} testID="credential-expiry">{t.vcExpiry.replace('{d}', c.expiresOn)}</P> : null}
-        {c.validUntil ? <P muted style={{ fontSize: 13 }} testID="credential-valid">{t.vcGoodThrough.replace('{d}', c.validUntil)}</P> : null}
+        {c.validUntil && c.status === 'verified' ? <P muted style={{ fontSize: 13 }} testID="credential-valid">{t.vcGoodThrough.replace('{d}', c.validUntil)}</P> : null}
         {c.reviewMethod ? <P muted style={{ fontSize: 13 }} testID="credential-method">{t.vcHow.replace('{m}', method(c.reviewMethod))}</P> : null}
         {c.reviewNote ? <P style={{ fontSize: 13 }} testID="credential-note">{c.reviewNote}</P> : null}
         {c.verifyUrl ? <P style={{ fontSize: 13, textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => Linking.openURL(c.verifyUrl!)}>{t.vcLookup}</P> : null}
@@ -139,7 +139,8 @@ export function CredentialsTab({ setMsg }: { setMsg: SetMsg }) {
           {r.reviewNote ? <P style={{ fontSize: 13 }}>{r.reviewNote}</P> : null}
           {r.status === 'submitted' && owner ? <Button small kind="line" title={t.vcBizWithdraw} busy={busy} onPress={() => run(`/v1/governance/business-verification/${r.id}/withdraw`, { body: {} })} testID="bv-withdraw" /> : null}
         </Card>)}
-        {owner && !v.requests.some(r => r.status === 'submitted') ? (ids.length && regs.length ? <>
+        {owner && v.business && v.business.canAsk === false ? <P muted style={{ fontSize: 13 }} testID="verification-renew-later">{t.vcRenewLater.replace('{d}', v.business.renewFrom ?? '')}</P> : null}
+        {owner && v.business?.canAsk !== false && !v.requests.some(r => r.status === 'submitted') ? (ids.length && regs.length ? <>
           <P style={{ fontSize: 13, marginBottom: 4 }}>{t.vcPickId}</P>
           <Row style={{ marginBottom: 8 }}>{ids.map(c => <Chip key={c.id} label={t.vcThrough.replace('{i}', c.issuer).replace('{d}', c.validUntil ?? '')} active={pickId === c.id} onPress={() => setPickId(c.id)} testID="bv-identity" />)}</Row>
           <P style={{ fontSize: 13, marginBottom: 4 }}>{t.vcPickReg}</P>

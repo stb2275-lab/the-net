@@ -26,13 +26,13 @@ export const crmPermissionRoutes: FastifyPluginAsyncZod = async (app) => {
       const perm = (await t.query(`select app.has_perm('members.read') m, app.has_perm('security.manage') s, app.has_perm('members.approve') c`)).rows[0];
       if (!perm.m && !perm.s) throw forbidden();
       const q = req.query.q ? `%${req.query.q}%` : null;
-      const rows = (await t.query(`select b.id business_id, b.display_name business, b.slug, bm.user_id, bm.role, bm.added_at, p.display_name person
+      const rows = (await t.query(`select b.id business_id, b.display_name business, b.slug, (b.status = 'active' and app.biz_listed(b.id)) listed, bm.user_id, bm.role, bm.added_at, p.display_name person
         from business_members bm join businesses b on b.id = bm.business_id left join public_people p on p.id = bm.user_id
         where $2 and bm.status = 'active' and b.association_id = app.cur_assoc() and ($1::text is null or b.display_name ilike $1 or p.display_name ilike $1)
         order by b.display_name, case bm.role when 'owner' then 0 when 'manager' then 1 when 'sales_rep' then 2 when 'assistant' then 3 else 4 end, p.display_name limit 600`, [q, perm.m])).rows;
       const teams = new Map<string, any>();
       for (const r of rows) {
-        const x = teams.get(r.business_id) ?? { businessId: r.business_id, name: r.business, slug: r.slug, people: [] as any[] };
+        const x = teams.get(r.business_id) ?? { businessId: r.business_id, name: r.business, slug: r.slug, listed: !!r.listed, people: [] as any[] };
         x.people.push({ userId: r.user_id, name: r.person ?? 'Member', role: r.role, since: iso(r.added_at) });
         teams.set(r.business_id, x);
       }

@@ -46,3 +46,12 @@ export function memberToolWrite(method: string, url: string) {
   if (MEMBER_TOOL_OPEN.some(r => r.test(path))) return false;
   return MEMBER_TOOL_WRITES.some(x => path === x || path.startsWith(x + '/')) || (path === '/v1/events' || /^\/v1\/events\/[0-9a-f-]{36}\/(invites|publish)$/.test(path));
 }
+
+// Steven, 19 December 2026 (03:07 UTC): visitors who have not paid get a limited look. Verifier note on RR-187: the cap must hold in the
+// API too, not only on the website. A caller without full access (signed out, or signed in without a paid membership and without an
+// admin role) gets only the first few rows of the public directory, storefront and Social lists, and no further pages. A single member
+// page and that member's own listings and posts stay open (Steven chose that on 19 December, 03:42 UTC).
+export const VISITOR_PREVIEW = { members: 8, posts: 5, listings: 6 } as const;
+export async function fullAccess(t: { query: (sql: string) => Promise<{ rows: any[] }> }): Promise<boolean> {
+  return !!(await t.query('select app.member_tools_ok() as ok')).rows[0]?.ok;
+}

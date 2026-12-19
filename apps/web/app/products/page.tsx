@@ -29,7 +29,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const qs = new URLSearchParams({ limit: '60' });
   if (sp.q) qs.set('q', sp.q.slice(0, 120));
   if (GROUPS[show]!.kinds) qs.set('kind', GROUPS[show]!.kinds);
-  const [full, r] = await Promise.all([fullAccess(), api<{ listings: any[] }>(`/v1/listings?${qs}`, { auth: false })]);
+  const [full, r] = await Promise.all([fullAccess(), api<{ listings: any[]; preview?: { more: boolean } | null }>(`/v1/listings?${qs}`)]);
   const link = (k: string) => `/products?${new URLSearchParams({ ...(k === 'all' ? {} : { show: k }), ...(sp.q ? { q: sp.q } : {}) })}`;
   return (
     <>
@@ -61,7 +61,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
               ))}
             </div>
           ) : null}
-          {r.ok && !full && r.data.listings.length > PREVIEW.listings ? <JoinTeaser title="Members see every product and service">This is a small sample. Members browse everything other members offer and put the ones they trust on their own page.</JoinTeaser> : null}
+          {r.ok && !full && (r.data.preview?.more || r.data.listings.length > PREVIEW.listings) ? <JoinTeaser title="Members see every product and service">This is a small sample. Members browse everything other members offer and put the ones they trust on their own page.</JoinTeaser> : null}
           {r.ok && !r.data.listings.length ? <Empty title={sp.q ? 'Nothing matches that search' : 'No items published here yet'}>Member businesses publish products and services from their storefront in the member portal.</Empty> : null}
         </div>
       </section>

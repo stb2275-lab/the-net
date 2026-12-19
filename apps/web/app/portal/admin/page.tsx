@@ -8,9 +8,10 @@ import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Hidden, Tag, Tabs, human } from '@/components/portal/Kit';
 import { FREE_REASONS, freeReasonLabel } from '@/lib/free-reasons';
+import { LaunchRequests } from '@/components/portal/LaunchRequests';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
-  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['promotion', 'Weekly promotion'], ['incubator', 'Incubator'], ['workforce', 'Workforce partners'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['campaigns', 'Member campaigns'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
+  ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['promotion', 'Weekly promotion'], ['incubator', 'Incubator'], ['workforce', 'Workforce partners'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['campaigns', 'Member campaigns'], ['launches', 'Launch calendar'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const Denied = () => <Empty title="Not available to your role">This section opens for administrators who hold the matching permission and have two-step sign-in turned on.</Empty>;
@@ -49,6 +50,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       {tab === 'referrals' && <ReferralActivity month={sp.month} />}
       {tab === 'onboarding' && <Onboarding />}
       {tab === 'campaigns' && <MemberCampaigns back={back} />}
+      {tab === 'launches' && <LaunchRequests staff back={back} q={typeof sp.q === 'string' ? sp.q : ''} offset={Math.max(0, Math.min(100000, Math.trunc(Number((sp as { offset?: string }).offset) || 0)))} />}
       {tab === 'crmperms' && <CrmPermissions q={sp.q} />}
       {tab === 'approvals' && <ApprovalWorkflows />}
       {tab === 'health' && <SystemHealth />}

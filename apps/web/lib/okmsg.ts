@@ -11,6 +11,7 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   underwritingSaved: { text: 'Term recorded. The program page names this sponsor while the term runs.', fields: [] },
   underwritingWithdrawn: { text: 'Term withdrawn. The program page no longer names this sponsor.', fields: [] },
   vendorSaved: { text: 'Vendor details saved. Members see them on the Sponsors page.', fields: [] },
+  meetingShared: { text: 'Sent. The host sees your note on their meeting board.', fields: [] },
   published: { text: 'Published. Members can now see it and register. Next, send invites.', fields: [] },
   submitted: { text: 'Sent to THE NET for approval. You will get a notification when it is approved.', fields: [] },
   publishedMember: { text: 'Published. Members can now see it. Next, bring in co-hosts and invite members. People who want to come contact you.', fields: [] },

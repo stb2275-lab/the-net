@@ -11,11 +11,12 @@ import { enqueue } from '../../lib/outbox.js';
 import { hashToken } from '../../security/tokens.js';
 import { eventIcs, expandRecurrence } from '../../lib/ics.js';
 import type { Tx } from '../../db.js';
+import { eventLaunchRoutes } from './event-launches.js';
 import { approvalStep, clearApprovals } from '../../lib/approvals.js';
 
 import { award } from './classroom.js';
 const uuid = z.string().uuid();
-const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community',
+const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'anniversary', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community',
   'member_appreciation', 'virtual_meeting', 'industry'] as const;
 const eventBody = z.object({
   organizerBusinessId: uuid, kind: z.enum(KINDS), title: z.string().trim().min(3).max(160), description: z.string().max(8000).default(''),
@@ -104,6 +105,7 @@ async function networkOnly(t: Tx, eventId: string) {
 }
 
 export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
+  await app.register(eventLaunchRoutes);
   const ticketToken = (regId: string) => createHmac('sha256', app.cfg.FIELD_ENCRYPTION_KEY).update(`event-ticket|${regId}`).digest('base64url').slice(0, 24);
   app.post('/', { schema: { tags: ['events'], body: eventBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;

@@ -13,3 +13,10 @@ export function centralToIso(local: string) {
   const asCentral = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'));
   return new Date(guess.getTime() + (guess.getTime() - asCentral)).toISOString();
 }
+
+/** An ISO instant as a Central datetime-local value, YYYY-MM-DDTHH:mm. */
+export function centralLocal(iso: string | Date) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso));
+  const g = (t: string) => p.find(x => x.type === t)?.value ?? '00';
+  return `${g('year')}-${g('month')}-${g('day')}T${g('hour')}:${g('minute')}`;
+}

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { api } from '@/lib/api';
+import { LaunchRequests } from '@/components/portal/LaunchRequests';
 import { portalContext, people, directory, type SP } from '@/lib/portal';
 import { dateParts, dots, eventPlace } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
@@ -8,7 +10,7 @@ import Link from 'next/link';
 import { EventCalendar } from './calendar';
 import { InviteAudience } from '@/components/portal/InviteAudience';
 
-const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community', 'member_appreciation', 'virtual_meeting', 'industry'];
+const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'anniversary', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community', 'member_appreciation', 'virtual_meeting', 'industry'];
 const AUD: [string, string][] = [['network', 'All members'], ['industry', 'One industry'], ['city', 'One city'], ['followers', 'My followers'], ['attendees_of_past', 'People who came to my past events'], ['selected', 'Members I choose']];
 
 export default async function PortalEvents({ searchParams }: { searchParams: Promise<Awaited<SP> & { view?: string; date?: string; mine?: string }> }) {
@@ -23,13 +25,14 @@ export default async function PortalEvents({ searchParams }: { searchParams: Pro
     <>
       <Title sub="Members put on events together. Post your event, invite members, bring other members in as co-hosts, and get on each other's stages. To attend a member's event, contact the host.">Events</Title>
       <Flash sp={sp} />
-      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Post an event'], ['hosting', 'Events I host'], ['partner', 'Co-hosting']]} />
+      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Post an event'], ['hosting', 'Events I host'], ['partner', 'Co-hosting'], ['launches', 'Business launches']]} />
       {tab === 'calendar' && <nav className="chips" aria-label="Calendar view" style={{ marginTop: 12 }}>{[['list', 'List'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([v, l]) => (
         <Link key={v} className="chip" aria-current={(sp.view ?? 'list') === v ? 'true' : undefined} href={`/portal/events?tab=calendar&view=${v}${sp.date ? `&date=${sp.date}` : ''}`}>{l}</Link>))}</nav>}
       {tab === 'calendar' && (['day', 'week', 'month'].includes(sp.view ?? '') ? <EventCalendar view={sp.view as 'day' | 'week' | 'month'} date={sp.date} mine={sp.mine} /> : <Calendar back={back} />)}
       {tab === 'invites' && <Invites back={back} />}
       {tab === 'host' && (biz ? <Host back={back} bizId={biz.id} office={office} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Events are hosted by a member business.</Empty>)}
       {tab === 'hosting' && <Hosting />}
+      {tab === 'launches' && <LaunchRequests businessId={biz && ['owner', 'manager'].includes(biz.role) ? biz.id : undefined} back={back} offset={Math.max(0, Math.min(100000, Math.trunc(Number((sp as { offset?: string }).offset) || 0)))} />}
       {tab === 'partner' && (biz ? <OnMySite bizId={biz.id} back={back} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Co-hosts are member businesses that put on an event together and share it with their own customers and followers.</Empty>)}
     </>
   );
@@ -245,7 +248,9 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
       {e.description ? <p>{e.description}</p> : null}
       {!owner && member ? <p className="small" data-testid="invite-contact-host">To attend, contact the host. <Link href={`/events/${id}`}>See how to reach {e.organizerName}</Link>.</p> : null}
       {!owner ? (r.data.myInvite && !r.data.myInvite.response ? <div className="btns"><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="going" />{member ? null : <Check label="The host may follow up with me after the event (shares my name and email with the host)." name="followupConsent:b" />}<Btn>I’m in</Btn></Act><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="declined" /><Btn kind="quiet">Can’t make it</Btn></Act></div> : null)
-        : (<>
+        : null}
+      {!owner ? <MeetingContribute id={id} back={back} /> : null}
+      {!owner ? null : (<>
           <StatusBox e={e} />
           {member ? <MemberSteps e={e} sum={sum.data} partners={partnerSum} /> : <HostSteps e={e} sum={sum.data} att={att.ok ? att.data.attendees : []} partners={partnerSum} />}
           <div className="grid g4" style={{ marginBottom: 20 }}><Stat n={sum.data.invited} label="Invited" /><Stat n={sum.data.going} label={member ? 'Said I’m in' : 'Going'} gold /><Stat n={sum.data.declined} label="Can’t make it" /><Stat n={sum.data.noResponse} label="No answer yet" /></div>
@@ -261,6 +266,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
           </div>
           {!member && att.ok ? <div className="grid g2"><DoorList id={id} att={att.data.attendees} back={back} /><FollowUp att={att.data.attendees} /></div> : null}
           {member ? null : <AfterEvent id={id} back={back} />}
+          <MeetingBoard id={id} e={e} back={back} />
           {['canceled', 'completed'].includes(e.status) ? null : <EditDetails e={e} back={back} />}
           {member ? null : <EventResults id={id} />}
           <EventSponsors id={id} e={e} back={back} />
@@ -326,6 +332,31 @@ async function OnMySite({ bizId, back }: { bizId: string; back: string }) {
 }
 
 // RR-156 (S25-0305): event results for the host.
+// RR-206 (V30 0061): one private meeting board per event for the organizer's team, and a way for registered attendees to share an
+// offer, need or idea with the organizer. Attendees never see the board itself.
+async function MeetingBoard({ id, e, back }: { id: string; e: any; back: string }) {
+  const r = await api<{ host: boolean; boardId: string | null; archived: boolean }>(`/v1/ecosystem/whiteboards/event/${id}`);
+  if (!r.ok || !r.data.host) return null;
+  return <div className="panel" data-testid="meeting-board"><h2>Meeting board</h2>
+    <p className="small muted">A private board for your team to plan this event and capture what came out of it. Registered guests can send you an offer, a need or an idea, and it lands here. Turn any note into a follow-up task in your CRM.</p>
+    {r.data.boardId ? <a className="btn btn-line" href={`/portal/whiteboard?id=${r.data.boardId}`} data-testid="meeting-board-open">Open the meeting board</a>
+      : ['canceled', 'suspended'].includes(e.status) ? <p className="small muted">This event is closed.</p>
+      : <Act path={`/v1/ecosystem/whiteboards/event/${id}`} back={back} next="/portal/whiteboard?id={id}"><Btn kind="line">Start the meeting board</Btn></Act>}
+  </div>;
+}
+
+async function MeetingContribute({ id, back }: { id: string; back: string }) {
+  const r = await api<{ canContribute: boolean }>(`/v1/ecosystem/whiteboards/event/${id}`);
+  if (!r.ok || !r.data.canContribute) return null;
+  return <Act path={`/v1/ecosystem/whiteboards/event/${id}/contribute`} back={back} className="panel" ok="meetingShared">
+    <div data-testid="meeting-contribute"><h2>Send the host an offer, a need or an idea</h2>
+    <p className="small muted">The host sees your note and your name on their private meeting board. You won't see the board or anyone else's notes.</p>
+    <input type="hidden" name="clientKey" value={randomUUID()} />
+    <div className="grid g2"><Pick label="Kind of note" name="lane" required options={[['offers', 'Something I can offer'], ['needs', 'Something I need'], ['ideas', 'An idea']]} /><Field label="Your note, 1,000 characters at most" name="body" required /></div>
+    <label className="small chk"><input type="checkbox" name="shareWithOrganizer:b" required /> Share this note and my name with the host</label>
+    <Btn>Send to the host</Btn></div></Act>;
+}
+
 async function EventResults({ id }: { id: string }) {
   const r = await api<any>(`/v1/events/${id}/analytics`);
   if (!r.ok) return <ApiNotice error={r} />;

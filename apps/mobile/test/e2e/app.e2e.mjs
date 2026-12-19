@@ -8258,6 +8258,32 @@ test('click test pass 2 fixes on the phone (website RR-213, RR-214): ended event
   await tid('story-testimonial').filter({ hasText: words }).filter({ hasText: `Lee Park ${fx.tag}, customer` }).waitFor();
 });
 
+test('waiting messages on the phone CRM marketing tab (website RR-216): the business sees its waiting messages and why, with the line that nothing has gone out; another business cannot read them', async () => {
+  const a = fx.a;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const OWN = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const tag = fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ct = await ok('POST', `/v1/crm/${a.business.id}/contacts`, { token: a.user.token, body: { firstName: 'Rae', lastName: `Waiting ${fx.tag}`, email: `rae-${tag}@example.org`, allowDuplicate: true } });
+  execFileSync('psql', [OWN, '-qtAX', '-c', `insert into outbound_messages(business_id, crm_contact_id, channel, to_address, template_key, body_text, dedupe_key) values ('${a.business.id}', '${ct.contact.id}', 'email', 'rae-${tag}@example.org', 'crm_campaign', 'Hello', 'phone-readiness-${tag}')`]);
+  const api = await ok('GET', `/v1/crm/${a.business.id}/marketing/delivery-readiness`, { token: a.user.token });
+  assert.equal(api.externalDeliveryEnabled, false);
+  assert.ok(api.counts.length >= 1);
+  const words = { ready_for_provider: 'Ready', blocked: 'Stopped', deferred: 'Waiting', not_checked: 'Not checked yet' };
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go('/business/crm?tab=marketing');
+    const panel = tid('message-readiness');
+    await panel.getByText('Waiting messages').waitFor();
+    await panel.getByText('THE NET is not connected to an email or text sending service yet, so nothing here has gone out. This shows what would happen to each waiting message once one is connected.').waitFor();
+    const rows = panel.getByTestId('readiness-row');
+    assert.equal(await rows.count(), api.counts.length);
+    for (const c of api.counts) await rows.filter({ hasText: `${words[c.disposition]} · Messages: ${c.total}` }).first().waitFor();
+    assert.ok(!(await panel.innerText()).includes('_'), 'no reason codes shown');
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  assert.equal((await call('GET', `/v1/crm/${a.business.id}/marketing/delivery-readiness`, { token: me })).status, 403);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -3,6 +3,7 @@ import { PageHead } from '@/components/Bits';
 import { pageMeta } from '@/lib/seo';
 import { api, currentUser } from '@/lib/api';
 import { STAGES, COHORT_STATUS, longDate } from '@/lib/incubator';
+import { ProgramUnderwriter } from '@/components/Underwriter';
 
 export const metadata = pageMeta('Incubator', 'THE NET Incubator: a training program for young and new business owners in Dallas–Fort Worth, taught by member business owners who volunteer, with a mentor for every entrepreneur.', '/incubator');
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,8 @@ export default async function Incubator({ searchParams }: { searchParams: Promis
         lede="A training program for young and new business owners. You learn from DFW business owners who volunteer their time, you get a mentor, and you graduate with a certificate and a network behind you." />
       <section className="section">
         <div className="wrap">
-          <div className="grid g3" data-testid="incubator-how">
+          <ProgramUnderwriter program="incubator" what="The Incubator" />
+          <div className="grid g3" data-testid="incubator-how" style={{ marginTop: 14 }}>
             <div className="card" style={{ padding: 20 }}><b>1. Apply</b><p className="small">Tell us your idea or what you've started and what you want to get out of it. No business yet is fine.</p></div>
             <div className="card" style={{ padding: 20 }}><b>2. Train with a cohort</b><p className="small">You join a group that starts together. Member business owners teach the sessions, and a mentor checks off each part of your training with you.</p></div>
             <div className="card" style={{ padding: 20 }}><b>3. Graduate</b><p className="small">Finish every part of the training and show up to the sessions, and you graduate. Your certificate has a number anyone can check, and your page on THE NET shows you're a graduate.</p></div>

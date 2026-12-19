@@ -1,6 +1,7 @@
 import { PageHead } from '@/components/Bits';
 import { pageMeta } from '@/lib/seo';
 import { api } from '@/lib/api';
+import { ProgramUnderwriter } from '@/components/Underwriter';
 
 export const metadata = pageMeta('Tax Credit Workforce', 'Hiring second chance workers in Dallas–Fort Worth: how the federal hiring tax credit works and where it stands, free fidelity bonding, Texas law on hiring people with records, and the organizations that place these workers.', '/workforce');
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,7 @@ export default async function Workforce() {
       <PageHead eyebrow="Tax Credit Workforce" title="Hire people who are ready for a second chance"
         lede="A lot of good workers have a record. Here's what a business gets for hiring them, what the law in Texas says, and who in Dallas–Fort Worth will send you people who are ready to work." />
       <section className="section"><div className="wrap" style={{ display: 'grid', gap: 22 }}>
+        <ProgramUnderwriter program="workforce" what="The Tax Credit Workforce program" />
 
         <div className="card" style={{ padding: 24 }} data-testid="wf-wotc">
           <h2>The federal hiring tax credit (WOTC)</h2>

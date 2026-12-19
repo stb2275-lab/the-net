@@ -298,5 +298,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M115 | Status lines with a one-line meaning | 1 | 049111a | READY FOR VERIFICATION |
 | RR-M116 | CRM tabs grouped like the website | 1 | bdceb9a | READY FOR VERIFICATION |
 | RR-M117 | Event date and time pickers and ticket check-in at the door | 1 | 8375ab3 | READY FOR VERIFICATION |
+| RR-M118 | Sponsor vendor details and member page cards | 1 | 8bef724 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

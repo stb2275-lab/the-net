@@ -313,5 +313,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M123 | No links to members' own websites | 1 | 1458b2f | READY FOR VERIFICATION |
 | RR-M124 | Storefront showcase on the phone | 1 | 1a734b9 | READY FOR VERIFICATION |
 | RR-M125 | CRM campaign rehearsals on the phone | 1 | afa84c0 | READY FOR VERIFICATION |
+| RR-M126 | Member events: announce, invite and co-host only | 1 | 9027342 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

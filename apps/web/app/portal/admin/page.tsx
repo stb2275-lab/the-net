@@ -1,4 +1,5 @@
 import { MemberCampaigns } from '@/components/portal/MemberCampaigns';
+import { AssociationCRM } from '@/components/portal/AssociationCRM';
 import { IncubatorAdmin } from '@/components/portal/IncubatorAdmin';
 import { WorkforceAdmin } from '@/components/portal/WorkforceAdmin';
 import { api } from '@/lib/api';
@@ -10,7 +11,7 @@ import { Act, Btn, Field, Pick, Check, Flash, Hidden, Tag, Tabs, human } from '@
 import { FREE_REASONS, freeReasonLabel } from '@/lib/free-reasons';
 import { LaunchRequests } from '@/components/portal/LaunchRequests';
 
-const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
+const TABS: [string, string][] = [['applications', 'Applications'], ['office-crm', 'Membership office CRM'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
   ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['promotion', 'Weekly promotion'], ['incubator', 'Incubator'], ['workforce', 'Workforce partners'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['campaigns', 'Member campaigns'], ['launches', 'Launch calendar'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
 const LEDGER_CATS = ['dues', 'joining', 'events', 'sponsorship', 'advertising', 'courses', 'donations', 'other'];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -30,6 +31,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Aw
       <Flash sp={sp} />
       <Tabs base="/portal/admin" current={tab} tabs={TABS} />
       {tab === 'applications' && <Applications back={back} status={sp.status ?? 'submitted'} />}
+      {tab === 'office-crm' && <AssociationCRM id={sp.id} q={(sp as any).q} stage={(sp as any).stage} renewal={(sp as any).renewal} offset={(sp as any).offset} notesOffset={(sp as any).notesOffset} tasksOffset={(sp as any).tasksOffset} followup={(sp as any).followup} />}
       {tab === 'membership' && <MembershipAdmin back={back} q={(sp as any).q} />}
       {tab === 'courses' && <Courses back={back} />}
       {tab === 'eic' && <Eic back={back} />}

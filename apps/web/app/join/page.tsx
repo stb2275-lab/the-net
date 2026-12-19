@@ -22,11 +22,12 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
       <div className="wrap narrow">
         <div className="eyebrow">Membership</div>
         <h1>Apply for membership</h1>
-        <p className="lede">{drive ? <>Our membership drive is open through {dateParts(drive.lastDay + 'T12:00:00').full}. Members who join now get complete access to everything THE NET offers.</> : 'Membership is paid. You apply, pay your first dues by card, and your membership starts the day the membership office approves you.'}</p>
+        <p className="lede">{drive ? <>Our membership drive is open through {dateParts(drive.lastDay + 'T12:00:00').full}. Members who join now get complete access to everything THE NET offers.</> : 'Membership is paid monthly, with levels for businesses of every size. You apply, pay your first month by card, and your membership starts the day the membership office approves you. Dues then renew automatically each month until you stop them.'}</p>
         {drive ? <div className="panel dark"><div className="eyebrow">Membership drive</div><h2>{drive.name}</h2>
           <p>Complete access for every member, {drive.amountOpen ? 'at one set amount the membership office will confirm' : amt(drive.priceCents, drive.interval)}.</p></div> : null}
         {types.length ? <div className="grid g3">{types.map(x => (
-          <div key={x.id} className="panel"><div className="eyebrow">Membership type {x.tierRank}</div><h3>{x.name}</h3>
+          <div key={x.id} className="panel"><div className="eyebrow">Level {x.tierRank}</div><h3>{x.name}</h3>
+            {x.whoFor ? <p className="small" data-testid="tier-who-for">For {x.whoFor.charAt(0).toLowerCase() + x.whoFor.slice(1)}</p> : null}
             <p className="small">{amt(x.priceCents, x.interval)}</p>{x.description ? <p className="small muted">{x.description}</p> : null}
             {x.products.map((p: any) => <div key={p.key} className="check"><Icon name="check" size={16} /><span className="small">{p.label}</span></div>)}</div>))}</div> : null}
         <div className="panel">
@@ -40,7 +41,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
             <div key={x} className="check"><Icon name="check" size={18} /><span>{x}</span></div>)}
         </div>
         <div className="panel"><h2>Your details</h2><JoinForm industries={industries} referrers={referrers} refSlug={refMember?.slug} refName={refMember?.name} /></div>
-        <p className="small muted">Membership in THE NET is paid. After this form you pay your first dues by card on Stripe&apos;s page. Your membership starts the day you are approved, and if you are not approved your payment is refunded.</p>
+        <p className="small muted" data-testid="join-renews">Membership in THE NET is paid. After this form you pay your first dues by card on Stripe&apos;s page. Your membership starts the day you are approved, and if you are not approved your payment is refunded. Dues then renew automatically on your card until you stop them in Membership and Settings.</p>
       </div>
     </section>
   );

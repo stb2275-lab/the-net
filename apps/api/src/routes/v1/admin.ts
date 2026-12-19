@@ -8,6 +8,7 @@ import { creditReferral } from './referral-leaders.js';
 import { approvalStep, clearApprovals } from '../../lib/approvals.js';
 import { COMP_CATEGORIES, grantComplimentary } from './membership-program.js';
 import { notify } from '../../lib/notify.js';
+import { subscriptionClient } from './payments.js';
 
 const uuid = z.string().uuid();
 
@@ -46,7 +47,8 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser();
     if (!!req.body.freeCategory !== !!req.body.freeReason) throw bad('free_needs_reason', 'A free membership needs both the reason it is free and a written note.');
     const comp = req.body.freeCategory && req.body.freeReason ? { category: req.body.freeCategory, reason: req.body.freeReason, until: req.body.freeUntil, access: 'complete' as const } : null;
-    return app.db.tx(req.ctx(), async t => {
+    let stopSub: string | null = null;
+    const out = await app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'members.approve');
       const x = (await t.query(`select * from membership_applications where id = $1 for update`, [req.params.id])).rows[0];
       if (!x) throw notFound('application');
@@ -76,6 +78,8 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       let refund: string | null = null;
       if (status === 'rejected' && x.paid_payment_id) {
         refund = (await t.query('select app.application_refund_due($1, $2) id', [x.id, 'Application not approved'])).rows[0].id;
+        // RR-224: the first dues opened a monthly subscription; it is stopped in Stripe so the card is not charged again.
+        stopSub = refund;
         if (refund) await notify(t, { userId: x.applicant_user_id, event: 'payment.refund_due', title: 'Your membership payment will be refunded',
           body: 'Your application was not approved. The membership office refunds your card payment to the same card. Stripe test mode: no real money moved.', link: '/join/pay', dedupeKey: `refund:${refund}` });
       }
@@ -91,6 +95,13 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
           payOutside: status === 'approved' && !x.paid_payment_id && !comp ? req.body.payOutside ?? null : null, refundDue: refund } });
       return { ok: true, status, ...(refund ? { refundDue: refund } : {}) };
     });
+    if (stopSub) stopSub = (await app.db.system(t => t.query('select stripe_subscription_id s from payments where id = $1', [stopSub]))).rows[0]?.s ?? null;
+    if (stopSub) {
+      const subs = subscriptionClient(app);
+      try { if (subs) await subs.cancel(stopSub, {}, { idempotencyKey: 'thenet-sub-stop-' + stopSub }); }
+      catch (e) { req.log?.warn({ err: (e as Error).message }, 'stripe subscription cancel failed'); return { ...out, subscription: 'cancel_in_stripe' }; }
+    }
+    return out;
   });
 
   app.post('/businesses/:id/verification', { schema: { tags: ['admin'], params: z.object({ id: uuid }),

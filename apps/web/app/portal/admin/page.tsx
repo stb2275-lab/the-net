@@ -595,40 +595,43 @@ async function MembershipAdmin({ back, q }: { back: string; q?: string }) {
         </div>
       </div>
 
-      <div className="panel"><h2>Membership types</h2>
-        <div className="row"><div><b>Tier access</b><div className="small muted">{tiersEnforced ? 'On. Outside a drive, members use only the products their type includes.' : 'Off. Every active member can use every product. Turn it on once the three types and their products are final.'}</div></div>
+      <div className="panel"><h2>Membership levels</h2>
+        <div className="row"><div><b>Tier access</b><div className="small muted">{tiersEnforced ? 'On. Outside a drive, members use only the products their type includes.' : 'Off. Every active member can use every product. Turn it on once the levels and their products are final.'}</div></div>
           <Act path="/v1/admin/membership/settings" back={back} bools={['tiersEnforced']}>{tiersEnforced ? null : <input type="hidden" name="tiersEnforced:b" value="true" />}<Btn kind={tiersEnforced ? 'line' : 'gold'}>{tiersEnforced ? 'Turn tier access off' : 'Turn tier access on'}</Btn></Act></div>
         <div className="row" data-testid="grace-days"><div><b>Dues grace period</b><div className="small muted">{graceDays ? `${graceDays} day${graceDays === 1 ? '' : 's'} after the paid-through date. During it the member stays in good standing and is shown as in the grace period; after it the membership lapses. Complimentary memberships are not affected.` : 'None. A membership lapses the day after its paid-through date. Complimentary memberships are not affected.'}</div></div>
           <Act path="/v1/admin/membership/settings" back={back}><input type="number" name="graceDays:n" min={0} max={90} required defaultValue={graceDays ?? 0} aria-label="Grace period in days" style={{ width: 90 }} /> <Btn kind="line">Save grace period</Btn></Act></div>
-        <p className="small muted">Up to three types are offered at once. Amounts stay open until you enter them, and an open amount is never charged. Payments stay off until they are approved.</p>
+        <p className="small muted" data-testid="levels-explain">Like a chamber of commerce, you can offer up to eight levels at once, for example by business size. Each level is charged monthly unless you choose yearly, and dues renew automatically on the member&apos;s card. Amounts stay open until you enter them, and an open amount is never charged.</p>
       </div>
       <div className="grid g3">
-        {[1, 2, 3].map(rank => {
+        {(() => { const firstEmpty = [1, 2, 3, 4, 5, 6, 7, 8].find(r => !types.some((x: any) => x.tierRank === r));
+          return [1, 2, 3, 4, 5, 6, 7, 8].filter(r => r <= 3 || types.some((x: any) => x.tierRank === r) || r === firstEmpty); })().map(rank => {
           const list = types.filter((x: any) => x.tierRank === rank);
           const cur = list.find((x: any) => x.active) ?? list[0];
           return (
-            <div key={rank} className="panel"><div className="eyebrow">Membership type {rank}</div>
+            <div key={rank} className="panel" data-testid={`level-${rank}`}><div className="eyebrow">Level {rank}</div>
               {cur ? <>
                 <h3>{cur.name} {cur.active ? <Tag gold>Offered</Tag> : <Tag>Not offered</Tag>}</h3>
-                <div className="small muted">{amount(cur.priceCents, cur.interval)} · {cur.members} members</div>
+                <div className="small muted">{amount(cur.priceCents, cur.interval)} · {cur.members} members</div>{cur.whoFor ? <div className="small">For {cur.whoFor}</div> : null}
                 <Act path={`/v1/admin/membership/types/${cur.id}`} back={back}>
                   <Field label="Name" name="nameEn" defaultValue={cur.name} />
                   <Field label="Name in Spanish" name="nameEs" defaultValue={cur.nameEs ?? ''} />
+                  <Field label="Who it is for (for example, businesses with 1 to 5 employees)" name="whoFor" defaultValue={cur.whoFor ?? ''} />
                   <Field label="Description" name="descriptionEn" type="textarea" rows={2} defaultValue={cur.description ?? ''} />
                   {cur.amountOpen ? <div className="grid g2"><Field label="Amount in dollars (blank keeps it open)" name="priceCents:c" /><Pick label="Charged" name="interval" options={[['month', 'Monthly'], ['year', 'Yearly']]} /></div> : null}
                   <h3 style={{ marginTop: 10 }}>Products included</h3>
                   <Products chosen={cur.products.map((p: any) => p.key)} />
-                  <div style={{ marginTop: 10 }}><Btn kind="line">Save type {rank}</Btn></div></Act>
-                <Act path={`/v1/admin/membership/types/${cur.id}/offer`} back={back} bools={['active']}>{cur.active ? null : <input type="hidden" name="active:b" value="true" />}<Btn kind={cur.active ? 'quiet' : 'gold'}>{cur.active ? 'Stop offering' : 'Offer this type'}</Btn></Act>
+                  <div style={{ marginTop: 10 }}><Btn kind="line">Save level {rank}</Btn></div></Act>
+                <Act path={`/v1/admin/membership/types/${cur.id}/offer`} back={back} bools={['active']}>{cur.active ? null : <input type="hidden" name="active:b" value="true" />}<Btn kind={cur.active ? 'quiet' : 'gold'}>{cur.active ? 'Stop offering' : 'Offer this level'}</Btn></Act>
               </> : (
                 <Act path="/v1/admin/membership/types" back={back}><input type="hidden" name="tierRank:n" value={rank} />
                   <Field label="Name" name="nameEn" required />
                   <Field label="Name in Spanish" name="nameEs" />
+                  <Field label="Who it is for (for example, businesses with 1 to 5 employees)" name="whoFor" />
                   <Field label="Description" name="descriptionEn" type="textarea" rows={2} />
                   <div className="grid g2"><Field label="Amount in dollars (blank keeps it open)" name="priceCents:c" /><Pick label="Charged" name="interval" options={[['month', 'Monthly'], ['year', 'Yearly']]} /></div>
                   <h3 style={{ marginTop: 10 }}>Products included</h3>
                   <Products chosen={[]} />
-                  <div style={{ marginTop: 10 }}><Btn>Save type {rank}</Btn></div></Act>)}
+                  <div style={{ marginTop: 10 }}><Btn>Save level {rank}</Btn></div></Act>)}
             </div>);
         })}
       </div>

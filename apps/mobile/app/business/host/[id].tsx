@@ -6,7 +6,7 @@ import { api } from '../../../src/lib/api';
 import { useLoad } from '../../../src/lib/useLoad';
 import { useI18n } from '../../../src/lib/i18n';
 import { errorText } from '../../../src/lib/errors';
-import { dateTime } from '../../../src/lib/format';
+import { dateTime, eventPlace } from '../../../src/lib/format';
 import { kindLabel, statusLabel, rsvpLabel } from '../../../src/lib/events';
 import type { EventRow } from '../../../src/lib/types';
 import { useSession } from '../../../src/lib/session';
@@ -73,7 +73,7 @@ function HostEvent() {
       {e ? <>
         <Eyebrow>{`${kindLabel(t, e.kind)} · ${statusLabel(t, e.status)}`}</Eyebrow>
         <H1>{e.title}</H1>
-        <P muted testID="host-status">{`${dateTime(e.startsAt, locale, e.timeZone)} · ${e.venueName ?? t.virtual} · ${statusLabel(t, e.status)}`}</P>
+        <P muted testID="host-status">{[dateTime(e.startsAt, locale, e.timeZone), eventPlace(e, t.virtual), statusLabel(t, e.status)].filter(Boolean).join(' · ')}</P>
         {msg ? <Notice tone={msg.tone} testID="host-msg">{msg.text}</Notice> : null}
         <StatusBox status={e.status} member={member} />
         {member ? <MemberSteps e={e} sum={data!.sum} partners={data!.partners} /> : <HostSteps e={e} sum={data!.sum} att={data!.att} partners={data!.partners} />}

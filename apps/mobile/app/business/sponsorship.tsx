@@ -152,6 +152,9 @@ function Sponsorship() {
         {business && apps.some(x => x.status === 'approved' || x.status === 'ended') ? <SponsorSide key={'ss' + business.id} businessId={business.id} /> : null}
         {hasTerms ? <>
           <H2>{t.sxTerms}</H2>
+          {(() => { const live = apps.some(x => x.status === 'approved'); const list = ag.data ?? [];
+            return <P style={{ fontWeight: '700' }} testID="sponsor-live-status">{live && list.length && !list.some(g => g.status === 'active') ? t.sxNotLiveTerms : live ? t.sxLive : t.sxNotLive}</P>; })()}
+          <P muted style={{ fontSize: 13 }}>{t.sxTermsNote}</P>
           {ag.error ? <Notice tone="error">{errorText(ag.error, t)}</Notice> : null}
           {(ag.data ?? []).length ? (ag.data ?? []).map(g => <Card key={g.id} testID="sx-term">
             <P style={{ fontWeight: '700' }}>{`${g.tier}, ${tx[`sxAg_${g.status}`] ?? g.status}`}</P>
@@ -171,7 +174,7 @@ function Sponsorship() {
               <Button title={t.sxAccept} busy={busy === 'acc' + g.id} disabled={!attest[g.id]} onPress={() => run('acc' + g.id, () => api(`/v1/spotlight/sponsors/agreements/${g.id}/respond`, { body: { decision: 'accept', attest: true } }), t.sxAcceptedMsg)} testID="sx-accept" />
               <Button title={t.sxDecline} kind="line" busy={busy === 'dec' + g.id} onPress={() => run('dec' + g.id, () => api(`/v1/spotlight/sponsors/agreements/${g.id}/respond`, { body: { decision: 'decline' } }), t.sxDeclinedMsg)} testID="sx-decline" />
             </View> : g.status === 'offered' && business?.role !== 'owner' ? <P muted>{t.sxOwnerOnly}</P> : null}
-          </Card>) : <P muted>{t.sxNoTerms}</P>}
+          </Card>) : <P muted testID="sx-no-terms">{apps.some(x => x.status === 'approved') ? t.sxNoTermsLive : t.sxNoTerms}</P>}
         </> : null}
 
         <H2>{t.sxYourApps}</H2>

@@ -39,4 +39,4 @@ function AppealScreen() {
   );
 }
 
-export default withMember(AppealScreen, false);
+export default withMember(AppealScreen, false, true);

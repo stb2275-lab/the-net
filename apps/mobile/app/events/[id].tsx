@@ -108,7 +108,7 @@ export default function EventScreen() {
           {e.organizerSlug ? <Button kind="gold" title={t.evMessageHost.replace('{host}', hostName)} onPress={() => router.push(`/m/${e.organizerSlug}`)} testID="message-host" /> : null}
           {data!.myInvite?.response ? <P muted style={{ fontSize: 13 }} testID="my-answer">{t.evToldHost.replace('{a}', answerLabel(data!.myInvite.response))}</P> : null}
         </Card> : null) : null}
-        {!member && data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id}>{x.name} · {x.priceCents ? money(x.priceCents, locale) : '0'}{x.membersOnly ? ` · ${t.membersOnly}` : ''}</P>)}</Card> : null}
+        {!member && data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id} testID="ticket-type">{[x.name, x.priceCents ? money(x.priceCents, locale) : t.evTkFree, x.remaining != null ? t.evTkLeft.replace('{n}', String(x.remaining)) : '', x.membersOnly ? t.membersOnly : ''].filter(Boolean).join(' · ')}</P>)}</Card> : null}
         {!member && data!.policies.refund ? <P muted style={{ fontSize: 13 }}>{data!.policies.refund}</P> : null}
         {!member && data!.policies.cancellation && !(e.status === 'published' && me && !data!.myRegistration && !paidOnly) ? <P muted style={{ fontSize: 13 }}>{`${t.policyLabel}: ${data!.policies.cancellation}`}</P> : null}
         {msg ? <Notice tone={msg.tone} testID="rsvp-result">{msg.text}</Notice> : null}

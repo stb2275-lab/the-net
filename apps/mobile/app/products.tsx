@@ -19,12 +19,14 @@ type Group = keyof typeof GROUPS;
 export default function Products() {
   const { t } = useI18n();
   const { me } = useSession();
+  const [previewMore, setPreviewMore] = useState(false);
   const [q, setQ] = useState(''); const [term, setTerm] = useState(''); const [group, setGroup] = useState<Group>('all');
   const { data, error, loading, offline, reload } = useLoad(() => {
     const qs = new URLSearchParams({ limit: '60' });
     if (term) qs.set('q', term.slice(0, 120));
     if (GROUPS[group]) qs.set('kind', GROUPS[group]);
-    return api<{ listings: Row_[] }>(`/v1/listings?${qs}`, { auth: false }).then(r => r.listings);
+    // Website RR-198: asked signed in, so a paying member gets every listing; a visitor gets the API's preview and whether more exist.
+    return api<{ listings: Row_[]; preview?: { more: boolean } }>(`/v1/listings?${qs}`).then(r => { setPreviewMore(!!r.preview?.more); return r.listings; });
   }, [term, group, me?.user.id]);
   const label: Record<Group, string> = { all: t.pxAll, products: t.pxProducts, services: t.pxServices };
   return (
@@ -45,7 +47,7 @@ export default function Products() {
           <Chip label={t.likeThis} onPress={() => router.push({ pathname: '/like-this', params: { kind: 'listing', id: l.id } })} testID="pr-like" />
         </Row>
       </React.Fragment>)}
-      {!fullAccess(me) && data && data.length > PREVIEW.listings ? <JoinTeaser title={t.jtListingsTitle} body={t.jtListingsBody} /> : null}
+      {!fullAccess(me) && data && (data.length > PREVIEW.listings || previewMore) ? <JoinTeaser title={t.jtListingsTitle} body={t.jtListingsBody} /> : null}
       <SponsoredSlot slot="products" />
     </Screen>
   );

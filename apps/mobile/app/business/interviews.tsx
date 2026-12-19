@@ -6,7 +6,7 @@ import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { errorText } from '../../src/lib/errors';
-import { dateTime } from '../../src/lib/format';
+import { dateTime, monthLabel } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
 import { withMember } from '../../src/components/membergate';
 
@@ -39,7 +39,7 @@ function Interviews() {
       <H2>{t.ivMine}</H2>
       {iv.loading || iv.error ? <LoadState loading={iv.loading} error={iv.error} onRetry={iv.reload} hasData={false} />
         : iv.data?.length ? iv.data.map(i => <Card key={i.id} testID="iv-request">
-          <Eyebrow>{`${i.preferredMonth.slice(0, 7)} · ${tx[`ivSt_${i.status}`] ?? i.status}${i.consented ? ` · ${t.ivConsentGiven}` : ''}`}</Eyebrow>
+          <Eyebrow>{`${monthLabel(i.preferredMonth, locale)} · ${tx[`ivSt_${i.status}`] ?? i.status}${i.consented ? ` · ${t.ivConsentGiven}` : ''}`}</Eyebrow>
           <P muted style={{ fontSize: 13 }}>{`${i.scheduledAt ? `${t.ivScheduled} ${dateTime(i.scheduledAt, locale)}` : t.ivNotScheduled}${i.location ? ` · ${i.location}` : ''}`}</P>
           <P style={{ fontSize: 14 }}>{i.topics}</P>
           {owner ? <Row>
@@ -57,7 +57,7 @@ function Interviews() {
       {ft.loading || ft.error ? <LoadState loading={ft.loading} error={ft.error} onRetry={ft.reload} hasData={false} />
         : ft.data?.length ? ft.data.map(f => <Card key={f.id} testID="iv-feature">
           <P style={{ fontWeight: '700' }}>{f.headline}</P>
-          <P muted style={{ fontSize: 13 }}>{`${f.month}${f.business ? ` · ${f.business.name}` : ''}`}</P>
+          <P muted style={{ fontSize: 13 }}>{[monthLabel(f.month, locale), f.business?.name].filter(Boolean).join(' · ')}</P>
           {f.videoUrl && /^https:\/\//.test(f.videoUrl) ? <P style={{ fontSize: 13 }} accessibilityRole="link" onPress={() => Linking.openURL(f.videoUrl!)}>{t.ivWatch}</P> : null}
         </Card>) : <P muted>{t.ivNoFeatures}</P>}
     </Screen>

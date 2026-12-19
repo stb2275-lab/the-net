@@ -165,4 +165,4 @@ function IncubatorPortal() {
   );
 }
 
-export default withMember(IncubatorPortal, false);
+export default withMember(IncubatorPortal, false, true);

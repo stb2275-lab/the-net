@@ -23,10 +23,13 @@ export default function DiscoverTab() {
   const [query, setQuery] = useState('');
   useEffect(() => { const h = setTimeout(() => setQuery(q.trim()), 350); return () => clearTimeout(h); }, [q]);
   const [offline, setOffline] = useState(false);
+  // Website RR-198: the API itself caps the directory for a caller without a paid membership and says whether more exist.
+  const [previewMore, setPreviewMore] = useState(false);
   // The first page of the full directory is kept on the phone for offline use.
   const page = async (c: string | null) => {
     try {
-      const r = await api<{ businesses: (Business & { sharesGiven?: number })[]; nextCursor: string | null }>(`/v1/businesses?limit=30${query ? '&q=' + encodeURIComponent(query) : ''}${ind ? `&industryId=${ind}&sort=shares` : ''}${c ? '&cursor=' + encodeURIComponent(c) : ''}`);
+      const r = await api<{ businesses: (Business & { sharesGiven?: number })[]; nextCursor: string | null; preview?: { limit: number; more: boolean } }>(`/v1/businesses?limit=30${query ? '&q=' + encodeURIComponent(query) : ''}${ind ? `&industryId=${ind}&sort=shares` : ''}${c ? '&cursor=' + encodeURIComponent(c) : ''}`);
+      if (!c) setPreviewMore(!!r.preview?.more);
       if (!c && !query && !ind) { cacheSet('directory', r.businesses); setOffline(false); }
       return { rows: r.businesses, next: r.nextCursor };
     } catch (e) {
@@ -68,7 +71,7 @@ export default function DiscoverTab() {
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data && !data.length ? <P muted>{t.noMembers}</P> : null}
       {data?.slice(0, full ? undefined : PREVIEW.members).map(b => <ListItem key={b.id} testID="directory-row" title={b.name + (b.verified ? ` · ${t.verified}` : '')} subtitle={[ind && b.sharesGiven ? (b.sharesGiven === 1 ? t.dirSharesOne : t.dirSharesMany.replace('{n}', String(b.sharesGiven))) : null, b.city, b.summary].filter(Boolean).join(' · ')} onPress={() => router.push(`/m/${b.slug}`)} />)}
-      {!full && data && (data.length > PREVIEW.members || hasMore) ? <JoinTeaser title={t.jtMembersTitle} body={t.jtMembersBody} /> : null}
+      {!full && data && (data.length > PREVIEW.members || hasMore || previewMore) ? <JoinTeaser title={t.jtMembersTitle} body={t.jtMembersBody} /> : null}
       {full && hasMore ? <Button testID="directory-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       {ind ? null : <P muted style={{ fontSize: 13, marginTop: 12 }} testID="share-sort-hint">{t.dirPickIndustry}</P>}
     <SponsoredSlot slot="directory_footer" />

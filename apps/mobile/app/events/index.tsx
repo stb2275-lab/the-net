@@ -6,6 +6,7 @@ import { Screen, P, LoadState, Chip, Row, Card, Button, Notice, Eyebrow } from '
 import { EventCard } from '../../src/components/blocks';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
+import { MembersOnlyLine, useMembersOnlyCount } from '../../src/components/membersonly';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
@@ -20,6 +21,7 @@ type Invite = { id: string; response: 'going' | 'maybe' | 'declined' | null; eve
 export default function Events() {
   const { t, locale } = useI18n();
   const { me } = useSession();
+  const membersOnly = useMembersOnlyCount();
   const params = useLocalSearchParams<{ tab?: string; view?: string; date?: string; mine?: string }>();
   const [tab, setTab] = useState<'all' | 'invites'>(params.tab === 'invites' ? 'invites' : 'all');
   const [view, setView] = useState<'list' | CalView>(params.view === 'day' || params.view === 'week' || params.view === 'month' ? params.view : 'list');
@@ -47,7 +49,8 @@ export default function Events() {
         <Row style={{ marginBottom: 8 }}>{VIEWS.map(([v, l]) => <Chip key={v} label={l} active={view === v} onPress={() => setView(v)} testID={`cal-view-${v}`} />)}</Row>
         {view === 'list' ? <>
           <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
-          {data && !data.length ? <P muted>{t.noEvents}</P> : null}
+          {data && !data.length && !membersOnly ? <P muted>{t.noEvents}</P> : null}
+          {data ? <MembersOnlyLine count={membersOnly} /> : null}
           {data?.map(e => <EventCard key={e.id} e={e} />)}
         </> : <EventCalendar view={view} day={calDay} mine={mine} onChange={c => { if (c.view) setView(c.view); if (c.day) setCalDay(c.day); if (c.mine != null) setMine(c.mine); }} />}
       </> : <>
@@ -57,7 +60,7 @@ export default function Events() {
         {inv.data?.map(i => <Card key={i.id} testID="invite-row" onPress={() => router.push(`/events/${i.eventId}`)} label={i.title}>
           <Eyebrow>{dateTime(i.startsAt, locale, i.timeZone)}</Eyebrow>
           <P style={{ fontWeight: '700' }}>{i.title}</P>
-          <P muted style={{ fontSize: 13 }}>{`${i.venueName ?? t.virtual} · ${t.inviteFrom} ${i.invitedBy ?? i.organizer}`}</P>
+          <P muted style={{ fontSize: 13 }}>{[i.venueName, `${t.inviteFrom} ${i.invitedBy ?? i.organizer}`].filter(Boolean).join(' · ')}</P>
           {i.status === 'canceled' ? <P muted testID="invite-canceled">{t.canceled}</P> : <>
             <P muted testID="invite-answer" style={{ fontSize: 13 }}>{label(i.response)}</P>
             {/* Its own pressable row, so a tap changes the choice and does not open the event card. */}

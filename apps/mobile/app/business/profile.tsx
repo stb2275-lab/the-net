@@ -178,4 +178,4 @@ function Profile() {
   );
 }
 
-export default withMember(Profile, true);
+export default withMember(Profile, true, true);

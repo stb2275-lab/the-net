@@ -61,7 +61,7 @@ function Classroom() {
   const courseCard = (c: Course) => <Card key={c.id} testID="course-row" onPress={() => router.push(`/business/course/${c.id}`)} label={c.title}>
     <Eyebrow>{`${catLabel(t, c.category)}${tab === 'mine' || c.status !== 'published' ? ` · ${st(c.status)}` : ''}`}</Eyebrow>
     <P style={{ fontWeight: '700' }}>{c.title}</P>
-    <P muted style={{ fontSize: 13 }} testID="course-teacher">{`${teacherLine(t, c.teacher, c.instructor)} · ${c.lessons} ${t.crLessons}${c.minLevel > 1 ? ` · ${t.crOpensAt} ${c.minLevel}` : ''}`}</P>
+    <P muted style={{ fontSize: 13 }} testID="course-teacher">{`${teacherLine(t, c.teacher, c.instructor)} · ${c.lessons} ${c.lessons === 1 ? t.crLesson1 : t.crLessons}${c.minLevel > 1 ? ` · ${t.crOpensAt} ${c.minLevel}` : ''}`}</P>
     <P style={{ fontSize: 14 }}>{c.summary}</P>
     <P muted style={{ fontSize: 13 }} testID="course-progress">{`${c.completedLessons} ${t.crDoneOf} ${c.lessons}`}</P>
   </Card>;

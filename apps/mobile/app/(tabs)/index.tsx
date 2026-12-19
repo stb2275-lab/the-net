@@ -6,6 +6,7 @@ import { SpotlightCard, TallyCard, EventCard, CreatePostButton } from '../../src
 import { DailyDashboard, type Daily } from '../../src/components/dashboard';
 import { api } from '../../src/lib/api';
 import { useLoad } from '../../src/lib/useLoad';
+import { MembersOnlyLine, useMembersOnlyCount } from '../../src/components/membersonly';
 import { useI18n } from '../../src/lib/i18n';
 import { useSession } from '../../src/lib/session';
 import type { EventRow, Network, Spotlight } from '../../src/lib/types';
@@ -20,6 +21,7 @@ type Home = { stories: Story[]; spotlights: Spotlight[]; network: Network | null
 // "Mobile application visibility" appears here automatically when the scheduler publishes it.
 export default function HomeTab() {
   const { t, locale } = useI18n();
+  const membersOnly = useMembersOnlyCount();
   const { me, business } = useSession();
   const { data, error, loading, offline, reload } = useLoad<Home>(async () => {
     const [sp, rev, spons, ev, daily, st] = await Promise.all([
@@ -54,7 +56,8 @@ export default function HomeTab() {
             {data.sponsors.map(sp => <Text key={sp.slug} testID="sponsor-link" accessibilityRole="link" onPress={() => router.push(`/sponsors/${sp.slug}`)} style={{ fontSize: 16, color: color.emerald950, paddingVertical: 4 }}>{sp.name} <Text style={{ color: color.inkSoft, fontSize: 13 }}>{sp.tier}</Text></Text>)}
           </Card> : null}
           <Row style={{ justifyContent: 'space-between' }}><H2>{t.upcomingEvents}</H2><Text accessibilityRole="link" onPress={() => router.push('/events')} style={{ color: color.gold700, fontWeight: '700' }}>{t.seeAll}</Text></Row>
-          {data.events.length ? data.events.map(e => <EventCard key={e.id} e={e} />) : <P muted>{t.noEvents}</P>}
+          {data.events.length ? data.events.map(e => <EventCard key={e.id} e={e} />) : membersOnly ? null : <P muted>{t.noEvents}</P>}
+          <MembersOnlyLine count={membersOnly} />
           <SponsoredSlot slot="home" />
           {data.stories.length ? <View testID="home-stories">
             <Row style={{ justifyContent: 'space-between' }}><H2>{t.hsTitle}</H2><Text accessibilityRole="link" onPress={() => router.push('/feed')} style={{ color: color.gold700, fontWeight: '700' }}>{t.hsFullFeed}</Text></Row>

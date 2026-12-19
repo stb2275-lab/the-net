@@ -3209,7 +3209,7 @@ test('Spotlight interviews on the phone: the owner asks for an interview, the Sp
   await tid('iv-send').click();
   await msg('Saved.');
   const card = tid('iv-request').filter({ hasText: `How Beta Bakery ${fx.tag} feeds job sites` });
-  await card.filter({ hasText: '2027-03 · Requested' }).filter({ hasText: 'Not scheduled yet' }).waitFor();
+  await card.filter({ hasText: 'March 2027 · Requested' }).filter({ hasText: 'Not scheduled yet' }).waitFor();
   assert.equal(await card.getByTestId('iv-consent').count(), 0);
   let iv = (await list()).find(x => x.topics === `How Beta Bakery ${fx.tag} feeds job sites`);
   assert.deepEqual([iv.preferredMonth.slice(0, 10), iv.status, iv.consented], ['2027-03-01', 'requested', false]);
@@ -3234,7 +3234,7 @@ test('Spotlight interviews on the phone: the owner asks for an interview, the Sp
   const c2 = tid('iv-request').filter({ hasText: `Fall catering ${fx.tag}` });
   await c2.getByTestId('iv-cancel').click();
   await msg('Saved.');
-  await c2.filter({ hasText: '2027-09 · Canceled' }).waitFor();
+  await c2.filter({ hasText: 'September 2027 · Canceled' }).waitFor();
   assert.equal((await list()).find(x => x.topics === `Fall catering ${fx.tag}`).status, 'canceled');
 
   // Published Spotlights.
@@ -4865,7 +4865,8 @@ test('academy and community pages: the public Academy lists the published course
   await go('/discover');
   await tid('discover-academy').click();
   await tid('academy').getByText('Learn from people who have done it').waitFor();
-  const pub = (await call('GET', '/v1/classroom/courses', {})).json.courses;
+  // Website RR-194: the public Academy lists the catalog, members-only courses included.
+  const pub = (await call('GET', '/v1/classroom/catalog', {})).json.courses;
   assert.ok(pub.length >= 35, 'THE NET starter courses are published');
   await tid('ac-course').first().waitFor();
   assert.equal(await tid('ac-course').count(), pub.length);
@@ -7175,9 +7176,12 @@ test('limited visitor preview on the phone (website RR-185, RR-187): a visitor s
     const l = await ok('POST', '/v1/listings', { token: a.user.token, body: { businessId: a.business.id, kind: 'service', name: `Preview service ${i} ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } });
     await ok('POST', `/v1/listings/${l.id}/publish`, { token: a.user.token, body: { publish: true } });
   }
-  const biz = (await ok('GET', '/v1/businesses?limit=30')).businesses;
-  const lis = (await ok('GET', '/v1/listings?limit=60')).listings;
+  // Website RR-198: the API caps these lists for a caller without a paid membership, so the full lists are read as the paying member.
+  const biz = (await ok('GET', '/v1/businesses?limit=30', { token })).businesses;
+  const lis = (await ok('GET', '/v1/listings?limit=60', { token })).listings;
   assert.ok(biz.length > 0 && lis.length > 6);
+  const capped = await ok('GET', '/v1/listings?limit=60');
+  assert.deepEqual([capped.listings.length, capped.preview.more], [6, true]);
 
   // A visitor with no session.
   const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
@@ -7237,6 +7241,22 @@ test('limited visitor preview on the phone (website RR-185, RR-187): a visitor s
     const card = tid('membership');
     await card.getByTestId('mbs-pay').filter({ hasText: 'Pay your first dues' }).waitFor();
     await card.getByTestId('mbs-pay-note').filter({ hasText: 'If you are not approved, your payment is refunded to the same card.' }).waitFor();
+    // Website RR-195: until dues are paid, My Business opens only the pages for finishing joining, and member tools say how to finish.
+    await go('/business');
+    await tid('finish-joining').filter({ hasText: 'Your application is saved. Membership is paid' }).waitFor();
+    await tid('finish-joining-pay').filter({ hasText: 'Go to the payment step' }).waitFor();
+    const menu = (await page.locator('[data-testid^="menu-"]').evaluateAll(xs => xs.map(x => x.getAttribute('data-testid')))).filter(x => !x.startsWith('menu-group-'));
+    assert.deepEqual(menu.sort(), ['menu-incubator', 'menu-notifications', 'menu-payments', 'menu-profile', 'menu-settings']);
+    for (const s of ['crm', 'store', 'referrals', 'my-posts']) {
+      await go(`/business/${s}`);
+      await tid('member-tool-closed').getByText('This is for paid members').waitFor();
+      await tid('member-tool-closed').getByTestId('finish-joining').waitFor();
+    }
+    await go('/business/profile');
+    await page.waitForTimeout(500);
+    assert.equal(await tid('member-tool-closed').count(), 0, 'My Profile stays open');
+    const refused = await call('POST', '/v1/offers', { token: u.token, body: { businessId: nb.id, title: 'An offer before paying', details: 'Ten percent off.' } });
+    assert.deepEqual([refused.status, refused.json.error, refused.json.message], [403, 'membership_required', 'This is for paid members of THE NET. Finish joining on the payment step to use it.']);
     execFileSync('psql', [DB, '-qtAX', '-c', `update membership_applications set paid_at = '2026-12-19T15:00:00Z' where id = '${ap.applicationId}'`]);
     const st = await ok('GET', `/v1/membership/status?businessId=${nb.id}`, { token: u.token });
     assert.ok(st.applications[0].paidAt);
@@ -7570,6 +7590,77 @@ test('reworked sponsor program on the phone (website RR-190, RR-192, RR-193): a 
   } finally {
     await call('POST', `/v1/spotlight/sponsors/agreements/${gAg.id}/end`, { token: admin, body: { reason: 'End of the phone test' } });
     await call('POST', `/v1/sponsorship/applications/${gApp.id}/decision`, { token: admin, body: { decision: 'ended', note: 'Term over' } });
+  }
+});
+
+test('click test fixes from the website on the phone (website RR-194, click test M-04, M-05, M-07): the members-only events line for visitors, the event place without blanks, the Academy catalog with For members, the calendar line, Not offered on THE NET in the automations catalog, and the ticket line that says Free', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const a = fx.a;
+  // A members-only event with a street address and no venue name.
+  const start = new Date(Date.now() + 9 * 864e5); const end = new Date(start.getTime() + 2 * 3600e3);
+  const title = `Members breakfast ${fx.tag}`;
+  const ev = await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'networking', title, description: 'Members meet before work.',
+    startsAt: start.toISOString(), endsAt: end.toISOString(), timeZone: 'America/Chicago', address: '200 Elm St, Dallas, TX', visibility: 'members', guestEligibility: 'members_only' } });
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
+  const r = await call('POST', `/v1/events/${ev.id}/review`, { token: fx.admin.token, body: { decision: 'approve', reason: 'Approved for the mobile test run' } });
+  assert.ok(r.status < 300 || r.status === 409 || r.status === 400, `review ${r.status}`);
+  const count = (await ok('GET', '/v1/events/members-only-count')).count;
+  assert.ok(count >= 1);
+  const catalog = (await ok('GET', '/v1/classroom/catalog')).courses;
+  const shortCat = (await ok('GET', '/v1/crm/workflow-catalog', { token })).triggers.filter(x => x.status === 'not_offered');
+  assert.deepEqual(shortCat.map(x => x.key).sort(), ['payment.order', 'payment.order_form']);
+
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage(); const gid = (id) => g.getByTestId(id);
+  try {
+    // Events: the visitor reads the members-only count, never the title.
+    await g.goto(`${APP}/events`); await g.waitForLoadState('networkidle');
+    const line = count === 1 ? 'One more event coming up is open to members only. Members see it on the Events page after signing in.'
+      : `${count} more events coming up are open to members only. Members see them on the Events page after signing in.`;
+    assert.equal((await gid('members-only-events').innerText()).trim(), line);
+    assert.equal(await g.getByText(title).count(), 0);
+    await gid('members-only-join').filter({ hasText: 'Join THE NET' }).waitFor();
+    await g.goto(`${APP}/`); await g.waitForLoadState('networkidle');
+    assert.equal((await gid('members-only-events').innerText()).trim(), line);
+    // Community: the calendar line.
+    await g.goto(`${APP}/community`); await g.waitForLoadState('networkidle');
+    await gid('cy-feature').filter({ hasText: 'THE NET events you can sign up for, and member events you can co-host or reach the host about.' }).waitFor();
+    assert.equal(await g.getByText('one-tap RSVP', { exact: false }).count(), 0);
+    // Academy: every published course, members-only ones marked For members with the sign-in line, free ones Take this course.
+    await g.goto(`${APP}/academy`); await g.waitForLoadState('networkidle');
+    assert.equal(await gid('ac-course').count(), catalog.length);
+    assert.equal(await gid('course-members').count(), catalog.filter(c => c.access !== 'free').length);
+    for (const c of catalog.slice(0, 6)) {
+      const card = gid('ac-course').filter({ hasText: c.title }).first();
+      assert.equal(await card.getByTestId('ac-course-take').innerText(), c.access === 'free' ? 'Take this course' : 'Members sign in to take it');
+      assert.ok((await card.getByTestId('ac-course-teacher').innerText()).endsWith(c.lessons === 1 ? ' · 1 lesson' : ` · ${c.lessons} lessons`));
+    }
+  } finally { await gctx.close(); }
+
+  // Signed in: no members-only line, and the new event's row reads the street address, then the host, with no blank between dots.
+  await go('/events');
+  await tid('event-card').filter({ hasText: title }).getByTestId('event-row-where').filter({ hasText: `200 Elm St, Dallas, TX · ${a.name}` }).waitFor();
+  assert.equal(await tid('members-only-events').count(), 0);
+  // M-07: THE NET event's ticket line says Free and the seats left, as the API gives them.
+  const d = await ok('GET', `/v1/events/${fx.eventId}`, { token });
+  await go(`/events/${fx.eventId}`);
+  assert.deepEqual(await tid('ticket-type').allInnerTexts(), d.tickets.map(x => [x.name, x.priceCents ? `$${x.priceCents / 100}` : 'Free', x.remaining != null ? `${x.remaining} left` : '', x.membersOnly ? 'Members only' : ''].filter(Boolean).join(' · ')));
+  assert.equal(await tid('ticket-type').filter({ hasText: ' · 0' }).count(), 0);
+  // M-05: the automations catalog names the two order triggers Not offered on THE NET with the website's note.
+  await go('/business/workflows');
+  await tid('wf-cat-triggers-row').filter({ hasText: 'Not offered on THE NET' }).first().waitFor();
+  assert.equal(await tid('wf-cat-triggers-row').filter({ hasText: "Not offered: members' own sales do not go through THE NET." }).count(), 2);
+  // Sponsor terms: the status line follows the applications and terms the API gives (Beta's sponsorship ends earlier in a full run).
+  const apps = (await ok('GET', `/v1/spotlight/sponsors/applications?businessId=${fx.b.business.id}`, { token })).applications;
+  await go('/business/sponsorship');
+  await tid('sx-how').or(tid('sx-application')).first().waitFor();
+  if (!apps.some(x => x.status === 'approved' || x.status === 'ended')) assert.equal(await tid('sponsor-live-status').count(), 0);
+  else {
+    const terms = (await ok('GET', `/v1/spotlight/sponsors/agreements?businessId=${fx.b.business.id}`, { token })).agreements;
+    const live = apps.some(x => x.status === 'approved');
+    await tid('sponsor-live-status').filter({ hasText: live && terms.length && !terms.some(g => g.status === 'active') ? 'Your sponsorship is not showing publicly right now: your latest terms are not active.'
+      : live ? 'Your sponsorship is live on the Sponsors page.' : 'Your sponsorship is not showing publicly right now.' }).waitFor();
   }
 });
 

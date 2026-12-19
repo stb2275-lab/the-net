@@ -19,7 +19,7 @@ type Entry = { key: string; ghl: string; ghlCategory: string; status: 'built' | 
 type Catalog = { triggers: Entry[]; actions: Entry[] };
 type Flow = { id: string; name: string; status: string; definition: Def; publishedVersion: number | null; updatedAt: string; activeEnrollments?: number; completedEnrollments?: number };
 type Msg = { tone: 'ok' | 'error'; text: string } | null;
-const STATUSES = ['built', 'partial', 'planned', 'external'] as const;
+const STATUSES = ['built', 'partial', 'planned', 'external', 'not_offered'] as const;
 class LocalProblem extends Error {}
 const ready = (e: Entry) => e.status === 'built' || e.status === 'partial';
 

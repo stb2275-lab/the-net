@@ -3,6 +3,8 @@ import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { Screen, H1, P, ListItem, Button, Chip, Row, Notice, Eyebrow } from '../../src/components/ui';
 import { useI18n } from '../../src/lib/i18n';
+import { fullAccess } from '../../src/lib/viewer';
+import { FinishJoining } from '../../src/components/membergate';
 import { useSession } from '../../src/lib/session';
 import { GettingStarted } from '../../src/components/gettingstarted';
 import { GraceNotice } from '../../src/components/membership';
@@ -31,10 +33,14 @@ const MENU: [string, Entry[]][] = [
   ['account', [['settings', 'settings', '/business/settings', false], ['payments', 'payTitle', '/business/payments', true]]],
 ];
 
+// Website RR-195: an applicant who has not paid sees only the pages needed to finish joining; the office inbox shows only to office staff.
+const UNPAID_OPEN = ['notifications', 'profile', 'incubator', 'settings', 'payments'];
+
 export default function BusinessTab() {
   const { t } = useI18n();
   const tx = t as unknown as Record<string, string>;
   const { me, business, setBusinessId } = useSession();
+  const full = fullAccess(me); const staff = !!me && me.adminRoles.length > 0;
   if (!me) return (
     <Screen testID="business-signed-out">
       <H1>{t.businessTitle}</H1>
@@ -49,13 +55,14 @@ export default function BusinessTab() {
       <Eyebrow>{me.user.displayName}</Eyebrow>
       {me.businesses.length > 1 ? <Row style={{ marginBottom: 12 }}>{me.businesses.map(b => <Chip key={b.id} label={b.name} active={business?.id === b.id} onPress={() => setBusinessId(b.id)} />)}</Row> : null}
       {business ? <P testID="business-name" style={{ fontWeight: '700' }}>{business.name}</P> : <Notice testID="no-business">{t.noBusiness}</Notice>}
+      <FinishJoining />
       <EndedExport />
       {business ? <SponsorRenewalNotice key={'sr' + business.id} biz={business.id} /> : null}
       {business ? <GraceNotice key={'g' + business.id} biz={business.id} /> : null}
       {business ? <GettingStarted key={business.id} biz={business.id} /> : null}
       <WeeklyPromotion key={'wp' + (business?.id ?? '')} />
       {MENU.map(([group, items]) => {
-        const shown = items.filter(([, , , needsBiz]) => !needsBiz || business);
+        const shown = items.filter(([key, , , needsBiz]) => (!needsBiz || business) && (key !== 'office' || staff) && (full || UNPAID_OPEN.includes(key)));
         return shown.length ? <View key={group} testID={`menu-group-${group}`}>
           <Eyebrow>{tx[`navG_${group}`]}</Eyebrow>
           {shown.map(([key, title, route]) => <ListItem key={key} testID={`menu-${key}`} title={tx[title]!} subtitle={tx[`navH_${key}`]} onPress={() => router.push(route)} />)}

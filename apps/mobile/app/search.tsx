@@ -17,6 +17,7 @@ const TAG = /^#[\p{L}\p{N}_]{1,59}$/u;
 
 // Website RR-147 (S25-0204): one public search across member businesses (name, services, industry, location), published
 // products and services, and public posts, on the same API routes as the website's /search. A word that starts with # searches posts by hashtag.
+type PV = { limit: number; more: boolean };
 export default function Search() {
   const { t, locale } = useI18n();
   const full = fullAccess(useSession().me);
@@ -29,15 +30,17 @@ export default function Search() {
   const any = !!(run.q || run.city || run.ind);
   const { data, error, loading, reload } = useLoad(async () => {
     if (!any) return null;
+    // Website RR-198: asked signed in; for a visitor the API caps each list and says whether more exist.
+    const more: boolean[] = [];
     const bq = new URLSearchParams({ limit: '12' }); if (run.q && !tag) bq.set('q', run.q); if (run.city) bq.set('city', run.city); if (run.ind) bq.set('industryId', run.ind);
     const lq = new URLSearchParams({ limit: '12', q: run.q });
     const pq = new URLSearchParams({ limit: '10' }); if (tag) pq.set('hashtag', tag); else if (run.q) pq.set('q', run.q);
     const [biz, lis, posts] = await Promise.all([
-      api<{ businesses: Business[] }>(`/v1/businesses?${bq}`, { auth: false }).then(r => r.businesses),
-      run.q && !tag && !run.city && !run.ind ? api<{ listings: L[] }>(`/v1/listings?${lq}`, { auth: false }).then(r => r.listings) : Promise.resolve(null),
-      run.q && !run.city && !run.ind ? api<{ posts: Post[] }>(`/v1/social/feed?${pq}`, { auth: false }).then(r => r.posts) : Promise.resolve(null),
+      api<{ businesses: Business[]; preview?: PV }>(`/v1/businesses?${bq}`).then(r => { more.push(!!r.preview?.more); return r.businesses; }),
+      run.q && !tag && !run.city && !run.ind ? api<{ listings: L[]; preview?: PV }>(`/v1/listings?${lq}`).then(r => { more.push(!!r.preview?.more); return r.listings; }) : Promise.resolve(null),
+      run.q && !run.city && !run.ind ? api<{ posts: Post[]; preview?: PV }>(`/v1/social/feed?${pq}`).then(r => { more.push(!!r.preview?.more); return r.posts; }) : Promise.resolve(null),
     ]);
-    return { biz, lis, posts };
+    return { biz, lis, posts, previewMore: more.some(Boolean) };
   }, [run.q, run.city, run.ind]);
   const go = (next?: Partial<typeof run>) => setRun({ q: form.q.trim().slice(0, 120), city: form.city.trim().slice(0, 80), ind, ...next });
   const price = (l: L) => l.pricingMode === 'fixed' && l.priceCents != null ? money(l.priceCents, locale)
@@ -77,7 +80,7 @@ export default function Search() {
           {data.posts.length ? data.posts.slice(0, full ? undefined : PREVIEW.posts).map(p => <ListItem key={p.id} testID="sr-post" title={`${p.business?.name ?? p.author.name} · ${p.publishedAt ? day(p.publishedAt, locale) : ''}`} subtitle={p.body.length > 400 ? `${p.body.slice(0, 400)}…` : p.body} onPress={() => router.push(`/social/p/${p.id}`)} />)
             : <P muted testID="sr-no-post">{t.srNoPost}</P>}
         </Card> : null}
-        {!full && (data.biz.length > PREVIEW.members || (data.lis?.length ?? 0) > PREVIEW.listings || (data.posts?.length ?? 0) > PREVIEW.posts) ? <JoinTeaser title={t.jtSearchTitle} body={t.jtSearchBody} /> : null}
+        {!full && (data.previewMore || data.biz.length > PREVIEW.members || (data.lis?.length ?? 0) > PREVIEW.listings || (data.posts?.length ?? 0) > PREVIEW.posts) ? <JoinTeaser title={t.jtSearchTitle} body={t.jtSearchBody} /> : null}
       </> : null}
     </Screen>
   );

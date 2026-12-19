@@ -7,7 +7,7 @@ import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import { api } from '../lib/api';
 import { errorText } from '../lib/errors';
-import { money, monthLabel, dateTime, day, tallyVisible, type NetworkTally } from '../lib/format';
+import { money, monthLabel, dateTime, day, tallyVisible, eventPlace, type NetworkTally } from '../lib/format';
 import type { EventRow, Spotlight, Post } from '../lib/types';
 import { WEB_URL } from '../lib/config';
 import { usePostImpression } from '../lib/impressions';
@@ -55,7 +55,7 @@ export function EventCard({ e }: { e: EventRow }) {
       {e.status === 'canceled' ? <Text testID="event-canceled" style={{ color: color.danger, fontWeight: '700', fontSize: 13, letterSpacing: 1, marginBottom: 4 }}>{t.canceled.toUpperCase()}</Text> : null}
       <Eyebrow>{dateTime(e.startsAt, locale, e.timeZone)}</Eyebrow>
       <Text style={{ fontSize: 17, fontWeight: '700', color: color.emerald950, marginBottom: 4 }}>{e.title}</Text>
-      <P muted numberOfLines={2} testID="event-row-where">{[e.venueName ?? (e.hasVirtualLink ? t.virtual : ''), e.organizerName].filter(Boolean).join(' · ')}</P>
+      <P muted numberOfLines={2} testID="event-row-where">{[eventPlace(e, t.virtual), e.organizerName].filter(Boolean).join(' · ')}</P>
       {e.spotsLeft != null ? <P muted style={{ fontSize: 13 }}>{e.spotsLeft} {t.spotsLeft}</P> : null}
     </Card>
   );

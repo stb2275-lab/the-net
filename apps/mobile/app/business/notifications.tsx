@@ -33,4 +33,4 @@ function Notifications() {
   );
 }
 
-export default withMember(Notifications, false);
+export default withMember(Notifications, false, true);

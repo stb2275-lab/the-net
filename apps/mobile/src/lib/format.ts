@@ -65,3 +65,6 @@ export function zonedParts(iso: string | null | undefined, timeZone = 'America/C
     .formatToParts(new Date(iso)).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
+
+/** Website RR-194 (click test W-04, W-05): where an event is. The venue, else the street address, else the online word when it has a link; empty parts are left out. */
+export const eventPlace = (e: { venueName?: string | null; address?: string | null; hasVirtualLink?: boolean }, online: string) => e.venueName || e.address || (e.hasVirtualLink ? online : '');

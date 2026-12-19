@@ -34,10 +34,12 @@ export default function SocialTab() {
   // Website RR-143: the office's pinned announcements lead the All view (first page only); pinning itself stays on the website.
   const [pinned, setPinned] = useState<Post[]>([]);
   // First page is kept on the phone so the feed still shows, marked offline, without a connection.
+  // Website RR-198: the API caps the feed for a caller without a paid membership and says whether more exist.
+  const [previewMore, setPreviewMore] = useState(false);
   const page = async (c: number | null) => {
     try {
       const qs = filter === 'questions' ? `&answered=${answered}` : '';
-      const r = await offsetPage((limit, offset) => api<{ posts: Post[]; pinned?: Post[]; questionCounts?: QCounts }>(`/v1/social/feed?filter=${filter}${qs}&limit=${limit}&offset=${offset}`).then(x => { if (x.questionCounts) setQCounts(x.questionCounts); if (!offset) setPinned(x.pinned ?? []); return x.posts; }), c, 25);
+      const r = await offsetPage((limit, offset) => api<{ posts: Post[]; pinned?: Post[]; questionCounts?: QCounts; preview?: { limit: number; more: boolean } }>(`/v1/social/feed?filter=${filter}${qs}&limit=${limit}&offset=${offset}`).then(x => { if (!offset) setPreviewMore(!!x.preview?.more); if (x.questionCounts) setQCounts(x.questionCounts); if (!offset) setPinned(x.pinned ?? []); return x.posts; }), c, 25);
       if (c == null && filter !== 'questions') { cacheSet('feed-' + filter, r.rows); setOffline(false); }
       return r;
     } catch (e) {
@@ -86,7 +88,7 @@ export default function SocialTab() {
         {filter === 'all' && pinned.length ? <View testID="pinned-posts">{pinned.map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} />)}</View> : null}
         {data && !data.length && !(filter === 'all' && pinned.length) ? <P muted>{t.noPosts}</P> : null}
         {data?.slice(0, full ? undefined : PREVIEW.posts).map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
-        {!full && data && (data.length > PREVIEW.posts || hasMore) ? <JoinTeaser title={t.jtPostsTitle} body={t.jtPostsBody} /> : null}
+        {!full && data && (data.length > PREVIEW.posts || hasMore || previewMore) ? <JoinTeaser title={t.jtPostsTitle} body={t.jtPostsBody} /> : null}
         {full && hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       <SponsoredSlot slot="feed" />
       </Screen>

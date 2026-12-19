@@ -9,12 +9,12 @@ import { ACADEMY_CATS, catLabel, teacherLine, type Teacher } from '../src/lib/ac
 
 // The public Academy page, the same records and wording as the website's /academy (website RR-179): published courses by category, each
 // with who teaches it ("Taught by ... of ..." or "Presented by THE NET"), the education-only line, and Teach in the Academy.
-type Course = { id: string; title: string; summary: string; category: string; instructor: string; teacher: Teacher | null; lessons: number };
+type Course = { id: string; title: string; summary: string; category: string; access?: string; instructor: string; teacher: Teacher | null; lessons: number };
 
 export default function Academy() {
   const { t } = useI18n();
   const { me } = useSession();
-  const { data, error, loading, offline, reload } = useLoad(() => api<{ courses: Course[] }>('/v1/classroom/courses', { auth: false }), [], 'academy-courses');
+  const { data, error, loading, offline, reload } = useLoad(() => api<{ courses: Course[] }>('/v1/classroom/catalog', { auth: false }), [], 'academy-courses');
   const courses = data?.courses ?? [];
   const groups = ACADEMY_CATS.map(k => ({ k, list: courses.filter(c => c.category === k) })).filter(g => g.list.length);
   const take = (id: string) => router.push(me ? `/business/course/${id}` : '/sign-in');
@@ -30,9 +30,10 @@ export default function Academy() {
         <H2>{catLabel(t, g.k)}</H2>
         {g.list.map(c => <Card key={c.id} testID="ac-course" onPress={() => take(c.id)} label={c.title}>
           <P style={{ fontWeight: '700' }}>{c.title}</P>
-          <P muted style={{ fontSize: 13 }} testID="ac-course-teacher">{`${teacherLine(t, c.teacher, c.instructor)} · ${t.acLessons.replace('{n}', String(c.lessons))}`}</P>
+          {c.access !== 'free' ? <P style={{ fontSize: 12, fontWeight: '700' }} testID="course-members">{t.acForMembers}</P> : null}
+          <P muted style={{ fontSize: 13 }} testID="ac-course-teacher">{`${teacherLine(t, c.teacher, c.instructor)} · ${c.lessons === 1 ? t.acLesson1 : t.acLessons.replace('{n}', String(c.lessons))}`}</P>
           <P style={{ fontSize: 14 }}>{c.summary}</P>
-          <P style={{ fontSize: 13, fontWeight: '700' }}>{t.acTake}</P>
+          <P style={{ fontSize: 13, fontWeight: '700' }} testID="ac-course-take">{c.access === 'free' || me ? t.acTake : t.acMembersSignIn}</P>
         </Card>)}
       </React.Fragment>)}
       <Card testID="academy-teach">

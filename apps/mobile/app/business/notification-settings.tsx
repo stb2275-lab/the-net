@@ -97,4 +97,4 @@ function NotificationSettings() {
   );
 }
 
-export default withMember(NotificationSettings, false);
+export default withMember(NotificationSettings, false, true);

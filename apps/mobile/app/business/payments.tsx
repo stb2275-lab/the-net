@@ -77,4 +77,4 @@ function Payments() {
   );
 }
 
-export default withMember(Payments, true);
+export default withMember(Payments, true, true);

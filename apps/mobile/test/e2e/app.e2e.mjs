@@ -6560,7 +6560,7 @@ test('Purpose lines on the phone: each member screen the website explains (RR-16
     ['/business/numbers', 'Revenue members report generating from relationships with members they met in THE NET, added up as reported.', ['When a deal comes from a member you met here, press Add revenue under Report revenue.', 'Enter the amount and the member.', 'It adds to your total and to the network total on the home page.']],
     ['/business/profile', null, ['Fill in your business details.', 'Add a logo or photo.', 'Press Preview my page to see it as visitors do.']],
     ['/business/referrals', "Send business to another member, and see business sent to you. Contact details reach the receiver only after acceptance and only with the prospect's permission.", []],
-    ['/business/rooms', null, ['Join your industry room or start a project room.', 'Invite the members you are working with.', 'Share posts, tasks and documents inside the room.']],
+    ['/business/rooms', null, ["Join your industry room or your city's local room, or start a project room.", 'Invite the members you are working with.', 'Share posts, tasks and documents inside the room.']],
     ['/business/store', 'Products and services shown on your member page. THE NET does not take payments for members or send buyers to outside websites, so buyers request a quote, a booking or information right here.', ['Add a product or service.', 'Choose whether buyers ask for a quote, book a time or contact you.', 'Requests arrive in Inquiries and Bookings.']],
     ['/business/workflows', null, ['Pick a ready-made flow or start blank.', 'Choose what starts it, such as a new contact.', 'Choose what happens, such as a task or a drafted email.', 'Turn it on.']],
     ['/business/weekly', "Each week the office features up to five member businesses on everyone's Home page, with a ready post members can share. Ask for a week here. Only your business and the office see your requests.", []],
@@ -8377,7 +8377,10 @@ test('local rooms on the phone (website RR-219): a member sees local rooms for t
   const name = `Dallas owners ${fx.tag}`;
   await go('/business/rooms');
   await tid('rooms').getByText('Industry rooms, local rooms for your city and project rooms for members working together, plus your monthly pairings.').waitFor();
-  await tid('local-rooms-line').getByText('Rooms for business owners in one city. Your businesses are in Dallas.').waitFor();
+  // An earlier test can give the member's businesses other cities, so the expected line comes from the API's myCities.
+  const cities = (await call('GET', '/v1/spotlight/rooms', { token })).json.myCities;
+  assert.ok(cities.includes('Dallas'), JSON.stringify(cities));
+  await tid('local-rooms-line').getByText(`Rooms for business owners in one city. Your businesses are in ${cities.join(', ')}.`).waitFor();
   await tid('local-city').fill(`Nowhere ${fx.tag}`); await tid('local-city-show').click();
   await tid('local-rooms-none').getByText(`No local room for Nowhere ${fx.tag} yet. Open one below.`).waitFor();
   await tid('local-city-all').click();

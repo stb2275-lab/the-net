@@ -200,7 +200,7 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
   const focus = typeof sp.app === 'string' && mine.some(a => a.id === sp.app) ? sp.app : (open ?? mine.find(a => a.status === 'approved'))?.id;
   return (
     <>
-      <Title sub="How to become a sponsor of THE NET, start to finish, inside the portal. Applying takes no payment.">Sponsors</Title>
+      <Title sub="How to become a sponsor of THE NET, start to finish, inside the portal. Applying takes no payment. Every sponsor package includes a paid membership for your business, for as long as the sponsorship runs.">Sponsors</Title>
       <Flash sp={sp} />
       {isOffice ? <div className="row" style={{ marginBottom: 12 }}><span className="small muted">You manage sponsors for the network office.</span>
         {office ? <a className="btn btn-line" href={HERE}>Sponsor view</a> : <a className="btn btn-line" href={OFFICE}>Office view</a>}</div> : null}
@@ -213,7 +213,7 @@ export default async function Sponsors({ searchParams }: { searchParams: SP }) {
             {biz && tiers.ok && tiers.data.tiers.length && !open ? (
               <Act path="/v1/spotlight/sponsors/applications" back={HERE} className="panel"><h2>Step 1: apply to sponsor</h2><input type="hidden" name="businessId" value={biz.id} />
                 <Pick label="Tier" name="tierId" options={tiers.data.tiers.map(t => [t.id, t.name] as [string, string])} required /><Field label="Message to the network office" name="message" type="textarea" rows={3} /><Btn kind="gold">Apply</Btn></Act>)
-              : !biz ? <div className="panel"><h2>Step 1: apply to sponsor</h2><p>Sponsorship is applied for by a member business. <a href="/join">Apply for membership</a> first, then return here.</p></div> : null}
+              : !biz ? <div className="panel"><h2>Step 1: apply to sponsor</h2><p>Sponsorship is applied for by a business on THE NET. <a href="/join">Sign up your business</a> first, then return here. You do not need to pay dues first: the sponsor package includes membership.</p></div> : null}
             <div className="panel"><h2>Tiers</h2>{!tiers.ok ? <ApiNotice error={tiers} /> : tiers.data.tiers.length ? tiers.data.tiers.map(t => (
               <div key={t.id} className="row" style={{ alignItems: 'flex-start' }}><div><b>{t.name}</b><div className="small muted">{t.priceCents != null ? `${money(t.priceCents)} per ${t.interval}` : 'Price set by the network office'}</div>
                 {(t.benefits ?? []).length ? <p className="small">{t.benefits.join('. ')}</p> : null}</div></div>)) : <p className="muted">The network office has not published tiers yet.</p>}</div>

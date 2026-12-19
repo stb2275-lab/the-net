@@ -81,7 +81,8 @@ export default async function Sponsors({ searchParams }: { searchParams: Promise
       <section className="section ivory" id="talk"><div className="wrap grid g2">
         <div><h2>How to become a sponsor</h2>
           <ol className="sp-steps">{STEPS.map(([h, p], i) => <li key={h} className="sp-step todo"><span className="num">{i + 1}</span><div><b>{h}</b><p className="small">{p}</p></div></li>)}</ol>
-          <div className="row" style={{ justifyContent: 'flex-start', gap: 12 }}><a className="btn btn-gold" href="/login?next=/portal/sponsors">Start in the member portal</a><a className="btn btn-line" href="/join">Not a member yet: apply for membership</a></div></div>
+          <div className="row" style={{ justifyContent: 'flex-start', gap: 12 }}><a className="btn btn-gold" href="/login?next=/portal/sponsors">Start in the member portal</a><a className="btn btn-line" href="/join">Not a member yet: sign up your business</a></div>
+          <p className="small" data-testid="sp-membership-included">Every sponsor package includes a paid membership for your business, so a company does not need to join first. Sign up your business, skip the dues step, and apply to sponsor in the portal. The membership runs as long as the sponsorship.</p></div>
         <div>{sp.sent ? <div className="flash ok" role="status" data-testid="sp-sent">Thanks. The sponsorship office has your request and will reach out.</div> : null}
           {sp.err ? <div className="flash bad" role="alert">{sp.err}</div> : null}
           <form method="post" action="/api/sponsor-inquiry" className="panel" style={{ display: 'grid', gap: 10 }} data-testid="sp-inquiry"><h2>Talk with the sponsorship office</h2>

@@ -40,7 +40,9 @@ export function productFor(method: string, url: string): Product | null {
 const MEMBER_TOOL_WRITES = ['/v1/cards', '/v1/grants', '/v1/spotlight', '/v1/listings', '/v1/promotions', '/v1/sponsorship', '/v1/crm', '/v1/brand-kit',
   '/v1/cross-promotions', '/v1/ecosystem', '/v1/referrals', '/v1/messages', '/v1/network', '/v1/classroom', '/v1/social', '/v1/media', '/v1/share-kit',
   '/v1/networking', '/v1/event-partners', '/v1/offers', '/v1/revenue-reports', '/v1/agents', '/v1/economic', '/v1/campaign-rehearsals', '/v1/connections'];
-const MEMBER_TOOL_OPEN = [/^\/v1\/spotlight\/sponsors\/inquiries$/];
+// RR-223: a company that is not a member yet can apply to sponsor, sign the agreement and accept its terms; the package includes membership.
+const MEMBER_TOOL_OPEN = [/^\/v1\/spotlight\/sponsors\/inquiries$/, /^\/v1\/spotlight\/sponsors\/applications$/, /^\/v1\/sponsorship\/applications\/[0-9a-f-]{36}\/sign$/,
+  /^\/v1\/spotlight\/sponsors\/agreements\/[0-9a-f-]{36}\/respond$/];
 export function memberToolWrite(method: string, url: string) {
   if (method.toUpperCase() === 'GET' || method.toUpperCase() === 'HEAD' || method.toUpperCase() === 'OPTIONS') return false;
   const path = url.split('?')[0]!.replace(/\/+$/, '');

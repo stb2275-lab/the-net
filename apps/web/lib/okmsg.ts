@@ -18,6 +18,7 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   interviewRecorded: { text: 'Marked recorded. The owner can now give consent to publish.', fields: [] },
   interviewDeclined: { text: 'Request declined. The member gets a notice.', fields: [] },
   collabCompleted: { text: 'Marked done. It counts as a completed collaboration for both businesses.', fields: [] },
+  sponsorActivated: { text: 'Sponsorship activated. The business has membership through the end of the agreement, unless it already pays its own dues.', fields: [] },
   memberLinked: { text: 'Linked to the member business.', fields: [] },
   memberUnlinked: { text: 'Link removed.', fields: [] },
   wordingApproved: { text: 'Approved. THE NET can now schedule your Spotlight with this wording.', fields: [] },

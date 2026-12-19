@@ -56,7 +56,6 @@ export default function SponsorScreen() {
           <Eyebrow>{dateTime(e.startsAt, locale, e.timeZone)}</Eyebrow><P style={{ fontWeight: '700' }}>{e.title}</P>{e.venueName ? <P muted>{e.venueName}</P> : null}</Card>)}</> : null}
         {data.listings.length ? <><H2>{t.productsTitle}</H2>{data.listings.map(l => <ListingCard key={l.id} l={l} own={!!me?.businesses.some(x => x.id === b.id)} />)}</> : null}
         {data.buttons.bookingUrl?.startsWith('https://') ? <Button title={t.bookOnline} onPress={() => Linking.openURL(data.buttons.bookingUrl!)} testID="sponsor-book" /> : null}
-        {b.website?.startsWith('https://') ? <Button kind="line" title={t.website} onPress={() => Linking.openURL(b.website!)} /> : null}
         {data.memberPage ? <Button kind="line" title={t.openMemberPage} onPress={() => router.push(`/m/${data.sponsor.slug}`)} testID="sponsor-member-page" /> : null}
         {me?.businesses.some(x => x.id === b.id) ? null : <AskBusiness name={b.name} slug={data.sponsor.slug} sponsor adId={adId} />}
       </> : null}

@@ -96,7 +96,6 @@ export default function MemberScreen() {
         {listings.data?.length ? <><H2>{t.productsTitle}</H2>{listings.data.map(l => <ListingCard key={l.id} l={l} own={!!me?.businesses.some(x => x.id === b.id)} />)}</> : null}
         {err ? <Notice tone="error">{err}</Notice> : null}
         {own ? null : <AskBusiness name={b.name} slug={b.slug} qr={src === 'qr'} />}
-        {b.website?.startsWith('https://') ? <Button kind="line" title={t.website} onPress={() => Linking.openURL(b.website!)} /> : null}
         {me ? <Button kind="dark" title={t.messageMember} onPress={message} testID="member-message" /> : null}
         {me && !own && me.businesses.length ? <Button kind="line" title={t.nwRequestMeeting} testID="member-request-o2o" onPress={() => router.push({ pathname: '/business/network', params: { tab: 'meetings', to: b.id, toName: b.name } })} /> : null}
         {/* Website RR-123 (S25-0100, 0101, 0211): connect, refer and share. A signed-out visitor signs in first. */}

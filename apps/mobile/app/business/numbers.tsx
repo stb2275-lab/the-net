@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { VisibilityCard } from '../../src/components/visibility';
 import { PageIntro } from '../../src/components/pageintro';
 import { router } from 'expo-router';
 import { Screen, H2, P, Card, Button, ListItem, LoadState, Chip, Row, Eyebrow, Divider, Notice } from '../../src/components/ui';
@@ -115,6 +116,7 @@ export default function Numbers() {
       <LoadState loading={r.loading} error={r.error} offline={r.offline} onRetry={r.reload} hasData={!!r.data} />
       {r.data && !r.data.length ? <P muted>{t.noMonthlyReports}</P> : null}
       {r.data?.map(x => <ListItem key={x.id} testID="monthly-report" title={`${x.period} · ${x.subject}`} subtitle={x.kind} onPress={() => router.push(`/business/report/${x.id}`)} />)}
+      {biz ? <VisibilityCard biz={biz} /> : null}
     </Screen>
   );
 }

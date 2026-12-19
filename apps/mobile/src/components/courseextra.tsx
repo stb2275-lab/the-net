@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import { P, H2, Chip, Row, Card, Button, Notice } from './ui';
 import { api } from '../lib/api';
@@ -21,7 +20,6 @@ export function TeacherPanel({ teacher, fallback }: { teacher: Teacher | null; f
       <H2>{teacherLine(t, teacher, fallback)}</H2>
       {biz ? (biz.slug ? <Button small kind="line" title={biz.name} onPress={() => router.push(`/m/${biz.slug}`)} testID="teacher-business" /> : <P style={{ fontSize: 14 }} testID="teacher-business">{biz.name}</P>) : null}
       {teacher.bio ? <P style={{ fontSize: 14 }}>{teacher.bio}</P> : null}
-      {teacher.website ? <Button small kind="line" title={teacher.website} onPress={() => Linking.openURL(teacher.website!)} testID="teacher-website" /> : null}
       {teacher.credentials?.length ? teacher.credentials.map((c, i) => <P key={i} style={{ fontSize: 13 }} testID="teacher-credential">
         {`${c.label}${c.issuer ? `, ${c.issuer}` : ''} · ${t.crCheckedBy.replace('{d}', day(c.checkedAt, locale))}`}</P>) : null}
       {teacher.disclosure ? <P style={{ fontSize: 13 }} testID="teacher-disclosure">{`${t.crDisclosure} ${teacher.disclosure}`}</P> : null}

@@ -12,6 +12,7 @@ import { dateTime, day } from '../../src/lib/format';
 import { APP_VERSION } from '../../src/lib/config';
 import { color } from '../../src/theme';
 import { MembershipCard } from '../../src/components/membership';
+import { MembershipMore } from '../../src/components/membershipchange';
 import { EndedExport } from '../../src/components/endedexport';
 import { AiPermission } from '../../src/components/aipermission';
 
@@ -56,9 +57,11 @@ export default function Settings() {
     catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
   const open = del?.request?.status === 'requested';
+  const [mv, setMv] = useState(0);
   return (
     <Screen testID="settings" edges={['bottom']}>
-      {business ? <MembershipCard key={business.id} biz={business.id} name={business.name} /> : null}
+      {business ? <MembershipCard key={`${business.id}-${mv}`} biz={business.id} name={business.name} /> : null}
+      {business ? <MembershipMore key={`more-${business.id}`} biz={business.id} role={business.role} onChanged={() => setMv(mv + 1)} /> : null}
       <EndedExport />
       {me ? <Card testID="account-card">
         <H2>{t.accTitle}</H2>

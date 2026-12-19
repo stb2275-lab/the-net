@@ -6925,6 +6925,56 @@ test('Academy categories and Find business relationships on the phone (website R
   assert.equal(await tid('rel-missing').count(), 0);
 });
 
+test('membership change and visibility on the phone (website Settings, Membership tab and My Numbers): the owner cancels at period end and resumes, the products list follows the API, and a logged inquiry shows in the visibility tiles', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const biz = fx.b.business.id;
+  const OWNER = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const sql = q => execFileSync('psql', [OWNER, '-qtAX', '-c', q], { encoding: 'utf8' }).trim();
+  // A paid period that has not ended, so cancelling takes effect at its end and can be resumed.
+  const oldEnd = sql(`select coalesce(current_period_end::text, '') from memberships where business_id = '${biz}'`);
+  sql(`update memberships set current_period_end = now() + interval '30 days' where business_id = '${biz}'`);
+  try {
+    const acc = await ok('GET', `/v1/membership/access?businessId=${biz}`, { token });
+    await go('/business/settings');
+    await tid('membership-change').waitFor();
+    assert.equal(await tid('membership-product').count(), acc.products.length);
+    for (const x of acc.products) await tid('membership-product').filter({ hasText: `${x.allowed ? 'Included' : 'Not in your type'} · ${x.label}` }).waitFor();
+    assert.equal(await tid('membership-cancel').isDisabled(), true, 'the owner confirms first');
+    await tid('membership-cancel-reason').fill('Testing the phone');
+    await tid('membership-cancel-sure').click();
+    await tid('membership-cancel').click();
+    await tid('membership-change-msg').filter({ hasText: 'Saved.' }).waitFor();
+    let st = (await ok('GET', `/v1/membership/status?businessId=${biz}`, { token })).membership;
+    assert.equal(st.cancelAtPeriodEnd, true); assert.notEqual(st.status, 'canceled');
+    await tid('membership').getByText('This membership is set to end at the close of the current period.', { exact: false }).waitFor();
+    await tid('membership-resume').click();
+    await tid('membership-cancel').waitFor();
+    st = (await ok('GET', `/v1/membership/status?businessId=${biz}`, { token })).membership;
+    assert.equal(st.cancelAtPeriodEnd, false);
+  } finally {
+    sql(`update memberships set cancel_at_period_end = false, canceled_at = null, current_period_end = ${oldEnd ? `'${oldEnd}'` : 'null'} where business_id = '${biz}'`);
+  }
+  // A member who is not the owner reads that only the owner changes the membership.
+  const roles = (await ok('GET', '/v1/auth/me', { token })).businesses ?? [];
+  if (roles.find(b => b.id === biz)?.role !== 'owner') await tid('membership-owner-only').waitFor();
+
+  await go('/business/numbers');
+  await tid('visibility').waitFor();
+  await tid('vis-kind-customer').click();
+  await tid('vis-who').fill(`Lopez Catering ${fx.tag}`);
+  await tid('vis-source').fill('Saw us on a member post');
+  await tid('vis-log-save').click();
+  await tid('vis-log-msg').filter({ hasText: 'Logged.' }).waitFor();
+  await tid('vis-entry').filter({ hasText: `Customer: Lopez Catering ${fx.tag} · Saw us on a member post` }).waitFor();
+  const v = (await ok('GET', `/v1/economic/my-numbers?businessId=${biz}`, { token })).visibility;
+  assert.ok(v.customersLogged >= 1);
+  await tid('vis-inquiries').filter({ hasText: `Inquiries logged · ${v.customersLogged} customers` }).waitFor();
+  await tid('vis-posts').filter({ hasText: 'Posts that featured you' }).getByText(String(v.postsFeaturingYou), { exact: true }).waitFor();
+  await tid('vis-followers').getByText(String(v.newFollowers), { exact: true }).waitFor();
+  if (v.reachByWeek.length) assert.equal(await tid('vis-week').count(), v.reachByWeek.length); else await tid('vis-no-weeks').waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

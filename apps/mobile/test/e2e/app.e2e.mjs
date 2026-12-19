@@ -6727,6 +6727,85 @@ test('Door check-in by ticket and date pickers on the phone: the host form uses 
   await tid('ticket-scan-msg').filter({ hasText: `${name} was already checked in at ${time}.` }).waitFor();
 });
 
+test('Sponsor vendor details and member page cards on the phone: a current sponsor fills in its vendor details and members read them on the Sponsorship screen; an owner adds a podcast clip and event photos on My Profile and the member page shows them (website RR-172, RR-173)', async () => {
+  const tk = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const c = fx.c; const admin = fx.admin.token;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const tier = await ok('POST', '/v1/spotlight/sponsors/tiers', { token: admin, body: { key: 'mv' + fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20), name: 'Silver', priceCents: 5000, interval: 'year', benefits: ['Recognition'] } });
+  const ap = await ok('POST', '/v1/spotlight/sponsors/applications', { token: c.user.token, body: { businessId: c.business.id, tierId: tier.id } });
+  const pdf = Buffer.from('%PDF-1.4\n% ' + ap.id + '\n%%EOF').toString('base64');
+  const ag = await ok('POST', `/v1/sponsorship/applications/${ap.id}/agreement`, { token: admin, body: { title: 'Sponsorship agreement', fileName: 'a.pdf', contentBase64: pdf } });
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/sign`, { token: c.user.token, body: { fullName: 'Owner Name', title: 'Owner', agreementSha256: ag.sha256, agree: true } });
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/decision`, { token: admin, body: { decision: 'approved', note: 'Approved' } });
+
+  // Before Gamma adds anything, members read the empty line.
+  await go('/business/sponsorship');
+  await tid('sponsor-vendors').waitFor();
+  assert.equal((await tid('sponsor-vendors').innerText()).includes('What each sponsor buys, how to get on its vendor list, and who to call.'), true);
+  await tid('sponsor-vendor').filter({ hasText: c.name }).getByTestId('sponsor-vendor-none').waitFor();
+  assert.equal(await tid('sponsor-vendor-form').count(), 0, 'only a current sponsor sees the form');
+
+  await page.evaluate(x => sessionStorage.setItem('thenet.session', x), c.user.token);
+  await go('/business/sponsorship');
+  await tid('sponsor-vendor-form').waitFor();
+  await tid('svf-buys').fill(`Printing and catering ${fx.tag}`);
+  await tid('svf-steps').fill('Send a capability sheet to purchasing.');
+  await tid('svf-name').fill('Gail Grant');
+  await tid('svf-title').fill('Purchasing lead');
+  await tid('svf-phone').fill('bad phone');
+  await tid('svf-save').click();
+  await tid('sponsor-vendor-msg').waitFor();
+  assert.notEqual((await tid('sponsor-vendor-msg').innerText()).trim(), 'Vendor details saved. Members see them on the Sponsors page.');
+  await tid('svf-phone').fill('214-555-0199');
+  await tid('svf-url').fill('https://example.org/suppliers');
+  await tid('svf-save').click();
+  await tid('sponsor-vendor-msg').filter({ hasText: 'Vendor details saved. Members see them on the Sponsors page.' }).waitFor();
+  const v = (await ok('GET', `/v1/spotlight/sponsors/vendor-info/${c.business.id}`, { token: c.user.token })).vendor;
+  assert.deepEqual([v.buys, v.vendorSteps, v.contactName, v.contactTitle, v.contactPhone, v.programsUrl], [`Printing and catering ${fx.tag}`, 'Send a capability sheet to purchasing.', 'Gail Grant', 'Purchasing lead', '214-555-0199', 'https://example.org/suppliers']);
+
+  await page.evaluate(x => sessionStorage.setItem('thenet.session', x), tk);
+  await go('/business/sponsorship');
+  const card = tid('sponsor-vendor').filter({ hasText: c.name });
+  await card.getByText(`What they buy. Printing and catering ${fx.tag}`).waitFor();
+  await card.getByText('How to get on their vendor list. Send a capability sheet to purchasing.').waitFor();
+  assert.equal((await card.getByTestId('sponsor-vendor-contact').innerText()).trim(), 'Contact. Gail Grant, Purchasing lead · 214-555-0199');
+  await card.getByTestId('sponsor-programs').waitFor();
+  await card.getByTestId('sponsor-vendor-profile').click();
+  await page.waitForURL(`**/sponsors/${c.business.slug}`);
+  await ok('POST', `/v1/sponsorship/applications/${ap.id}/decision`, { token: admin, body: { decision: 'ended', note: 'Term over' } });
+
+  // Member page cards: a podcast clip and event photos from My Profile.
+  const b = fx.b.business;
+  const yesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(Date.now() - 864e5));
+  await go('/business/profile');
+  await tid('page-cards-form').waitFor();
+  await tid('page-cards-none').waitFor();
+  await tid('pgc-pod-title').fill(`Growing in Dallas ${fx.tag}`);
+  await tid('pgc-pod-show').fill('Main Street Talk');
+  await tid('pgc-pod-url').fill('https://example.org/episode-12');
+  await tid('pgc-pod-min').fill('4');
+  await tid('pgc-pod-sec').fill('5');
+  await tid('pgc-pod-add').click();
+  await tid('page-cards-msg').filter({ hasText: 'Card added. It shows on your member page.' }).waitFor();
+  await tid('pgc-ph-title').fill(`Spring mixer ${fx.tag}`);
+  await tid('pgc-ph-url').fill('https://example.org/mixer.jpg');
+  await tid('pgc-ph-date').fill(yesterday);
+  await tid('pgc-ph-add').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="page-card-row"]').length === 2);
+  const cards = (await ok('GET', `/v1/businesses/${b.id}/page-cards`, { token: tk }));
+  assert.deepEqual([cards.podcasts.map(x => [x.title, x.showName, x.lengthSeconds]), cards.eventPhotos.map(x => [x.title, x.eventDate])], [[[`Growing in Dallas ${fx.tag}`, 'Main Street Talk', 245]], [[`Spring mixer ${fx.tag}`, yesterday]]]);
+  await go(`/m/${b.slug}`);
+  await tid('podcast-cards').waitFor();
+  assert.equal((await tid('podcast-cards').innerText()).includes(`Shows where ${fx.b.name} has been a guest or host.`), true);
+  await tid('podcast-card').filter({ hasText: 'Main Street Talk · 4:05' }).waitFor();
+  const day = new Date(`${yesterday}T17:00:00Z`).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric' });
+  await tid('event-photo-card').filter({ hasText: `Spring mixer ${fx.tag}` }).filter({ hasText: day }).waitFor();
+  await go('/business/profile');
+  await tid('page-card-row').first().waitFor();
+  for (let i = 0; i < 2; i++) { await tid('page-card-remove').first().click(); await page.waitForFunction(n => document.querySelectorAll('[data-testid="page-card-row"]').length === n, 1 - i); }
+  await tid('page-cards-none').waitFor();
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

@@ -15,6 +15,7 @@ import { ListingCard, type PublicListing } from '../../src/components/listings';
 import { SaveButton } from '../../src/components/save';
 import { AskBusiness } from '../../src/components/askbusiness';
 import { StoryPage, type PagePayload } from '../../src/components/storypage';
+import { PageCards } from '../../src/components/pagecards';
 
 const hostOf = (u: string) => u.replace(/^https?:\/\//i, '').split(/[/?#:]/)[0]!.replace(/^www\./i, '').toLowerCase();
 
@@ -83,6 +84,7 @@ export default function MemberScreen() {
         {b.socialLinks?.length ? <P style={{ fontSize: 14 }} testID="social-links">{b.socialLinks.map((u, i) => <React.Fragment key={u}>{i ? ', ' : ''}<P accessibilityRole="link" testID="social-link" style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(u)}>{hostOf(u)}</P></React.Fragment>)}</P> : null}
         {tagList(b.socialHandles).length ? <P style={{ fontSize: 14 }} testID="social-handles">{`${t.socTagUs}: `}{tagList(b.socialHandles).map((x, n) => <React.Fragment key={x.platform}>{n ? ' · ' : ''}<P accessibilityRole="link" testID={`social-handle-${x.platform}`} style={{ fontSize: 14, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(handleUrl(x.platform, x.handle))}>{`${x.label} ${x.tag}`}</P></React.Fragment>)}</P> : null}
         {story.data ? <StoryPage p={story.data} /> : null}
+        <PageCards businessId={b.id} name={b.name} />
         {fby.data && fby.data.total > 0 ? <Card testID="featured-by">
           <H2>{t.fbyTitle}</H2>
           <P muted style={{ fontSize: 13 }}>{t.fbyNote.replace('{name}', b.name)}</P>

@@ -10,6 +10,7 @@ import { errorText } from '../../src/lib/errors';
 import type { Business } from '../../src/lib/types';
 import { HANDLE_PLATFORMS } from '../../src/lib/handles';
 import { Testimonials, Projects, TeamPanel, MatchProfile, type Testimonial } from '../../src/components/profileextra';
+import { PageCardsForm } from '../../src/components/pagecards';
 
 type Vis = 'public' | 'members' | 'private';
 type Section = { section_key: string; locale: 'en' | 'es'; body: string | null; visibility: Vis };
@@ -134,6 +135,7 @@ export default function Profile() {
           {HANDLE_PLATFORMS.map(([k, label]) => <Field key={k} label={t.socHandle.replace('{p}', label)} value={handles[k] ?? ''} onChangeText={v => setHandles(h => ({ ...h, [k]: v }))} autoCapitalize="none" autoCorrect={false} placeholder={k === 'linkedin' ? 'company/your-business' : 'yourbusiness'} maxLength={100} testID={`pf-handle-${k}`} />)}
           <Button kind="line" title={t.socHandlesSave} busy={busy === 'handles'} onPress={saveHandles} testID="pf-handles-save" />
         </Card>
+        <PageCardsForm businessId={biz} />
         <Card testID="pf-page">
           <H2>{t.pfPageSettings}</H2>
           <Field label={t.pfTagline} value={pageF.tagline} onChangeText={v => setPageF({ ...pageF, tagline: v })} maxLength={200} testID="pf-tagline" />

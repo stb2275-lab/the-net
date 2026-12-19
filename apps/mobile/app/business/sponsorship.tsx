@@ -10,6 +10,7 @@ import { money, day } from '../../src/lib/format';
 import { useSession } from '../../src/lib/session';
 import { saveBytes } from '../../src/lib/files';
 import { statusMeaning } from '../../src/lib/statusmeaning';
+import { SponsorVendors, SponsorVendorForm } from '../../src/components/sponsorvendors';
 
 // Becoming a sponsor of THE NET, the same steps as the website's /portal/sponsors: apply for a tier, open the agreement the network office
 // uploads, sign it with full name and title, and after approval download the 501(c)(3) documents and accept the term agreement.
@@ -30,6 +31,7 @@ export default function Sponsorship() {
   const { me, business } = useSession();
   const p = useLocalSearchParams<{ app?: string }>();
   const manager = business?.role === 'owner' || business?.role === 'manager';
+  const [vk, setVk] = useState(0);
   const base = useLoad(async () => {
     const [tiers, current, apps, pay] = await Promise.all([
       api<{ tiers: Tier[] }>('/v1/spotlight/sponsors/tiers').then(r => r.tiers),
@@ -176,8 +178,8 @@ export default function Sponsorship() {
           {x.id !== focus ? <Button title={t.sxOpen} kind="line" onPress={() => router.setParams({ app: x.id })} testID="sx-app-open" /> : null}
         </Card>) : <P muted>{t.sxNoApps}</P>}
 
-        <H2>{t.sxCurrent}</H2>
-        {base.data.current.length ? base.data.current.map(s => <ListItem key={s.slug} testID="sx-current" title={s.name} subtitle={s.tier} onPress={() => router.push(`/sponsors/${s.slug}`)} />) : <P muted>{t.sxNoCurrent}</P>}
+        {business && manager ? <SponsorVendorForm businessId={business.id} onSaved={() => setVk(vk + 1)} /> : null}
+        <SponsorVendors key={vk} />
         <P muted style={{ fontSize: 13, marginTop: 12 }}>{t.sxQuestions}</P>
         <Button title={t.discoverContact} kind="line" onPress={() => router.push('/contact')} testID="sx-contact" />
       </> : null}

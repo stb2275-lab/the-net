@@ -15,22 +15,34 @@ test('A-W01 and A-W02: unlisted teams are not linked, and an ended event page is
   const { cookie } = await adminSession();
   const db = new Client({ connectionString: DB }); await db.connect();
   const b = await chromium.launch();
+  let madeBiz = null, moved = null;
   try {
-    const unlisted = (await db.query(`select b.display_name from businesses b join business_members bm on bm.business_id = b.id and bm.status = 'active'
-      where b.status = 'active' and not app.biz_listed(b.id) order by b.created_at desc limit 1`)).rows[0]?.display_name;
-    const listed = (await db.query(`select b.display_name, b.slug from businesses b join business_members bm on bm.business_id = b.id and bm.status = 'active'
+    const listed = (await db.query(`select b.id, b.display_name, b.slug, b.association_id, bm.user_id from businesses b join business_members bm on bm.business_id = b.id and bm.status = 'active'
       where app.biz_listed(b.id) order by b.created_at desc limit 1`)).rows[0];
-    const ev = (await db.query(`select id from events where status in ('published', 'completed') and coalesce(network_event, true) and ends_at < now() order by ends_at desc limit 1`)).rows[0].id;
+    assert.ok(listed, 'the database has a listed business with a team');
+    // The test makes its own unlisted business (active, no membership) with one team member, so it does not depend on the database's data.
+    const tag = Date.now().toString(36);
+    const unlisted = `Audit Unlisted ${tag}`;
+    madeBiz = (await db.query(`insert into businesses (slug, legal_name, display_name, association_id) values ($1, $2, $2, $3) returning id`,
+      [`audit-unlisted-${tag}`, unlisted, listed.association_id])).rows[0].id;
+    await db.query(`insert into business_members (business_id, user_id, role) values ($1, $2, 'owner')`, [madeBiz, listed.user_id]);
+    // An ended THE NET event: use one if there is one; otherwise move a published one into the past and put it back afterwards.
+    let ev = (await db.query(`select id from events where status in ('published', 'completed') and coalesce(network_event, true) and ends_at < now() order by ends_at desc limit 1`)).rows[0]?.id;
+    if (!ev) {
+      const e = (await db.query(`select id, starts_at, ends_at from events where status = 'published' and coalesce(network_event, true) order by starts_at desc limit 1`)).rows[0];
+      assert.ok(e, 'the database has a published THE NET event');
+      moved = e; ev = e.id;
+      await db.query(`update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = $1`, [ev]);
+    }
     const c = await b.newContext(); await c.addCookies([{ name: 'thenet_session', value: cookie.replace(/^thenet_session=/, '').split(';')[0], url: WEB }]); const p = await c.newPage();
 
-    assert.ok(unlisted, 'the development database has an unlisted business with a team');
     await p.goto(WEB + `/portal/admin?tab=crmperms&q=${encodeURIComponent(unlisted)}`);
-    const row = p.getByTestId('crm-team').filter({ hasText: unlisted }).first();
+    const row = p.getByTestId('crm-team').filter({ has: p.locator('b', { hasText: unlisted }) }).first();
     await row.waitFor();
     assert.equal(await row.getByTestId('crm-team-page').count(), 0);
     assert.match(await row.innerText(), /Not in the directory yet/);
     await p.goto(WEB + `/portal/admin?tab=crmperms&q=${encodeURIComponent(listed.display_name)}`);
-    const lr = p.getByTestId('crm-team').filter({ hasText: listed.display_name }).first();
+    const lr = p.getByTestId('crm-team').filter({ has: p.locator('b', { hasText: listed.display_name }) }).first();
     assert.equal(await lr.getByTestId('crm-team-page').first().getAttribute('href'), `/m/${listed.slug}`);
 
     await p.goto(WEB + `/events/${ev}`);
@@ -47,5 +59,9 @@ test('A-W01 and A-W02: unlisted teams are not linked, and an ended event page is
       assert.equal(await vp.getByRole('link', { name: 'Sign in to register' }).count(), 0);
       assert.equal(await vp.getByRole('button', { name: 'Register' }).count(), 0);
     }
-  } finally { await db.end(); await b.close(); }
+  } finally {
+    if (moved) await db.query('update events set starts_at = $2, ends_at = $3 where id = $1', [moved.id, moved.starts_at, moved.ends_at]).catch(() => {});
+    if (madeBiz) { await db.query('delete from business_members where business_id = $1', [madeBiz]).catch(() => {}); await db.query('delete from businesses where id = $1', [madeBiz]).catch(() => {}); }
+    await db.end(); await b.close();
+  }
 });

@@ -7053,6 +7053,49 @@ test('storefront showcase on the phone (website RR-181): on-site buttons only, c
   await ok('PUT', `/v1/listings/featured-on/${b.business.id}`, { token, body: { listingIds: [] } });
 });
 
+test('CRM campaign rehearsals on the phone (website RR-182, V30 0051): an owner previews an email campaign to picked contacts, the contact without email permission is left out and named, recording holds the message with 0 sent, and a second preview is canceled', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const biz = fx.b.business.id;
+  await ok('PUT', `/v1/crm/${biz}/settings`, { token, body: { senderName: 'THE NET test sender', mailingAddress: '100 Example St, Dallas, TX 75201', timeZone: 'America/Chicago', smsStartHour: 8, smsEndHour: 21 } });
+  const mk = async (first, emailOk) => { const r = await ok('POST', `/v1/crm/${biz}/contacts`, { token, body: { firstName: first, lastName: fx.tag, email: `${first.toLowerCase()}-${fx.tag}@example.test`, emailOk } }); return r.id ?? r.contact?.id; };
+  const yes = await mk('Rehearsalyes', true); const no = await mk('Rehearsalno', false);
+  assert.ok(yes && no);
+  await go('/business/crm?tab=marketing');
+  const panel = tid('campaign-rehearsals');
+  await panel.waitFor();
+  await panel.getByText('Rehearsal only', { exact: true }).waitFor();
+  await tid('rh-name').fill(`Spring note ${fx.tag}`);
+  await tid('rh-seg-selected').click();
+  await tid('rh-contact').filter({ hasText: `Rehearsalyes ${fx.tag} · Email allowed` }).click();
+  await tid('rh-contact').filter({ hasText: `Rehearsalno ${fx.tag} · No permission yet` }).click();
+  await tid('rh-subject').fill('Spring update');
+  await tid('rh-body').fill('Our spring hours start Monday.');
+  await tid('rh-preview').click();
+  const card = tid('rehearsal').filter({ hasText: `Spring note ${fx.tag}` });
+  await card.getByTestId('rh-counts').filter({ hasText: 'Email · 2 matched · 1 can receive it · 0 held · 0 sent' }).waitFor();
+  await card.getByTestId('rh-excluded').filter({ hasText: 'No permission for this channel: 1' }).waitFor();
+  await card.getByTestId('rh-record').click();
+  await card.getByTestId('rh-status').filter({ hasText: 'Recorded and held' }).waitFor();
+  await card.getByTestId('rh-counts').filter({ hasText: '1 held · 0 sent' }).waitFor();
+  let h = (await ok('GET', `/v1/crm/${biz}/marketing/rehearsals`, { token })).rehearsals.find(r => r.name === `Spring note ${fx.tag}`);
+  assert.deepEqual([h.status, h.matched, h.eligible, h.held, h.sent], ['recorded', 2, 1, 1, 0]);
+  // A second preview to everyone with a tag nobody has is canceled.
+  await tid('rh-name').fill(`Tag note ${fx.tag}`);
+  await tid('rh-seg-tag').click();
+  await tid('rh-tag').fill(`notag${fx.tag}`.toLowerCase());
+  await tid('rh-subject').fill('Hello');
+  await tid('rh-body').fill('A short note.');
+  await tid('rh-preview').click();
+  const c2 = tid('rehearsal').filter({ hasText: `Tag note ${fx.tag}` });
+  await c2.getByTestId('rh-counts').filter({ hasText: '0 matched · 0 can receive it' }).waitFor();
+  assert.equal(await c2.getByTestId('rh-record').count(), 0);
+  await c2.getByTestId('rh-cancel').click();
+  await c2.getByTestId('rh-status').filter({ hasText: 'Canceled' }).waitFor();
+  h = (await ok('GET', `/v1/crm/${biz}/marketing/rehearsals`, { token })).rehearsals.find(r => r.name === `Tag note ${fx.tag}`);
+  assert.equal(h.status, 'cancelled');
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

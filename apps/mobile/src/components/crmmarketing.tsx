@@ -1,3 +1,4 @@
+import { CampaignRehearsals } from './crmrehearsals';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -176,6 +177,7 @@ export function MarketingTab({ biz }: { biz: string }) {
           <Button small kind="line" title={t.mkCsvPlan} onPress={() => csv('plan')} testID="mk-csv-plan" />
           <Button small kind="line" title={t.mkCsvSources} onPress={() => csv('sources')} testID="mk-csv-sources" />
         </Row>
+        <CampaignRehearsals biz={biz} campaigns={d.campaigns.map(c => ({ id: c.id, name: c.name }))} />
         <H2>{t.mkReturns}</H2>
         <P muted style={{ fontSize: 13 }}>{t.mkDefinitions}</P>
         {!d.campaigns.length ? <P muted>{t.mkNoCampaigns}</P> : null}

@@ -4,13 +4,14 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
+const tag = 'zq' + Date.now().toString(36);
 let t: TestApp; let admin: User; let me: M; let found: M; let hidden: M;
 const inj = (u: User, method: string, url: string, payload?: unknown) => t.app.inject({ method: method as any, url: '/v1' + url, headers: u.auth, payload: payload as any });
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
   me = await makeActiveMember(t, admin, 'Matchmaker Lead Roofing'); found = await makeActiveMember(t, admin, 'Matchmaker Found Roofing'); hidden = await makeActiveMember(t, admin, 'Matchmaker Hidden Roofing');
   await t.db.system(s => s.query('update businesses set match_discovery_enabled = false where id = $1', [hidden.business.id]));
-  await t.db.system(s => s.query(`update businesses set services_text = 'Storm damage roofing and metal roofs' where id = any($1)`, [[found.business.id, hidden.business.id]]));
+  await t.db.system(s => s.query(`update businesses set services_text = 'Storm damage roofing and metal roofs ' || $2 where id = any($1)`, [[found.business.id, hidden.business.id], tag]));
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 

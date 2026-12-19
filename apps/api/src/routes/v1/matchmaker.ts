@@ -121,7 +121,7 @@ export const matchmakerRoutes: FastifyPluginAsyncZod = async (app) => {
           ${named(REFINE_SQL.customer)} as wants_this,
           (select cs.tier from app.current_sponsor_rows() cs where cs.business_id = b.id order by cs.rank limit 1) as sponsor_tier
         from businesses b left join industries i on i.id = b.primary_industry_id
-        where ${where.map(w => `(${w})`).join(' and ')} limit 400`, params)).rows;
+        where ${where.map(w => `(${w})`).join(' and ')} order by text_rank desc, same_industry desc, same_city desc, b.id limit 400`, params)).rows;
 
       const scored = rows.map(r => {
         const hits = terms.filter(w => r.hay.includes(w));

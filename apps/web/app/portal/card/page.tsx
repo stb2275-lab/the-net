@@ -8,11 +8,11 @@ import { Act, Btn, Field, Flash, Hidden, Pick, Tag } from '@/components/portal/K
 
 // B-08 My business card: what the card shows and to whom, the QR link (revocable), and contact exchange requests.
 const LEVELS: [string, string][] = [['public', 'Everyone'], ['members', 'Members of THE NET'], ['exchange', 'Only after a contact exchange'], ['hidden', 'Nobody']];
-const FIELDS: [string, string][] = [['personName', 'Name and title'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address'], ['website', 'Website']];
+const FIELDS: [string, string][] = [['personName', 'Name and title'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address'], ['hours', 'Business hours'], ['website', 'Website']];
 const STATUS: Record<string, string> = { requested: 'Waiting', approved: 'Exchanged', declined: 'Declined', withdrawn: 'Withdrawn' };
 
 function View({ title, v }: { title: string; v: any }) {
-  const rows: [string, string | null][] = [['Name', v.personName ? `${v.personName}${v.personTitle ? ', ' + v.personTitle : ''}` : null], ['Phone', v.phone], ['Email', v.email], ['Address', v.address], ['Website', v.website], ['Services', v.services]];
+  const rows: [string, string | null][] = [['Name', v.personName ? `${v.personName}${v.personTitle ? ', ' + v.personTitle : ''}` : null], ['Phone', v.phone], ['Email', v.email], ['Address', v.address], ['Hours', v.hours], ['Website', v.website], ['Services', v.services]];
   return <div className="panel"><h3 style={{ marginTop: 0 }}>{title}</h3><p><b>{v.business}</b></p>
     <dl className="bcard-fields">{rows.map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x ?? <span className="muted">Not shown</span>}</dd></div>)}</dl></div>;
 }
@@ -25,7 +25,7 @@ export default async function CardPage({ searchParams }: { searchParams: SP }) {
   if (!m.ok) return <><Title>Business Card</Title><ApiNotice error={m} /></>;
   const c = m.data.card; const manage = biz.role === 'owner' || biz.role === 'manager';
   const back = '/portal/card';
-  const lv = (k: string) => (c ? c[k === 'personName' ? 'nameLevel' : k + 'Level'] : k === 'personName' || k === 'website' ? 'public' : 'hidden');
+  const lv = (k: string) => (c ? c[k === 'personName' ? 'nameLevel' : k + 'Level'] : k === 'personName' || k === 'website' || k === 'hours' ? 'public' : 'hidden');
   return (
     <>
       <Title sub="A card people open from your QR code. You choose which details everyone, members, or only businesses you exchanged contacts with can see." steps={['Choose what each kind of viewer sees.', 'Download or show your QR code.', 'When someone scans it, they get your card and can swap contacts with you.']}>Business Card</Title>
@@ -39,13 +39,14 @@ export default async function CardPage({ searchParams }: { searchParams: SP }) {
           <Act path="/v1/cards/mine/link" back={back} inline><Hidden name="businessId" value={biz.id} /><Hidden name="action" value="new" /><Btn kind="quiet">Make a new link</Btn></Act></div> : null}
         <p className="small muted">A new link replaces the old one; the old QR code stops working.</p></div> : null}
 
-      {manage ? <Act path="/v1/cards/mine" method="PUT" back={back} bools={['showServices']} className="panel"><h2>{c ? 'What your card shows' : 'Make your business card'}</h2><Hidden name="businessId" value={biz.id} />
+      {manage ? <Act path="/v1/cards/mine" method="PUT" back={back} bools={['showServices', 'onPage']} className="panel"><h2>{c ? 'What your card shows' : 'Make your business card'}</h2><Hidden name="businessId" value={biz.id} />
         <div className="grid g2"><Field label="Your name" name="personName" defaultValue={c?.personName ?? ''} /><Field label="Your title" name="personTitle" defaultValue={c?.personTitle ?? ''} /></div>
         <div className="grid g2"><Field label="Phone" name="phone" type="tel" defaultValue={c?.phone ?? ''} /><Field label="Email" name="email" type="email" defaultValue={c?.email ?? ''} /></div>
-        <Field label="Address" name="address" defaultValue={c?.address ?? ''} />
-        <p className="small muted">Your website and services come from your business profile.</p>
+        <div className="grid g2"><Field label="Address" name="address" defaultValue={c?.address ?? ''} /><Field label="Business hours, like Mon to Fri 8 AM to 5 PM" name="hours" defaultValue={c?.hours ?? ''} /></div>
+        <p className="small muted">Your services come from your business profile. Your website shows as text on this card only; THE NET does not link visitors away to it.</p>
         <div className="grid g2">{FIELDS.map(([k, l]) => <Pick key={k} label={`Who sees ${l.toLowerCase()}`} name={k === 'personName' ? 'nameLevel' : k + 'Level'} options={LEVELS} defaultValue={lv(k)} required />)}</div>
         <label className="check"><input type="checkbox" name="showServices:b" value="true" defaultChecked={c ? c.showServices : true} /> Show my services</label>
+        <label className="check"><input type="checkbox" name="onPage:b" value="true" defaultChecked={c ? c.onPage : true} data-testid="card-on-page" /> Also show these contact details and hours on my THE NET page, to the same people</label>
         <Btn>{c ? 'Save card' : 'Make my card'}</Btn></Act> : <div className="panel"><p className="muted">An owner or manager of your business sets up the card.</p></div>}
 
       {c ? <><h2>Preview</h2><div className="grid g3"><View title="A guest sees" v={c.preview.guest} /><View title="A member sees" v={c.preview.member} /><View title="After a contact exchange" v={c.preview.exchange} /></div></> : null}

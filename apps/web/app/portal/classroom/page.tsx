@@ -44,7 +44,7 @@ function Teacher({ t }: { t: any }) {
     <div className="panel" data-testid="course-teacher-panel"><h3>{t.line}</h3>
       {t.business ? <p className="small">{t.business.slug ? <a href={`/m/${t.business.slug}`}>{t.business.name}</a> : t.business.name}</p> : null}
       {t.bio ? <p className="small">{t.bio}</p> : null}
-      {t.website ? <p className="small"><a href={t.website} target="_blank" rel="noopener noreferrer">{t.website}</a></p> : null}
+      {t.website ? <p className="small">{t.website}</p> : null}
       {t.credentials?.length ? <div className="small" data-testid="teacher-credentials">{t.credentials.map((c: any, i: number) => <div key={i}>{c.label}{c.issuer ? `, ${c.issuer}` : ''} <span className="muted">checked by THE NET {dateParts(c.checkedAt).long}</span></div>)}</div> : null}
       {t.disclosure ? <p className="small" data-testid="teacher-disclosure"><b>Disclosure.</b> {t.disclosure}</p> : null}
       <p className="small muted">{EDUCATION_ONLY}</p>

@@ -5,6 +5,7 @@ import { api, currentUser } from '@/lib/api';
 import { Act, Btn, Flash } from '@/components/portal/Kit';
 import { initials } from '@/lib/format';
 import { Icon } from '@/components/Icon';
+import { StorefrontPanel } from '@/components/StorefrontPanel';
 import { AskBusiness, AskSent } from '@/components/AskBusiness';
 import { ViewBeacon } from '@/components/ViewBeacon';
 import { StoryVideo } from '@/components/StoryVideo';
@@ -43,6 +44,9 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   const me = await currentUser();
   const fs = await api<{ following: boolean; followers: number }>(`/v1/social/following?targetType=business&targetId=${biz.id}`, { auth: !!me });
   // RR-161 (LP-0028): who from other member businesses posted about this one.
+  // Steven 19 Dec 2026: contact details and hours the business chose to show, for this viewer (everyone or members). No website link.
+  const ct = await api<{ contact: { personName?: string; personTitle?: string; phone?: string; email?: string; address?: string; hours?: string } | null }>(`/v1/cards/page/${biz.id}`);
+  const contact = ct.ok ? ct.data.contact : null;
   const fb = await api<{ total: number; people: { firstName: string; business: { name: string; slug: string } }[] }>(`/v1/businesses/${biz.id}/featured-by`, { auth: false });
   const following = fs.ok && fs.data.following; const followers = fs.ok ? fs.data.followers : null;
   const back = `/m/${slug}`;
@@ -62,11 +66,12 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
           {page?.sections?.filter((s: any) => s.key !== 'story').map((s: any) => (
             <div key={s.key} className="panel"><h2 style={{ textTransform: 'capitalize' }}>{s.key.replace(/_/g, ' ')}</h2><p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{typeof s.body === 'string' ? s.body : s.body?.text ?? ''}</p></div>
           ))}
+          <StorefrontPanel businessId={biz.id} name={biz.name} />
           {page?.projects?.length ? (
             <div className="panel"><h2>Portfolio and completed projects</h2>
               {page.projects.map((x: any) => <div key={x.id} className="row" style={{ display: 'block' }}><b>{x.title}</b>
                 <div className="small muted">{[x.completedOn ? String(x.completedOn).slice(0, 7) : null, x.city, x.client].filter(Boolean).join(' · ')}</div>
-                <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{x.summary}</p>{x.link ? <a className="small" href={x.link} rel="noopener nofollow">View project</a> : null}</div>)}
+                <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{x.summary}</p></div>)}
             </div>
           ) : null}
           {testimonials.length ? (
@@ -92,8 +97,8 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
                 : <Link className="btn btn-line" href={`/login?next=${encodeURIComponent(back)}`}>Follow</Link>}
             </div>
             <div className="contact-grid">
-              {page?.page?.bookingUrl ? <a className="btn btn-gold btn-block" href={page.page.bookingUrl} rel="noopener"><Icon name="calendar" size={16} />Book</a> : null}
-              {biz.website ? <a className="btn btn-dark btn-block" href={biz.website} rel="noopener"><Icon name="globe" size={16} />Website</a> : null}
+              {/* Steven 19 Dec 2026: visitors stay on THE NET. No links out to the member's own website or booking page; requests come through the form on this page. */}
+              {mine ? null : <a className="btn btn-gold btn-block" href="#ask" data-testid="request-booking"><Icon name="calendar" size={16} />Request a quote or booking</a>}
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/database"><Icon name="mail" size={16} />Message</Link>
               <Link className="btn btn-quiet btn-block" href="/login?next=/portal/interviews"><Icon name="mic" size={16} />Book me on a podcast</Link>
               <Link className="btn btn-line btn-block" href={`/like-this?kind=business&id=${biz.id}`}><Icon name="members" size={16} />Find me someone like this</Link>
@@ -102,6 +107,13 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               {mine ? null : <Link className="btn btn-line btn-block" data-testid="refer-business" href={signIn(`/portal/referrals?tab=new&to=${biz.id}`)}><Icon name="arrow" size={16} />Refer My Business</Link>}
               <ShareBusiness url={`${BASE}/m/${biz.slug}`} name={biz.name} />
             </div>
+            {contact && Object.keys(contact).length ? <dl className="bcard-fields" data-testid="page-contact">
+              {contact.personName ? <div><dt>Contact</dt><dd>{contact.personName}{contact.personTitle ? `, ${contact.personTitle}` : ''}</dd></div> : null}
+              {contact.phone ? <div><dt>Phone</dt><dd><a href={`tel:${contact.phone.replace(/[^0-9+]/g, '')}`}>{contact.phone}</a></dd></div> : null}
+              {contact.email ? <div><dt>Email</dt><dd><a href={`mailto:${contact.email}`}>{contact.email}</a></dd></div> : null}
+              {contact.address ? <div><dt>Address</dt><dd>{contact.address}</dd></div> : null}
+              {contact.hours ? <div><dt>Hours</dt><dd data-testid="page-hours">{contact.hours}</dd></div> : null}
+            </dl> : null}
             {tagList(biz.socialHandles).length ? <p className="small" data-testid="social-handles">Tag us: {tagList(biz.socialHandles).map((x, i) => <span key={x.platform}>{i ? ' · ' : ''}<a href={handleUrl(x.platform, biz.socialHandles[x.platform])} rel="noopener noreferrer nofollow" target="_blank">{x.label} {x.tag}</a></span>)}</p> : null}
             {biz.socialLinks?.length ? <p className="small" data-testid="social-links">{biz.socialLinks.map((u: string, i: number) => <span key={u}>{i ? ' · ' : ''}<a href={u} rel="noopener noreferrer nofollow" target="_blank">{new URL(u).hostname.replace(/^www\./, '')}</a></span>)}</p> : null}
           </div>
@@ -116,8 +128,8 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
               </div>
             </div>
           ) : null}
-          {mine ? null : sp.asked ? <AskSent name={biz.name} /> : <AskBusiness name={biz.name} slug={slug} via={qr ? 'qr' : undefined}
-            back={qr ? `${back}?src=qr` : back} done={`${back}?asked=1`} />}
+          {mine ? null : sp.asked ? <AskSent name={biz.name} /> : <div id="ask"><AskBusiness name={biz.name} slug={slug} via={qr ? 'qr' : undefined}
+            back={qr ? `${back}?src=qr` : back} done={`${back}?asked=1`} /></div>}
           <div className="panel" style={{ background: 'var(--emerald-900)', color: 'var(--ivory-100)', borderColor: 'var(--gold-500)' }}>
             <div className="eyebrow">At the exhibit table</div>
             <p className="small" style={{ color: 'var(--ivory-200)' }}>This page is the QR code target for the member banner and table.</p>

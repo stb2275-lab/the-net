@@ -81,7 +81,7 @@ function Story({ biz, data, back, lang, pj }: { biz: { id: string; slug: string;
     <>
       <div className="grid g2">
         <Act path={`/v1/pages/${biz.id}`} method="PUT" back={back} className="panel"><h2>My story page</h2>
-          <Field label="Tagline" name="tagline" defaultValue={p.tagline ?? ''} /><Field label="Booking link" name="bookingUrl" type="url" placeholder="https://" defaultValue={p.booking_url ?? ''} />
+          <Field label="Tagline" name="tagline" defaultValue={p.tagline ?? ''} />
           <Field label={`Buttons on my page, separated by commas (${BUTTONS.join(', ')})`} name="buttons:a" defaultValue={(p.buttons ?? []).join(', ')} />
           <Pick label="Default language" name="defaultLocale" options={[['en', 'English'], ['es', 'Spanish']]} defaultValue={p.default_locale ?? 'en'} /><Btn kind="line">Save page settings</Btn></Act>
         <div className="panel"><h2>Publish and share</h2><p className="small">Status: <Tag gold={live}>{live ? 'Published' : 'Not published'}</Tag></p>

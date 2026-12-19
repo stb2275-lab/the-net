@@ -20,18 +20,24 @@ beforeAll(async () => {
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 
 const list = async (u: User) => t.app.inject({ method: 'GET', url: '/v1/admin/member-campaigns', headers: u.auth });
-const ids = (r: any, k: string) => r.json().campaigns.find((c: any) => c.key === k).audience.map((a: any) => a.businessId);
+// The list shows the first 50 of each audience; the whole audience is read through the same function the API uses, as the administrator.
+const ids = async (_r: unknown, k: string) => {
+  const assoc = (await sys("select id from associations where slug = 'the-net'")).rows[0].id;
+  return (await t.db.tx({ associationId: assoc, userId: admin.id, mfa: true }, q => q.query('select business_id from app.member_campaign_audience($1)', [k]))).rows.map(r => r.business_id);
+};
 
 describe('member campaigns', () => {
   it('works out each audience and keeps members out', async () => {
     expect((await list(fresh.user)).statusCode).toBe(403);
     const r = await list(admin); expect(r.statusCode, r.body).toBe(200);
     expect(r.json().campaigns.map((c: any) => c.key)).toEqual(['onboarding', 'renewal', 'inactive', 'retention']);
-    expect(ids(r, 'onboarding')).toContain(fresh.business.id); expect(ids(r, 'onboarding')).not.toContain(settled.business.id);
-    expect(ids(r, 'renewal')).toContain(renew.business.id); expect(ids(r, 'renewal')).not.toContain(settled.business.id);
-    expect(ids(r, 'inactive')).toContain(quiet.business.id); expect(ids(r, 'inactive')).not.toContain(settled.business.id);
-    expect(ids(r, 'retention')).toContain(late.business.id); expect(ids(r, 'retention')).not.toContain(settled.business.id);
-    expect(r.json().campaigns.find((c: any) => c.key === 'retention').audience.find((a: any) => a.businessId === late.business.id).detail).toBe('Dues are late');
+    expect(await ids(r, 'onboarding')).toContain(fresh.business.id); expect(await ids(r, 'onboarding')).not.toContain(settled.business.id);
+    expect(await ids(r, 'renewal')).toContain(renew.business.id); expect(await ids(r, 'renewal')).not.toContain(settled.business.id);
+    expect(await ids(r, 'inactive')).toContain(quiet.business.id); expect(await ids(r, 'inactive')).not.toContain(settled.business.id);
+    expect(await ids(r, 'retention')).toContain(late.business.id); expect(await ids(r, 'retention')).not.toContain(settled.business.id);
+    const assoc0 = (await sys("select id from associations where slug = 'the-net'")).rows[0].id;
+    expect((await t.db.tx({ associationId: assoc0, userId: admin.id, mfa: true }, q => q.query("select detail from app.member_campaign_audience('retention') where business_id = $1", [late.business.id]))).rows[0].detail).toBe('Dues are late');
+    expect(r.json().campaigns.every((c: any) => c.audience.length <= 50 && c.total >= c.audience.length)).toBe(true);
     // The audience function refuses a member.
     const assoc = (await sys("select id from associations where slug = 'the-net'")).rows[0].id;
     await expect(t.db.tx({ associationId: assoc, userId: fresh.user.id, mfa: true }, q => q.query("select * from app.member_campaign_audience('renewal')"))).rejects.toThrow(/not allowed/);
@@ -48,10 +54,10 @@ describe('member campaigns', () => {
     expect(n).toEqual([{ title: 'Renew your THE NET membership', link: '/portal/settings' }]);
     expect((await sys(`select count(*)::int c from notifications where user_id = $1 and event_key = 'membership.campaign'`, [settled.user.id])).rows[0].c).toBe(0);
     const again = await list(admin);
-    expect(ids(again, 'renewal')).not.toContain(renew.business.id);
+    expect(await ids(again, 'renewal')).not.toContain(renew.business.id);
     expect(again.json().campaigns.find((c: any) => c.key === 'renewal').sentLast30Days).toBeGreaterThanOrEqual(1);
     const empty = await t.app.inject({ method: 'POST', url: '/v1/admin/member-campaigns/renewal/send', headers: admin.auth, payload: { confirmed: true } });
-    if (!ids(again, 'renewal').length) expect(empty.json().error).toBe('no_audience');
+    if (!(await ids(again, 'renewal')).length) expect(empty.json().error).toBe('no_audience');
     expect((await sys(`select count(*)::int c from notifications where user_id = $1 and event_key = 'membership.campaign'`, [renew.user.id])).rows[0].c).toBe(1);
   });
 });

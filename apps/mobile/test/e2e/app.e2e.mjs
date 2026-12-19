@@ -8425,6 +8425,8 @@ test('local rooms on the phone (website RR-219): a member sees local rooms for t
   await tid('local-city').fill(city.toLowerCase()); await tid('local-city-show').click();
   await tid('local-city-all').waitFor();
   await tid('local-room').filter({ hasText: name }).waitFor();
+  // The filtered list loads after Show, so wait for it before counting.
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="room-row"]')].every(e => !/Project/.test(e.textContent ?? '')), null, { timeout: 15000 }).catch(() => {});
   assert.equal(await tid('room-row').filter({ hasText: 'Project' }).count(), 0, 'the city filter lists only local rooms');
 });
 

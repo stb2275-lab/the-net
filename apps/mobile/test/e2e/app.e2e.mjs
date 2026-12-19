@@ -2898,6 +2898,9 @@ test('governance member tabs on the phone: a credential is submitted with only i
   await pc.filter({ hasText: 'Texas Legislature · In committee' }).filter({ hasText: 'comments close 2027-02-15' }).waitFor();
   assert.equal(await pc.getByTestId('policy-position').count(), 0);
   assert.equal((await ok('GET', '/v1/governance/policy', { token })).items.find(x => x.id === pol).position, null);
+  // Website RR-201: a position is approved by an administrator other than its writer. The fixture has one administrator, so the
+  // position's writer is recorded as another person in the database and the one administrator approves it as the second approver.
+  execFileSync('psql', [process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev', '-qtAX', '-c', `update policy_items set position_drafted_by = '${fx.a.user.id}' where id = '${pol}'`]);
   await ok('POST', `/v1/governance/policy/${pol}/approve-position`, { token: adm });
   await go('/business/governance?tab=policy');
   await pc.getByTestId('policy-position').filter({ hasText: 'Association position: The association supports a firm deadline.' }).waitFor();
@@ -6777,7 +6780,7 @@ test('CRM tabs grouped on the phone like the website: three tabs in view, the re
   await tid('crm-more-tabs').click();
   await tid('crm-tab-reports').waitFor();
   const groups = await tid('crm-group').evaluateAll(els => els.map(e => [e.firstElementChild.textContent.trim(), [...e.querySelectorAll('[data-testid^="crm-tab-"]')].map(x => x.textContent.trim())]));
-  assert.deepEqual(groups, [['Contacts and deals', ['Support tickets', 'Tasks']], ['Getting leads', ['Lead forms', 'Social', 'Marketing', 'Texas businesses']], ['Reports', ['Reports', 'Referral tracking']]]);
+  assert.deepEqual(groups, [['Contacts and deals', ['Conversation inbox', 'Support tickets', 'Tasks']], ['Getting leads', ['Lead forms', 'Social', 'Marketing', 'Texas businesses']], ['Reports', ['Reports', 'Referral tracking']]]);
   await tid('crm-tab-texas').click();
   await tid('crm-line').filter({ hasText: 'Load a Texas business list' }).waitFor();
   await tid('crm-tab-deals').click();

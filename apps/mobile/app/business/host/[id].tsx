@@ -14,6 +14,7 @@ import { WebsitePartners } from '../../../src/components/eventpartners';
 import { EventResults } from '../../../src/components/eventresults';
 import { HostSteps, MemberSteps, DoorList, FollowUp, type HostAttendee } from '../../../src/components/hostguide';
 import { AfterEvent } from '../../../src/components/eventafter';
+import { EventRecapPanel, recapOpen } from '../../../src/components/eventrecap';
 import { StatusBox, EditDetails, type EditableEvent } from '../../../src/components/eventedit';
 import { TicketScan } from '../../../src/components/ticketscan';
 import { withMember } from '../../../src/components/membergate';
@@ -115,6 +116,7 @@ function HostEvent() {
         {live ? <EditDetails key={`${e.id}-${e.status}-${e.visibility}-${e.startsAt}`} e={e} onSaved={reload} onMsg={setMsg} /> : null}
         {member ? <WebsitePartners eventId={e.id} visibility={e.visibility} status={e.status} hostBiz={business?.id} member /> : null}
         <MeetingBoardPanel eventId={e.id} status={e.status} />
+        {recapOpen(e) ? <EventRecapPanel eventId={e.id} editor /> : null}
         {member ? null : <><Card testID="host-rsvps">
           <H2>{t.rsvpList}</H2>
           {data!.att.length ? data!.att.map(a => <ListItem key={a.id} testID="rsvp-row" title={`${a.name ?? ''}${a.business ? `, ${a.business}` : ''}`}

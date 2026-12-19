@@ -8,6 +8,7 @@ import { useLoad } from '../../src/lib/useLoad';
 import { useI18n } from '../../src/lib/i18n';
 import { MyTicket, EventSurvey } from '../../src/components/eventafter';
 import { MeetingContribute } from '../../src/components/meetingboard';
+import { EventRecapPanel, recapOpen } from '../../src/components/eventrecap';
 import { SaveButton } from '../../src/components/save';
 import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
@@ -146,6 +147,7 @@ export default function EventScreen() {
             {partner ? consentRow(partnerFollowup, setPartnerFollowup, t.partnerConsent.replace('{name}', partner.partner.name).replace('{text}', partner.consentText), 'partner-followup-consent') : null}
             <Button testID="rsvp" title={t.register} disabled={!!data!.policies.cancellation && !accept} busy={busy} onPress={rsvp} />
           </>) : !me && !member ? <Button title={t.signIn} onPress={() => router.push('/sign-in')} /> : null}
+        {recapOpen(e) ? <EventRecapPanel eventId={e.id} /> : null}
         <Button kind="line" title={t.addCalendar} onPress={() => Linking.openURL(url(`/v1/events/${e.id}/calendar.ics`))} />
       </> : null}
     </Screen>

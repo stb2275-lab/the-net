@@ -337,7 +337,7 @@ test('English and Spanish carry the same words, none empty, and THE NET is never
     assert.ok(String(v).trim(), `empty string ${k}`);
     assert.doesNotMatch(String(v), /\bclub\b/i, k);
   }
-  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal', 'ldCc', 'wbColor', 'wbLane_ideas', 'leadSrc_spotlight', 'leadSrc_bring_three', 'tkP_normal', 'srvOpt_No'].includes(k));
+  const same = Object.keys(en).filter(k => en[k] === es[k] && !['appName', 'tabSocial', 'english', 'spanish', 'kindVideo', 'rcVideo', 'feedLocal', 'crm', 'rfLocal', 'gvNo', 'gvChoice_no', 'gvFinal', 'ldCc', 'wbColor', 'wbLane_ideas', 'leadSrc_spotlight', 'leadSrc_bring_three', 'tkP_normal', 'srvOpt_No'].includes(k));
   assert.deepEqual(same, [], 'every visible phrase is translated');
 });
 

@@ -8051,6 +8051,65 @@ test('business launches on the phone (website RR-207): the member requests an an
   await tid('host-kind-anniversary').getByText('Anniversary').waitFor();
 });
 
+test('event recap on the phone (website RR-210): after the event ends the host adds a photo from the business media library with a caption and the rights box, a member sees it on the event page, a visitor does not, and the host withdraws it with a reason', async () => {
+  const a = fx.a;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const OWN = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const start = new Date(Date.now() + 4 * 864e5);
+  const ev = await ok('POST', '/v1/events', { token: a.user.token, body: { organizerBusinessId: a.business.id, kind: 'workshop', title: `Recap night ${fx.tag}`, startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 3600e3).toISOString(), timeZone: 'America/Chicago', venueName: 'Alpha Yard', address: '1 Oak St, Dallas, TX' } });
+  await ok('POST', `/v1/events/${ev.id}/publish`, { token: a.user.token });
+  const file = `team-photo-${fx.tag.toLowerCase().replace(/[^a-z0-9]/g, '')}.png`;
+  execFileSync('psql', [OWN, '-qtAX', '-c', `insert into media_assets (uploaded_by, business_id, kind, mime_type, byte_size, storage_key, status, visibility, original_name)
+    values ('${a.user.id}', '${a.business.id}', 'image', 'image/png', 10, 'test/${file}', 'ready', 'members', '${file}'); update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = '${ev.id}'`]);
+  const caption = `Our team at the workshop ${fx.tag}`;
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go(`/business/host/${ev.id}`);
+    const rc = tid('event-recap');
+    await rc.getByText('Event recap').waitFor();
+    await tid('recap-empty').getByText('No recap photos or videos yet.').waitFor();
+    await tid('recap-add-line').getByText('Only files in your business media library that are ready and have the same audience as this event (members only) are listed.').waitFor();
+    await tid('recap-file').filter({ hasText: file }).click();
+    await tid('recap-caption-field').fill(caption);
+    assert.equal(await tid('recap-add-go').isDisabled(), true);
+    await tid('recap-rights').getByText('I have the rights and the permission of the people shown to share this with the event audience.').click();
+    await tid('recap-add-go').getByText('Add photo').click();
+    await tid('recap-msg').getByText('Added to the event recap.').waitFor();
+    await tid('recap-item').filter({ hasText: caption }).waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  const rec = await ok('GET', `/v1/events/${ev.id}/recap`, { token: me });
+  assert.deepEqual(rec.assets.map(x => [x.caption, x.state, x.confirmed]), [[caption, 'visible', true]]);
+  // Beta, a member, sees the recap on the event page without the add box.
+  await go(`/events/${ev.id}`);
+  await tid('event-recap').getByTestId('recap-item').filter({ hasText: caption }).waitFor();
+  assert.equal(await tid('recap-add').count(), 0);
+  assert.equal(await tid('recap-withdraw').count(), 0);
+  // A visitor does not see a members-only recap.
+  const vctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  try {
+    const v = await vctx.newPage();
+    await v.goto(`${APP}/events/${ev.id}`); await v.waitForLoadState('networkidle');
+    assert.equal(await v.getByTestId('event-recap').count(), 0);
+  } finally { await vctx.close(); }
+  // Alpha withdraws it with a reason; the host sees the state and reason, members no longer see the recap.
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go(`/business/host/${ev.id}`);
+    const item = tid('recap-item').filter({ hasText: caption });
+    await item.getByTestId('recap-withdraw').click();
+    await item.getByTestId('recap-withdraw-reason').fill('Wrong photo for this event.');
+    await item.getByTestId('recap-withdraw-send').click();
+    await tid('recap-msg').getByText('Withdrawn from the event recap.').waitFor();
+    await item.getByText('Withdrawn by the host').waitFor();
+    await item.getByTestId('recap-reason').getByText('Reason: Wrong photo for this event.').waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+  await go(`/events/${ev.id}`);
+  await page.getByText(`Recap night ${fx.tag}`).first().waitFor();
+  assert.equal(await tid('event-recap').count(), 0);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

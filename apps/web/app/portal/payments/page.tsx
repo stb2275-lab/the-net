@@ -6,7 +6,7 @@ import { ApiNotice } from '@/components/Bits';
 import { Flash, Tag, StatusTag, human } from '@/components/portal/Kit';
 import { PayButton } from './PayButton';
 
-const PURPOSE: Record<string, string> = { dues: 'Membership dues', sponsorship: 'Sponsorship', event: 'Event ticket' };
+const PURPOSE: Record<string, string> = { dues: 'Membership dues', sponsorship: 'Sponsorship', event: 'Event ticket', application: 'First dues with your application' };
 const STATUS: Record<string, string> = { created: 'Started', open: 'Waiting for Stripe', paid: 'Paid', expired: 'Not completed', failed: 'Failed' };
 
 export default async function Payments({ searchParams }: { searchParams: SP }) {

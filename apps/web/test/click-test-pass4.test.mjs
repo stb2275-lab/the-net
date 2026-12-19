@@ -35,6 +35,10 @@ test('payments page, membership dates, level changes on a card subscription and 
     const r = await p.goto(WEB + `/portal/payments?v=${stamp}`);
     assert.equal(r.status(), 200);
     assert.match(await p.locator('table').innerText(), /December 19, 2026 to January 18, 2027/);
+    // Phone note on P4-M02: application payments get a plain label.
+    await db.query(`update payments set purpose = 'application', reference_id = $2 where stripe_subscription_id = $1`, [sub, ap.id]);
+    await p.goto(WEB + `/portal/payments?v=${stamp}b`);
+    assert.match(await p.locator('table').innerText(), /First dues with your application: Starter membership dues/);
 
     await p.goto(WEB + `/portal/settings?v=${stamp}`);
     assert.match(await p.locator('.row', { hasText: 'Paid through' }).innerText(), /January 18, 2027/);

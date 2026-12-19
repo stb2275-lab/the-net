@@ -154,6 +154,10 @@ test('website links and QR codes map to the matching app screen', () => {
   assert.equal(routeFor({ screen: 'monthlyReport', id: '11111111-2222-4333-8444-555555555555' }), '/business/report/11111111-2222-4333-8444-555555555555');
   assert.deepEqual(parseLink('https://thenetdfw.com/r/AbCdEfGhIjKlMnOp'), { screen: 'partnerLink', token: 'AbCdEfGhIjKlMnOp' });
   assert.equal(routeFor({ screen: 'partnerLink', token: 'AbCdEfGhIjKlMnOp' }), '/r/AbCdEfGhIjKlMnOp');
+  // Website RR-204: a testimonial request link.
+  assert.deepEqual(parseLink('https://thenetdfw.com/testimonial/AbCdEfGhIjKlMnOpQrStUvWx12'), { screen: 'testimonialLink', token: 'AbCdEfGhIjKlMnOpQrStUvWx12' });
+  assert.equal(routeFor({ screen: 'testimonialLink', token: 'AbCdEfGhIjKlMnOpQrStUvWx12' }), '/testimonial/AbCdEfGhIjKlMnOpQrStUvWx12');
+  assert.equal(parseLink('https://thenetdfw.com/testimonial/short'), null);
   assert.equal(parseLink('https://thenetdfw.com/r/short'), null);
   assert.deepEqual(parseLink('https://thenetdfw.com/search?q=%23roofing&city=Dallas&industry=12'), { screen: 'search', q: '#roofing', city: 'Dallas', industry: '12' });
   assert.equal(routeFor({ screen: 'search', q: '#roofing', city: 'Dallas', industry: '12' }), '/search?q=%23roofing&city=Dallas&industry=12');

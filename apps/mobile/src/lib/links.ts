@@ -9,6 +9,7 @@ export type Target =
   | { screen: 'member'; slug: string; qr?: true }
   | { screen: 'event'; id: string; ref?: string }
   | { screen: 'partnerLink'; token: string }
+  | { screen: 'testimonialLink'; token: string }
   | { screen: 'sharedLink'; token: string }
   | { screen: 'networking'; tab: 'overview' | 'weekly'; biz?: string }
   | { screen: 'search'; q?: string; city?: string; industry?: string }
@@ -111,6 +112,8 @@ export function parseLink(raw: string, extraHosts: string[] = []): Target | null
   // A partner's referral link (/r/<token>) and the event page it lands on (?ref=<token>) carry the link into registration (website E-09).
   if (a === 'events' && b && UUID.test(b)) { const ref = new URLSearchParams(query).get('ref'); return ref && REF.test(ref) ? { screen: 'event', id: b, ref } : { screen: 'event', id: b }; }
   if (a === 'r' && b && REF.test(b) && !c) return { screen: 'partnerLink', token: b };
+  // Website RR-204: a testimonial request link a business sent to its customer.
+  if (a === 'testimonial' && b && /^[A-Za-z0-9_-]{24,64}$/.test(b) && !c) return { screen: 'testimonialLink', token: b };
   // A member's tracked Share Kit link (/s/<token>).
   if (a === 's' && b && REF.test(b) && !c) return { screen: 'sharedLink', token: b };
   // Public website pages that have a phone screen of their own: the social feed, the member directory, events,
@@ -306,6 +309,7 @@ export function routeFor(t: Target): string {
     case 'member': return `/m/${t.slug}${t.qr ? '?src=qr' : ''}`;
     case 'event': return t.ref ? `/events/${t.id}?ref=${t.ref}` : `/events/${t.id}`;
     case 'partnerLink': return `/r/${t.token}`;
+    case 'testimonialLink': return `/testimonial/${t.token}`;
     case 'sharedLink': return `/s/${t.token}`;
     case 'networking': return `/business/networking?tab=${t.tab}${t.biz ? `&biz=${t.biz}` : ''}`;
     case 'search': { const qs = new URLSearchParams(); if (t.q) qs.set('q', t.q); if (t.city) qs.set('city', t.city); if (t.industry) qs.set('industry', t.industry); const s = qs.toString(); return s ? `/search?${s}` : '/search'; }

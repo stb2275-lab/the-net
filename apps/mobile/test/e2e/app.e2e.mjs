@@ -7799,6 +7799,52 @@ test('CRM conversation inbox on the phone (website RR-203): from a conversation 
   await tid('inbox-thread').filter({ hasText: 'Archived' }).waitFor();
 });
 
+test('testimonial requests on the phone (website RR-204): from a CRM contact the member makes a one-time link, the person opens it on THE NET, writes a testimonial with consent, the link then says thank you, and the contact shows it under review', async () => {
+  const b = fx.b;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const first = `Rae ${fx.tag.slice(0, 10)}`;
+  const ct = (await ok('POST', `/v1/crm/${b.business.id}/contacts`, { token: me, body: { firstName: first, lastName: 'Customer', allowDuplicate: true } })).contact;
+  await go(`/business/contact/${ct.id}`);
+  const box = tid('testimonial-request');
+  await box.getByText(`Make a one-time link to a THE NET page where ${first} Customer can write a few words about your business and agree to show them. The link works for 30 days. THE NET reviews every testimonial before it appears on your page.`).waitFor();
+  assert.equal(await box.getByTestId('testimonial-request-row').count(), 0);
+  await tid('tq-make').click();
+  const shown = await tid('testimonial-link').innerText();
+  assert.match(shown, new RegExp(`^Send this link to ${first} Customer, by your own email or text: https?://\\S+/testimonial/[A-Za-z0-9_-]{24,64}\\nIt is shown only now. Make a new one if you lose it.$`));
+  const link = shown.match(/https?:\/\/\S+\/testimonial\/([A-Za-z0-9_-]{24,64})/);
+  const token = link[1];
+  await box.getByTestId('testimonial-request-row').filter({ hasText: 'Waiting for them' }).waitFor();
+  const reqs = (await ok('GET', `/v1/crm/${b.business.id}/contacts/${ct.id}/testimonial-requests`, { token: me })).requests;
+  assert.deepEqual(reqs.map(r => r.status), ['waiting']);
+  // The person opens the link on THE NET with no account.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  const gt = (id) => g.getByTestId(id);
+  try {
+    await g.goto(`${APP}/testimonial/${token}`); await g.waitForLoadState('networkidle');
+    await g.getByText(`Share a few words about ${b.name}`).waitFor();
+    await g.getByText('What you write here can appear on their page on THE NET, with the name you give. THE NET reads every testimonial before it shows.').waitFor();
+    assert.deepEqual((await g.locator('[data-testid^="tq-rel-"]').allInnerTexts()).map(x => x.trim()), ['I am a customer', 'I am a client', 'We work together as partners', 'Something else']);
+    await gt('tq-name').fill('Rae C.');
+    await gt('tq-rel-customer').click();
+    await gt('tq-body').fill(`They fixed our books in a week ${fx.tag}`);
+    assert.equal(await gt('tq-submit').isDisabled(), true);
+    await gt('tq-consent').getByText(`${b.name} and THE NET may show what I wrote, with my name, on ${b.name}'s page on THE NET.`).click();
+    await gt('tq-submit').click();
+    await gt('tq-thanks').getByText(`${b.name} will see your words once THE NET has reviewed them.`).waitFor();
+    // The link is used now: opening it again says thank you, and a made-up link is not available.
+    await g.goto(`${APP}/testimonial/${token}`); await g.waitForLoadState('networkidle');
+    await gt('tq-thanks').waitFor();
+    await g.goto(`${APP}/testimonial/${'x'.repeat(30)}`); await g.waitForLoadState('networkidle');
+    await gt('tq-unavailable').waitFor();
+  } finally { await gctx.close(); }
+  // The testimonial waits for THE NET's review, and the contact shows it.
+  await go(`/business/contact/${ct.id}`);
+  await tid('testimonial-request').getByTestId('testimonial-request-row').filter({ hasText: 'Received, THE NET is reviewing it' }).waitFor();
+  assert.deepEqual((await ok('GET', `/v1/crm/${b.business.id}/contacts/${ct.id}/testimonial-requests`, { token: me })).requests.map(r => r.status), ['in_review']);
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

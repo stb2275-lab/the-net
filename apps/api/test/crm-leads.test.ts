@@ -2,11 +2,11 @@
 // seller's CRM, with the inquiry on the timeline and the reply task tied to the contact; an event registration with follow-up consent
 // makes the registrant a lead in the host's CRM. Members are linked, not copied by email; a repeat reuses the contact.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 let t: TestApp; let admin: User; let seller: Awaited<ReturnType<typeof makeActiveMember>>; let buyer: Awaited<ReturnType<typeof makeActiveMember>>;
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
-beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); seller = await makeActiveMember(t, admin, 'Lead Seller Co'); buyer = await makeActiveMember(t, admin, 'Lead Buyer Co'); });
+beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); seller = await makeNetworkHost(t, admin, 'Lead Seller Co'); buyer = await makeActiveMember(t, admin, 'Lead Buyer Co'); });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 const contacts = (biz: string, user: string) => t.db.system(s => s.query(`select id, first_name, email, source, source_detail, linked_business_id from crm_contacts where business_id = $1 and linked_user_id = $2`, [biz, user])).then(r => r.rows);
 const timeline = (cid: string) => t.db.system(s => s.query(`select kind, body from crm_activities where contact_id = $1 order by occurred_at, body`, [cid])).then(r => r.rows);

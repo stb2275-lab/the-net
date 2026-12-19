@@ -1,7 +1,7 @@
 // V30 port (V30 0057): event registrations, invites and invite sends stay inside the event's association, and the invite audience
 // function answers only for the event's host, for a published event that has not ended, with members of that association only.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let host: M; let m1: M; let other: M; let ev: string; let assoc: string; let assoc2: string;
@@ -12,7 +12,7 @@ const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e
 const as = (u: User, a: string, q: string, p: unknown[] = []) => t.db.tx({ userId: u.id, mfa: false, associationId: a }, x => x.query(q, p));
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, `Iso Host ${n}`); m1 = await makeActiveMember(t, admin, `Iso One ${n}`); other = await makeActiveMember(t, admin, `Iso Other ${n}`);
+  host = await makeNetworkHost(t, admin, `Iso Host ${n}`); m1 = await makeActiveMember(t, admin, `Iso One ${n}`); other = await makeActiveMember(t, admin, `Iso Other ${n}`);
   assoc = (await sys('select association_id x from businesses where id = $1', [host.business.id])).rows[0].x;
   assoc2 = (await sys(`insert into associations(slug, name) values ($1, $2) returning id`, [`iso-${n}`, `Iso Association ${n}`])).rows[0].id;
   const r = await go(host.user, 'POST', '/v1/events', { organizerBusinessId: host.business.id, kind: 'networking', title: `Iso Mixer ${n}`, description: 'Meet members',

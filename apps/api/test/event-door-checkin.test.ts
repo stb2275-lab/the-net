@@ -2,7 +2,7 @@
 // people in from the door list by name (no ticket scan); the follow-up list links each consenting attendee to their CRM contact, which
 // shows Registered and Attended. Only the host checks in; only confirmed registrations can be checked in; checking in twice changes nothing.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let host: M; let m1: M; let m2: M; let ev: string;
@@ -12,7 +12,7 @@ const sys = (q: string, p: unknown[] = []) => t.db.system(x => x.query(q, p));
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, `Door Host ${n}`); m1 = await makeActiveMember(t, admin, `Door One ${n}`); m2 = await makeActiveMember(t, admin, `Door Two ${n}`);
+  host = await makeNetworkHost(t, admin, `Door Host ${n}`); m1 = await makeActiveMember(t, admin, `Door One ${n}`); m2 = await makeActiveMember(t, admin, `Door Two ${n}`);
   const r = await go(host.user, 'POST', '/v1/events', { organizerBusinessId: host.business.id, kind: 'workshop', title: `Door Workshop ${n}`, description: 'Hands on',
     startsAt: inDays(2), endsAt: inDays(2, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX' });
   expect(r.statusCode, r.body).toBe(201); ev = r.json().id;

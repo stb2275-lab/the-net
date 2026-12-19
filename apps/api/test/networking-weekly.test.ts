@@ -29,8 +29,8 @@ beforeAll(async () => {
   // A and F held a one-to-one 90 days ago and nothing since.
   await sys(`insert into one_to_ones(association_id, business_id, requester_user_id, partner_business_id, status, scheduled_at, created_at, updated_at)
     values ($1,$2,$3,$4,'completed', now() - interval '90 days', now() - interval '95 days', now() - interval '90 days')`, [assoc, a.business.id, a.user.id, f.business.id]);
-  ev = (await sys(`insert into events(association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, visibility, status)
-    values ($1,$2,$3,'networking',$4, now() + interval '2 days', now() + interval '2 days 2 hours','America/Chicago','public','published') returning id`, [assoc, c.business.id, c.user.id, `Nw mixer ${n}`])).rows[0].id;
+  ev = (await sys(`insert into events(association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, visibility, status, network_event)
+    values ($1,$2,$3,'networking',$4, now() + interval '2 days', now() + interval '2 days 2 hours','America/Chicago','public','published', true) returning id`, [assoc, c.business.id, c.user.id, `Nw mixer ${n}`])).rows[0].id;
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 

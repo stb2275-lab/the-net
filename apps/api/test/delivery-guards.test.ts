@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeApp, makeAdmin, makeActiveMember, register, TEST_ENV, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, register, TEST_ENV, type TestApp, type User } from './helpers.js';
 import { loadConfig } from '../src/config.js';
 import { tick as workflowTick, deliverWebhooks } from '../src/lib/workflows/engine.js';
 
@@ -71,7 +71,7 @@ describe('BR-11 PAYMENTS_LIVE off: no payment call', () => {
 
   it('refuses a paid ticket and calls no payment provider', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    const host = await makeActiveMember(t, admin, 'Guard Events Co');
+    const host = await makeNetworkHost(t, admin, 'Guard Events Co');
     const start = new Date(Date.now() + 9 * 864e5);
     const e = await t.app.inject({ method: 'POST', url: '/v1/events', headers: host.user.auth, payload: { organizerBusinessId: host.business.id, kind: 'seminar', title: 'Guard paid seminar',
       startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 2 * 36e5).toISOString(), timeZone: 'America/Chicago', address: '1 Elm', refundPolicy: 'Full refund up to 48 hours before', tickets: [{ name: 'Seat', priceCents: 1000 }] } });

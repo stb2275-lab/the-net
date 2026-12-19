@@ -101,3 +101,12 @@ export async function approveInstructor(t: TestApp, admin: User, u: User, catego
   if (r.statusCode !== 200) throw new Error('instructor approve failed ' + r.body);
   return ap.json().id as string;
 }
+
+/** RR-184: THE NET's own events (registration, tickets, check-in, surveys) are posted by THE NET's events office. This makes an active
+ *  member whose owner also holds the events office role, so events it posts are THE NET events. Member events have no registration. */
+export async function makeNetworkHost(t: TestApp, admin: User, name = 'THE NET Events') {
+  const m = await makeActiveMember(t, admin, name);
+  await enableMfa(t, m.user);
+  await t.db.system(s => s.query(`insert into admin_role_assignments(user_id, role_id) select $1, id from admin_roles where key = 'events_admin'`, [m.user.id]));
+  return m;
+}

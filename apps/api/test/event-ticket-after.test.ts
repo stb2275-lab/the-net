@@ -4,7 +4,7 @@
 // only checked-in guests are told and can answer, once; the host sees counts and comments. Only the member who registered can change
 // their own follow-up consent at the database.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let host: M; let m1: M; let m2: M; let m3: M; let ev: string; let assoc: string;
@@ -15,7 +15,7 @@ const as = (u: User, q: string, p: unknown[] = []) => t.db.tx({ userId: u.id, mf
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, `Ticket Host ${n}`); m1 = await makeActiveMember(t, admin, `Ticket One ${n}`);
+  host = await makeNetworkHost(t, admin, `Ticket Host ${n}`); m1 = await makeActiveMember(t, admin, `Ticket One ${n}`);
   m2 = await makeActiveMember(t, admin, `Ticket Two ${n}`); m3 = await makeActiveMember(t, admin, `Ticket Three ${n}`);
   assoc = (await sys('select association_id x from businesses where id = $1', [host.business.id])).rows[0].x;
   const r = await go(host.user, 'POST', '/v1/events', { organizerBusinessId: host.business.id, kind: 'workshop', title: `Ticket Workshop ${n}`, description: 'Hands on',

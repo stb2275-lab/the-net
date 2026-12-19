@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import Stripe from 'stripe';
-import { makeApp, makeAdmin, makeActiveMember, register, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, register, type TestApp, type User } from './helpers.js';
 import { paymentHooks } from '../src/routes/v1/payments.js';
 
 type M = { user: User; business: { id: string } };
@@ -120,7 +120,7 @@ describe('card payments in Stripe test mode', () => {
 
   it('a paid event ticket stays pending until the webhook confirms the payment', async () => {
     const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
-    const host = await makeActiveMember(t, admin, 'Ticket Host');
+    const host = await makeNetworkHost(t, admin, 'Ticket Host');
     const ev = await t.app.inject({ method: 'POST', url: '/v1/events', headers: host.user.auth, payload: { organizerBusinessId: host.business.id, kind: 'networking', title: 'Paid Mixer',
       description: 'Paid ticket test', startsAt: inDays(8), endsAt: inDays(8, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX', refundPolicy: 'Full refund up to 48 hours before', tickets: [{ name: 'Seat', priceCents: 2500 }] } });
     expect(ev.statusCode, ev.body).toBe(201);

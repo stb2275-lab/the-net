@@ -78,11 +78,11 @@ describe('CRM appointments', () => {
 describe('member record on a linked contact', () => {
   it('shows standing, my events, posts, discussions, communities and inquiries, only what the owner can see', async () => {
     const assoc = `(select association_id from businesses where id = $1)`;
-    const ev = (await sys(`insert into events(association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility)
-      values (${assoc}, $1, $2, 'networking', $3, '2031-03-12T23:30:00Z', '2031-03-13T01:30:00Z', 'America/Chicago', 'published', 'public') returning id`, [a.business.id, a.user.id, `Mixer ${n}`])).rows[0].id;
+    const ev = (await sys(`insert into events(association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility, network_event)
+      values (${assoc}, $1, $2, 'networking', $3, '2031-03-12T23:30:00Z', '2031-03-13T01:30:00Z', 'America/Chicago', 'published', 'public', true) returning id`, [a.business.id, a.user.id, `Mixer ${n}`])).rows[0].id;
     await sys(`insert into event_registrations(event_id, user_id, status, checked_in_at) values ($1, $2, 'confirmed', '2031-03-12T23:45:00Z')`, [ev, b.user.id]);
-    const other = (await sys(`insert into events(association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility)
-      values (${assoc}, $1, $2, 'networking', $3, '2031-03-14T23:30:00Z', '2031-03-15T01:30:00Z', 'America/Chicago', 'published', 'public') returning id`, [c.business.id, c.user.id, `Other mixer ${n}`])).rows[0].id;
+    const other = (await sys(`insert into events(association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility, network_event)
+      values (${assoc}, $1, $2, 'networking', $3, '2031-03-14T23:30:00Z', '2031-03-15T01:30:00Z', 'America/Chicago', 'published', 'public', true) returning id`, [c.business.id, c.user.id, `Other mixer ${n}`])).rows[0].id;
     await sys(`insert into event_registrations(event_id, user_id, status) values ($1, $2, 'confirmed')`, [other, b.user.id]);
     await sys(`insert into posts(association_id, business_id, author_user_id, kind, visibility, status, published_at, body) values (${assoc}, $1, $2, 'text', 'public', 'published', now(), $3)`, [b.business.id, b.user.id, `New patio season ${n}`]);
     await sys(`insert into posts(association_id, business_id, author_user_id, kind, visibility, status, body) values (${assoc}, $1, $2, 'text', 'public', 'draft', $3)`, [b.business.id, b.user.id, `Draft ${n}`]);

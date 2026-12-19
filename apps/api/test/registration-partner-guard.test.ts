@@ -1,7 +1,7 @@
 // RR-169 (verifier note on RR-165): at the database, under the runtime role, the host of an event cannot change which partner link a
 // registration came through (so a host cannot hand another partner a lead), while the host can still check people in.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let host: M; let m1: M; let ev: string; let assoc: string;
@@ -11,7 +11,7 @@ const as = (u: User, q: string, p: unknown[] = []) => t.db.tx({ userId: u.id, mf
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, 'Link Guard Host'); m1 = await makeActiveMember(t, admin, 'Link Guard Guest');
+  host = await makeNetworkHost(t, admin, 'Link Guard Host'); m1 = await makeActiveMember(t, admin, 'Link Guard Guest');
   assoc = (await sys('select association_id x from businesses where id = $1', [host.business.id])).rows[0].x;
   const r = await go(host.user, 'POST', '/v1/events', { organizerBusinessId: host.business.id, kind: 'workshop', title: 'Link guard workshop', description: 'x',
     startsAt: inDays(3), endsAt: inDays(3, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX' });

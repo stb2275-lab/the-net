@@ -8,6 +8,8 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   vendorSaved: { text: 'Vendor details saved. Members see them on the Sponsors page.', fields: [] },
   published: { text: 'Published. Members can now see it and register. Next, send invites.', fields: [] },
   submitted: { text: 'Sent to THE NET for approval. You will get a notification when it is approved.', fields: [] },
+  publishedMember: { text: 'Published. Members can now see it. Next, bring in co-hosts and invite members. People who want to come contact you.', fields: [] },
+  eventSavedMember: { text: 'Changes saved. They show on the event page now.', fields: [] },
   eventSaved: { text: 'Changes saved. Anyone registered is told about a new date, time or place.', fields: [] },
   checkedIn: { text: 'Checked in.', fields: [] },
   registered: { text: 'You are registered.', fields: [] },

@@ -144,6 +144,10 @@ export default async function Home() {
                 <Link className="btn btn-gold btn-block" href="/portal">Open the member portal <Icon name="arrow" size={16} /></Link>
               </aside>
             ) : <HeroJoin industries={industries} referrers={refs.ok ? refs.data.referrers : []} />}
+            <figure className="hero-photo hj-photo" data-testid="hero-photo">
+              <img src="/img/the-net-networking-event.webp" srcSet="/img/the-net-networking-event-960.webp 960w, /img/the-net-networking-event.webp 1680w" sizes="(max-width: 900px) 100vw, 680px"
+                alt="Members shake hands at a THE NET business networking evening event overlooking the Dallas skyline at night" width={1680} height={944} fetchPriority="high" />
+            </figure>
             <div className="hj-lede">
               <p className="lede">THE NET is a business network ecosystem built on collaboration. Members co-host events, interview each other, feature each other's products and share each other's news, so every member is in front of every other member's audience, every week.</p>
               <div className="actions">
@@ -152,10 +156,6 @@ export default async function Home() {
               </div>
             </div>
           </div>
-          <figure className="hero-photo">
-            <img src="/img/the-net-networking-event.webp" srcSet="/img/the-net-networking-event-960.webp 960w, /img/the-net-networking-event.webp 1680w" sizes="(max-width: 900px) 100vw, 1200px"
-              alt="Members shake hands at a THE NET business networking evening event overlooking the Dallas skyline at night" width={1680} height={944} fetchPriority="high" />
-          </figure>
         </div>
       </section>
       {/* Steven, 19 Dec 2026: collaboration is the core theme of THE NET, so it leads the home page right under the hero and cannot be switched off. */}

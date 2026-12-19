@@ -3,7 +3,7 @@
 // link and agrees to the partner following up becomes a lead in the partner's CRM as well as the host's; without that agreement the partner
 // gets counts only. The registration form can name the partner from the link.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let host: M; let partner: M; let m1: M; let m2: M; let ev: string; let pid: string; let token: string;
@@ -14,7 +14,7 @@ const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e
 const leadsIn = async (biz: string, u: M) => (await sys(`select a.body from crm_contacts c join crm_activities a on a.contact_id = c.id where c.business_id = $1 and c.linked_user_id = $2 order by a.created_at`, [biz, u.user.id])).rows.map(r => r.body as string);
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, `Pm Host ${n}`); partner = await makeActiveMember(t, admin, `Pm Partner ${n}`);
+  host = await makeNetworkHost(t, admin, `Pm Host ${n}`); partner = await makeActiveMember(t, admin, `Pm Partner ${n}`);
   m1 = await makeActiveMember(t, admin, `Pm One ${n}`); m2 = await makeActiveMember(t, admin, `Pm Two ${n}`);
   const r = await go(host.user, 'POST', '/v1/events', { organizerBusinessId: host.business.id, kind: 'workshop', title: `Partner Workshop ${n}`, description: 'Together',
     startsAt: inDays(3), endsAt: inDays(3, 20), timeZone: 'America/Chicago', address: '200 Main St, Dallas, TX', guestEligibility: 'members_only', visibility: 'members' });

@@ -2,7 +2,7 @@
 // to that person's contact in the host business's CRM (the contact made at registration). No consent, no record; checking in twice adds
 // one; the host's own people are skipped.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let host: M; let m1: M; let m2: M; let ev: string;
@@ -13,7 +13,7 @@ const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e
 const acts = async (user: string) => (await sys(`select a.body from crm_activities a join crm_contacts c on c.id = a.contact_id where c.business_id = $1 and c.linked_user_id = $2 order by a.occurred_at`, [host.business.id, user])).rows.map(r => r.body);
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, `Att Host ${n}`); m1 = await makeActiveMember(t, admin, `Att One ${n}`); m2 = await makeActiveMember(t, admin, `Att Two ${n}`);
+  host = await makeNetworkHost(t, admin, `Att Host ${n}`); m1 = await makeActiveMember(t, admin, `Att One ${n}`); m2 = await makeActiveMember(t, admin, `Att Two ${n}`);
   const r = await go(host.user, 'POST', '/v1/events', { organizerBusinessId: host.business.id, kind: 'networking', title: `Att Mixer ${n}`, description: 'Meet members',
     startsAt: inDays(4), endsAt: inDays(4, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX' });
   expect(r.statusCode, r.body).toBe(201); ev = r.json().id;

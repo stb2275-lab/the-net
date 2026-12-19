@@ -289,6 +289,11 @@ details.step summary { cursor: pointer; }
 
 /* home hero with member sign up in view on arrival */
 .hero-copy-join { grid-template-columns: 1.15fr .85fr; grid-template-areas: "head join" "lede join"; align-items: start; gap: 28px 56px; }
+/* Steven, 19 Dec 2026: the whole photo shows on the first screen, beside the sign-up box, never cut off at the bottom. */
+.hero-copy-join { grid-template-areas: "head join" "photo join" "lede join"; gap: 24px 56px; margin-bottom: 0; }
+.hero-copy-join .hj-photo { grid-area: photo; }
+.hero-copy-join h1 { font-size: clamp(34px, 3.3vw, 50px); line-height: 1.08; margin-bottom: 0; }
+.hero-copy-join .hj-lede .lede { margin-top: 0; }
 .hero-copy-join .hj-head { grid-area: head; }
 .hero-copy-join .hj-lede { grid-area: lede; }
 .hero-copy-join .hero-join { grid-area: join; }
@@ -300,7 +305,7 @@ details.step summary { cursor: pointer; }
 .hero-join-note { color: var(--ivory-200); opacity: .8; margin: 10px 0 0; }
 .hero-event.hero { padding-top: 40px; }
 @media (max-width: 900px) {
-  .hero-copy-join { grid-template-columns: 1fr; grid-template-areas: "head" "join" "lede"; gap: 18px; }
+  .hero-copy-join { grid-template-columns: 1fr; grid-template-areas: "head" "photo" "join" "lede"; gap: 18px; }
   .hero-event.hero { padding-top: 24px; }
   .hero-copy-join h1 { font-size: clamp(28px, 8vw, 40px); }
 }

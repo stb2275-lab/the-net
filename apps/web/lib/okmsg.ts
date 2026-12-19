@@ -13,6 +13,9 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   registered: { text: 'You are registered.', fields: [] },
   thanksSent: { text: 'Thank-you note sent to {0} guests who came.', fields: ['sent'] },
   surveySent: { text: 'Survey sent to {0} guests who came. Answers show here as they come in.', fields: ['sent'] },
+  teachApplied: { text: 'Application sent to the education office. You will get a notification when it is reviewed.', fields: [] },
+  instructorReviewed: { text: 'Decision saved and the instructor was notified.', fields: [] },
+  courseSent: { text: 'Course sent to the education office for review.', fields: [] },
   surveyAnswered: { text: 'Thank you. Your answers went to the host.', fields: [] },
 };
 export function okText(key: string | undefined, vals: string | undefined) {

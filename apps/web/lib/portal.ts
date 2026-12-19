@@ -20,7 +20,7 @@ export async function directory(excludeId?: string | null) {
 export function bizListed(biz: { membershipStatus?: string | null } | null) {
   return !!biz && ['active', 'past_due', 'grace'].includes(biz.membershipStatus ?? '');
 }
-export type SP = Promise<{ tab?: string; err?: string; ok?: string; id?: string; q?: string; to?: string; feed?: string; fq?: string; imp?: string; month?: string; report?: string }>;
+export type SP = Promise<{ tab?: string; err?: string; ok?: string; id?: string; q?: string; to?: string; feed?: string; fq?: string; imp?: string; month?: string; report?: string; cat?: string }>;
 
 /** Active members for people pickers: user id and "Name, Business". */
 export async function people() {

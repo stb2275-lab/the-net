@@ -11,7 +11,7 @@ const API = process.env.API_URL ?? 'http://localhost:4000';
 const base = { 'x-thenet-association': 'the-net', 'content-type': 'application/json' };
 
 async function member(h, name, stamp) {
-  const email = `crm-inbox-${name.split(' ')[0].toLowerCase()}-${stamp}@example.org`; const password = 'Correct-Horse-Battery-71';
+  const email = `crm-inbox-${name.split(' ')[1].toLowerCase()}-${stamp}@example.org`; const password = 'Correct-Horse-Battery-71';
   const j = await fetch(WEB + '/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, name, business: name, city: 'Dallas', industry: '1', services: 'Consulting', attest: 'yes' }) });
   assert.equal(j.status, 201, await j.clone().text());
   const ap = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications.find(a => a.business.name === name);

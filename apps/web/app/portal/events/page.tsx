@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { api } from '@/lib/api';
+import { LaunchRequests } from '@/components/portal/LaunchRequests';
 import { portalContext, people, directory, type SP } from '@/lib/portal';
 import { dateParts, dots, eventPlace } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
@@ -9,7 +10,7 @@ import Link from 'next/link';
 import { EventCalendar } from './calendar';
 import { InviteAudience } from '@/components/portal/InviteAudience';
 
-const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community', 'member_appreciation', 'virtual_meeting', 'industry'];
+const KINDS = ['networking', 'grand_opening', 'ribbon_cutting', 'anniversary', 'product_launch', 'seminar', 'workshop', 'webinar', 'training', 'conference', 'trade_show', 'community', 'member_appreciation', 'virtual_meeting', 'industry'];
 const AUD: [string, string][] = [['network', 'All members'], ['industry', 'One industry'], ['city', 'One city'], ['followers', 'My followers'], ['attendees_of_past', 'People who came to my past events'], ['selected', 'Members I choose']];
 
 export default async function PortalEvents({ searchParams }: { searchParams: Promise<Awaited<SP> & { view?: string; date?: string; mine?: string }> }) {
@@ -24,13 +25,14 @@ export default async function PortalEvents({ searchParams }: { searchParams: Pro
     <>
       <Title sub="Members put on events together. Post your event, invite members, bring other members in as co-hosts, and get on each other's stages. To attend a member's event, contact the host.">Events</Title>
       <Flash sp={sp} />
-      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Post an event'], ['hosting', 'Events I host'], ['partner', 'Co-hosting']]} />
+      <Tabs base="/portal/events" current={tab} tabs={[['calendar', 'Calendar'], ['invites', 'My invites'], ['host', 'Post an event'], ['hosting', 'Events I host'], ['partner', 'Co-hosting'], ['launches', 'Business launches']]} />
       {tab === 'calendar' && <nav className="chips" aria-label="Calendar view" style={{ marginTop: 12 }}>{[['list', 'List'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([v, l]) => (
         <Link key={v} className="chip" aria-current={(sp.view ?? 'list') === v ? 'true' : undefined} href={`/portal/events?tab=calendar&view=${v}${sp.date ? `&date=${sp.date}` : ''}`}>{l}</Link>))}</nav>}
       {tab === 'calendar' && (['day', 'week', 'month'].includes(sp.view ?? '') ? <EventCalendar view={sp.view as 'day' | 'week' | 'month'} date={sp.date} mine={sp.mine} /> : <Calendar back={back} />)}
       {tab === 'invites' && <Invites back={back} />}
       {tab === 'host' && (biz ? <Host back={back} bizId={biz.id} office={office} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Events are hosted by a member business.</Empty>)}
       {tab === 'hosting' && <Hosting />}
+      {tab === 'launches' && <LaunchRequests businessId={biz && ['owner', 'manager'].includes(biz.role) ? biz.id : undefined} back={back} offset={Math.max(0, Math.min(100000, Math.trunc(Number((sp as { offset?: string }).offset) || 0)))} />}
       {tab === 'partner' && (biz ? <OnMySite bizId={biz.id} back={back} /> : <Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Co-hosts are member businesses that put on an event together and share it with their own customers and followers.</Empty>)}
     </>
   );

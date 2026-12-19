@@ -346,6 +346,7 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M142 | The owner approves the Spotlight wording on the phone (website RR-217) | 1 | 75c6e4a | READY FOR VERIFICATION |
 | RR-M143 | Link a CRM contact to a member business on the phone (website RR-218) | 1 | 57ddbba | READY FOR VERIFICATION |
 | RR-M144 | Local rooms for one city on the phone (website RR-219) | 1 | 6ca4c78 | READY FOR VERIFICATION |
+| RR-M145 | New rooms start private and the Governance subtitle names every tab (click test P3-M02, P3-M03) | 1 | 02c2323 | READY FOR VERIFICATION |
 | RR-194 | Click test pass 1, findings W-03 to W-06 and W-08 to W-14 (no register line) | 1 | a50a4e3 | READY FOR VERIFICATION |
 | RR-195 | Click test pass 1, finding W-01, and the menu part of W-02 (no register line) | 1 | b544a75 | READY FOR VERIFICATION |
 | RR-196 | Click test pass 1, findings W-02 (tabs) and W-07 (no register line) | 1 | 457dbfd | READY FOR VERIFICATION |

@@ -48,8 +48,15 @@ describe('member campaigns', () => {
     expect(put.statusCode, put.body).toBe(200); expect(put.json().campaign).toMatchObject({ title: 'Renew your THE NET membership', edited: true });
     expect((await t.app.inject({ method: 'PUT', url: '/v1/admin/member-campaigns/renewal', headers: admin.auth, payload: { title: 'Bad link', body: 'Ten letters at least.', link: 'https://example.org' } })).statusCode).toBe(400);
     expect((await t.app.inject({ method: 'POST', url: '/v1/admin/member-campaigns/renewal/send', headers: renew.user.auth, payload: { confirmed: true } })).statusCode).toBe(403);
+    // One Send reaches the newest 200 businesses in the audience. Other test files add members at the same time, so keep sending
+    // (each business gets it at most once in 30 days) until this file's business has it; the count check below proves it came once.
+    const mine = async () => (await sys(`select count(*)::int c from notifications where user_id = $1 and event_key = 'membership.campaign'`, [renew.user.id])).rows[0].c;
     const s = await t.app.inject({ method: 'POST', url: '/v1/admin/member-campaigns/renewal/send', headers: admin.auth, payload: { confirmed: true } });
     expect(s.statusCode, s.body).toBe(200); expect(s.json().sent).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < 200 && (await mine()) === 0; i++) {
+      const more = await t.app.inject({ method: 'POST', url: '/v1/admin/member-campaigns/renewal/send', headers: admin.auth, payload: { confirmed: true } });
+      if (more.statusCode !== 200) break;
+    }
     const n = (await sys(`select title, link from notifications where user_id = $1 and event_key = 'membership.campaign'`, [renew.user.id])).rows;
     expect(n).toEqual([{ title: 'Renew your THE NET membership', link: '/portal/settings' }]);
     expect((await sys(`select count(*)::int c from notifications where user_id = $1 and event_key = 'membership.campaign'`, [settled.user.id])).rows[0].c).toBe(0);

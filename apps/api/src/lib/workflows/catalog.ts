@@ -91,7 +91,7 @@ export const ACTIONS: CatalogEntry[] = [
   A('Communication Actions', 'Manual Action', 'manual_action', 'built', 3, 'Creates a task and waits until it is completed'),
   A('Communication Actions', 'GMB Messaging', 'gmb_message', 'external', 3, 'Google Business Profile messaging is no longer offered by Google; would need any replacement channel'),
   A('Communication Actions', 'Send Internal Notification', 'internal_notification', 'built', 3, 'In-app and push to team members'),
-  A('Communication Actions', 'Send Review Request', 'review_request', 'planned', 3, 'Needs a form where a contact can leave a testimonial; today the business adds testimonials on My Profile with the giver\'s consent'),
+  A('Communication Actions', 'Send Review Request', 'review_request', 'built', 3, 'Emails a one-time link (30 days) to a THE NET page where the contact writes a testimonial and agrees to publication; THE NET reviews it before it shows. Same email permission checks as Send Email'),
   A('Communication Actions', 'Conversation AI', 'conversation_ai', 'external', 4, 'AI provider not enabled in free-development mode'),
   A('Communication Actions', 'Facebook Interactive Messenger', 'facebook_interactive', 'external', 3, 'Needs Meta app review'),
   A('Communication Actions', 'Instagram Interactive Messenger', 'instagram_interactive', 'external', 3, 'Needs Meta app review'),

@@ -8303,7 +8303,7 @@ test('waiting messages on the phone CRM marketing tab (website RR-216): the busi
   assert.equal((await call('GET', `/v1/crm/${a.business.id}/marketing/delivery-readiness`, { token: me })).status, 403);
 });
 
-test('click test P2-M03 on the phone: an ended THE NET event shows no Register button, no follow-up box and no invite answer buttons', async () => {
+test('click test P2-M03 on the phone: an ended THE NET event shows no Register button, no follow-up box and no invite answer buttons, and (website RR-228) no calendar file or tickets, says whether the member was registered or checked in, and links to the events calendar', async () => {
   const a = fx.a, b = fx.b;
   const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
   const OWN = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
@@ -8319,11 +8319,27 @@ test('click test P2-M03 on the phone: an ended THE NET event shows no Register b
   await tid('followup-consent').first().waitFor();
   await tid('event-invite').waitFor();
   assert.equal(await tid('event-ended').count(), 0);
+  await tid('add-calendar').waitFor();
   execFileSync('psql', [OWN, '-qtAX', '-c', `update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = '${ev.id}'`]);
   await go(`/events/${ev.id}`);
   await tid('event-ended').getByText('The event has ended.').waitFor();
-  for (const x of ['rsvp', 'followup-consent', 'policy-accept', 'cancel-policy', 'event-invite', 'event-invite-going', 'invite-followup']) assert.equal(await tid(x).count(), 0, x);
+  for (const x of ['rsvp', 'followup-consent', 'policy-accept', 'cancel-policy', 'event-invite', 'event-invite-going', 'invite-followup', 'add-calendar', 'ticket-type']) assert.equal(await tid(x).count(), 0, x);
   await page.getByText(`Ended mixer ${fx.tag}`).first().waitFor();
+  // Website RR-228 (full audit A-W02): the notice tells a registered member what they did and points to the events calendar.
+  assert.equal((await tid('event-ended').textContent()).trim(), "The event has ended. See what's coming up on the events calendar.");
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  execFileSync('psql', [OWN, '-qtAX', '-c', `update events set starts_at = now() + interval '1 day', ends_at = now() + interval '1 day 2 hours' where id = '${ev.id}'`]);
+  await ok('POST', `/v1/events/${ev.id}/register`, { token, body: { quantity: 1, policyAccepted: true } });
+  execFileSync('psql', [OWN, '-qtAX', '-c', `update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' where id = '${ev.id}'`]);
+  await go(`/events/${ev.id}`);
+  await tid('event-ended').waitFor();
+  assert.equal((await tid('event-ended').textContent()).trim(), "The event has ended. You were registered. See what's coming up on the events calendar.");
+  assert.equal(await tid('rsvp-status').count(), 0, 'the registered line is in the ended notice');
+  execFileSync('psql', [OWN, '-qtAX', '-c', `update event_registrations set checked_in_at = now() - interval '2 hours' where event_id = '${ev.id}' and user_id = '${b.user.id}'`]);
+  await go(`/events/${ev.id}`);
+  await tid('event-ended').getByText('You were checked in.', { exact: false }).waitFor();
+  await tid('event-ended-calendar').click();
+  await page.waitForURL(/\/events(\?|$)/);
 });
 
 test('Spotlight wording on the phone (website RR-217): the owner reads the headline and story before it runs, approves the exact wording after the interview consent, and can take the approval back', async () => {

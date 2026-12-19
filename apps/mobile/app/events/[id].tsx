@@ -44,6 +44,8 @@ export default function EventScreen() {
   // Click test P2-M03: a published event whose end time has passed is over; sign-up and invites close, as on the website (P2-W02).
   const ended = !!e && Date.parse(e.endsAt ?? e.startsAt) <= Date.now();
   const open = e?.status === 'published' && !ended;
+  // Website RR-228 (full audit A-W02): a published or completed event that has ended says so for everyone, tells a registered member what they did, and points to the calendar.
+  const over = !!e && ['published', 'completed'].includes(e.status) && ended;
   const host = data?.host ?? null; const cohosts = data?.cohosts ?? [];
   const hostName = e?.organizerName ?? '';
   const joinNames = (xs: string[]) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')}${t.evAnd}${xs[xs.length - 1]}`;
@@ -99,7 +101,7 @@ export default function EventScreen() {
         {e.description ? <P>{e.description}</P> : null}
         {partner ? <P style={{ fontSize: 14 }} testID="shared-by" accessibilityRole="link" onPress={() => router.push(`/m/${partner.partner.slug}`)}>{t.sharedBy.replace('{name}', partner.partner.name)}</P> : null}
         {cohosts.length ? <Card testID="cohosts"><P style={{ fontWeight: '700' }}>{t.cohTitle}</P>{cohosts.map(c => <P key={c.businessId} testID="cohost" accessibilityRole="link" style={{ textDecorationLine: c.slug ? 'underline' : 'none' }} onPress={() => c.slug && router.push(`/m/${c.slug}`)}>{c.name}</P>)}</Card> : null}
-        {member ? (open ? <Card testID="contact-host">
+        {member && !over ? (open ? <Card testID="contact-host">
           <H2>{host?.attendLine ?? t.evAttend}</H2>
           <P muted style={{ fontSize: 13 }}>{t.evPanel.replace('{host}', hostName)}</P>
           {host?.contact && Object.values(host.contact).some(Boolean) ? <View testID="host-contact">
@@ -113,9 +115,12 @@ export default function EventScreen() {
           {e.organizerSlug ? <Button kind="gold" title={t.evMessageHost.replace('{host}', hostName)} onPress={() => router.push(`/m/${e.organizerSlug}`)} testID="message-host" /> : null}
           {data!.myInvite?.response ? <P muted style={{ fontSize: 13 }} testID="my-answer">{t.evToldHost.replace('{a}', answerLabel(data!.myInvite.response))}</P> : null}
         </Card> : null) : null}
-        {!member && data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id} testID="ticket-type">{[x.name, x.priceCents ? money(x.priceCents, locale) : t.evTkFree, x.remaining != null ? t.evTkLeft.replace('{n}', String(x.remaining)) : '', x.membersOnly ? t.membersOnly : ''].filter(Boolean).join(' · ')}</P>)}</Card> : null}
+        {!member && !over && data!.tickets.length ? <Card>{data!.tickets.map(x => <P key={x.id} testID="ticket-type">{[x.name, x.priceCents ? money(x.priceCents, locale) : t.evTkFree, x.remaining != null ? t.evTkLeft.replace('{n}', String(x.remaining)) : '', x.membersOnly ? t.membersOnly : ''].filter(Boolean).join(' · ')}</P>)}</Card> : null}
         {!member && data!.policies.refund ? <P muted style={{ fontSize: 13 }}>{data!.policies.refund}</P> : null}
-        {!member && data!.policies.cancellation && !(open && me && !data!.myRegistration && !paidOnly) ? <P muted style={{ fontSize: 13 }}>{`${t.policyLabel}: ${data!.policies.cancellation}`}</P> : null}
+        {!member && !over && data!.policies.cancellation && !(open && me && !data!.myRegistration && !paidOnly) ? <P muted style={{ fontSize: 13 }}>{`${t.policyLabel}: ${data!.policies.cancellation}`}</P> : null}
+        {over ? <Notice testID="event-ended"><Text style={{ fontWeight: '700' }}>{t['stm_event_completed']}</Text>{' '}
+          {data!.myRegistration && ['confirmed', 'waitlisted'].includes(data!.myRegistration.status) ? (data!.myRegistration.checked_in_at ? `${t.evWasCheckedIn} ` : data!.myRegistration.status === 'confirmed' ? `${t.evWasRegistered} ` : '') : ''}
+          <Text accessibilityRole="link" testID="event-ended-calendar" style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/events')}>{t.evSeeComing}</Text>.</Notice> : null}
         {msg ? <Notice tone={msg.tone} testID="rsvp-result">{msg.text}</Notice> : null}
         {data!.myInvite && !data!.myInvite.response && open ? <Card testID="event-invite">
           <P>{t.youWereInvited}</P>
@@ -126,7 +131,7 @@ export default function EventScreen() {
           </View>
         </Card> : null}
         {data!.myRegistration ? <>
-            <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : data!.myRegistration.status === 'confirmed' ? t.registeredDoor : t.registered}</Notice>
+            {over ? null : <Notice tone="ok" testID="rsvp-status">{data!.myRegistration.status === 'waitlisted' ? t.waitlisted : data!.myRegistration.status === 'confirmed' ? t.registeredDoor : t.registered}</Notice>}
             {data!.myRegistration.status === 'confirmed' && e.status !== 'canceled' ? <MyTicket key={data!.myRegistration.id} eventId={e.id} /> : null}
             {data!.myRegistration.checked_in_at ? <EventSurvey eventId={e.id} /> : null}
             <MeetingContribute eventId={e.id} />
@@ -135,7 +140,7 @@ export default function EventScreen() {
               <Button small kind="line" title={t.keepRegistration} onPress={() => setConfirming(false)} testID="reg-cancel-keep" />
             </View> : <Button small kind="line" title={t.cancelRegistration} onPress={() => setConfirming(true)} testID="reg-cancel" /> : null}
           </>
-          : member ? null : e.status === 'published' && ended ? <Notice testID="event-ended">{t['stm_event_completed']}</Notice> : open && me ? (paidOnly ? <>
+          : member || over ? null : open && me ? (paidOnly ? <>
             <Notice>{t.paymentWebsite}</Notice>
             <Button kind="line" title={t.open} onPress={() => Linking.openURL(`${WEB_URL}/events/${e.id}`)} />
           </> : <>
@@ -151,7 +156,7 @@ export default function EventScreen() {
             <Button testID="rsvp" title={t.register} disabled={!!data!.policies.cancellation && !accept} busy={busy} onPress={rsvp} />
           </>) : !me && !member && open ? <Button title={t.signIn} onPress={() => router.push('/sign-in')} /> : null}
         {recapOpen(e) ? <EventRecapPanel eventId={e.id} /> : null}
-        <Button kind="line" title={t.addCalendar} onPress={() => Linking.openURL(url(`/v1/events/${e.id}/calendar.ics`))} />
+        {over ? null : <Button kind="line" title={t.addCalendar} testID="add-calendar" onPress={() => Linking.openURL(url(`/v1/events/${e.id}/calendar.ics`))} />}
       </> : null}
     </Screen>
   );

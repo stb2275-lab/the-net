@@ -2718,6 +2718,9 @@ export const en = {
   srsDeals: "{n} deals won",
   srsWorth: "worth {v}",
   srsSeeQuestions: "See questions",
+  evWasRegistered: "You were registered.",
+  evWasCheckedIn: "You were checked in.",
+  evSeeComing: "See what's coming up on the events calendar",
 };
 
 export type Strings = typeof en;
@@ -5440,6 +5443,9 @@ export const es: Strings = {
   srsDeals: "{n} negocios ganados",
   srsWorth: "por {v}",
   srsSeeQuestions: "Ver preguntas",
+  evWasRegistered: "Usted estaba inscrito.",
+  evWasCheckedIn: "Usted registró su llegada.",
+  evSeeComing: "Vea lo que viene en el calendario de eventos",
 };
 
 export const dictionaries = { en, es };

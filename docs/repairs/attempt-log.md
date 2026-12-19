@@ -212,5 +212,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-201 | Found while checking RR-196 office controls (no register line) | 1 | 6b315bc | READY FOR VERIFICATION |
 | RR-202 | Click-test recheck W-09, W-11, W-15 (no register line) | 1 | 2aa7074 | READY FOR VERIFICATION |
 | RR-203 | V30 0056 CRM conversation inbox | 1 | 119f0dc, cc4341e | READY FOR VERIFICATION |
+| RR-204 | Automations Send Review Request (no register line) | 1 | eef1018 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

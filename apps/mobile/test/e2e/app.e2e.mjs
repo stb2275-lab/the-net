@@ -4753,10 +4753,10 @@ test('products page and sponsored placements: the public Products and Services p
     await go('/discover');
     await tid('discover-products').click();
     await tid('products').waitFor();
-    const all = (await ok('GET', '/v1/listings?limit=60')).listings;
+    const all = (await ok('GET', '/v1/listings?limit=60', { token: fx.b.user.token })).listings;
     await tid('listing-card').first().waitFor();
     assert.equal(await tid('listing-card').count(), all.length);
-    const svc = (await ok('GET', '/v1/listings?limit=60&kind=service,consultation,custom_quote')).listings;
+    const svc = (await ok('GET', '/v1/listings?limit=60&kind=service,consultation,custom_quote', { token: fx.b.user.token })).listings;
     await tid('pr-group-services').click();
     await page.waitForTimeout(800);
     assert.equal(await tid('listing-card').count(), svc.length);
@@ -5898,7 +5898,8 @@ test('Search on the phone: one search across member businesses, products and ser
   const a = fx.a;
   const tag = ('phonesearch' + fx.tag.replace(/[^A-Za-z0-9]/g, '')).toLowerCase().slice(0, 50);
   await ok('POST', '/v1/social/posts', { token: a.user.token, body: { kind: 'text', body: `Search check ${fx.tag} #${tag}`, businessId: a.business.id, visibility: 'public' } });
-  const pub = async (path) => (await call('GET', path, {})).json;
+  // Website RR-198: the API caps lists for a caller without a paid membership, and the phone asks signed in, so compare with the signed-in member (Beta).
+  const pub = async (path) => (await call('GET', path, { token: fx.b.user.token })).json;
   // Each search waits for the phone's own requests, so no earlier result is counted.
   const search = async (part) => { await Promise.all([page.waitForResponse(r => r.url().includes(part)), tid('sr-go').click()]); await page.waitForLoadState('networkidle'); };
 

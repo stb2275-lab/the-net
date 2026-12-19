@@ -301,7 +301,12 @@ async function Spotlight({ back, business }: { back: string; business?: string }
         <Act path="/v1/spotlight/sponsors/tiers" back={back} className="panel"><h2>Sponsor tiers</h2>{tiers.ok ? tiers.data.tiers.map((t: any) => <div key={t.id} className="row small"><span>{t.name}</span><span>{t.priceCents != null ? `${money(t.priceCents)} per ${t.interval}` : 'Price on request'}</span></div>) : null}
           <div className="grid g3" style={{ marginTop: 12 }}><Field label="Key" name="key" placeholder="gold" required /><Field label="Name" name="name" required /><Field label="Rank" name="rank:n" type="number" /></div>
           <div className="grid g2"><Field label="Price in dollars" name="priceCents:c" type="number" step="0.01" min={0} /><Pick label="Billed per" name="interval" options={['month', 'quarter', 'year', 'event']} /></div>
-          <Field label="Benefits, separated by commas" name="benefits:a" /><p className="small muted">No payment is taken. Sponsor billing stays off until merchant terms are approved.</p><Btn kind="line">Add tier</Btn></Act>
+          <Field label="Benefits, separated by commas" name="benefits:a" />
+          <div className="grid g3"><Pick label="Kind" name="kind" options={[['annual', 'Annual package'], ['program', 'Program underwriting'], ['event', 'Single event']]} required defaultValue="annual" /><Field label="Who it fits" name="fits" /><Field label="Most active sponsors at once" name="activeLimit:n" type="number" min={1} /></div>
+          <div className="grid g3"><Field label="Introductions a quarter" name="introsPerQuarter:n" type="number" min={0} /><Field label="Speaking or panel seats a year" name="speakingSeats:n" type="number" min={0} /><Field label="Spotlight interviews a year" name="spotlightInterviews:n" type="number" min={0} /></div>
+          <Field label="Where it shows, separated by commas" name="placements:a" placeholder="Home page, Newsletter, Events" /><Field label="What the sponsor receives, separated by commas (fills each new agreement)" name="deliverablesTemplate:a" />
+          <Check label="One sponsor per business category" name="categoryExclusive:b" />
+          <p className="small muted">No payment is taken. Sponsor billing stays off until merchant terms are approved.</p><Btn kind="line">Add tier</Btn></Act>
       </div>
     </>
   );

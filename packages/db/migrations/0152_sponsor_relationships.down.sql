@@ -1,0 +1,11 @@
+delete from notification_event_defaults where event_key in ('sponsor.intro','sponsor.intro_answer','sponsor.feedback');
+drop function if exists app.sponsor_intro_names(uuid);
+drop table if exists sponsor_introductions;
+drop function if exists app.sponsor_intro_rules();
+drop table if exists sponsor_intro_prefs;
+drop table if exists sponsor_feedback;
+drop function if exists app.sponsor_active(uuid);
+drop function if exists app.half_year(date);
+drop table if exists sponsor_touchpoints;
+drop function if exists app.sponsor_manager_of(uuid);
+drop table if exists sponsor_managers;

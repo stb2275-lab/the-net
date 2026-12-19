@@ -10,7 +10,7 @@ const uuid = z.string().uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(s => { const d = new Date(s+'T00:00:00Z'); return Number.isFinite(+d) && d.toISOString().slice(0,10)===s; });
 const slot = z.enum(['network','home','feed','events','directory_footer','newsletter','spotlight','communities','products']);
 const text = z.string().trim();
-const fields = { applicationId: uuid, startsOn:date, endsOn:date, amountCents:z.number().int().min(0).max(100000000000), slot, exclusive:z.boolean().default(false), terms:text.min(10).max(10000), deliverables:z.array(text.min(1).max(200)).min(1).max(20) };
+const fields = { applicationId: uuid, startsOn:date, endsOn:date, amountCents:z.number().int().min(0).max(100000000000), slot, exclusive:z.boolean().default(false), terms:text.min(10).max(10000), deliverables:z.array(text.min(1).max(200)).max(20).optional() };
 async function appLock(t:Tx,id:string) {
   const a=(await t.query('select a.*,st.name tier_name,st.key tier_key from sponsor_applications a join sponsor_tiers st on st.id=a.tier_id where a.id=$1 for update of a',[id])).rows[0];
   if(!a) throw notFound('sponsor_application'); return a;
@@ -41,15 +41,18 @@ export const sponsorAgreementRoutes: FastifyPluginAsyncZod = async app => {
  });
  app.post('/sponsors/agreements',{schema:{tags:['sponsors'],body:z.object(fields)}},async(req,reply)=>{
   const actor=req.requireUser(),b=req.body; if(b.endsOn<b.startsOn)throw bad('invalid_period');
-  if(new Set(b.deliverables).size!==b.deliverables.length)throw bad('duplicate_deliverable');
+  if(b.deliverables&&new Set(b.deliverables).size!==b.deliverables.length)throw bad('duplicate_deliverable');
   const result=await app.db.tx(req.ctx(),async t=>{
    await requirePerm(req,t,'sponsors.manage'); const a=await appLock(t,b.applicationId);
    if(a.status!=='approved')throw conflict('application_not_approved');
    if((await t.query(`select $1::date<(now() at time zone 'America/Chicago')::date as expired`,[b.endsOn])).rows[0].expired)throw bad('expired_period');
    if((await t.query(`select 1 from sponsor_agreements where application_id=$1 and status in ('offered','accepted','active') and daterange(starts_on,ends_on,'[]') && daterange($2::date,$3::date,'[]')`,[a.id,b.startsOn,b.endsOn])).rowCount)throw conflict('agreement_period_overlap');
+   // RR-190: with no list given, the package's deliverables template fills the agreement.
+   const deliverables=b.deliverables?.length?b.deliverables:((await t.query('select deliverables_template d from sponsor_tiers where key=$1',[a.tier_key])).rows[0]?.d??[]) as string[];
+   if(!deliverables.length)throw bad('deliverables_required','List what the sponsor receives, or add a deliverables template to the package.');
    const {id}=(await t.query(`insert into sponsor_agreements(application_id,business_id,tier_name,tier_key,starts_on,ends_on,amount_cents,slot,exclusive,terms,deliverables,created_by)
-    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,[a.id,a.business_id,a.tier_name,a.tier_key,b.startsOn,b.endsOn,b.amountCents,b.slot,b.exclusive,b.terms,b.deliverables,actor.userId])).rows[0];
-   await t.query('insert into sponsor_deliverables(agreement_id,label,ordinal) select $1,x,(n-1)::int from unnest($2::text[]) with ordinality u(x,n)',[id,b.deliverables]);
+    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,[a.id,a.business_id,a.tier_name,a.tier_key,b.startsOn,b.endsOn,b.amountCents,b.slot,b.exclusive,b.terms,deliverables,actor.userId])).rows[0];
+   await t.query('insert into sponsor_deliverables(agreement_id,label,ordinal) select $1,x,(n-1)::int from unnest($2::text[]) with ordinality u(x,n)',[id,deliverables]);
    await audit(t,{actor:actor.userId,action:'sponsorship.offer',targetType:'sponsor_agreement',targetId:id,businessId:a.business_id,detail:{startsOn:b.startsOn,endsOn:b.endsOn,amountCents:b.amountCents,slot:b.slot,exclusive:b.exclusive}});
    await tellOwners(t,a.business_id,id,'sponsor.offer','Sponsorship terms are ready for your review');
    return {id};
@@ -142,28 +145,37 @@ export async function endExpiredSponsorships(t:Tx) {
 }
 
 // One stage per application for the staff pipeline: the latest agreement decides it when there is one.
-const STAGES=['prospecting','agreement','offer','accepted','active','renewal','ended','declined'] as const;
+// RR-192: the sponsor program stages. Open inquiries from the public page come first (Inquiry, Conversation, Proposal sent);
+// an application is Applied, Agreement sent or Signed; terms go Offered, Accepted, Active; an active term near its end is
+// Renewal due; an active term that follows an earlier one is Renewed; a term that ended with nothing after it is Lapsed or ended.
+const STAGES=['inquiry','conversation','proposal_sent','prospecting','agreement','signed','offer','accepted','active','renewal','renewed','ended','declined'] as const;
 export const sponsorPipelineRoutes: FastifyPluginAsyncZod = async app => {
  app.get('/sponsors/pipeline',{schema:{tags:['sponsors']}},async req=>{
   req.requireUser();
   return app.db.tx(req.ctx(),async t=>{
    await requirePerm(req,t,'sponsors.manage');
    const rows=(await t.query(`with last as (
-     select distinct on (g.application_id) g.application_id,g.id,g.status,g.amount_cents,g.paid_at,to_char(g.ends_on,'YYYY-MM-DD') ends_on_s,g.ends_on
+     select distinct on (g.application_id) g.application_id,g.id,g.status,g.amount_cents,g.paid_at,to_char(g.ends_on,'YYYY-MM-DD') ends_on_s,g.ends_on,g.created_at
      from sponsor_agreements g order by g.application_id,g.created_at desc,g.id)
     select a.id,a.status application_status,b.display_name business,a.business_id,st.name tier,l.id agreement_id,l.status agreement_status,l.amount_cents,l.paid_at,l.ends_on_s,
+     (select name from app.sponsor_manager_of(a.business_id)) manager,
      case
       when a.status='declined' or l.status='declined' then 'declined'
       when l.status='active' and l.ends_on<=(now() at time zone 'America/Chicago')::date+app.sponsor_renewal_days() then 'renewal'
+      when l.status='active' and exists(select 1 from sponsor_agreements e where e.application_id=a.id and e.id<>l.id and e.created_at<l.created_at and e.status in ('active','ended')) then 'renewed'
       when l.status='active' then 'active'
       when l.status='accepted' then 'accepted'
       when l.status='offered' then 'offer'
       when l.status in ('ended','canceled') or a.status='ended' then 'ended'
-      when a.status in ('agreement_sent','signed','approved') then 'agreement'
+      when a.status in ('signed','approved') then 'signed'
+      when a.status='agreement_sent' then 'agreement'
       else 'prospecting' end stage
     from sponsor_applications a join businesses b on b.id=a.business_id join sponsor_tiers st on st.id=a.tier_id left join last l on l.application_id=a.id
     order by a.created_at desc limit 500`)).rows;
-   const stages=STAGES.map(key=>({key,items:rows.filter(r=>r.stage===key).map(r=>({applicationId:r.id,applicationStatus:r.application_status,businessId:r.business_id,business:r.business,tier:r.tier,
+   const inq=(await t.query(`select i.id,i.company,i.interest,i.stage,(select display_name from users where id=i.manager_id) manager from sponsor_inquiries i where i.stage<>'closed' order by i.created_at desc limit 200`)).rows;
+   const stages=STAGES.map(key=>({key,items:key==='inquiry'||key==='conversation'||key==='proposal_sent'
+     ?inq.filter(r=>r.stage===key).map(r=>({inquiryId:r.id,business:r.company,tier:r.interest,manager:r.manager,applicationId:null,businessId:null,agreementId:null,agreementStatus:null,amountCents:null,paid:false,endsOn:null}))
+     :rows.filter(r=>r.stage===key).map(r=>({applicationId:r.id,applicationStatus:r.application_status,businessId:r.business_id,business:r.business,tier:r.tier,manager:r.manager,
      agreementId:r.agreement_id,agreementStatus:r.agreement_status,amountCents:r.amount_cents==null?null:Number(r.amount_cents),paid:!!r.paid_at,endsOn:r.ends_on_s}))}));
    return {stages,renewalDays:(await t.query('select app.sponsor_renewal_days() d')).rows[0].d as number};
   });
@@ -171,12 +183,13 @@ export const sponsorPipelineRoutes: FastifyPluginAsyncZod = async app => {
 };
 
 // RR-132 (S25-0631; matching member app R-134): renewal notices for active sponsorships, on the office's settings. In-app only.
+// RR-193: each notice opens the sponsor's report, which carries the year to date next to the month (sponsor plan build list item 7).
 const CT_LONG=(d:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(new Date(d+'T00:00:00Z'));
 const DUE=`select g.id,g.business_id,g.association_id,g.tier_name,b.display_name,to_char(g.ends_on,'YYYY-MM-DD') ends_on_s,
-   (g.ends_on-(now() at time zone 'America/Chicago')::date)::int days_left,coalesce(s.first_days,60) first_days,coalesce(s.second_days,0) second_days,coalesce(s.notify_sponsor,true) notify_sponsor
+   (g.ends_on-(now() at time zone 'America/Chicago')::date)::int days_left,coalesce(s.first_days,90) first_days,coalesce(s.second_days,30) second_days,coalesce(s.notify_sponsor,true) notify_sponsor
   from sponsor_agreements g join businesses b on b.id=g.business_id left join sponsor_renewal_settings s on s.association_id=g.association_id
   where g.status='active' and coalesce(s.enabled,true) and g.ends_on>=(now() at time zone 'America/Chicago')::date
-   and g.ends_on-(now() at time zone 'America/Chicago')::date<=coalesce(s.first_days,60)
+   and g.ends_on-(now() at time zone 'America/Chicago')::date<=coalesce(s.first_days,90)
    and not exists(select 1 from sponsor_agreements n where n.application_id=g.application_id and n.starts_on>g.ends_on and n.status in ('offered','accepted','active'))`;
 export async function sponsorRenewalNotices(t:Tx) {
  let sent=0;
@@ -184,16 +197,16 @@ export async function sponsorRenewalNotices(t:Tx) {
   const second=g.second_days>0&&g.days_left<=g.second_days; const stage=second?'second':'first'; const date=CT_LONG(g.ends_on_s);
   const office=(await t.query(`select distinct a.user_id from admin_role_assignments a join admin_roles r on r.id=a.role_id where a.revoked_at is null
     and ('*'=any(r.permissions) or 'sponsors.manage'=any(r.permissions)) and (a.association_id is null or a.association_id=$1)`,[g.association_id])).rows.map(r=>r.user_id as string);
-  for(const u of office) if(await notify(t,{userId:u,event:'sponsor.renewal',title:`Sponsorship renewal for ${g.display_name} is due ${date}${second?' (second notice)':''}`,link:'/portal/sponsors',dedupeKey:`sprenew:${g.id}:${stage}:${u}`})) sent++;
+  for(const u of office) if(await notify(t,{userId:u,event:'sponsor.renewal',title:`Sponsorship renewal for ${g.display_name} is due ${date}${second?' (second notice)':''}`,link:`/portal/governance?tab=ads&report=${g.business_id}`,dedupeKey:`sprenew:${g.id}:${stage}:${u}`})) sent++;
   if(g.notify_sponsor) for(const {u} of (await t.query('select * from app.biz_leads($1) as u',[g.business_id])).rows)
-   if(await notify(t,{userId:u,event:'sponsor.renewal',title:`Your sponsorship ${g.tier_name} ends on ${date}. Contact the office to renew.`,link:'/portal/sponsors',dedupeKey:`sprenew-biz:${g.id}:${stage}:${u}`})) sent++;
+   if(await notify(t,{userId:u,event:'sponsor.renewal',title:`Your sponsorship ${g.tier_name} ends on ${date}. Contact the office to renew.`,link:`/portal/governance?tab=ads&report=${g.business_id}`,dedupeKey:`sprenew-biz:${g.id}:${stage}:${u}`})) sent++;
  }
  return sent;
 }
 const renewalBody=z.object({enabled:z.boolean(),firstDays:z.number().int().min(1).max(180),secondDays:z.number().int().min(0).max(179).default(0),notifySponsor:z.boolean().default(true)});
 export const sponsorRenewalRoutes: FastifyPluginAsyncZod = async app => {
  const read=async(t:Tx)=>{const s=(await t.query('select * from sponsor_renewal_settings where association_id=app.cur_assoc()')).rows[0];
-  return {enabled:s?.enabled??true,firstDays:s?.first_days??60,secondDays:s?.second_days??0,notifySponsor:s?.notify_sponsor??true,updatedAt:s?.updated_at??null};};
+  return {enabled:s?.enabled??true,firstDays:s?.first_days??90,secondDays:s?.second_days??30,notifySponsor:s?.notify_sponsor??true,updatedAt:s?.updated_at??null};};
  app.get('/sponsors/renewal-settings',{schema:{tags:['sponsors']}},async req=>{
   req.requireUser(); return app.db.tx(req.ctx(),async t=>{await requirePerm(req,t,'sponsors.manage'); return read(t);});
  });

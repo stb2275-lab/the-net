@@ -66,7 +66,8 @@ test('a sponsor fills in its vendor details and members see them on the Sponsors
     assert.match(txt, /How to get on their vendor list\. Send a capability statement to procurement\./);
     assert.match(await card.getByTestId('sponsor-vendor-contact').innerText(), /Jordan Buyer, Procurement Lead · 214-555-0177/);
     assert.equal(await card.getByRole('link', { name: '214-555-0177' }).getAttribute('href'), 'tel:2145550177');
-    assert.equal(await card.getByTestId('sponsor-programs').getAttribute('href'), 'https://example.org/vendors');
+    assert.match(await card.getByTestId('sponsor-programs').innerText(), /example\.org\/vendors/);
+    assert.equal(await card.getByTestId('sponsor-programs').locator('a').count(), 0);
     assert.equal(await card.getByRole('link', { name: 'View profile' }).getAttribute('href'), `/sponsors/${sp.biz.slug}`);
   } finally {
     await b.close();

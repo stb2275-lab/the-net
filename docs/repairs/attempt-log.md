@@ -188,6 +188,20 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-177 | Defects found in the RR-176 full website run (no register line) | 1 | 7021e15, c4e9c49 | READY FOR VERIFICATION |
 | RR-178 | Owner request, 19 December 2026 01:32 UTC (no register line): a professional public website preview | 1 | 760098d | READY FOR VERIFICATION |
 | RR-179 | Owner requests, 19 December 2026 01:40 to 01:44 UTC (Academy): personal credit and funding education, instructor model, how courses are taught, educator categories | 1 | 35d91b2, 98c0dc1 | READY FOR VERIFICATION |
+| RR-180 | V30 governing specification, migration 0057 (event invite isolation), not in our build | 1 | b9d5932 | READY FOR VERIFICATION |
+| RR-181 | Owner direction, 19 December 2026 02:24 to 02:28 UTC (no register line): storefronts are a showcase, no member checkout and no links out | 1 | cefc637 | READY FOR VERIFICATION |
+| RR-182 | V30 governing specification, migration 0051 (CRM campaign rehearsals), not in our build | 1 | 32c9a10 | READY FOR VERIFICATION |
+| RR-183 | Owner direction, 19 December 2026 02:43 UTC (no register line): collaboration is the core theme on the front page | 1 | 13cd572 | READY FOR VERIFICATION |
+| RR-184 | Owner direction, 19 December 2026 02:40 to 02:43 UTC (no register line): member events are announce, invite and co-host only | 1 | e68ea26 | READY FOR VERIFICATION |
+| RR-185 | Owner direction, 19 December 2026 03:07 and 03:12 UTC (no register line): membership is paid at sign-up; free membership only by the office for a reason | 1 | a88a30e | READY FOR VERIFICATION |
+| RR-186 | Owner direction, 19 December 2026 03:29 UTC (no register line): front page wording must sound like people, not generated | 1 | 9203ec8 | READY FOR VERIFICATION |
+| RR-187 | Owner direction, 19 December 2026 03:07 UTC, and decision card 03:42 UTC (Keep member pages open) | 1 | 8688419 | READY FOR VERIFICATION |
+| RR-188 | Owner direction, 19 December 2026 03:12 UTC (no register line): an Incubator tab and a full incubator inside it | 1 | efefbd8 | READY FOR VERIFICATION |
+| RR-189 | Owner direction, 19 December 2026 03:13 UTC (no register line): a Tax Credit Workforce tab | 1 | dec03fd | READY FOR VERIFICATION |
+| RR-190 | Owner direction, 19 December 2026 03:30 UTC (sponsor plan Section 9 items 1, 2, 7 and 8) | 1 | 73fdfe1 | READY FOR VERIFICATION |
+| RR-191 | Verifier finding W-07: member prices shown to visitors on related and featured-on listings | 1 | 5fd505b | READY FOR VERIFICATION |
+| RR-192 | Owner direction, 19 December 2026 03:30 UTC (sponsor plan Section 9 items 3 and 4) | 1 | 8c616af | READY FOR VERIFICATION |
+| RR-193 | Owner direction, 19 December 2026 03:30 UTC (sponsor plan Section 9 item 5, and item 7 notice link) | 1 | 8c616af, 42debe0 | READY FOR VERIFICATION |
 | RR-M01 | F-09 mobile app | 1 | f5868e6 | VERIFIED |
 | RR-M02 | S25-0554 mobile deletion request | 1 | d479ddc | VERIFIED |
 | RR-M03 | S25-0537, S25-0538, S25-0552 mobile My Business and paging | 1 | a6dd25e | VERIFIED |

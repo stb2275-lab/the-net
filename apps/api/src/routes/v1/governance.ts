@@ -648,14 +648,30 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!months.includes(month)) throw bad('month_out_of_range', 'Pick one of the last twelve months.');
       const from = `${month}-01`;
       const to = (await t.query(`select to_char((date_trunc('month', $1::date) + interval '1 month - 1 day')::date, 'YYYY-MM-DD') d`, [from])).rows[0].d as string;
-      const r = (await t.query('select app.sponsor_month_report($1, $2::date, $3::date) j', [biz, from, to])).rows[0].j;
-      const placements = (r.placements as any[]).map(p => ({ ...p, clickRatePct: p.impressions > 0 ? Math.round((p.clicks / p.impressions) * 1000) / 10 : null, conversionValueCents: Number(p.conversionValueCents) }));
-      const sum = (k: string) => placements.reduce((n, x) => n + Number(x[k]), 0);
+      // RR-193: the same figures for the month before and for the year to date, plus the program measures, so the sponsor sees the trend.
+      const period = async (f: string, e: string) => {
+        const r = (await t.query('select app.sponsor_month_report($1, $2::date, $3::date) j', [biz, f, e])).rows[0].j;
+        const g = (await t.query('select app.sponsor_program_measures($1, $2::date, $3::date) j', [biz, f, e])).rows[0].j;
+        const placements = (r.placements as any[]).map(p => ({ ...p, clickRatePct: p.impressions > 0 ? Math.round((p.clicks / p.impressions) * 1000) / 10 : null, conversionValueCents: Number(p.conversionValueCents) }));
+        const sum = (k: string) => placements.reduce((n, x) => n + Number(x[k]), 0);
+        return { placements,
+          totals: { impressions: sum('impressions'), clicks: sum('clicks'), inquiries: sum('inquiries'), sponsorPageVisits: r.sponsorPageVisits, sponsorPageQuestions: r.sponsorPageQuestions,
+            memberPageVisits: r.memberPageVisits, productViews: r.productViews, productInquiries: r.productInquiries, conversions: r.wonDeals, conversionValueCents: Number(r.wonValueCents) },
+          program: { offersClaimed: g.offersClaimed, sponsoredEvents: g.sponsoredEvents, eventRegistrations: Number(g.eventRegistrations), eventCheckIns: g.eventCheckIns, introductionsProposed: g.introductionsProposed,
+            acceptedIntroductions: g.acceptedIntroductions, memberReporters: g.memberReporters, memberReportedCents: g.memberReportedCents == null ? null : Number(g.memberReportedCents),
+            deliverablesDone: g.deliverablesDone, deliverablesTotal: g.deliverablesTotal } };
+      };
+      const now = await period(from, to);
+      const pf = (await t.query(`select to_char($1::date - interval '1 month', 'YYYY-MM-DD') f, to_char($1::date - interval '1 day', 'YYYY-MM-DD') e`, [from])).rows[0];
+      const prior = await period(pf.f, pf.e);
+      const yf = `${month.slice(0, 4)}-01-01`;
+      const ytd = await period(yf, to);
       return {
         business: { id: b.id, name: b.display_name }, month, from, to, months, partial: month === cur,
-        totals: { impressions: sum('impressions'), clicks: sum('clicks'), inquiries: sum('inquiries'), sponsorPageVisits: r.sponsorPageVisits, sponsorPageQuestions: r.sponsorPageQuestions,
-          memberPageVisits: r.memberPageVisits, productViews: r.productViews, productInquiries: r.productInquiries, conversions: r.wonDeals, conversionValueCents: Number(r.wonValueCents) },
-        placements,
+        totals: now.totals, program: now.program,
+        priorMonth: { month: pf.f.slice(0, 7), totals: prior.totals, program: prior.program },
+        yearToDate: { from: yf, to, totals: ytd.totals, program: ytd.program },
+        placements: now.placements,
         definitions: {
           impressions: 'Seen: at least half of a placement was on screen for one second. Each visitor counts once a day. Bots are not counted.',
           clicks: 'Clicks: each visitor who followed a placement link counts once a day.',
@@ -663,6 +679,11 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
           sponsorPageVisits: 'Sponsor page visits: visitors to your sponsor profile page, once a day each. Your own people are not counted.',
           productInquiries: 'Product inquiries: questions guests sent from your product and service pages.',
           conversions: 'Won deals: deals won this month in your CRM with a person who asked through a placement first. Each deal counts once, for the placement they first asked through.',
+          offersClaimed: 'Offers claimed: member offers from your business that members claimed.',
+          eventReach: 'Event reach: confirmed sign-ups and check-ins at THE NET events that named you as a sponsor.',
+          introductions: 'Introductions: introductions the office proposed for you, and the ones members accepted. Members choose whether to take sponsor introductions.',
+          memberReported: 'Business members reported doing with you: shown only once three or more member businesses have reported, as they reported it. Information only.',
+          deliverables: 'Package delivery: deliverables in your agreements for these dates that the office has recorded as done.',
           dates: 'Months run on Central time. Only counts are shown, never names or email addresses.',
         },
       };

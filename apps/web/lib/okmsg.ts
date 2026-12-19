@@ -3,6 +3,8 @@
 export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   invites: { text: 'Invites sent: {0}. Already invited or opted out: {1}.', fields: ['sent', 'alreadyInvitedOrOptedOut'] },
   campaignSaved: { text: 'Message saved.', fields: [] },
+  incubatorApplied: { text: 'Your incubator application is in. The incubator team reads every one and answers here.', fields: [] },
+  incubatorGraduated: { text: 'Graduated. The certificate is ready.', fields: [] },
   campaignSent: { text: 'Sent to {0} businesses, {1} people. Still to send: {2}.', fields: ['sent', 'people', 'remaining'] },
   cardAdded: { text: 'Card added. It shows on your member page.', fields: [] },
   vendorSaved: { text: 'Vendor details saved. Members see them on the Sponsors page.', fields: [] },

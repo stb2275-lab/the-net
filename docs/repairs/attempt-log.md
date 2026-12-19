@@ -215,5 +215,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-204 | Automations Send Review Request (no register line) | 1 | eef1018 | READY FOR VERIFICATION |
 | RR-205 | Verifier note: member-campaigns test isolation | 1 | 23212bc | READY FOR VERIFICATION |
 | RR-206 | V30 0061 meeting whiteboard follow-ups | 1 | 51da426 | READY FOR VERIFICATION |
+| RR-207 | V30 0060 business launch requests | 1 | 17e6c1f | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

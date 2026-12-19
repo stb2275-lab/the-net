@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, register, makeBusiness, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, register, makeBusiness, uniq, type TestApp, type User } from './helpers.js';
+
+// The test database keeps businesses from earlier runs and the roster lists 300 by name, so this business gets a unique name and the
+// roster check searches for it.
+const FREE_NAME = `Free Member Co ${uniq('f')}`;
+const PAID_NAME = `Paying Member Co ${uniq('p')}`;
 import { endExpiredComplimentary } from '../src/routes/v1/membership-program.js';
 
 // Steven, 15 December 2026: "i need to be able to allow members in for free if needed".
@@ -14,7 +19,7 @@ beforeAll(async () => {
   t = await makeApp();
   admin = await makeAdmin(t);
   owner = await register(t, 'Free Member Owner');
-  biz = await makeBusiness(t, owner, 'Free Member Co');
+  biz = await makeBusiness(t, owner, FREE_NAME);
   const ap = await inj(owner, 'POST', '/v1/membership/applications', { businessId: biz.id, attest: true });
   expect((await inj(admin, 'POST', `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve', payOutside: 'Pays the office by check' })).statusCode).toBe(200);
 });
@@ -37,7 +42,7 @@ describe('complimentary membership', () => {
     const acc = (await inj(owner, 'GET', `/v1/membership/access?businessId=${biz.id}`)).json();
     expect(acc.complimentary).toEqual({ until: null, access: 'complete' });
     expect(acc.products.every((p: any) => p.reason !== 'membership_not_active')).toBe(true);
-    const list = (await inj(admin, 'GET', '/v1/admin/membership')).json().members;
+    const list = (await inj(admin, 'GET', `/v1/admin/membership?q=${encodeURIComponent(FREE_NAME)}`)).json().members;
     expect(list.find((x: any) => x.businessId === biz.id)).toMatchObject({ status: 'active', duesStatus: 'Complimentary', renewalReminders: false, complimentary: { reason: 'Community partner admitted at no charge', until: null, access: 'complete' } });
   });
 
@@ -85,7 +90,7 @@ describe('complimentary membership', () => {
       typeOne = (await inj(admin, 'POST', '/v1/admin/membership/types', { tierRank: 1, nameEn: 'Comp parity one', products: ['messages'] })).json().id;
       typeTwo = (await inj(admin, 'POST', '/v1/admin/membership/types', { tierRank: 2, nameEn: 'Comp parity two', products: ['messages', 'crm'] })).json().id;
       paidOwner = await register(t, 'Paying Member Owner');
-      paidBiz = await makeBusiness(t, paidOwner, 'Paying Member Co');
+      paidBiz = await makeBusiness(t, paidOwner, PAID_NAME);
       const ap = await inj(paidOwner, 'POST', '/v1/membership/applications', { businessId: paidBiz.id, attest: true });
       await inj(admin, 'POST', `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve', payOutside: 'Pays the office by check' });
       const paid = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
@@ -111,7 +116,7 @@ describe('complimentary membership', () => {
     });
 
     it('shows Complimentary on the dues roster and leaves complimentary members out of renewal reminders', async () => {
-      const row = (await inj(admin, 'GET', '/v1/admin/membership')).json().members.find((x: any) => x.businessId === paidBiz.id);
+      const row = (await inj(admin, 'GET', `/v1/admin/membership?q=${encodeURIComponent(PAID_NAME)}`)).json().members.find((x: any) => x.businessId === paidBiz.id);
       expect(row).toMatchObject({ duesStatus: 'Complimentary', renewalReminders: false, complimentary: { access: 'type', ownPlanId: ownPlan } });
       const assoc = (await t.db.system(s => s.query(`select id from associations where slug = 'the-net'`))).rows[0].id;
       const due = (await t.db.tx({ userId: admin.id, mfa: true, associationId: assoc }, s => s.query('select business_id from app.renewal_due(400)'))).rows.map(r => r.business_id);

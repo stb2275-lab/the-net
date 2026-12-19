@@ -21,6 +21,7 @@ export const PRODUCTS: Product[] = [
   { key: 'agents', label: 'AI agents', match: under('/v1/agents') },
   { key: 'introductions', label: 'Introductions and suggested matches', match: (m, p) => under('/v1/ecosystem/intros', '/v1/ecosystem/matches')(m, p) },
   { key: 'whiteboard', label: 'Whiteboard', match: under('/v1/ecosystem/whiteboards') },
+  { key: 'collaborations', label: 'Collaboration invitations', match: under('/v1/connections') },
   { key: 'bids', label: 'Government bids workspace', match: under('/v1/ecosystem/bids') },
   { key: 'reports', label: 'Industry reports', match: under('/v1/ecosystem/industry-report') },
   { key: 'publishing', label: 'Publishing calendar', match: under('/v1/ecosystem/publishing') },
@@ -38,7 +39,7 @@ export function productFor(method: string, url: string): Product | null {
 // (app.member_tools_ok). Applying, paying, the applicant's own business profile and page, account settings and public forms stay open.
 const MEMBER_TOOL_WRITES = ['/v1/cards', '/v1/grants', '/v1/spotlight', '/v1/listings', '/v1/promotions', '/v1/sponsorship', '/v1/crm', '/v1/brand-kit',
   '/v1/cross-promotions', '/v1/ecosystem', '/v1/referrals', '/v1/messages', '/v1/network', '/v1/classroom', '/v1/social', '/v1/media', '/v1/share-kit',
-  '/v1/networking', '/v1/event-partners', '/v1/offers', '/v1/revenue-reports', '/v1/agents', '/v1/economic', '/v1/campaign-rehearsals'];
+  '/v1/networking', '/v1/event-partners', '/v1/offers', '/v1/revenue-reports', '/v1/agents', '/v1/economic', '/v1/campaign-rehearsals', '/v1/connections'];
 const MEMBER_TOOL_OPEN = [/^\/v1\/spotlight\/sponsors\/inquiries$/];
 export function memberToolWrite(method: string, url: string) {
   if (method.toUpperCase() === 'GET' || method.toUpperCase() === 'HEAD' || method.toUpperCase() === 'OPTIONS') return false;

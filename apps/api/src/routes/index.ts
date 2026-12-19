@@ -42,6 +42,7 @@ import { grantCompleteRoutes } from './v1/grants-complete.js';
 import { dashboardRoutes } from './v1/dashboard.js';
 import { agentRoutes } from './v1/agents.js';
 import { ecosystemRoutes } from './v1/ecosystem.js';
+import { connectionRoutes } from './v1/connections.js';
 import { matchmakerRoutes } from './v1/matchmaker.js';
 import { communityRoutes } from './v1/communities.js';
 import { siteRoutes } from './v1/site.js';
@@ -159,6 +160,7 @@ export async function registerRoutes(app: FastifyInstance) {
     await v1.register(dashboardRoutes, { prefix: '/dashboard' });
     await v1.register(agentRoutes, { prefix: '/agents' });
     await v1.register(ecosystemRoutes, { prefix: '/ecosystem' });
+    await v1.register(connectionRoutes, { prefix: '/connections' });
     await v1.register(matchmakerRoutes, { prefix: '/matchmaker' });
     await v1.register(communityRoutes, { prefix: '/communities' });
     await v1.register(siteRoutes, { prefix: '/site' });

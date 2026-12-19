@@ -75,6 +75,8 @@ export async function makeSpotlight(admin, m, { showApp, showWeb = true, headlin
   await ok('POST', `/v1/spotlight/interviews/${iv}`, { token: m.user.token, body: { action: 'consent' } });
   const f = await ok('POST', '/v1/spotlight/features', { token: admin.token, body: { month: thisMonth(), businessId: m.business.id, interviewId: iv, headline,
     story: `${m.name} has served Dallas–Fort Worth businesses for years and met new partners through THE NET.`, showApp, showWeb, allowMultiple: true, publishAt: new Date(Date.now() - 60000).toISOString() } });
+  // Website RR-217: the business owner approves the exact headline and story before THE NET schedules it.
+  await ok('POST', `/v1/spotlight/features/${f.id}/wording`, { token: m.user.token, body: { revision: f.revision ?? 1, approve: true } });
   await ok('POST', `/v1/spotlight/features/${f.id}/status`, { token: admin.token, body: { action: 'approve' } });
   return f.id;
 }

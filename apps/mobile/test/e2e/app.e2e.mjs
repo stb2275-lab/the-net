@@ -8307,6 +8307,40 @@ test('click test P2-M03 on the phone: an ended THE NET event shows no Register b
   await page.getByText(`Ended mixer ${fx.tag}`).first().waitFor();
 });
 
+test('Spotlight wording on the phone (website RR-217): the owner reads the headline and story before it runs, approves the exact wording after the interview consent, and can take the approval back', async () => {
+  const b = fx.b;
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 3 + Math.floor(Math.random() * 20)); const month = d.toISOString().slice(0, 7);
+  const iv = (await ok('POST', '/v1/spotlight/interviews', { token, body: { businessId: b.business.id, preferredMonth: month, topics: `Our story ${fx.tag}` } })).id;
+  await ok('POST', `/v1/spotlight/interviews/${iv}`, { token: fx.admin.token, body: { action: 'schedule', scheduledAt: new Date(Date.now() + 864e5).toISOString(), location: 'Studio' } });
+  await ok('POST', `/v1/spotlight/interviews/${iv}`, { token: fx.admin.token, body: { action: 'recorded' } });
+  const headline = `Beta keeps Dallas building ${fx.tag}`; const story = `A family business that has served Dallas homes for years ${fx.tag}.`;
+  const f = (await ok('POST', '/v1/spotlight/features', { token: fx.admin.token, body: { month, businessId: b.business.id, interviewId: iv, headline, story, allowMultiple: true } })).id;
+  await go('/business/interviews');
+  const item = tid('my-spotlight-item').filter({ hasText: headline });
+  await tid('my-spotlight').getByText('Read the headline and story THE NET wrote about your business.', { exact: false }).waitFor();
+  await item.getByText(story).waitFor();
+  assert.match(await item.textContent(), /Being written/);
+  await item.getByTestId('spw-approve').click();
+  await tid('iv-msg').getByText('Approve the recorded interview first.').waitFor();
+  await ok('POST', `/v1/spotlight/interviews/${iv}`, { token, body: { action: 'consent' } });
+  assert.equal((await call('POST', `/v1/spotlight/features/${f}/status`, { token: fx.admin.token, body: { action: 'approve' } })).json.error, 'wording_approval_required');
+  await item.getByTestId('spw-approve').click();
+  await tid('iv-msg').getByText('Approved. THE NET can now schedule your Spotlight with this wording.').waitFor();
+  await item.getByTestId('spw-take-back').waitFor();
+  assert.match(await item.textContent(), /Wording approved/);
+  const mine = await ok('GET', `/v1/spotlight/features/mine?businessId=${b.business.id}`, { token });
+  assert.equal(mine.features.find(x => x.id === f).wordingApproved, true);
+  await item.getByTestId('spw-take-back').click();
+  await tid('iv-msg').getByText('Approval taken back. Your Spotlight will not run until you approve its wording again.').waitFor();
+  await item.getByTestId('spw-approve').waitFor();
+  assert.equal((await ok('GET', `/v1/spotlight/features/mine?businessId=${b.business.id}`, { token })).features.find(x => x.id === f).wordingApproved, false);
+  // A business that is not the featured one cannot read it.
+  assert.equal((await call('GET', `/v1/spotlight/features/mine?businessId=${b.business.id}`, { token: fx.c.user.token })).status, 403);
+  await ok('POST', `/v1/spotlight/features/${f}/status`, { token: fx.admin.token, body: { action: 'withdraw' } });
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

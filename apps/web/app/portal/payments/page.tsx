@@ -1,12 +1,12 @@
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
-import { dateParts, money } from '@/lib/format';
+import { dateParts, dayParts, money } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice } from '@/components/Bits';
 import { Flash, Tag, StatusTag, human } from '@/components/portal/Kit';
 import { PayButton } from './PayButton';
 
-const PURPOSE: Record<string, string> = { dues: 'Membership dues', sponsorship: 'Sponsorship', event: 'Event ticket' };
+const PURPOSE: Record<string, string> = { dues: 'Membership dues', sponsorship: 'Sponsorship', event: 'Event ticket', application: 'First dues with your application' };
 const STATUS: Record<string, string> = { created: 'Started', open: 'Waiting for Stripe', paid: 'Paid', expired: 'Not completed', failed: 'Failed' };
 
 export default async function Payments({ searchParams }: { searchParams: SP }) {
@@ -36,7 +36,7 @@ export default async function Payments({ searchParams }: { searchParams: SP }) {
       <div className="panel"><h2>Payment history</h2>{all.length ? (
         <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr><th scope="col">Date</th><th scope="col">For</th><th scope="col">Amount</th><th scope="col">Period</th><th scope="col">Status</th></tr></thead>
           <tbody>{all.map(p => <tr key={p.id}><td>{dateParts(p.createdAt).long}</td><td>{PURPOSE[p.purpose] ?? human(p.purpose)}: {p.description}</td><td>{money(p.amountCents)}</td>
-            <td>{p.periodStart ? `${dateParts(p.periodStart + 'T12:00:00').long}${p.periodEnd ? ` to ${dateParts(p.periodEnd + 'T12:00:00').long}` : ''}` : ''}</td>
+            <td>{p.periodStart ? `${dayParts(p.periodStart).full}${p.periodEnd ? ` to ${dayParts(p.periodEnd).full}` : ''}` : ''}</td>
             <td><StatusTag kind="payment" status={p.status} label={STATUS[p.status] ?? human(p.status)} gold={p.status === 'paid'} />{p.testMode ? <span className="small muted"> test</span> : null}</td></tr>)}</tbody></table></div>)
         : <p className="muted">No card payments yet.</p>}</div>
     </>

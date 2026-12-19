@@ -74,6 +74,12 @@ test('a company joins through a sponsor package without paying dues and gets the
     assert.equal(await s.getByTestId('member-tool-closed').count(), 0);
     await s.goto(WEB + `/portal?v=${stamp}`);
     assert.equal(await s.getByTestId('finish-joining').count(), 0);
+    // Click test P4-W06: Membership and Settings says the membership comes with the sponsorship, with no dues or cancel controls.
+    await s.goto(WEB + `/portal/settings?v=${stamp}`);
+    assert.match(await s.getByTestId('membership-sponsored').innerText(), /Included with your .+ sponsorship through [A-Z][a-z]+ \d+, \d{4}/);
+    assert.match(await s.getByTestId('membership-sponsored-change').innerText(), /comes with your sponsorship and ends with it/);
+    assert.equal(await s.getByRole('button', { name: 'Cancel at period end' }).count(), 0);
+    assert.equal(await s.getByRole('button', { name: 'Save membership type' }).count(), 0);
   } finally {
     await b.close();
     if (agreementId) await fetch(API + `/v1/spotlight/sponsors/agreements/${agreementId}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Sponsor membership test cleanup' }) });

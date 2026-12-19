@@ -106,8 +106,10 @@ async function quoteEvent(t: Tx, registrationId: string, userId: string): Promis
   return { businessId: null, description: `${r.title}: ${r.ticket} ticket${r.quantity > 1 ? ` x ${r.quantity}` : ''}`, amountCents: r.price_cents * r.quantity, currency: r.currency, periodStart: null, periodEnd: null };
 }
 
+// Click test P4-W04: period dates go out as plain calendar dates ("2027-01-18"). node-postgres reads a date column as local midnight.
+const ymd = (d: Date | string | null) => d == null ? null : typeof d === 'string' ? d.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const view = (p: any) => ({ id: p.id, purpose: p.purpose, referenceId: p.reference_id, businessId: p.business_id, description: p.description, amountCents: p.amount_cents, currency: p.currency,
-  status: p.status, testMode: !p.livemode, periodStart: p.period_start, periodEnd: p.period_end, createdAt: p.created_at, paidAt: p.paid_at });
+  status: p.status, testMode: !p.livemode, periodStart: ymd(p.period_start), periodEnd: ymd(p.period_end), createdAt: p.created_at, paidAt: p.paid_at });
 
 export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
   const testReady = () => app.cfg.PAYMENTS_LIVE === 'test' && !!app.cfg.STRIPE_SECRET_KEY?.startsWith('sk_test_');
@@ -256,7 +258,10 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!ok) return 'refund_due';
       await t.query(`update memberships set status = 'active', paid_through = greatest(coalesce(paid_through, $2::date), $2::date), current_period_end = (greatest(coalesce(paid_through, $2::date), $2::date) + 1)::timestamptz,
         grace_until = null where id = $1`, [m.id, end]);
-      await tell(`Monthly dues paid: ${first.description}`, 'Your membership renewed. Stripe test mode: no real money moved.', `renew:${o.id}`);
+      // Click test P4-W05: the notice names the period Stripe charged for.
+      const months = Math.round((line.end - line.start) / (86400 * 30.4));
+      const every = months >= 11 ? 'Yearly' : months >= 3 ? 'Quarterly' : 'Monthly';
+      await tell(`${every} dues paid: ${first.description}`, 'Your membership renewed. Stripe test mode: no real money moved.', `renew:${o.id}`);
       await audit(t, { actor: null as any, kind: 'webhook', action: 'membership.dues_renewed', targetType: 'payment', targetId: row.id, businessId: first.business_id, associationId: first.association_id, detail: { amountCents: o.amount_paid, periodEnd: end, testMode: true } });
       return 'renewed';
     }

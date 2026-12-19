@@ -8,7 +8,7 @@ import { Title } from '@/components/portal/Title';
 import { Act, Btn, Field, Pick, Flash, Tag, human } from '@/components/portal/Kit';
 
 type Step = { id: string; type: string; name?: string; config: Record<string, unknown>; next?: string | null; branches?: unknown[]; else?: string | null };
-type Def = { triggers: { type: string; filters?: unknown; config: Record<string, unknown> }[]; steps: Step[]; start: string | null };
+type Def = { triggers: { type: string; filters?: unknown; config: Record<string, unknown> }[]; steps: Step[]; start: string | null; maxSendsPerContact?: number };
 type Entry = { key: string; ghl: string; ghlCategory: string; status: string; note: string };
 
 // Each change reads the saved definition, applies one edit, and saves it back. Publishing checks the whole definition on the server.
@@ -43,7 +43,11 @@ async function edit(form: FormData) {
     for (const s of def.steps) { if (s.next === sid) s.next = gone?.next ?? null; if (s.else === sid) s.else = null; }
     if (def.start === sid) def.start = gone?.next ?? def.steps[0]?.id ?? null;
   } else if (op === 'start') def.start = sid || null;
-  else if (op === 'raw') {
+  else if (op === 'limit') {
+    const n = Number(form.get('maxSendsPerContact'));
+    if (!Number.isInteger(n) || n < 1 || n > 200) fail('Enter a whole number from 1 to 200.');
+    def.maxSendsPerContact = n;
+  } else if (op === 'raw') {
     const s = String(form.get('definition') ?? ''); let v: Def;
     try { v = JSON.parse(s); } catch { return fail('The definition is not valid JSON.'); }
     Object.assign(def, v);
@@ -99,6 +103,9 @@ export async function Editor({ biz, id, sp }: { biz: string; id: string; sp: { e
             <Field label="Step name (optional)" name="name" /><Pick label="Then go to (optional)" name="next" options={stepOpts} /></div>
           <Field label="Settings (JSON, optional)" name="config" type="textarea" rows={3} placeholder='{"tag": "vip"}' /><Btn>Add step</Btn></H>
       </div>
+      <div className="panel" data-testid="wf-send-limit"><h2>Message limit</h2>
+        <p className="small muted">This automation sends at most this many emails and texts to one contact in total. Leaving and coming back into the automation, or a new published version, does not start the count again. Steps past the limit are skipped and marked blocked.</p>
+        <H biz={biz} id={id} op="limit"><div className="search"><input name="maxSendsPerContact" type="number" min={1} max={200} required defaultValue={def.maxSendsPerContact ?? 20} aria-label="Most emails and texts to one contact" /><Btn kind="line">Save limit</Btn></div></H></div>
       <details className="panel"><summary><b>Advanced: edit the whole definition</b></summary>
         <H biz={biz} id={id} op="raw"><Field label="Definition (JSON)" name="definition" type="textarea" rows={14} defaultValue={JSON.stringify(def, null, 2)} /><Btn kind="line">Save definition</Btn></H></details>
     </>

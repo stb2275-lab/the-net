@@ -34,7 +34,7 @@ export const stepSchema = z.object({
   else: stepId.nullable().optional(),
 });
 export const triggerSchema = z.object({ type: z.string().max(60), filters: groupSchema.optional(), config: z.record(z.string(), z.any()).default({}) });
-export const definitionSchema = z.object({ triggers: z.array(triggerSchema).max(10).default([]), steps: z.array(stepSchema).max(200).default([]), start: stepId.nullable().default(null) });
+export const definitionSchema = z.object({ triggers: z.array(triggerSchema).max(10).default([]), steps: z.array(stepSchema).max(200).default([]), start: stepId.nullable().default(null), maxSendsPerContact: z.number().int().min(1).max(200).default(20) });
 export type Definition = z.infer<typeof definitionSchema>;
 export type Step = z.infer<typeof stepSchema>;
 type Group = z.infer<typeof groupSchema>;
@@ -187,9 +187,21 @@ async function activity(env: Env, kind: string, body: string, opportunityId?: st
     [env.business.id, env.contact?.id ?? null, opportunityId ?? null, kind, body.slice(0, 10000), env.contact?.owner_user_id ?? null]);
 }
 /** Writes a CRM message to the outbox. The database checks again that the contact still gives permission for the channel. */
-async function crmOutbox(env: Env, ch: 'email' | 'sms', to: string, tpl: 'crm_workflow_email' | 'crm_workflow_sms', locale: 'en' | 'es', vars: Record<string, string>, dk: string) {
+// V30I-0418 (V30 V4): a workflow sends at most maxSendsPerContact emails and texts to one contact, counted from the messages written to the
+// outbox across every enrollment and version of the workflow, so leaving and re-entering does not start the count again.
+async function crmOutbox(env: Env, ch: 'email' | 'sms', to: string, tpl: 'crm_workflow_email' | 'crm_workflow_sms', locale: 'en' | 'es', vars: Record<string, string>, dk: string): Promise<{ queued: boolean; reason: string }> {
   const r = renderTemplate(tpl, locale, vars);
+  await env.t.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [env.wf.id + ':' + env.contact.id]);
+  const existing = await env.t.query('select status from outbound_messages where dedupe_key = $1 and business_id = $2 and crm_contact_id = $3', [dk, env.business.id, env.contact.id]);
+  if (existing.rowCount) return { queued: existing.rows[0].status !== 'suppressed', reason: 'duplicate' };
+  const count = Number((await env.t.query(`select count(*)::int n from outbound_messages m join crm_workflow_enrollments e on split_part(m.dedupe_key, ':', 2) = e.id::text
+    where e.workflow_id = $1 and e.business_id = $2 and e.contact_id = $3 and m.business_id = $2 and m.crm_contact_id = $3
+      and split_part(m.dedupe_key, ':', 1) = 'wf' and m.template_key in ('crm_workflow_sms', 'crm_workflow_email')`, [env.wf.id, env.business.id, env.contact.id])).rows[0].n);
+  if (count >= env.def.maxSendsPerContact) return { queued: false, reason: 'maximum_sends_reached' };
   await env.t.query('select app.outbox_put_crm($1,$2,$3,$4,$5,$6,$7,$8,$9)', [env.business.id, env.contact.id, ch, to, tpl, locale, r.subject || null, r.text, dk]);
+  const out = (await env.t.query('select status from outbound_messages where dedupe_key = $1 and business_id = $2 and crm_contact_id = $3', [dk, env.business.id, env.contact.id])).rows[0];
+  if (!out || out.status === 'suppressed') return { queued: false, reason: 'delivery_suppressed' };
+  return { queued: true, reason: 'queued' };
 }
 const needContact = (env: Env): Result | null => (env.contact ? null : { outcome: 'skipped', detail: { reason: 'no_contact' } });
 async function teamUsers(env: Env, ids: string[]) {
@@ -391,9 +403,11 @@ const H: Record<string, Handler> = {
     if (!env.settings.mailing_address) return { outcome: 'blocked', detail: { reason: 'sender_postal_address_missing' } };
     const sender = env.settings.sender_name || env.business.display_name;
     const token = unsubscribeToken(env.cfg, c.id);
-    await crmOutbox(env, 'email', c.email, 'crm_workflow_email', s.config.locale === 'es' ? 'es' : 'en',
+    const out = await crmOutbox(env, 'email', c.email, 'crm_workflow_email', s.config.locale === 'es' ? 'es' : 'en',
       { subject: merge(env, s.config.subject, 200), body: merge(env, linkify(env, String(s.config.body ?? '')), 20000), sender, address: env.settings.mailing_address, unsubscribe: `${env.cfg.API_PUBLIC_URL}/v1/crm-public/unsubscribe/${token}` },
       `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}`);
+    if (out.reason === 'duplicate') return { outcome: 'skipped', detail: { reason: 'duplicate' } };
+    if (!out.queued) return { outcome: 'blocked', detail: { reason: out.reason } };
     await activity(env, 'email', `Workflow email queued: ${merge(env, s.config.subject, 200)}`);
     return { detail: { queued: true, mode: env.cfg.COMMUNICATIONS_MODE } };
   },
@@ -408,9 +422,11 @@ const H: Record<string, Handler> = {
     const req = await createTestimonialRequest(env.t, env.cfg.PUBLIC_WEB_URL, env.business.id, c.id, null, 'workflow');
     const intro = merge(env, s.config.body || `Would you share a few words about working with ${sender}? It takes a minute.`, 5000);
     const token = unsubscribeToken(env.cfg, c.id);
-    await crmOutbox(env, 'email', c.email, 'crm_workflow_email', s.config.locale === 'es' ? 'es' : 'en',
+    const out = await crmOutbox(env, 'email', c.email, 'crm_workflow_email', s.config.locale === 'es' ? 'es' : 'en',
       { subject: merge(env, s.config.subject || `A quick favor from ${sender}`, 200), body: `${intro}\n\n${req.link}\n\nThe link works for 30 days.`, sender, address: env.settings.mailing_address,
         unsubscribe: `${env.cfg.API_PUBLIC_URL}/v1/crm-public/unsubscribe/${token}` }, `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}`);
+    if (out.reason === 'duplicate') return { outcome: 'skipped', detail: { reason: 'duplicate' } };
+    if (!out.queued) return { outcome: 'blocked', detail: { reason: out.reason } };
     return { detail: { requestId: req.id, queued: true, mode: env.cfg.COMMUNICATIONS_MODE } };
   },
   async send_sms(s, env) {
@@ -425,8 +441,10 @@ const H: Record<string, Handler> = {
       const at = nextWindow(env.now, tz, inWindow);
       return at ? { next: s.id, wait: { until: at }, outcome: 'waiting', detail: { reason: 'outside_texting_hours', resumeAt: at.toISOString() } } : { outcome: 'blocked', detail: { reason: 'no_texting_window' } };
     }
-    await crmOutbox(env, 'sms', c.phone, 'crm_workflow_sms', s.config.locale === 'es' ? 'es' : 'en',
+    const out = await crmOutbox(env, 'sms', c.phone, 'crm_workflow_sms', s.config.locale === 'es' ? 'es' : 'en',
       { sender: (env.settings.sender_name || env.business.display_name).slice(0, 40), body: merge(env, linkify(env, String(s.config.body ?? '')), 1000) }, `wf:${env.enr.id}:${s.id}:${env.enr.steps_run}`);
+    if (out.reason === 'duplicate') return { outcome: 'skipped', detail: { reason: 'duplicate' } };
+    if (!out.queued) return { outcome: 'blocked', detail: { reason: out.reason } };
     await activity(env, 'sms', 'Workflow text queued');
     return { detail: { queued: true, mode: env.cfg.COMMUNICATIONS_MODE } };
   },

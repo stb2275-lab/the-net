@@ -5,6 +5,8 @@ import { Icon } from '@/components/Icon';
 import { ApiNotice, Empty, PageHead } from '@/components/Bits';
 import { SponsoredSlot } from '@/components/SponsoredSlot';
 import { pageMeta } from '@/lib/seo';
+import { fullAccess, PREVIEW } from '@/lib/viewer';
+import { JoinTeaser } from '@/components/JoinTeaser';
 
 export const metadata = pageMeta('Member directory', 'Search the services, stories and industries of every active THE NET member business in Dallas–Fort Worth.', '/members');
 export const dynamic = 'force-dynamic';
@@ -17,7 +19,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
   const byShares = !!(sp.industry && /^\d+$/.test(sp.industry));
   if (byShares) { qs.set('industryId', sp.industry!); qs.set('sort', 'shares'); }
   if (sp.city) qs.set('city', sp.city.slice(0, 80)); // RR-147 (S25-0204): search by location (city or service area).
-  const [list, inds] = await Promise.all([api<{ businesses: any[] }>(`/v1/businesses?${qs}`, { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
+  const [full, list, inds] = await Promise.all([fullAccess(), api<{ businesses: any[] }>(`/v1/businesses?${qs}`, { auth: false }), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
   const top = inds.ok ? inds.data.industries.filter(i => !i.parentId) : [];
   const indName = (id: number) => inds.ok ? inds.data.industries.find(i => i.id === id)?.name : undefined;
   const chip = (id?: string) => { const p = new URLSearchParams(); if (sp.q) p.set('q', sp.q); if (sp.city) p.set('city', sp.city); if (id) p.set('industry', id); const s = p.toString(); return `/members${s ? `?${s}` : ''}`; };
@@ -43,7 +45,7 @@ export default async function Members({ searchParams }: { searchParams: Promise<
           ) : (
             <>{byShares ? <p className="small" data-testid="share-sort-note">Members who gave the most shares this month come first in this industry. A share is a post about another member, on THE NET or on social media. <Link href="/scoreboard">See the Share Scoreboard</Link></p> : null}
             <div className="grid g2">
-              {list.data.businesses.map(b => (
+              {list.data.businesses.slice(0, full ? undefined : PREVIEW.members).map(b => (
                 <Link key={b.id} href={`/m/${b.slug}`} className="card member">
                   <div className="avatar">{initials(b.name)}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -58,7 +60,8 @@ export default async function Members({ searchParams }: { searchParams: Promise<
                   <span className="avatar" style={{ width: 40, height: 40, background: 'transparent', color: 'var(--gold-700)' }}><Icon name="play" size={16} /></span>
                 </Link>
               ))}
-            </div></>
+            </div>
+            {!full && list.data.businesses.length > PREVIEW.members ? <JoinTeaser title="That's just the first few">Members see the whole directory, every search result and who does what across Dallas–Fort Worth. Join and you're in it too.</JoinTeaser> : null}</>
           )}
           {byShares ? null : <p className="small muted" style={{ marginTop: 24 }}>Pick an industry to see the members who gave the most shares this month first.</p>}
         </div>

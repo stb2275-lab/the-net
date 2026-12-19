@@ -14,6 +14,9 @@ const price = (l: any) => l.pricingMode === 'fixed' && l.priceCents != null ? mo
 
 // RR-147 (S25-0204): one public search across member businesses (name, services, industry, location), published products and services,
 // and public posts. A word that starts with # searches posts by hashtag. Only what members published for everyone is shown.
+import { fullAccess, PREVIEW } from '@/lib/viewer';
+import { JoinTeaser } from '@/components/JoinTeaser';
+
 export default async function Search({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const q = (sp.q ?? '').trim().slice(0, 120); const city = (sp.city ?? '').trim().slice(0, 80);
@@ -23,7 +26,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
   const bq = new URLSearchParams({ limit: '12' }); if (q && !tag) bq.set('q', q); if (city) bq.set('city', city); if (ind) bq.set('industryId', ind);
   const lq = new URLSearchParams({ limit: '12' }); if (q && !tag) lq.set('q', q);
   const pq = new URLSearchParams({ limit: '10' }); if (tag) pq.set('hashtag', tag); else if (q) pq.set('q', q);
-  const inds = await api<{ industries: any[] }>('/v1/industries', { auth: false });
+  const [full, inds] = await Promise.all([fullAccess(), api<{ industries: any[] }>('/v1/industries', { auth: false })]);
   const [biz, lis, posts] = any ? await Promise.all([
     api<{ businesses: any[] }>(`/v1/businesses?${bq}`, { auth: false }),
     q && !tag && !city && !ind ? api<{ listings: any[] }>(`/v1/listings?${lq}`, { auth: false }) : Promise.resolve(null),
@@ -48,7 +51,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
           {(city || ind) && q ? <p className="small muted">With a location or industry, the search covers member businesses.</p> : null}
 
           {biz ? <div data-testid="search-businesses" style={{ marginTop: 24 }}><h2>Member businesses</h2>
-            {!biz.ok ? <ApiNotice error={biz} /> : biz.data.businesses.length ? <div className="grid g2">{biz.data.businesses.map((b: any) => (
+            {!biz.ok ? <ApiNotice error={biz} /> : biz.data.businesses.length ? <div className="grid g2">{biz.data.businesses.slice(0, full ? undefined : PREVIEW.members).map((b: any) => (
               <Link key={b.id} href={`/m/${b.slug}`} className="card member" data-testid="search-business">
                 <div className="avatar">{initials(b.name)}</div>
                 <div style={{ flex: 1, minWidth: 0 }}><b>{b.name}</b><div className="small muted">{[b.city, b.region].filter(Boolean).join(', ')}</div>
@@ -59,7 +62,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
           </div> : null}
 
           {lis ? <div data-testid="search-listings" style={{ marginTop: 24 }}><h2>Products and services</h2>
-            {!lis.ok ? <ApiNotice error={lis} /> : lis.data.listings.length ? <div className="grid g3">{lis.data.listings.map((l: any) => (
+            {!lis.ok ? <ApiNotice error={lis} /> : lis.data.listings.length ? <div className="grid g3">{lis.data.listings.slice(0, full ? undefined : PREVIEW.listings).map((l: any) => (
               <Link key={l.id} href={`/exchange/ask/${l.id}`} className="card" data-testid="search-listing">
                 <b>{l.name}</b><div className="small muted">{l.kind === 'product' ? 'Product' : 'Service'}{l.category ? ` · ${l.category}` : ''}{l.businessName ? ` · ${l.businessName}` : ''}</div>
                 <div className="small">{price(l)}</div>
@@ -69,7 +72,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
 
           {posts ? <div data-testid="search-posts" style={{ marginTop: 24 }}><h2>{tag ? `Posts tagged #${tag}` : 'Posts'}</h2>
             {tags.length ? <div className="chips" aria-label="Hashtags">{tags.map(t => <Link key={t} className="chip" href={`/search?q=${encodeURIComponent('#' + t)}`} data-testid="search-tag">#{t}</Link>)}</div> : null}
-            {!posts.ok ? <ApiNotice error={posts} /> : posts.data.posts.length ? posts.data.posts.map((p: any) => (
+            {!posts.ok ? <ApiNotice error={posts} /> : posts.data.posts.length ? posts.data.posts.slice(0, full ? undefined : PREVIEW.posts).map((p: any) => (
               <article key={p.id} className="card" style={{ marginBottom: 12 }} data-testid="search-post">
                 <p className="small muted" style={{ margin: 0 }}>{p.business ? (p.business.slug ? <Link href={`/m/${p.business.slug}`}>{p.business.name}</Link> : p.business.name) : p.author.name} · <Link href={`/social/p/${p.id}`}>{dateParts(p.publishedAt).full}</Link></p>
                 <p style={{ whiteSpace: 'pre-line' }}>{p.body.length > 400 ? `${p.body.slice(0, 400)}…` : p.body}</p>
@@ -77,6 +80,8 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
               : <p className="muted">No public post matches.</p>}
             {posts.ok && posts.data.posts.length === 10 ? <p><Link href={tag ? `/social?tag=${encodeURIComponent(tag)}` : `/social?q=${encodeURIComponent(q)}`}>See more posts</Link></p> : null}
           </div> : null}
+          {!full && any && ((biz?.ok && biz.data.businesses.length > PREVIEW.members) || (lis?.ok && lis.data.listings.length > PREVIEW.listings) || (posts?.ok && posts.data.posts.length > PREVIEW.posts))
+            ? <JoinTeaser title="Members see every result">You're seeing the first few. Members search everyone in the network and every post and offer.</JoinTeaser> : null}
         </div>
       </section>
     </>

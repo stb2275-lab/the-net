@@ -27,7 +27,7 @@ describe('Homepage sections', () => {
     const r = await anon(); expect(r.statusCode).toBe(200);
     expect(r.json().sections.map((s: any) => s.key)).toEqual(KEYS);
     expect(r.json().sections.every((s: any) => s.visible && s.heading === s.defaultHeading)).toBe(true);
-    expect(r.json().sections.find((s: any) => s.key === 'events').heading).toBe('On the calendar');
+    expect(r.json().sections.find((s: any) => s.key === 'events').heading).toBe('Coming up');
   });
 
   it('an administrator hides, reorders and renames sections; a blank heading keeps the standard one; the save is audited', async () => {
@@ -39,7 +39,7 @@ describe('Homepage sections', () => {
     expect(v.find((s: any) => s.key === 'events').heading).toBe('Coming up at THE NET');
     expect(v.find((s: any) => s.key === 'members').heading).toBe('Our members');
     const a = (await sys(`select detail from audit_log where action = 'homepage.sections_update' and actor_user_id = $1 order by at desc, id desc limit 1`, [admin.id])).rows[0];
-    expect(a.detail.sections.find((s: any) => s.key === 'how')).toEqual({ key: 'how', visible: false, position: 10, heading: 'Membership, by design' });
+    expect(a.detail.sections.find((s: any) => s.key === 'how')).toEqual({ key: 'how', visible: false, position: 10, heading: 'How joining works' });
   });
 
   it('members cannot change the homepage, and every section must be given', async () => {

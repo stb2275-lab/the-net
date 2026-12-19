@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 export async function startCheckout(form: FormData) {
   const purpose = String(form.get('purpose'));
   const back = String(form.get('back') ?? '/portal/payments');
-  const safeBack = back.startsWith('/portal/') ? back : '/portal/payments';
+  const safeBack = back.startsWith('/portal/') || back === '/join/pay' ? back : '/portal/payments';
   const body: Record<string, string> = { purpose };
   for (const k of ['businessId', 'planId', 'applicationId', 'registrationId']) { const v = String(form.get(k) ?? ''); if (v) body[k] = v; }
   const r = await api<{ url: string }>('/v1/payments/checkout', { method: 'POST', body, timeoutMs: 30_000 });

@@ -16,7 +16,7 @@ beforeAll(async () => {
   owner = await register(t, 'Free Member Owner');
   biz = await makeBusiness(t, owner, 'Free Member Co');
   const ap = await inj(owner, 'POST', '/v1/membership/applications', { businessId: biz.id, attest: true });
-  expect((await inj(admin, 'POST', `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve' })).statusCode).toBe(200);
+  expect((await inj(admin, 'POST', `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve', payOutside: 'Pays the office by check' })).statusCode).toBe(200);
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 
@@ -87,7 +87,7 @@ describe('complimentary membership', () => {
       paidOwner = await register(t, 'Paying Member Owner');
       paidBiz = await makeBusiness(t, paidOwner, 'Paying Member Co');
       const ap = await inj(paidOwner, 'POST', '/v1/membership/applications', { businessId: paidBiz.id, attest: true });
-      await inj(admin, 'POST', `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve' });
+      await inj(admin, 'POST', `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve', payOutside: 'Pays the office by check' });
       const paid = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
       expect((await inj(admin, 'POST', `/v1/admin/memberships/${paidBiz.id}/manual-payment`, { planId: typeOne, paidThrough: paid, reference: 'Check 3001' })).statusCode).toBe(200);
       ownPlan = typeOne;

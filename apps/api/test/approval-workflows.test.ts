@@ -45,7 +45,7 @@ describe('two approvals', () => {
     const apply = async (name: string) => { const u = await register(t, `${name} Owner`); const b = await makeBusiness(t, u, name);
       return (await go(u, 'POST', '/v1/membership/applications', { businessId: b.id, attest: true })).json().applicationId as string; };
     const one = await apply(`Two Step ${n}`);
-    const dec = (u: User, id: string, decision = 'approve') => go(u, 'POST', `/v1/admin/applications/${id}/decision`, { decision });
+    const dec = (u: User, id: string, decision = 'approve') => go(u, 'POST', `/v1/admin/applications/${id}/decision`, { decision, ...(decision === 'approve' ? { payOutside: 'Pays the office by check' } : {}) });
     expect((await dec(m1, one)).json()).toEqual({ ok: true, status: 'awaiting_second_approval', approvals: 1, needed: 2 });
     expect((await sys('select status from membership_applications where id = $1', [one])).rows[0].status).toBe('submitted');
     const listed = (await go(m2, 'GET', '/v1/admin/applications?status=submitted')).json();

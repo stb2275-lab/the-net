@@ -57,7 +57,7 @@ describe('Duplicate accounts', () => {
     await expect(sys('select * from app.possible_duplicates($1)', [byName.biz])).rejects.toThrow(/permission denied/);
 
     // Approval stays the reviewer's decision (one owner may run more than one business); the audit row keeps what was shown.
-    expect((await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${samePerson.app}/decision`, headers: admin.auth, payload: { decision: 'approve' } })).statusCode).toBe(200);
+    expect((await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${samePerson.app}/decision`, headers: admin.auth, payload: { decision: 'approve', payOutside: 'Pays the office by check' } })).statusCode).toBe(200);
     const au = (await sys(`select detail from audit_log where target_id = $1 and action = 'membership.application_approved'`, [samePerson.app])).rows[0];
     // The second venture's owner also shares the phone number given to the Phone Twin applicant, so both are listed.
     expect(au.detail.possibleDuplicates).toEqual([{ businessId: first.business.id, reasons: ['Same person is an owner or team member'] }, { businessId: byPhone.biz, reasons: ['Same phone number'] }]);

@@ -5,6 +5,7 @@ import { dateParts, money } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Pick, Check, Flash, Hidden, Tag, Tabs, human } from '@/components/portal/Kit';
+import { FREE_REASONS, freeReasonLabel } from '@/lib/free-reasons';
 
 const TABS: [string, string][] = [['applications', 'Applications'], ['membership', 'Membership types and drive'], ['courses', 'Course approvals'], ['eic', 'Economic Intelligence Center'], ['industries', 'Industry intelligence'], ['network', 'Network revenue'], ['stats', 'Public statistics'], ['ledger', 'Revenue ledger'],
   ['agents', 'AI agents'], ['calls', 'Calls'], ['spotlight', 'Spotlight and sponsors'], ['contact', 'Contact messages'], ['branding', 'Branding'], ['homepage', 'Homepage sections'], ['promotion', 'Weekly promotion'], ['calendar', 'Publishing calendar'], ['referrals', 'Referral activity'], ['onboarding', 'Onboarding'], ['campaigns', 'Member campaigns'], ['crmperms', 'CRM permissions'], ['approvals', 'Approval workflows'], ['communities', 'Communities, bids and grants'], ['chapters', 'Chapters and partners'], ['deletions', 'Account deletion'], ['privacy', 'Privacy requests'], ['incidents', 'Security incidents'], ['health', 'System health'], ['controls', 'Controls and audit']];
@@ -60,8 +61,13 @@ async function Applications({ back, status }: { back: string; status: string }) 
   if (guard(r)) return <Denied />;
   if (!r.ok) return <ApiNotice error={r} />;
   const here = `${back}&status=${status}`;
+  const refunds = await api<{ refunds: any[] }>('/v1/admin/refunds');
   return (
     <>
+      {refunds.ok && refunds.data.refunds.length ? <div className="panel" data-testid="refunds-due"><h2>Refunds owed</h2>
+        <p className="small muted">Card payments THE NET owes back, such as the first dues of an application that was not approved. Refund each one in Stripe, then record the Stripe refund number here.</p>
+        {refunds.data.refunds.map(f => <div key={f.paymentId} className="row" data-testid="refund-row"><div><b>{money(f.amountCents)}</b> to {f.payer}{f.business ? `, ${f.business}` : ''}. {f.reason}</div>
+          <Act path={`/v1/admin/refunds/${f.paymentId}/done`} back={here}><Field label="Stripe refund number" name="reference" required placeholder="re_" /><Btn>Record refund</Btn></Act></div>)}</div> : null}
       <nav className="chips">{['submitted', 'under_review', 'approved', 'rejected'].map(s => <a key={s} className="chip" aria-current={s === status ? 'true' : undefined} href={`${back}&status=${s}`}>{human(s)}</a>)}</nav>
       {r.data.applications.length ? r.data.applications.map(a => (
         <div key={a.id} className="panel"><h3>{a.business.name} <Tag gold>{human(a.status)}</Tag></h3>
@@ -72,8 +78,25 @@ async function Applications({ back, status }: { back: string; status: string }) 
           {a.possibleDuplicates?.length ? <div className="flash err" role="note" data-testid="possible-duplicates"><b>Check before approving: this may be a business or person already in THE NET.</b>
             <ul className="small">{a.possibleDuplicates.map((d: any) => <li key={d.businessId}>{d.name} ({human(d.status)}): {d.reasons.join('; ')}</li>)}</ul>
             <span className="small">One owner may run more than one business. Approve only when this is a different business.</span></div> : null}
-          {['submitted', 'under_review'].includes(a.status) ? <div className="btns">{(['approve', 'under_review', 'reject'] as const).map(d => (
-            <Act key={d} path={`/v1/admin/applications/${a.id}/decision`} back={here}><input type="hidden" name="decision" value={d} /><input name="note" placeholder="Note to the applicant" aria-label="Decision note" /><Btn kind={d === 'approve' ? 'gold' : 'quiet'}>{d === 'under_review' ? 'Mark under review' : human(d)}</Btn></Act>))}</div> : null}
+          {a.payment?.paid ? <p className="small" data-testid="app-paid"><b>First dues paid by card: {money(a.payment.amountCents)}{a.payment.paidAt ? ` on ${dateParts(a.payment.paidAt).long}` : ''}.</b> Approving starts the membership today for the period paid. Turning it down puts the payment on the refunds list. Stripe test mode.</p>
+            : ['submitted', 'under_review'].includes(a.status) ? <p className="small" data-testid="app-unpaid"><b>Not paid yet.</b> Membership is paid, so this applicant joins only by paying on the sign-up page, by paying the office directly, or with a free membership you grant for a reason.</p>
+            : a.payment?.payOutside ? <p className="small">Approved to pay the office: {a.payment.payOutside}</p> : null}
+          {['submitted', 'under_review'].includes(a.status) ? <>
+            {a.payment?.paid ? <div className="btns"><Act path={`/v1/admin/applications/${a.id}/decision`} back={here}><input type="hidden" name="decision" value="approve" /><input name="note" placeholder="Note to the applicant" aria-label="Decision note" /><Btn kind="gold">Approve</Btn></Act></div>
+              : <div className="grid g2" data-testid="unpaid-approve">
+                <Act path={`/v1/admin/applications/${a.id}/decision`} back={here}><input type="hidden" name="decision" value="approve" />
+                  <Field label="How they pay the office" name="payOutside" required placeholder="Such as by check at the office" />
+                  <input name="note" placeholder="Note to the applicant" aria-label="Decision note" /><Btn kind="gold">Approve, pays the office</Btn>
+                  <p className="small muted">The membership stays approved but not paid until you record the payment under Membership.</p></Act>
+                <Act path={`/v1/admin/applications/${a.id}/decision`} back={here}><input type="hidden" name="decision" value="approve" />
+                  <Pick label="Why it is free" name="freeCategory" required options={FREE_REASONS} />
+                  <Field label="Written reason" name="freeReason" required placeholder="Such as accepted into the spring incubator cohort" />
+                  <Field label="Last free day, if any" name="freeUntil" type="date" />
+                  <input name="note" placeholder="Note to the applicant" aria-label="Decision note" /><Btn>Approve as a free membership</Btn></Act>
+              </div>}
+            <div className="btns">{(['under_review', 'reject'] as const).map(d => (
+              <Act key={d} path={`/v1/admin/applications/${a.id}/decision`} back={here}><input type="hidden" name="decision" value={d} /><input name="note" placeholder="Note to the applicant" aria-label="Decision note" /><Btn kind="quiet">{d === 'under_review' ? 'Mark under review' : human(d)}</Btn></Act>))}</div>
+          </> : null}
         </div>)) : <div className="panel"><p className="muted">No applications in this list.</p></div>}
     </>
   );
@@ -582,11 +605,12 @@ async function MembershipAdmin({ back, q }: { back: string; q?: string }) {
         <p className="small muted">{r.data.membersTotal > members.length ? `Showing ${members.length} of ${r.data.membersTotal} members${q ? ' that match' : ''}. Find a member by business name to see the rest.` : `${r.data.membersTotal} ${r.data.membersTotal === 1 ? 'member' : 'members'}${q ? ` matching “${q}”` : ''}.`}</p>
         <p className="small muted">Record drive dues received by check, cash or bank transfer. Card payments stay off until approved. Let in for free gives a member standing with no dues and no renewal reminders, with complete access or the access of one membership type. Enter the reason, and a last free day if there is one. When the free period ends, on that day or when ended here, the member returns to their own type, and to paid standing if dues they paid still run.</p>
         {members.length ? members.map((m: any) => (
-          <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Complimentary</Tag> : null} {m.grace ? <span data-testid="roster-grace"><Tag gold>{`Grace period until ${longDate(m.grace.lastDay)}`}</Tag></span> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.access === 'complete' ? 'complete access' : `access of ${typeName.get(m.planId) ?? 'the chosen type'}`} · no renewal reminders · ${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>
+          <div key={m.businessId} className="row"><div><b>{m.name}</b> <Tag>{human(m.status)}</Tag> {m.driveId ? <Tag gold>Drive member</Tag> : null} {m.complimentary ? <Tag gold>Complimentary</Tag> : null} {m.grace ? <span data-testid="roster-grace"><Tag gold>{`Grace period until ${longDate(m.grace.lastDay)}`}</Tag></span> : null}<div className="small muted">{m.planId ? typeName.get(m.planId) ?? 'Earlier plan' : 'No type chosen'}{m.complimentary ? ` · no dues${m.complimentary.until ? ` through ${longDate(m.complimentary.until)}` : ' until ended'} · ${m.complimentary.access === 'complete' ? 'complete access' : `access of ${typeName.get(m.planId) ?? 'the chosen type'}`} · no renewal reminders · ${m.complimentary.category && m.complimentary.category !== 'other' ? freeReasonLabel(m.complimentary.category) + ': ' : ''}${m.complimentary.reason}` : m.paidThrough ? ` · paid through ${longDate(m.paidThrough)}` : ''}</div>
             {m.complimentary ? (
               <Act path={`/v1/admin/membership/complimentary/${m.businessId}/end`} back={back} inline><input name="reason" required minLength={5} aria-label="Reason for ending the free membership" /> <Btn kind="quiet">End free membership</Btn></Act>
             ) : m.status !== 'suspended' ? (
               <Act path={`/v1/admin/membership/complimentary/${m.businessId}`} back={back} inline>
+                <select name="category" required defaultValue="" aria-label="Why it is free"><option value="" disabled>Why it is free</option>{FREE_REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                 <input name="reason" required minLength={5} aria-label="Reason for letting this member in for free" /> <input type="date" name="until" aria-label="Last free day (blank for no end date)" />
                 <select name="access" defaultValue="complete" aria-label="Access while free"><option value="complete">Complete access</option><option value="type">Access of a membership type</option></select>
                 <select name="planId" defaultValue="" aria-label="Membership type for type access"><option value="">Membership type</option>{types.filter((x: any) => x.tierRank).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select> <Btn kind="quiet">Let in for free</Btn></Act>) : null}</div>

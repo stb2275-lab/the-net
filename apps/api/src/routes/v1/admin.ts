@@ -6,6 +6,8 @@ import { bad, notFound, conflict } from '../../lib/errors.js';
 import { requirePerm } from '../../lib/guard.js';
 import { creditReferral } from './referral-leaders.js';
 import { approvalStep, clearApprovals } from '../../lib/approvals.js';
+import { COMP_CATEGORIES, grantComplimentary } from './membership-program.js';
+import { notify } from '../../lib/notify.js';
 
 const uuid = z.string().uuid();
 
@@ -25,7 +27,9 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
       const votes = (await t.query(`select v.target_id, coalesce(p.display_name, 'Administrator') name from approval_votes v left join public_people p on p.id = v.approver_user_id
         where v.kind = 'membership_application' and v.target_id = any($1::uuid[]) order by v.created_at`, [r.rows.map(x => x.id)])).rows;
       const need = (await t.query(`select coalesce((select approvals_required from approval_policies where association_id = app.cur_assoc() and kind = 'membership_application'), 1) n`)).rows[0].n;
+      const pays = new Map((await t.query(`select * from app.application_payments($1::uuid[])`, [r.rows.map(x => x.id)])).rows.map(p => [p.application_id, p]));
       return { approvalsRequired: need, applications: r.rows.map(x => ({ id: x.id, status: x.status, submittedAt: x.submitted_at, answers: x.answers, possibleDuplicates: dups.get(x.id) ?? [],
+        payment: pays.has(x.id) ? { paid: true, status: pays.get(x.id).status, amountCents: pays.get(x.id).amount_cents, description: pays.get(x.id).description, paidAt: pays.get(x.id).paid_at } : { paid: false, payOutside: x.pay_outside_note ?? null },
         approvedBy: votes.filter(v => v.target_id === x.id).map(v => v.name),
         invitedBy: x.invited_by ? { name: x.invited_by, source: x.referral_source ?? (x.bring_three_invite_id ? 'bring_three' : null) } : null,
         business: { id: x.business_id, name: x.display_name, legalName: x.legal_name, slug: x.slug, city: x.city, region: x.region, website: x.website, services: x.services_text },
@@ -34,13 +38,23 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.post('/applications/:id/decision', { schema: { tags: ['admin'], params: z.object({ id: uuid }),
-    body: z.object({ decision: z.enum(['approve', 'reject', 'under_review']), note: z.string().max(1000).optional() }) } }, async (req) => {
+    // Steven, 19 December 2026: no one joins without paying. An application is approved with its card payment, as a free membership
+    // granted for a reason, or with a note that the member pays the office outside the online checkout (the existing manual dues record).
+    body: z.object({ decision: z.enum(['approve', 'reject', 'under_review']), note: z.string().max(1000).optional(),
+      freeCategory: z.enum(COMP_CATEGORIES).optional(), freeReason: z.string().trim().min(5).max(500).optional(), freeUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      payOutside: z.string().trim().min(5).max(500).optional() }) } }, async (req) => {
     const a = req.requireUser();
+    if (!!req.body.freeCategory !== !!req.body.freeReason) throw bad('free_needs_reason', 'A free membership needs both the reason it is free and a written note.');
+    const comp = req.body.freeCategory && req.body.freeReason ? { category: req.body.freeCategory, reason: req.body.freeReason, until: req.body.freeUntil, access: 'complete' as const } : null;
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'members.approve');
       const x = (await t.query(`select * from membership_applications where id = $1 for update`, [req.params.id])).rows[0];
       if (!x) throw notFound('application');
       if (!['submitted', 'under_review'].includes(x.status)) throw conflict('already_decided');
+      if (req.body.decision === 'approve' && comp && req.body.payOutside) throw bad('one_way_to_join', 'Choose either a free membership or payment outside the checkout, not both.');
+      if (req.body.decision === 'approve' && !x.paid_payment_id && !comp && !req.body.payOutside)
+        throw conflict('application_not_paid', 'This applicant has not paid the first dues. Approve it as a free membership with a reason, or note that the member pays the office outside the online checkout.');
+      if (req.body.decision === 'approve' && comp) await requirePerm(req, t, 'subscriptions.manage');
       // RR-119: when the office requires two approvals, the first administrator's approval is recorded and the application waits for a second.
       if (req.body.decision === 'approve') {
         const step = await approvalStep(t, 'membership_application', x.id, a.userId);
@@ -55,6 +69,15 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         await t.query(`insert into memberships(business_id, status) values ($1,'approved_unpaid') on conflict (business_id) do update set status = 'approved_unpaid', canceled_at = null, cancel_at_period_end = false
           where memberships.status in ('canceled','expired')`, [x.business_id]);
         await creditReferral(t, x);
+        if (x.paid_payment_id) await t.query('select app.activate_paid_application($1)', [x.id]);
+        else if (comp) await grantComplimentary(t, a.userId, x.business_id, comp);
+        else if (req.body.payOutside) await t.query('update membership_applications set pay_outside_note = $2 where id = $1', [x.id, req.body.payOutside]);
+      }
+      let refund: string | null = null;
+      if (status === 'rejected' && x.paid_payment_id) {
+        refund = (await t.query('select app.application_refund_due($1, $2) id', [x.id, 'Application not approved'])).rows[0].id;
+        if (refund) await notify(t, { userId: x.applicant_user_id, event: 'payment.refund_due', title: 'Your membership payment will be refunded',
+          body: 'Your application was not approved. The membership office refunds your card payment to the same card. Stripe test mode: no real money moved.', link: '/join/pay', dedupeKey: `refund:${refund}` });
       }
       if (status !== 'under_review') {
         const u = (await t.query('select email, display_name, locale from users where id = $1', [x.applicant_user_id])).rows[0];
@@ -63,8 +86,10 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
           locale: u.locale, vars: { name: u.display_name, business: b.display_name, note: req.body.note ?? '', link: `${app.cfg.PUBLIC_WEB_URL}/portal` }, dedupeKey: `app-decision:${x.id}` });
       }
       const dup = (await t.query('select business_id, reasons from app.possible_duplicates($1)', [x.business_id])).rows.map(d => ({ businessId: d.business_id, reasons: d.reasons }));
-      await audit(t, { actor: a.userId, action: 'membership.application_' + status, targetType: 'application', targetId: x.id, businessId: x.business_id, detail: { note: req.body.note ?? null, possibleDuplicates: dup } });
-      return { ok: true, status };
+      await audit(t, { actor: a.userId, action: 'membership.application_' + status, targetType: 'application', targetId: x.id, businessId: x.business_id,
+        detail: { note: req.body.note ?? null, possibleDuplicates: dup, paid: !!x.paid_payment_id, complimentary: status === 'approved' && !x.paid_payment_id && comp ? comp.category ?? 'other' : null,
+          payOutside: status === 'approved' && !x.paid_payment_id && !comp ? req.body.payOutside ?? null : null, refundDue: refund } });
+      return { ok: true, status, ...(refund ? { refundDue: refund } : {}) };
     });
   });
 
@@ -77,6 +102,26 @@ export const adminRoutes: FastifyPluginAsyncZod = async (app) => {
         [req.params.id, req.body.status, a.userId]);
       if (!r.rowCount) throw notFound('business');
       await audit(t, { actor: a.userId, action: 'business.verification_' + req.body.status, targetType: 'business', targetId: req.params.id, businessId: req.params.id, detail: { evidence: req.body.evidence } });
+      return { ok: true };
+    });
+  });
+
+  // Card payments THE NET owes back, such as the first dues of an application that was not approved. The office refunds them in Stripe
+  // (test mode) and records the refund here.
+  app.get('/refunds', { schema: { tags: ['admin'] } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'subscriptions.manage');
+      const r = (await t.query('select * from app.refunds_due()')).rows;
+      return { refunds: r.map(x => ({ paymentId: x.payment_id, amountCents: x.amount_cents, description: x.description, reason: x.refund_reason, payer: x.payer, payerEmail: x.payer_email, business: x.business, paidAt: x.paid_at, stripePaymentIntent: x.stripe_payment_intent })) };
+    });
+  });
+  app.post('/refunds/:paymentId/done', { schema: { tags: ['admin'], params: z.object({ paymentId: uuid }), body: z.object({ reference: z.string().trim().min(3).max(200) }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'subscriptions.manage');
+      if (!(await t.query('select app.record_refund($1, $2) ok', [req.params.paymentId, req.body.reference])).rows[0].ok) throw notFound('refund');
+      await audit(t, { actor: a.userId, action: 'payment.refund_recorded', targetType: 'payment', targetId: req.params.paymentId, detail: { reference: req.body.reference, testMode: true } });
       return { ok: true };
     });
   });

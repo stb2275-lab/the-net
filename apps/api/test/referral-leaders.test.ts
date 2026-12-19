@@ -13,7 +13,7 @@ async function applicant(name: string, referredBy?: unknown) {
   const ap = await inj(u, 'POST', '/v1/membership/applications', { businessId: biz.id, attest: true, ...(referredBy ? { referredBy } : {}) });
   return { u, biz, ap };
 }
-const approve = async (applicationId: string) => (await inj(admin, 'POST', `/v1/admin/applications/${applicationId}/decision`, { decision: 'approve' })).statusCode;
+const approve = async (applicationId: string) => (await inj(admin, 'POST', `/v1/admin/applications/${applicationId}/decision`, { decision: 'approve', payOutside: 'Pays the office by check' })).statusCode;
 
 beforeAll(async () => {
   t = await makeApp();

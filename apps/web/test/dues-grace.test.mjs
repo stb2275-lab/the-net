@@ -27,7 +27,7 @@ test('grace period setting, member notice, roster tag and lapse', async () => {
     const j = await fetch(WEB + '/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, name: 'Grace Owner', business: name, city: 'Dallas', industry: String(ind), services: 'Grace period test', attest: true }) });
     assert.equal(j.status, 201, await j.clone().text());
     const ap = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications.find(a => a.business.name === name);
-    assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve' }) })).status < 300);
+    assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve', payOutside: 'Pays the office by check' }) })).status < 300);
     const today = (await db.query(`select to_char((now() at time zone 'America/Chicago')::date, 'YYYY-MM-DD') d`)).rows[0].d;
     const shift = (k) => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
     await db.query(`update memberships set status = 'active', paid_through = $2::date, grace_until = null where business_id = $1`, [ap.business.id, shift(-3)]);

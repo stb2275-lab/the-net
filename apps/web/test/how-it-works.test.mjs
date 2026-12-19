@@ -25,7 +25,7 @@ test('How it works shows four numbered text steps with readable colors and no pi
         bg: getComputedStyle(e).backgroundColor, color: getComputedStyle(p).color };
     }));
     assert.deepEqual(steps.map(s => s.num), ['1', '2', '3', '4']);
-    assert.deepEqual(steps.map(s => s.title), ['Apply', 'Tell your story', 'Bring three, get three', 'Measure what it brings']);
+    assert.deepEqual(steps.map(s => s.title), ['Apply and pay', 'Set up your page', 'Bring three, get three', 'Tell us what it made you']);
     const lum = (c) => { const [r, g, bl] = c.match(/[\d.]+/g).map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255; };
     for (const s of steps) {
       assert.ok(s.text.length > 40, 'step has its description');

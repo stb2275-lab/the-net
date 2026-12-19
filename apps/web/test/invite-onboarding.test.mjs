@@ -40,9 +40,11 @@ test('invitation link and QR, invited by on the application, onboarding tab and 
     assert.match(await card.getByTestId('invited-by').innerText(), new RegExp(`Invited by ${biz.name} \\(invitation link\\)`));
     const ap = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications.find(a => a.business.name === name);
     newBiz = ap.business;
-    await card.getByRole('button', { name: 'Approve' }).click();
+    assert.match(await card.getByTestId('app-unpaid').innerText(), /Not paid yet/);
+    await card.getByLabel('Why it is free').selectOption('incubator');
+    await card.getByLabel('Written reason').fill('Onboarding website test');
+    await card.getByRole('button', { name: 'Approve as a free membership' }).click();
     await p.locator('.panel', { has: p.getByRole('heading', { name: new RegExp(name) }) }).waitFor({ state: 'detached' });
-    assert.ok((await fetch(API + `/v1/admin/membership/complimentary/${newBiz.id}`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Onboarding website test' }) })).status < 300);
     await p.goto(WEB + '/portal/crm?tab=referral');
     assert.match(await p.getByTestId('invite-link-counts').innerText(), new RegExp(`, ${before.approved + 1} approved$`));
 

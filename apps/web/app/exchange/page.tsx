@@ -10,8 +10,12 @@ export const dynamic = 'force-dynamic';
 const price = (l: any) => l.pricingMode === 'fixed' && l.priceCents != null ? money(l.priceCents, l.currency)
   : l.pricingMode === 'range' && l.priceMinCents != null ? `${money(l.priceMinCents, l.currency)} to ${money(l.priceMaxCents, l.currency)}` : 'Request a quote';
 
+import { fullAccess, PREVIEW } from '@/lib/viewer';
+import { JoinTeaser } from '@/components/JoinTeaser';
+
 export default async function Exchange({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const sp = await searchParams;
+  const full = await fullAccess();
   const r = await api<{ listings: any[] }>(`/v1/listings?limit=30${sp.q ? `&q=${encodeURIComponent(sp.q.slice(0, 120))}` : ''}`, { auth: false });
   return (
     <>
@@ -29,7 +33,7 @@ export default async function Exchange({ searchParams }: { searchParams: Promise
           </form>
           {!r.ok ? <ApiNotice error={r} /> : r.data.listings.length ? (
             <div className="grid g3">
-              {r.data.listings.map(l => (
+              {r.data.listings.slice(0, full ? undefined : PREVIEW.listings).map(l => (
                 <div key={l.id} className="card">
                   <span className="tag">{l.kind}</span>
                   <h3 style={{ marginTop: 12 }}>{l.name}</h3>
@@ -43,7 +47,9 @@ export default async function Exchange({ searchParams }: { searchParams: Promise
                 </div>
               ))}
             </div>
-          ) : <Empty title="Storefronts open as members publish them">Member pricing is shown to signed-in active members.</Empty>}
+          ) : null}
+          {r.ok && !full && r.data.listings.length > PREVIEW.listings ? <JoinTeaser title="Members see every storefront">The full Exchange, the Business Wanted board and trading services with other members are for members.</JoinTeaser> : null}
+          {r.ok && !r.data.listings.length ? <Empty title="Storefronts open as members publish them">Member pricing is shown to signed-in active members.</Empty> : null}
         </div>
       </section>
     </>

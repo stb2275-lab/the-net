@@ -25,7 +25,7 @@ test('download my data after a membership ends', async () => {
       const j = await fetch(WEB + '/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, name: 'Ended Owner', business: name, city: 'Dallas', industry: String(ind), services: 'Export test', attest: true }) });
       assert.equal(j.status, 201, await j.clone().text());
       const ap = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications.find(a => a.business.name === name);
-      assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision, note: decision === 'reject' ? 'Outside the service area' : undefined }) })).status < 300);
+      assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision, note: decision === 'reject' ? 'Outside the service area' : undefined, payOutside: decision === 'approve' ? 'Pays the office by check' : undefined }) })).status < 300);
       const tok = (await (await fetch(API + '/v1/auth/login', { method: 'POST', headers: base, body: JSON.stringify({ email, password, client: 'mobile' }) })).json()).token;
       const c = await b.newContext({ acceptDownloads: true }); await c.addCookies([{ name: 'thenet_session', value: tok, url: WEB }]);
       return { name, biz: ap.business.id, page: await c.newPage() };

@@ -17,7 +17,7 @@ async function member(name: string) {
   const u = await register(t, name + ' Owner');
   const b = await post(u, '/v1/businesses', { legalName: name + ' LLC', displayName: name, primaryIndustryId: await industryId(t), city: 'Dallas', region: 'TX', servicesText: 'Commercial roofing and repair' });
   const ap = await post(u, '/v1/membership/applications', { businessId: b.json().id, attest: true });
-  expect((await post(owner, `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve' })).statusCode).toBe(200);
+  expect((await post(owner, `/v1/admin/applications/${ap.json().applicationId}/decision`, { decision: 'approve', payOutside: 'Pays the office by check' })).statusCode).toBe(200);
   return { user: u, businessId: b.json().id as string };
 }
 

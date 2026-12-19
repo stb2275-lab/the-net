@@ -9,9 +9,9 @@ export function JoinForm({ industries, referrers = [], refSlug, refName }: { ind
     const r = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(f) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) setState({ busy: false, err: j.message ?? 'The application could not be sent.' });
-    else setState({ busy: false, done: true });
+    else { setState({ busy: false, done: true }); window.location.assign('/join/pay'); }
   }
-  if (state.done) return <p className="ok" role="status">Your application is in. The membership office reviews every application and will contact you with a decision.</p>;
+  if (state.done) return <p className="ok" role="status">Your application is saved. Next, pay your first dues to finish joining.</p>;
   return (
     <form onSubmit={submit}>
       <div className="grid g2" style={{ gap: 12 }}>
@@ -28,7 +28,7 @@ export function JoinForm({ industries, referrers = [], refSlug, refName }: { ind
       <div className="field"><label htmlFor="services">What your business does</label><textarea id="services" name="services" required maxLength={4000} /></div>
       <div className="field"><label htmlFor="password">Create a password</label><input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} /></div>
       <label className="check" style={{ fontWeight: 400, letterSpacing: 0 }}><input type="checkbox" name="attest" required style={{ width: 'auto' }} /> <span>The information above is accurate and I am authorized to apply for this business.</span></label>
-      <button className="btn btn-gold btn-block" disabled={state.busy} style={{ marginTop: 12 }}>{state.busy ? 'Sending' : 'Submit application'}</button>
+      <button className="btn btn-gold btn-block" disabled={state.busy} style={{ marginTop: 12 }}>{state.busy ? 'Sending' : 'Continue to payment'}</button>
       {state.err ? <p className="err" role="alert">{state.err}</p> : null}
     </form>
   );

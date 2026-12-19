@@ -23,7 +23,7 @@ test('a second account for the same mailbox is refused and a same-name applicati
   assert.match((await again.json()).message, /already exists/);
   const apps = async () => (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications;
   const first = (await apps()).find(a => a.business.name === name);
-  assert.ok((await fetch(API + `/v1/admin/applications/${first.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve' }) })).status < 300);
+  assert.ok((await fetch(API + `/v1/admin/applications/${first.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve', payOutside: 'Pays the office by check' }) })).status < 300);
   const twin = `The Cedar Ridge Fence ${stamp} LLC`;
   assert.equal((await join(`twin-${stamp}@example.org`, twin)).status, 201);
   const second = (await apps()).find(a => a.business.name === twin);

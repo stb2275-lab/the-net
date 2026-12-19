@@ -9,13 +9,13 @@ export function HomeFind({ heading }: { heading: string }) {
   return (
     <section className="section" data-testid="home-find">
       <div className="wrap">
-        <div className="eyebrow">Find a business</div>
+        <div className="eyebrow">Directory</div>
         <h2>{heading}</h2>
         <form className="search" action="/members" role="search" style={{ margin: '16px 0' }}>
           <input name="q" placeholder="What do you need? Try roof, insurance, catering" aria-label="Search the member directory" />
           <button className="btn btn-dark" type="submit">Search</button>
         </form>
-        <p className="small">Know a business you like? <Link href="/like-this">Find me someone like this</Link> shows members with the same kind of work, place and customers.</p>
+        <p className="small">Like a business and want another one like it? <Link href="/like-this">Find me someone like this</Link> shows members who do similar work for similar customers.</p>
       </div>
     </section>
   );
@@ -28,7 +28,7 @@ export async function HomeProducts({ heading }: { heading: string }) {
   return (
     <section className="section ivory" data-testid="home-products">
       <div className="wrap">
-        <div className="head"><div><div className="eyebrow">Business Exchange</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/exchange">All products and services</Link></div>
+        <div className="head"><div><div className="eyebrow">Business Exchange</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/exchange">See all</Link></div>
         <div className="grid g3">{ls.map(l => (
           <div key={l.id} className="card"><span className="tag">{l.kind}</span><h3 style={{ marginTop: 12 }}>{l.name}</h3>
             {l.description ? <p className="small muted">{l.description.slice(0, 140)}</p> : null}
@@ -64,7 +64,7 @@ export async function HomeStories({ heading }: { heading: string }) {
   return (
     <section className="section ivory" data-testid="home-stories">
       <div className="wrap">
-        <div className="head"><div><div className="eyebrow">Success stories</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/social">The full feed</Link></div>
+        <div className="head"><div><div className="eyebrow">Wins</div><h2>{heading}</h2></div><Link className="btn btn-line" href="/social">The full feed</Link></div>
         <div className="grid g3">{ps.map(p => (
           <Link key={p.id} className="card" href={`/social/p/${p.id}`} data-testid="home-story"><p className="small muted" style={{ margin: 0 }}>{p.business?.name ?? p.author.name} · {dateParts(p.publishedAt).full}</p>
             <p className="small">{p.body.length > 240 ? `${p.body.slice(0, 240)}…` : p.body}</p></Link>))}

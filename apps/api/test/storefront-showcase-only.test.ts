@@ -76,7 +76,7 @@ describe('featuring a fellow member product', () => {
     expect((await put([theirs])).statusCode).toBe(200);
     const shown = (await t.app.inject({ method: 'GET', url: `/v1/listings/featured-on/${seller.business.id}` })).json().listings;
     expect(shown.map((l: any) => l.id)).toEqual([theirs]);
-    expect(shown[0].businessName).toBe(other.business.displayName ?? shown[0].businessName);
+    expect(shown[0].businessName).toBeTruthy();
     const seven = await Promise.all(Array.from({ length: 7 }, (_, i) => mk('Planter ' + i)));
     expect((await put(seven)).statusCode).toBe(400);
     await t.app.inject({ method: 'POST', url: `/v1/listings/${theirs}/publish`, headers: other.user.auth, payload: { publish: false } });

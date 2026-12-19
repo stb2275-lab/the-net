@@ -18,7 +18,7 @@ test('an administrator sees a new referral on the network referral activity tab 
   const j = await fetch(WEB + '/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password, name: 'Referral Console', business: name, city: 'Dallas', industry: String(ind), services: 'Glass repair', attest: 'yes' }) });
   assert.equal(j.status, 201, await j.clone().text());
   const ap = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications.find(a => a.business.name === name);
-  assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve' }) })).status < 300);
+  assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve', payOutside: 'Pays the office by check' }) })).status < 300);
   assert.ok((await fetch(API + `/v1/admin/membership/complimentary/${ap.business.id}`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Referral console website test' }) })).status < 300);
   const label = `Lakeside Dental ${stamp}`;
   const sent = await fetch(API + '/v1/referrals', { method: 'POST', headers: h, body: JSON.stringify({ fromBusinessId: from, toBusinessId: ap.business.id, prospectLabel: label, summary: 'Needs storefront glass replaced', source: 'event', estimatedValueCents: 420000 }) });

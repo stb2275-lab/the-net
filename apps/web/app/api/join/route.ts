@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/api';
 
 // Membership application: creates the account, the business record and the application through THE NET API.
-// No payment is taken here; the API sends nothing outside the outbox until communications are approved.
+// Step 1 of joining. Step 2 is /join/pay, where the first dues are taken by card (Steven, 19 December 2026: membership is paid, card at sign-up).
+// The API sends nothing outside the outbox until communications are approved.
 const BASE = process.env.THENET_API_URL ?? 'http://localhost:4000';
 const ASSOC = process.env.THENET_ASSOCIATION ?? 'the-net';
 const secure = (process.env.SITE_URL ?? '').startsWith('https://');
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
     const referredBy = f.ref ? { slug: String(f.ref), source: 'link' } : f.referrer ? { businessId: String(f.referrer), source: 'chosen' } : undefined;
     const app = await call('/v1/membership/applications', { businessId: biz.json.id, attest: true, ...(referredBy ? { referredBy } : {}) }, token);
     if (app.status !== 201) return NextResponse.json(app.json, { status: app.status });
-    const res = NextResponse.json({ ok: true }, { status: 201 });
+    const res = NextResponse.json({ ok: true, applicationId: app.json.applicationId, next: '/join/pay' }, { status: 201 });
     res.cookies.set(SESSION_COOKIE, token, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 30 * 86400 });
     return res;
   } catch {

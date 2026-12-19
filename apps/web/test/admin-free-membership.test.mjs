@@ -17,7 +17,7 @@ test('an administrator lets an approved member in for free from the Membership t
   const apps = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications;
   const ap = apps.find(a => a.business.name === name);
   assert.ok(ap, 'application listed');
-  assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve' }) })).status < 300);
+  assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve', payOutside: 'Pays the office by check' }) })).status < 300);
 
   const page = await (await fetch(WEB + '/portal/admin?tab=membership&q=' + encodeURIComponent(name), { headers: { cookie } })).text();
   assert.match(page, /Let in for free/);

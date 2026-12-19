@@ -36,7 +36,7 @@ async function memberIn(slug: string, approver: User, name: string) {
   const ap = await t.app.inject({ method: 'POST', url: '/v1/membership/applications', headers: H(u, slug), payload: { businessId: biz.id, attest: true } });
   if (ap.statusCode !== 201) throw new Error('apply ' + ap.body);
   const dec = await t.app.inject({ method: 'GET', url: '/v1/associations/current', headers: H(u, slug) }); void dec;
-  const dd = await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${ap.json().applicationId}/decision`, headers: H(approver, slug), payload: { decision: 'approve' } });
+  const dd = await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${ap.json().applicationId}/decision`, headers: H(approver, slug), payload: { decision: 'approve', payOutside: 'Pays the office by check' } });
   if (dd.statusCode !== 200) throw new Error('decide ' + dd.body);
   const plan = await t.app.inject({ method: 'POST', url: '/v1/admin/plans', headers: H(approver, slug), payload: { key: uniq('p').slice(0, 20), nameEn: 'Plan', nameEs: 'Plan', priceCents: 9900, interval: 'month' } });
   if (plan.statusCode !== 201) throw new Error('plan ' + plan.body);

@@ -22,7 +22,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
       <div className="wrap narrow">
         <div className="eyebrow">Membership</div>
         <h1>Apply for membership</h1>
-        <p className="lede">{drive ? <>Our membership drive is open through {dateParts(drive.lastDay + 'T12:00:00').full}. Members who join now get complete access to everything THE NET offers.</> : 'Membership dues are confirmed by the membership office when your application is approved.'}</p>
+        <p className="lede">{drive ? <>Our membership drive is open through {dateParts(drive.lastDay + 'T12:00:00').full}. Members who join now get complete access to everything THE NET offers.</> : 'Membership is paid. You apply, pay your first dues by card, and your membership starts the day the membership office approves you.'}</p>
         {drive ? <div className="panel dark"><div className="eyebrow">Membership drive</div><h2>{drive.name}</h2>
           <p>Complete access for every member, {drive.amountOpen ? 'at one set amount the membership office will confirm' : amt(drive.priceCents, drive.interval)}.</p></div> : null}
         {types.length ? <div className="grid g3">{types.map(x => (
@@ -40,7 +40,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
             <div key={x} className="check"><Icon name="check" size={18} /><span>{x}</span></div>)}
         </div>
         <div className="panel"><h2>Your details</h2><JoinForm industries={industries} referrers={referrers} refSlug={refMember?.slug} refName={refMember?.name} /></div>
-        <p className="small muted">Payment is set up after approval through THE NET&apos;s payment processor. No card is taken on this page.</p>
+        <p className="small muted">Membership in THE NET is paid. After this form you pay your first dues by card on Stripe&apos;s page. Your membership starts the day you are approved, and if you are not approved your payment is refunded.</p>
       </div>
     </section>
   );

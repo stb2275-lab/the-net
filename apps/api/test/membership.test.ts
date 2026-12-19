@@ -17,7 +17,7 @@ describe('membership lifecycle', () => {
     expect(dup.statusCode).toBe(409);
     const dir1 = (await t.app.inject({ method: 'GET', url: '/v1/businesses?q=Lone%20Star' })).json();
     expect(dir1.businesses.find((x: any) => x.id === b.id)).toBeUndefined();
-    await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${ap.json().applicationId}/decision`, headers: admin.auth, payload: { decision: 'approve' } });
+    await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${ap.json().applicationId}/decision`, headers: admin.auth, payload: { decision: 'approve', payOutside: 'Pays the office by check' } });
     const plan = await ensurePlan(t, admin);
     const paid = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
     await t.app.inject({ method: 'POST', url: `/v1/admin/memberships/${b.id}/manual-payment`, headers: admin.auth, payload: { planId: plan, paidThrough: paid, reference: 'Check 2201' } });

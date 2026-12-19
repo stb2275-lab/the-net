@@ -73,7 +73,7 @@ export async function makeActiveMember(t: TestApp, admin: User, name = 'Member B
   const b = await makeBusiness(t, u, name);
   const ap = await t.app.inject({ method: 'POST', url: '/v1/membership/applications', headers: u.auth, payload: { businessId: b.id, attest: true } });
   if (ap.statusCode !== 201) throw new Error('apply failed ' + ap.body);
-  const d = await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${ap.json().applicationId}/decision`, headers: admin.auth, payload: { decision: 'approve' } });
+  const d = await t.app.inject({ method: 'POST', url: `/v1/admin/applications/${ap.json().applicationId}/decision`, headers: admin.auth, payload: { decision: 'approve', payOutside: 'Pays the office by check' } });
   if (d.statusCode !== 200) throw new Error('approve failed ' + d.body);
   const plan = await ensurePlan(t, admin);
   const paid = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);

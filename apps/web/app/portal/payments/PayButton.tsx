@@ -1,7 +1,7 @@
 import { startCheckout } from './actions';
 
 // A card payment button. Shown only when card payments run (Stripe test mode); otherwise the caller shows nothing.
-export function PayButton({ purpose, back, label, fields }: { purpose: 'dues' | 'sponsorship' | 'event'; back: string; label: string; fields: Record<string, string> }) {
+export function PayButton({ purpose, back, label, fields }: { purpose: 'dues' | 'sponsorship' | 'event' | 'application'; back: string; label: string; fields: Record<string, string> }) {
   return (
     <form action={startCheckout} className="pay-form">
       <input type="hidden" name="purpose" value={purpose} /><input type="hidden" name="back" value={back} />

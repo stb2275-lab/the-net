@@ -39,7 +39,7 @@ test('the QR download is not offered while the public page is not live', async (
     email, password, name: 'Pending QR Owner', business: name, city: 'Dallas', industry: String(ind), services: 'Pending QR test', attest: 'yes' }) });
   assert.equal(j.status, 201, await j.clone().text());
   const ap = (await (await fetch(API + '/v1/admin/applications?status=submitted', { headers: h })).json()).applications.find(a => a.business.name === name);
-  assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve' }) })).status < 300);
+  assert.ok((await fetch(API + `/v1/admin/applications/${ap.id}/decision`, { method: 'POST', headers: h, body: JSON.stringify({ decision: 'approve', payOutside: 'Pays the office by check' }) })).status < 300);
   const login = await (await fetch(API + '/v1/auth/login', { method: 'POST', headers: { 'x-thenet-association': 'the-net', 'content-type': 'application/json' }, body: JSON.stringify({ email, password, client: 'mobile' }) })).json();
   const profile = await (await fetch(WEB + '/portal/profile', { headers: { cookie: `thenet_session=${login.token}` } })).text();
   assert.ok(!profile.includes('Download my QR code'), 'no QR download for an approved unpaid member');

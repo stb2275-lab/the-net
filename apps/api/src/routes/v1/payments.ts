@@ -50,6 +50,27 @@ async function quoteDues(t: Tx, businessId: string, planId?: string): Promise<Qu
   return { businessId, description: `${p.name_en} membership dues`, amountCents: p.price_cents, currency: p.currency, periodStart: start.toISOString().slice(0, 10), periodEnd: addInterval(start, p.billing_interval) };
 }
 
+// Steven, 19 December 2026: membership is paid and the card is taken at sign-up. The first dues are paid with the application, before the
+// office reviews it. The membership starts on the day of approval and runs for the period paid; a turned-down application is refunded.
+async function quoteApplication(t: Tx, applicationId: string, userId: string, planId?: string): Promise<Quote & { planId: string | null; interval: string }> {
+  const a = (await t.query('select * from membership_applications where id = $1', [applicationId])).rows[0];
+  if (!a || a.applicant_user_id !== userId) throw notFound('application');
+  if (!['submitted', 'under_review'].includes(a.status)) throw conflict('application_decided', 'This application has already been decided.');
+  if (a.paid_payment_id) throw conflict('already_paid', 'The first dues for this application are already paid.');
+  const start = today().toISOString().slice(0, 10);
+  const drive = (await t.query(`select * from membership_drives where status = 'active' and starts_on <= current_date and ends_on > current_date limit 1`)).rows[0];
+  if (drive && drive.price_cents != null && drive.price_cents > 0 && drive.billing_interval) {
+    const end = drive.billing_interval === 'one_time' ? new Date(new Date(drive.ends_on).getTime() - 864e5).toISOString().slice(0, 10) : addInterval(today(), drive.billing_interval);
+    return { businessId: a.business_id, description: `${drive.name}: membership dues`, amountCents: drive.price_cents, currency: 'usd', periodStart: start, periodEnd: end, planId: planId ?? a.plan_id ?? null, interval: drive.billing_interval };
+  }
+  const pid = planId ?? a.plan_id;
+  if (!pid) throw bad('choose_membership_type', 'Choose a membership type to pay for.');
+  const p = (await t.query('select * from membership_plans where id = $1 and active', [pid])).rows[0];
+  if (!p) throw notFound('plan');
+  if (p.price_cents == null || p.price_cents <= 0) throw conflict('dues_amount_not_set', 'The membership office has not set the dues amount for this membership type yet.');
+  return { businessId: a.business_id, description: `${p.name_en} membership dues`, amountCents: p.price_cents, currency: p.currency, periodStart: start, periodEnd: addInterval(today(), p.billing_interval), planId: p.id, interval: p.billing_interval };
+}
+
 async function quoteSponsorship(t: Tx, applicationId: string): Promise<Quote> {
   const a = (await t.query(`select a.*, st.name tier, st.price_cents, st.interval from sponsor_applications a join sponsor_tiers st on st.id = a.tier_id where a.id = $1`, [applicationId])).rows[0];
   if (!a) throw notFound('application');
@@ -97,6 +118,7 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
     z.object({ purpose: z.literal('dues'), businessId: uuid, planId: uuid.optional() }),
     z.object({ purpose: z.literal('sponsorship'), applicationId: uuid }),
     z.object({ purpose: z.literal('event'), registrationId: uuid }),
+    z.object({ purpose: z.literal('application'), applicationId: uuid, planId: uuid.optional() }),
   ]) } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
     if (!testReady()) throw new ApiError(503, 'payments_not_enabled', 'Card payments are not turned on yet. They run in Stripe test mode once the test keys are set on the server.');
@@ -105,6 +127,10 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
       let q: Quote; let ref: string;
       if (b.purpose === 'dues') { await requireBizRole(t, b.businessId, ['owner', 'manager']); q = await quoteDues(t, b.businessId, b.planId); ref = b.businessId; }
       else if (b.purpose === 'sponsorship') { q = await quoteSponsorship(t, b.applicationId); ref = b.applicationId; }
+      else if (b.purpose === 'application') {
+        const qa = await quoteApplication(t, b.applicationId, a.userId, b.planId); q = qa; ref = b.applicationId;
+        await t.query('update membership_applications set plan_id = $2, pay_interval = $3 where id = $1', [b.applicationId, qa.planId, qa.interval]);
+      }
       else { q = await quoteEvent(t, b.registrationId, a.userId); ref = b.registrationId; }
       // Someone else at the same business may be paying right now; wait for their checkout. The payer's own earlier checkout is closed in THE NET
       // when a new one starts. If Stripe still completes the earlier one, the webhook records it as paid all the same.
@@ -114,14 +140,14 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
       return (await t.query(`insert into payments(business_id, user_id, purpose, reference_id, description, amount_cents, currency, period_start, period_end) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
         [q.businessId, a.userId, b.purpose, ref, q.description, q.amountCents, q.currency, q.periodStart, q.periodEnd])).rows[0];
     });
-    const back = b.purpose === 'dues' ? '/portal/settings' : b.purpose === 'sponsorship' ? `/portal/sponsors?app=${row.reference_id}` : '/portal/events';
+    const back = b.purpose === 'application' ? '/join/pay' : b.purpose === 'dues' ? '/portal/settings' : b.purpose === 'sponsorship' ? `/portal/sponsors?app=${row.reference_id}` : '/portal/events';
     const web = app.cfg.PUBLIC_WEB_URL.replace(/\/$/, '');
     let session: { id: string; url: string | null };
     try {
       session = await client().checkout.sessions.create({
         mode: 'payment', client_reference_id: row.id, metadata: { paymentId: row.id, purpose: row.purpose, association: req.association?.slug ?? '' },
         line_items: [{ quantity: 1, price_data: { currency: row.currency, unit_amount: row.amount_cents, product_data: { name: row.description } } }],
-        success_url: `${web}/portal/payments?paid=${row.id}`, cancel_url: `${web}${back}${back.includes('?') ? '&' : '?'}err=${encodeURIComponent('Checkout was canceled. No payment was taken.')}`,
+        success_url: row.purpose === 'application' ? `${web}/join/pay?paid=${row.id}` : `${web}/portal/payments?paid=${row.id}`, cancel_url: `${web}${back}${back.includes('?') ? '&' : '?'}err=${encodeURIComponent('Checkout was canceled. No payment was taken.')}`,
       }, { idempotencyKey: 'thenet-checkout-' + row.id });
     } catch (e) {
       await app.db.system(t => t.query(`update payments set status = 'failed', closed_at = now() where id = $1`, [row.id]));
@@ -182,6 +208,14 @@ export const paymentRoutes: FastifyPluginAsyncZod = async (app) => {
     if (p.purpose === 'dues') {
       await t.query(`update memberships set status = 'active', paid_through = greatest(coalesce(paid_through, $2::date), $2::date), current_period_end = (greatest(coalesce(paid_through, $2::date), $2::date) + 1)::timestamptz,
         started_at = coalesce(started_at, now()), grace_until = null, cancel_at_period_end = false, canceled_at = null where business_id = $1 and status <> 'suspended'`, [p.business_id, p.period_end]);
+    } else if (p.purpose === 'application') {
+      const ap = (await t.query('select * from membership_applications where id = $1 for update', [p.reference_id])).rows[0];
+      if (ap && ['submitted', 'under_review'].includes(ap.status) && !ap.paid_payment_id) {
+        await t.query('update membership_applications set paid_payment_id = $2, paid_at = now() where id = $1', [ap.id, p.id]);
+      } else {
+        // The application was decided or already paid before this payment arrived. The money goes back to the payer.
+        await t.query(`update payments set status = 'refund_due', refund_reason = $2 where id = $1`, [p.id, 'The application was already decided or paid when this payment arrived.']);
+      }
     } else if (p.purpose === 'event') {
       await t.query(`update event_registrations set status = 'confirmed' where id = $1 and status = 'pending_payment'`, [p.reference_id]);
     }

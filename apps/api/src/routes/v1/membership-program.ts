@@ -47,6 +47,39 @@ async function setProducts(t: Tx, planId: string, products: string[]) {
   for (const k of new Set(products)) await t.query('insert into plan_entitlements(plan_id, feature_key) values ($1,$2)', [planId, k]);
 }
 
+// Steven, 19 December 2026: no free memberships on sign-up; an administrator grants one for a reason he named.
+export const COMP_CATEGORIES = ['small_business', 'young_owner', 'grant_funded', 'cannot_afford', 'incubator', 'other'] as const;
+export const compBody = z.object({ reason: z.string().trim().min(5).max(500), until: isoDate.optional(), access: z.enum(['complete', 'type']).default('complete'), planId: z.string().uuid().optional(),
+  category: z.enum(COMP_CATEGORIES).optional() })
+  .refine(x => x.access === 'complete' || !!x.planId, { message: 'Choose the membership type the free membership uses.', path: ['planId'] });
+
+// ---------------------------------------------------------------- complimentary membership (no dues)
+// An administrator lets a member in for free when needed. The reason is required, the last day is optional,
+// and every grant, change and end is kept in membership_comp_history and the audit log. Nothing is charged.
+// access: complete gives every product while free; type gives the products of the chosen membership type.
+// When the free period ends the member goes back to their own type and, if their paid dues still run, their paid standing.
+// The caller checks subscriptions.manage first.
+export async function grantComplimentary(t: Tx, userId: string, businessId: string, b: z.infer<typeof compBody>) {
+  const m = (await t.query('select * from memberships where business_id = $1 for update', [businessId])).rows[0];
+  if (!m) throw conflict('no_membership', 'The business needs an approved membership application first.');
+  if (m.status === 'suspended') throw conflict('membership_suspended', 'Reactivate the membership first.');
+  if (m.stripe_subscription_id) throw conflict('subscription_in_place', 'This membership has a card subscription. Cancel it with the card processor before making the membership complimentary.');
+  if (b.until && b.until < await today(t)) throw bad('until_in_past', 'The last day cannot be in the past.');
+  if (b.planId && !(await t.query('select 1 from membership_plans where id = $1 and tier_rank is not null', [b.planId])).rowCount) throw notFound('membership_type');
+  const full = b.access === 'complete';
+  const cat = b.category ?? 'other';
+  // The member's own type and standing are kept from the first grant so they can be put back when the free period ends.
+  if (!m.complimentary) await t.query('update memberships set comp_prior_plan_id = plan_id, comp_prior_status = status, comp_prior_paid_through = paid_through where id = $1', [m.id]);
+  await t.query(`update memberships set status = 'active', complimentary = true, comp_full_access = $6, comp_until = $2, comp_reason = $3, comp_granted_by = $4, comp_granted_at = now(), comp_category = $7,
+    plan_id = case when $6 then coalesce(comp_prior_plan_id, plan_id) else $5 end, paid_through = $2, current_period_end = case when $2::date is null then null else ($2::date + 1)::timestamptz end,
+    started_at = coalesce(started_at, now()), cancel_at_period_end = false, canceled_at = null where id = $1`, [m.id, b.until ?? null, b.reason, userId, full ? null : b.planId, full, cat]);
+  const action = m.complimentary ? 'changed' : 'granted';
+  await t.query('insert into membership_comp_history(association_id, membership_id, business_id, action, until, reason, by_user, full_access, plan_id, category) values ($9,$1,$2,$3,$4,$5,$6,$7,$8,$10)',
+    [m.id, businessId, action, b.until ?? null, b.reason, userId, full, full ? null : b.planId, m.association_id, cat]);
+  await audit(t, { actor: userId, action: 'membership.complimentary_' + action, targetType: 'membership', targetId: m.id, businessId, detail: { until: b.until ?? null, reason: b.reason, category: cat, access: b.access, planId: full ? null : b.planId, fromStatus: m.status } });
+  return { ok: true, status: 'active', complimentary: { until: b.until ?? null, access: b.access, category: cat } };
+}
+
 export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
   // ---------------------------------------------------------------- public and member
   app.get('/membership/program', { schema: { tags: ['membership'] } }, async (req) => {
@@ -112,7 +145,7 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
       const inDrive = (await t.query(`select drive_id, count(*)::int as n from memberships where drive_id is not null and status in ('active','past_due','grace') group by drive_id`)).rows;
       await endExpiredComplimentary(t); await applyDuesGrace(t);
       const members = (await t.query(`select b.id, b.display_name, m.status, m.plan_id, m.drive_id, m.paid_through, to_char(m.paid_through + 1, 'YYYY-MM-DD') due_since,
-        to_char((m.grace_until at time zone (select x.time_zone from associations x where x.id = m.association_id)) - interval '1 day', 'YYYY-MM-DD') last_grace, m.complimentary, m.comp_full_access, m.comp_until, m.comp_reason, m.comp_granted_at, m.comp_prior_plan_id from memberships m join businesses b on b.id = m.business_id
+        to_char((m.grace_until at time zone (select x.time_zone from associations x where x.id = m.association_id)) - interval '1 day', 'YYYY-MM-DD') last_grace, m.complimentary, m.comp_full_access, m.comp_until, m.comp_reason, m.comp_category, m.comp_granted_at, m.comp_prior_plan_id from memberships m join businesses b on b.id = m.business_id
         where m.status in ('approved_unpaid','active','past_due','grace') and ($1::text is null or b.display_name ilike $1) order by b.display_name limit 300`, [q])).rows;
       const total = (await t.query(`select count(*)::int n from memberships m join businesses b on b.id = m.business_id
         where m.status in ('approved_unpaid','active','past_due','grace') and ($1::text is null or b.display_name ilike $1)`, [q])).rows[0].n as number;
@@ -125,7 +158,7 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
         members: members.map(x => ({ businessId: x.id, name: x.display_name, status: x.status, planId: x.plan_id, driveId: x.drive_id, paidThrough: d(x.paid_through),
           duesStatus: x.complimentary ? 'Complimentary' : x.status === 'grace' && x.last_grace ? `Grace period until ${x.last_grace}` : null, renewalReminders: !x.complimentary,
           grace: x.status === 'grace' && x.last_grace ? { pastDueSince: x.due_since, lastDay: x.last_grace } : null,
-          complimentary: x.complimentary ? { until: d(x.comp_until), reason: x.comp_reason, grantedAt: x.comp_granted_at, access: x.comp_full_access ? 'complete' : 'type', ownPlanId: x.comp_prior_plan_id } : null })) };
+          complimentary: x.complimentary ? { until: d(x.comp_until), reason: x.comp_reason, category: x.comp_category, grantedAt: x.comp_granted_at, access: x.comp_full_access ? 'complete' : 'type', ownPlanId: x.comp_prior_plan_id } : null })) };
     });
   });
 
@@ -316,31 +349,14 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
   // and every grant, change and end is kept in membership_comp_history and the audit log. Nothing is charged.
   // access: complete gives every product while free; type gives the products of the chosen membership type.
   // When the free period ends the member goes back to their own type and, if their paid dues still run, their paid standing.
-  const compBody = z.object({ reason: z.string().trim().min(5).max(500), until: isoDate.optional(), access: z.enum(['complete', 'type']).default('complete'), planId: uuid.optional() })
-    .refine(x => x.access === 'complete' || !!x.planId, { message: 'Choose the membership type the free membership uses.', path: ['planId'] });
   app.post('/admin/membership/complimentary/:businessId', { schema: { tags: ['admin'], params: z.object({ businessId: uuid }), body: compBody } }, async (req) => {
     const a = req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'subscriptions.manage');
-      const m = (await t.query('select * from memberships where business_id = $1 for update', [req.params.businessId])).rows[0];
-      if (!m) throw conflict('no_membership', 'The business needs an approved membership application first.');
-      if (m.status === 'suspended') throw conflict('membership_suspended', 'Reactivate the membership first.');
-      if (m.stripe_subscription_id) throw conflict('subscription_in_place', 'This membership has a card subscription. Cancel it with the card processor before making the membership complimentary.');
-      if (b.until && b.until < await today(t)) throw bad('until_in_past', 'The last day cannot be in the past.');
-      if (b.planId && !(await t.query('select 1 from membership_plans where id = $1 and tier_rank is not null', [b.planId])).rowCount) throw notFound('membership_type');
-      const full = b.access === 'complete';
-      // The member's own type and standing are kept from the first grant so they can be put back when the free period ends.
-      if (!m.complimentary) await t.query('update memberships set comp_prior_plan_id = plan_id, comp_prior_status = status, comp_prior_paid_through = paid_through where id = $1', [m.id]);
-      await t.query(`update memberships set status = 'active', complimentary = true, comp_full_access = $6, comp_until = $2, comp_reason = $3, comp_granted_by = $4, comp_granted_at = now(),
-        plan_id = case when $6 then coalesce(comp_prior_plan_id, plan_id) else $5 end, paid_through = $2, current_period_end = case when $2::date is null then null else ($2::date + 1)::timestamptz end,
-        started_at = coalesce(started_at, now()), cancel_at_period_end = false, canceled_at = null where id = $1`, [m.id, b.until ?? null, b.reason, a.userId, full ? null : b.planId, full]);
-      const action = m.complimentary ? 'changed' : 'granted';
-      await t.query('insert into membership_comp_history(association_id, membership_id, business_id, action, until, reason, by_user, full_access, plan_id) values ($9,$1,$2,$3,$4,$5,$6,$7,$8)',
-        [m.id, req.params.businessId, action, b.until ?? null, b.reason, a.userId, full, full ? null : b.planId, m.association_id]);
-      await audit(t, { actor: a.userId, action: 'membership.complimentary_' + action, targetType: 'membership', targetId: m.id, businessId: req.params.businessId, detail: { until: b.until ?? null, reason: b.reason, access: b.access, planId: full ? null : b.planId, fromStatus: m.status } });
-      return { ok: true, status: 'active', complimentary: { until: b.until ?? null, access: b.access } };
+      return grantComplimentary(t, a.userId, req.params.businessId, b);
     });
   });
+
   app.post('/admin/membership/complimentary/:businessId/end', { schema: { tags: ['admin'], params: z.object({ businessId: uuid }), body: z.object({ reason: z.string().trim().min(5).max(500) }) } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
@@ -355,7 +371,7 @@ export const membershipProgramRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'subscriptions.manage');
       const r = await t.query(`select h.*, u.display_name by_name from membership_comp_history h left join users u on u.id = h.by_user where h.business_id = $1 order by h.created_at desc`, [req.params.businessId]);
-      return { history: r.rows.map(x => ({ action: x.action, until: d(x.until), reason: x.reason, access: x.full_access == null ? null : x.full_access ? 'complete' : 'type', planId: x.plan_id, by: x.by_name ?? 'Automatic end date', at: x.created_at })) };
+      return { history: r.rows.map(x => ({ action: x.action, until: d(x.until), reason: x.reason, category: x.category, access: x.full_access == null ? null : x.full_access ? 'complete' : 'type', planId: x.plan_id, by: x.by_name ?? 'Automatic end date', at: x.created_at })) };
     });
   });
 };

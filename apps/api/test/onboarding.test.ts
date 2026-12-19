@@ -32,7 +32,7 @@ describe('invitation link', () => {
     const list = (await go(admin, 'GET', '/v1/admin/applications?status=submitted')).json().applications;
     expect(list.find((x: any) => x.id === one).invitedBy).toEqual({ name: `Invite Alpha ${n}`, source: 'link' });
     expect(list.find((x: any) => x.business.name === `Named ${n}`).invitedBy).toEqual({ name: `Invite Alpha ${n}`, source: 'chosen' });
-    expect((await go(admin, 'POST', `/v1/admin/applications/${one}/decision`, { decision: 'approve' })).statusCode).toBe(200);
+    expect((await go(admin, 'POST', `/v1/admin/applications/${one}/decision`, { decision: 'approve', payOutside: 'Pays the office by check' })).statusCode).toBe(200);
     expect((await go(a.user, 'GET', `/v1/onboarding/invite-link?businessId=${a.business.id}`)).json()).toMatchObject({ applications: 2, approved: 1 });
   });
 });

@@ -311,5 +311,6 @@ One row per attempt. A finding gets at most three attempts before the work stops
 | RR-M121 | Membership drive, change your membership and what it includes on the phone | 1 | 1458b2f | READY FOR VERIFICATION |
 | RR-M122 | Visibility from other members on My Numbers | 1 | 1458b2f | READY FOR VERIFICATION |
 | RR-M123 | No links to members' own websites | 1 | 1458b2f | READY FOR VERIFICATION |
+| RR-M124 | Storefront showcase on the phone | 1 | 1a734b9 | READY FOR VERIFICATION |
 
 Matrix statuses are not set by the repair session. They are updated from the verified register.

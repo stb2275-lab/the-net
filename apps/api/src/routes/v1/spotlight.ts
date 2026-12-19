@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { bad, notFound, forbidden, conflict } from '../../lib/errors.js';
+import { ApiError, bad, notFound, forbidden, conflict } from '../../lib/errors.js';
 import { requireActiveMember, requireBizRole, requirePerm } from '../../lib/guard.js';
 import { notify } from '../../lib/notify.js';
 import { audit } from '../../lib/audit.js';
@@ -69,6 +69,7 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
   const fView = (f: any, listings: any[] = []) => ({ id: f.id, month: f.month, headline: f.headline, story: f.story, videoUrl: f.video_url, coverUrl: f.cover_url, status: f.status,
     publishAt: f.publish_at, expiresAt: f.expires_at, publishedAt: f.published_at, archivedAt: f.archived_at, showWeb: f.show_web, showApp: f.show_app,
     socialChannels: f.social_channels, socialMessage: f.social_message, allowMultiple: f.allow_multiple, approvedAt: f.approved_at,
+    revision: f.editorial_revision, wordingApproved: !!f.legacy_release || (f.editorial_approved_revision != null && f.editorial_approved_revision === f.editorial_revision), wordingApprovedAt: f.editorial_approved_at,
     products: listings.filter(l => !['service', 'consultation'].includes(l.kind)).map(lView), services: listings.filter(l => ['service', 'consultation'].includes(l.kind)).map(lView),
     business: { id: f.business_id, name: f.display_name, slug: f.slug, city: f.city } });
   const lView = (l: any) => ({ id: l.id, name: l.name, kind: l.kind, priceCents: l.price_cents, pricingMode: l.pricing_mode });
@@ -162,11 +163,41 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       return { ok: true };
     });
   });
+  // RR-217 (V30 0052): the featured business sees its Spotlight before it runs, and the owner approves the exact wording.
+  app.get('/features/mine', { schema: { tags: ['spotlight'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.query.businessId, ['owner', 'manager']);
+      const owner = (await t.query('select app.biz_role($1) r', [req.query.businessId])).rows[0].r === 'owner';
+      const rows = (await t.query(`${FSEL} where f.business_id = $1 and f.status in ('draft', 'pending_approval', 'scheduled', 'published') order by f.month desc limit 24`, [req.query.businessId])).rows;
+      return { features: await withListings(t, rows), canApprove: owner };
+    });
+  });
+  const WORDING: Record<string, [number, string, string]> = {
+    not_found: [404, 'feature_not_found', 'Only the business owner can approve this Spotlight.'],
+    not_editable: [409, 'not_editable', 'This Spotlight has already run, so its wording is kept as it ran.'],
+    stale_revision: [409, 'stale_revision', 'The Spotlight changed while you were reading it. Read the new wording and approve again.'],
+    not_active_member: [409, 'not_active_member', 'Spotlight of the Month goes to an active member business.'],
+    consent_required: [409, 'consent_required', 'Approve the recorded interview first.'],
+  };
+  app.post('/features/:id/wording', { schema: { tags: ['spotlight'], params: z.object({ id: uuid }), body: z.object({ revision: z.number().int().min(1), approve: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      const r = (await t.query('select app.review_spotlight_editorial($1, $2, $3) result', [req.params.id, req.body.revision, req.body.approve])).rows[0].result as string;
+      const e = WORDING[r];
+      if (e) throw new ApiError(e[0], e[1], e[2]);
+      const f = (await t.query('select business_id from spotlight_features where id = $1', [req.params.id])).rows[0];
+      if (r === 'ok') await audit(t, { actor: a.userId, action: req.body.approve ? 'spotlight.wording.approve' : 'spotlight.wording.withdraw', targetType: 'spotlight_feature', targetId: req.params.id, businessId: f.business_id });
+      return { ok: true, result: r };
+    });
+  });
   // Workflow: submit for approval, approve (schedules it), return to draft, withdraw.
   async function approve(t: Tx, f: any, by: string) {
     if (!f.interview_id) throw bad('consent_required');
     const iv = (await t.query("select honoree_consent_at from spotlight_interviews where id = $1 and business_id = $2 and status = 'approved' for update", [f.interview_id, f.business_id])).rows[0];
     if (!iv?.honoree_consent_at) throw bad('consent_required', 'The member has not approved the recorded interview yet.');
+    // RR-217 (V30 0052): the business owner approves the exact headline and story first.
+    if (!f.legacy_release && f.editorial_approved_revision !== f.editorial_revision) throw bad('wording_approval_required', 'The business owner has not approved this exact headline and story yet.');
     await t.query(`update spotlight_features set status = 'scheduled', approved_by = $2, approved_at = now(), updated_at = now() where id = $1`, [f.id, by]);
     // RR-154 (S25-0067): the selected member business hears before publication (event spotlight.selected), once per spotlight and publication time.
     const pub = new Date(f.publish_at);
@@ -188,6 +219,8 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
       const from: Record<string, string[]> = { submit: ['draft'], approve: ['draft', 'pending_approval'], return: ['pending_approval', 'scheduled'], withdraw: ['draft', 'pending_approval', 'scheduled', 'published'] };
       if (!from[req.body.action]!.includes(f.status)) throw bad('wrong_status', `A ${f.status.replace('_', ' ')} spotlight cannot be changed that way.`);
       if (req.body.action === 'submit') await t.query(`update spotlight_features set status = 'pending_approval', submitted_by = $2, submitted_at = now(), updated_at = now() where id = $1`, [f.id, a.userId]);
+      if (req.body.action === 'submit' && !f.legacy_release && f.editorial_approved_revision !== f.editorial_revision) for (const u of await leadsOf(t, f.business_id)) await notify(t, { userId: u, event: 'spotlight.update',
+        title: `Approve the wording of your Spotlight for ${monthName(f.month)}`, body: `Headline: ${f.headline}. The owner of the business approves the headline and story before it can run.`, link: '/portal/interviews', dedupeKey: `spotlight-wording:${f.id}:${f.editorial_revision}:${u}` });
       if (req.body.action === 'approve') await approve(t, f, a.userId);
       if (req.body.action === 'return') await t.query(`update spotlight_features set status = 'draft', approved_by = null, approved_at = null, updated_at = now() where id = $1`, [f.id]);
       if (req.body.action === 'withdraw') { await t.query(`update spotlight_features set status = 'withdrawn', updated_at = now() where id = $1`, [f.id]); await withdrawnNotice(t, f); }

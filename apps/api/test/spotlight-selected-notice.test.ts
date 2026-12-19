@@ -8,6 +8,7 @@ type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let a: M; let other: M; let mgr: User; let iv = ''; let f = '';
 const n = Math.random().toString(36).slice(2, 7);
 const inj = (u: User, method: string, url: string, payload?: unknown) => t.app.inject({ method: method as any, url: '/v1/spotlight' + url, headers: u.auth, payload: payload as any });
+const wording = async (u: User, id: string) => { const rev = (await t.db.system(s => s.query('select editorial_revision r from spotlight_features where id = $1', [id]))).rows[0].r; const r = await inj(u, 'POST', `/features/${id}/wording`, { revision: rev, approve: true }); expect(r.statusCode, r.body).toBe(200); };
 const sys = (q: string, p: unknown[] = []) => t.db.system(x => x.query(q, p));
 const monthAhead = (k: number) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); };
 const notes = async (u: User, ev: string) => (await sys(`select title, body, link from notifications where user_id = $1 and event_key = $2 order by created_at`, [u.id, ev])).rows;
@@ -23,6 +24,7 @@ beforeAll(async () => {
   const r = await inj(admin, 'POST', '/features', { month: monthAhead(17), businessId: a.business.id, interviewId: iv, headline: `Spot Sel ${n} keeps Dallas building`,
     story: 'A family business that has served Dallas homes and offices for three decades.', submit: false, allowMultiple: true });
   expect(r.statusCode, r.body).toBe(201); f = r.json().id;
+  await wording(a.user, f);
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 

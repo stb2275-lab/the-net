@@ -1,5 +1,5 @@
 // P-01 Spotlight of the Month. From the member's profile in the Member Database an administrator opens the scheduling panel, fills in every field,
-// sends it for approval and approves it, and it stays off the website until its publication time. Automatic publication, archiving and
+// sends it for approval, the owner approves the wording (RR-217), the office approves it, and it stays off the website until its publication time. Automatic publication, archiving and
 // Spotlight History are covered by apps/api/test/spotlight-schedule.test.ts. Needs ADMIN_CRED.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +28,7 @@ async function memberBusiness(h, label) {
   assert.equal((await fetch(API + `/v1/spotlight/interviews/${iv}`, { method: 'POST', headers: u, body: JSON.stringify({ action: 'consent' }) })).status, 200);
   const l = await (await fetch(API + '/v1/listings', { method: 'POST', headers: u, body: JSON.stringify({ businessId: ap.business.id, kind: 'service', name: 'Spotlight roof inspection', category: 'Roofing', description: 'Full roof inspection with a written report.', pricingMode: 'fixed', priceCents: 25000, primaryAction: 'request_quote' }) })).json();
   await fetch(API + `/v1/listings/${l.id}/publish`, { method: 'POST', headers: u, body: JSON.stringify({ publish: true }) });
-  return { name, businessId: ap.business.id, u };
+  return { name, businessId: ap.business.id, u, tok };
 }
 
 test('an administrator schedules Spotlight of the Month from the member profile with every panel field; it stays hidden until its time', async () => {
@@ -64,7 +64,18 @@ test('an administrator schedules Spotlight of the Month from the member profile 
     await row.waitFor();
     assert.match(await row.innerText(), /Pending approval/i);
     assert.match(await row.innerText(), /share on linkedin/i);
-    await row.getByRole('button', { name: 'Approve and schedule' }).click();
+    // RR-217: THE NET cannot schedule it until the owner approves this exact wording on the Interviews page.
+    assert.match(await row.innerText(), /Waiting for the owner to approve this wording\./);
+    const mc = await b.newContext(); await mc.addCookies([{ name: 'thenet_session', value: m.tok, url: WEB }]); const mp = await mc.newPage();
+    await mp.goto(WEB + '/portal/interviews');
+    const item = mp.getByTestId('my-spotlight-item').filter({ hasText: HEAD });
+    assert.match(await item.innerText(), /A family business that has roofed Dallas homes/);
+    await item.getByRole('button', { name: 'Approve this wording' }).click();
+    await mp.getByText('Approved. THE NET can now schedule your Spotlight with this wording.').waitFor();
+    assert.match(await mp.getByTestId('my-spotlight-item').filter({ hasText: HEAD }).innerText(), /Wording approved/i);
+    await p.reload();
+    assert.match(await p.getByTestId('spotlight-row').filter({ hasText: HEAD }).innerText(), /The owner approved this wording\./);
+    await p.getByTestId('spotlight-row').filter({ hasText: HEAD }).getByRole('button', { name: 'Approve and schedule' }).click();
     await p.getByTestId('spotlight-row').filter({ hasText: HEAD }).filter({ hasText: /Scheduled/i }).waitFor();
     const all = (await (await fetch(API + '/v1/spotlight/features/admin', { headers: h })).json()).features;
     const f = all.find(x => x.headline === HEAD && x.business.id === m.businessId);

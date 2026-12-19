@@ -14,6 +14,8 @@ export const OK_MSGS: Record<string, { text: string; fields: string[] }> = {
   officeTaskAdded: { text: 'Follow-up added.', fields: [] },
   officeNoteSaved: { text: 'Note saved.', fields: [] },
   testimonialApproved: { text: 'Approved. It now shows on the member page and the business was told.', fields: [] },
+  wordingApproved: { text: 'Approved. THE NET can now schedule your Spotlight with this wording.', fields: [] },
+  wordingWithdrawn: { text: 'Approval taken back. Your Spotlight will not run until you approve its wording again.', fields: [] },
   testimonialRejected: { text: 'Not approved. The business was told.', fields: [] },
   collabSent: { text: 'Invitation sent. Their owners and managers get a notice.', fields: [] },
   collabAccepted: { text: 'Accepted. You are now working together on this.', fields: [] },

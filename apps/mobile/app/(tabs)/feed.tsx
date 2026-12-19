@@ -13,6 +13,8 @@ import { useSession } from '../../src/lib/session';
 import { errorText } from '../../src/lib/errors';
 import type { Post } from '../../src/lib/types';
 import { SponsoredSlot } from '../../src/components/sponsored';
+import { JoinTeaser } from '../../src/components/jointeaser';
+import { fullAccess, PREVIEW } from '../../src/lib/viewer';
 
 const FILTERS = ['all', 'following', 'local', 'opportunities', 'events', 'questions', 'spotlights', 'stories', 'trending'] as const;
 const ANSWERED = ['all', 'waiting', 'answered'] as const;
@@ -21,6 +23,7 @@ type QCounts = { all: number; waiting: number; answered: number };
 export default function SocialTab() {
   const { t } = useI18n();
   const { me } = useSession();
+  const full = fullAccess(me);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [msg, setMsg] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
@@ -82,8 +85,9 @@ export default function SocialTab() {
         <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
         {filter === 'all' && pinned.length ? <View testID="pinned-posts">{pinned.map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} />)}</View> : null}
         {data && !data.length && !(filter === 'all' && pinned.length) ? <P muted>{t.noPosts}</P> : null}
-        {data?.map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
-        {hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
+        {data?.slice(0, full ? undefined : PREVIEW.posts).map(p => <PostCard key={p.id} p={p} count onReact={me ? () => react(p) : undefined} onSave={me ? () => save(p) : undefined} onMute={me ? type => mute(p, type) : undefined} />)}
+        {!full && data && (data.length > PREVIEW.posts || hasMore) ? <JoinTeaser title={t.jtPostsTitle} body={t.jtPostsBody} /> : null}
+        {full && hasMore ? <Button testID="feed-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       <SponsoredSlot slot="feed" />
       </Screen>
       {me ? <CreatePostButton /> : null}

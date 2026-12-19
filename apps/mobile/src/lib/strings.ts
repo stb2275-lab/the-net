@@ -1942,6 +1942,20 @@ export const en = {
   cohInviteBtn: "Invite co-host",
   cohApprove: "Accept and co-host",
   cohPartnerExplain: "{host} invited your business to co-host this member event. Accepting names your business as a co-host on the event page and gives you your own links to share with your customers and followers. People who want to come contact the host. Nothing is posted for you.",
+  jtEyebrow: "Members only past this point",
+  jtApply: "Apply now",
+  jtSignIn: "I'm a member, sign me in",
+  jtMembersTitle: "That's just the first few",
+  jtMembersBody: "Members see the whole directory, every search result and who does what across Dallas–Fort Worth. Join and you're in it too.",
+  jtPostsTitle: "There's a lot more going on in here",
+  jtPostsBody: "Members see every post, every win and every ask from businesses across the network, and get to post their own.",
+  jtListingsTitle: "Members see every product and service",
+  jtListingsBody: "This is a small sample. Members browse everything other members offer and put the ones they trust on their own page.",
+  jtSearchTitle: "Members see every result",
+  jtSearchBody: "You're seeing the first few. Members search everyone in the network and every post and offer.",
+  mbsPayDues: "Pay your first dues",
+  mbsPayNote: "Membership in THE NET is paid, so your card is taken now on Stripe's own page. Your membership starts the day the membership office approves you. If you are not approved, your payment is refunded to the same card.",
+  mbsPaidOn: "Payment received on {date}. The membership office now reviews your application.",
 };
 
 export type Strings = typeof en;
@@ -3888,6 +3902,20 @@ export const es: Strings = {
   cohInviteBtn: "Invitar coorganizador",
   cohApprove: "Aceptar y coorganizar",
   cohPartnerExplain: "{host} invitó a su negocio a coorganizar este evento de miembro. Al aceptar, su negocio aparece como coorganizador en la página del evento y recibe sus propios enlaces para compartir con sus clientes y seguidores. Quienes quieran venir se comunican con el anfitrión. No se publica nada en su nombre.",
+  jtEyebrow: "Solo para miembros a partir de aquí",
+  jtApply: "Solicitar ahora",
+  jtSignIn: "Soy miembro, iniciar sesión",
+  jtMembersTitle: "Estos son solo los primeros",
+  jtMembersBody: "Los miembros ven todo el directorio, cada resultado de búsqueda y quién hace qué en Dallas–Fort Worth. Únase y usted también estará en él.",
+  jtPostsTitle: "Aquí adentro pasa mucho más",
+  jtPostsBody: "Los miembros ven cada publicación, cada logro y cada pedido de negocios de toda la red, y pueden publicar los suyos.",
+  jtListingsTitle: "Los miembros ven cada producto y servicio",
+  jtListingsBody: "Esta es una pequeña muestra. Los miembros ven todo lo que ofrecen otros miembros y ponen en su propia página los que les inspiran confianza.",
+  jtSearchTitle: "Los miembros ven todos los resultados",
+  jtSearchBody: "Usted ve los primeros. Los miembros buscan a todos en la red y cada publicación y oferta.",
+  mbsPayDues: "Pagar su primera cuota",
+  mbsPayNote: "La membresía de THE NET es pagada, así que su tarjeta se cobra ahora en la página de Stripe. Su membresía empieza el día en que la oficina de membresía lo aprueba. Si no es aprobado, su pago se reembolsa a la misma tarjeta.",
+  mbsPaidOn: "Pago recibido el {date}. La oficina de membresía ahora revisa su solicitud.",
 };
 
 export const dictionaries = { en, es };

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Card, Eyebrow, H2, Notice, P } from './ui';
+import { Button, Card, Eyebrow, H2, Notice, P } from './ui';
+import { WEB_URL } from '../lib/config';
 import { api } from '../lib/api';
 import { useLoad } from '../lib/useLoad';
 import { useI18n } from '../lib/i18n';
@@ -15,7 +16,7 @@ export type Membership = { status: string; plan: { name: string; priceCents: num
 
 export const useMembership = (biz: string | undefined) =>
   useLoad(() => biz ? api<{ membership: Membership | null }>(`/v1/membership/status?businessId=${biz}`).then(r => r.membership) : Promise.resolve(null), [biz]);
-type Application = { id: string; status: string; submittedAt: string };
+type Application = { id: string; status: string; submittedAt: string; paidAt?: string | null };
 const useApplications = (biz: string) => useLoad(() => api<{ applications: Application[] }>(`/v1/membership/status?businessId=${biz}`).then(r => r.applications ?? []), [biz], `mbs-apps-${biz}`);
 
 // Website RR-126 (S25-0569): a member in the dues grace period sees since when dues are past due and the last day of the grace period.
@@ -55,6 +56,10 @@ export function MembershipCard({ biz, name }: { biz: string; name: string }) {
         {apps.map(a => <View key={a.id} testID="mbs-application" style={{ marginBottom: 6 }}>
           <P>{`${t.mbsApplied.replace('{date}', day(a.submittedAt.slice(0, 10), locale))} · ${tx[`apSt_${a.status}`] ?? a.status.replace(/_/g, ' ')}`}</P>
           {statusMeaning(t, 'application', a.status) ? <P muted style={{ fontSize: 13 }} testID="status-meaning">{statusMeaning(t, 'application', a.status)}</P> : null}
+          {/* Website RR-185: membership is paid at sign-up. An open application without payment pays its first dues on the website (Stripe's page). */}
+          {['submitted', 'under_review'].includes(a.status) ? (a.paidAt ? <P testID="mbs-paid">{t.mbsPaidOn.replace('{date}', day(a.paidAt.slice(0, 10), locale))}</P>
+            : <><P muted style={{ fontSize: 13 }} testID="mbs-pay-note">{t.mbsPayNote}</P>
+              <Button small kind="gold" title={t.mbsPayDues} onPress={() => Linking.openURL(`${WEB_URL}/join/pay`)} testID="mbs-pay" /></>) : null}
         </View>)}
       </> : null}
     </Card>

@@ -4371,7 +4371,7 @@ test('CRM referral tracking on the phone: the business sees its referral link, a
   const ind = Number(execFileSync('psql', [DB, '-qtAX', '-c', `select id from industries where slug = 'construction'`]).toString().trim());
   const nb = await ok('POST', '/v1/businesses', { token: u.token, body: { legalName: `Delta Signs ${fx.tag} LLC`, displayName: `Delta Signs ${fx.tag}`, primaryIndustryId: Number(ind), city: 'Dallas', region: 'TX', servicesText: 'Signs for Dallas businesses' } });
   const ap = await ok('POST', '/v1/membership/applications', { token: u.token, body: { businessId: nb.id, attest: true, referredBy: { businessId: b.id, source: 'chosen' } } });
-  await ok('POST', `/v1/admin/applications/${ap.applicationId}/decision`, { token: admin, body: { decision: 'approve' } });
+  await ok('POST', `/v1/admin/applications/${ap.applicationId}/decision`, { token: admin, body: { decision: 'approve', payOutside: 'Pays the office by check' } });
   const after = await credits();
   assert.equal(after.length, before + 1);
   const cr = after.find(c => c.newMember.name === `Delta Signs ${fx.tag}`);
@@ -7165,6 +7165,85 @@ test('member events on the phone (website RR-184): the event page says To attend
   await go(`/events/${fx.eventId}`);
   await tid('event-eyebrow').filter({ hasText: 'THE NET event' }).waitFor();
   assert.equal(await tid('contact-host').count(), 0);
+});
+
+test('limited visitor preview on the phone (website RR-185, RR-187): a visitor sees the first 8 members, 5 posts and 6 products with a join invitation, a paying member sees everything, member pages stay open, and an applicant who has not paid is sent to pay the first dues', async () => {
+  const token = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const a = fx.a;
+  for (let i = 1; i <= 7; i++) {
+    const l = await ok('POST', '/v1/listings', { token: a.user.token, body: { businessId: a.business.id, kind: 'service', name: `Preview service ${i} ${fx.tag}`, pricingMode: 'request', primaryAction: 'request_information' } });
+    await ok('POST', `/v1/listings/${l.id}/publish`, { token: a.user.token, body: { publish: true } });
+  }
+  const biz = (await ok('GET', '/v1/businesses?limit=30')).businesses;
+  const lis = (await ok('GET', '/v1/listings?limit=60')).listings;
+  assert.ok(biz.length > 0 && lis.length > 6);
+
+  // A visitor with no session.
+  const gctx = await browser.newContext({ ...devices['iPhone 14'], locale: 'en-US' });
+  const g = await gctx.newPage();
+  const gid = (id) => g.getByTestId(id);
+  try {
+    await g.goto(`${APP}/discover`); await g.waitForLoadState('networkidle');
+    await gid('directory-row').first().waitFor();
+    assert.equal(await gid('directory-row').count(), Math.min(biz.length, 8));
+    if (biz.length > 8) { await gid('join-teaser').filter({ hasText: "That's just the first few" }).waitFor(); assert.equal(await gid('directory-more').count(), 0); }
+    await g.goto(`${APP}/feed`); await g.waitForLoadState('networkidle');
+    await gid('post-card').first().waitFor();
+    assert.equal(await gid('post-card').count(), 5);
+    await gid('join-teaser').filter({ hasText: "There's a lot more going on in here" }).waitFor();
+    assert.equal(await gid('feed-more').count(), 0);
+    await g.goto(`${APP}/products`); await g.waitForLoadState('networkidle');
+    await gid('listing-card').first().waitFor();
+    assert.equal(await gid('listing-card').count(), 6);
+    const teaser = gid('join-teaser').filter({ hasText: 'Members see every product and service' });
+    await teaser.getByText('Members only past this point').waitFor();
+    await teaser.getByTestId('join-apply').filter({ hasText: 'Apply now' }).waitFor();
+    // A member's own page stays open to everyone, with no join invitation.
+    await g.goto(`${APP}/m/${a.business.slug}`); await g.waitForLoadState('networkidle');
+    await g.getByText(a.name).first().waitFor();
+    assert.equal(await gid('join-teaser').count(), 0);
+    await g.goto(`${APP}/search`); await g.waitForLoadState('networkidle');
+    await gid('sr-q').fill('Preview service'); await gid('sr-go').click();
+    await gid('sr-listing').first().waitFor();
+    assert.equal(await gid('sr-listing').count(), 6);
+    await gid('join-teaser').filter({ hasText: 'Members see every result' }).waitFor();
+    await gid('join-sign-in').click();
+    await g.waitForURL(/\/sign-in$/);
+  } finally { await gctx.close(); }
+
+  // A paying member sees everything.
+  await go('/feed');
+  await tid('post-card').first().waitFor();
+  assert.equal(await tid('join-teaser').count(), 0);
+  assert.ok(await tid('post-card').count() > 5);
+  await go('/products');
+  await tid('listing-card').first().waitFor();
+  assert.equal(await tid('listing-card').count(), lis.length);
+  assert.equal(await tid('join-teaser').count(), 0);
+
+  // An applicant who has not paid: limited preview, and Settings sends them to pay the first dues on the website.
+  const u = await ok('POST', '/v1/auth/register', { body: { email: `payfirst-${fx.tag}@example.org`.toLowerCase().replace(/[^a-z0-9@.-]/g, ''), password: PASSWORD, displayName: 'Epsilon Owner', client: 'mobile' } });
+  const DB = process.env.OWNER_DATABASE_URL ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
+  const ind = Number(execFileSync('psql', [DB, '-qtAX', '-c', `select id from industries where slug = 'construction'`]).toString().trim());
+  const nb = await ok('POST', '/v1/businesses', { token: u.token, body: { legalName: `Epsilon Paving ${fx.tag} LLC`, displayName: `Epsilon Paving ${fx.tag}`, primaryIndustryId: ind, city: 'Dallas', region: 'TX', servicesText: 'Paving for Dallas businesses' } });
+  const ap = await ok('POST', '/v1/membership/applications', { token: u.token, body: { businessId: nb.id, attest: true } });
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), u.token);
+  try {
+    await go('/feed');
+    await tid('join-teaser').waitFor();
+    assert.equal(await tid('post-card').count(), 5);
+    await go('/business/settings');
+    const card = tid('membership');
+    await card.getByTestId('mbs-pay').filter({ hasText: 'Pay your first dues' }).waitFor();
+    await card.getByTestId('mbs-pay-note').filter({ hasText: 'If you are not approved, your payment is refunded to the same card.' }).waitFor();
+    execFileSync('psql', [DB, '-qtAX', '-c', `update membership_applications set paid_at = '2026-12-19T15:00:00Z' where id = '${ap.applicationId}'`]);
+    const st = await ok('GET', `/v1/membership/status?businessId=${nb.id}`, { token: u.token });
+    assert.ok(st.applications[0].paidAt);
+    await go('/business/settings');
+    await tid('mbs-paid').filter({ hasText: 'Payment received on' }).waitFor();
+    assert.equal(await tid('mbs-pay').count(), 0);
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), token); }
 });
 
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {

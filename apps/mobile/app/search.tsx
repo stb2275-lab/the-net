@@ -7,6 +7,9 @@ import { useI18n } from '../src/lib/i18n';
 import { errorText } from '../src/lib/errors';
 import { money, day } from '../src/lib/format';
 import type { Business, Post } from '../src/lib/types';
+import { useSession } from '../src/lib/session';
+import { JoinTeaser } from '../src/components/jointeaser';
+import { fullAccess, PREVIEW } from '../src/lib/viewer';
 
 type L = { id: string; kind: string; name: string; category?: string | null; businessName: string | null; pricingMode: 'fixed' | 'range' | 'request'; priceCents: number | null; priceMinCents: number | null; priceMaxCents: number | null };
 type Industry = { id: number; name: string; parentId: number | null };
@@ -16,6 +19,7 @@ const TAG = /^#[\p{L}\p{N}_]{1,59}$/u;
 // products and services, and public posts, on the same API routes as the website's /search. A word that starts with # searches posts by hashtag.
 export default function Search() {
   const { t, locale } = useI18n();
+  const full = fullAccess(useSession().me);
   const params = useLocalSearchParams<{ q?: string; city?: string; industry?: string }>();
   const [form, setForm] = useState({ q: String(params.q ?? ''), city: String(params.city ?? '') });
   const [ind, setInd] = useState(params.industry && /^\d+$/.test(String(params.industry)) ? String(params.industry) : '');
@@ -59,20 +63,21 @@ export default function Search() {
       {data ? <>
         <Card testID="sr-businesses">
           <H2>{t.srBusinesses}</H2>
-          {data.biz.length ? data.biz.map(b => <ListItem key={b.id} testID="sr-business" title={b.name} subtitle={[[b.city, b.region].filter(Boolean).join(', '), b.summary ? String(b.summary).slice(0, 160) : ''].filter(Boolean).join(' · ')} onPress={() => router.push(`/m/${b.slug}`)} />)
+          {data.biz.length ? data.biz.slice(0, full ? undefined : PREVIEW.members).map(b => <ListItem key={b.id} testID="sr-business" title={b.name} subtitle={[[b.city, b.region].filter(Boolean).join(', '), b.summary ? String(b.summary).slice(0, 160) : ''].filter(Boolean).join(' · ')} onPress={() => router.push(`/m/${b.slug}`)} />)
             : <P muted testID="sr-no-business">{t.srNoBusiness}</P>}
         </Card>
         {data.lis ? <Card testID="sr-listings">
           <H2>{t.srListings}</H2>
-          {data.lis.length ? data.lis.map(l => <ListItem key={l.id} testID="sr-listing" title={l.name} subtitle={`${l.kind === 'product' ? t.srProduct : t.srService}${l.category ? ` · ${l.category}` : ''}${l.businessName ? ` · ${l.businessName}` : ''} · ${price(l)}`} onPress={() => router.push(`/exchange/ask/${l.id}`)} />)
+          {data.lis.length ? data.lis.slice(0, full ? undefined : PREVIEW.listings).map(l => <ListItem key={l.id} testID="sr-listing" title={l.name} subtitle={`${l.kind === 'product' ? t.srProduct : t.srService}${l.category ? ` · ${l.category}` : ''}${l.businessName ? ` · ${l.businessName}` : ''} · ${price(l)}`} onPress={() => router.push(`/exchange/ask/${l.id}`)} />)
             : <P muted testID="sr-no-listing">{t.srNoListing}</P>}
         </Card> : null}
         {data.posts ? <Card testID="sr-posts">
           <H2>{tag ? t.srTagged.replace('{tag}', tag) : t.srPosts}</H2>
           {tags.length ? <Row>{tags.map(x => <Chip key={x} label={`#${x}`} onPress={() => { setForm({ q: `#${x}`, city: '' }); setInd(''); setRun({ q: `#${x}`, city: '', ind: '' }); }} testID="sr-tag" />)}</Row> : null}
-          {data.posts.length ? data.posts.map(p => <ListItem key={p.id} testID="sr-post" title={`${p.business?.name ?? p.author.name} · ${p.publishedAt ? day(p.publishedAt, locale) : ''}`} subtitle={p.body.length > 400 ? `${p.body.slice(0, 400)}…` : p.body} onPress={() => router.push(`/social/p/${p.id}`)} />)
+          {data.posts.length ? data.posts.slice(0, full ? undefined : PREVIEW.posts).map(p => <ListItem key={p.id} testID="sr-post" title={`${p.business?.name ?? p.author.name} · ${p.publishedAt ? day(p.publishedAt, locale) : ''}`} subtitle={p.body.length > 400 ? `${p.body.slice(0, 400)}…` : p.body} onPress={() => router.push(`/social/p/${p.id}`)} />)
             : <P muted testID="sr-no-post">{t.srNoPost}</P>}
         </Card> : null}
+        {!full && (data.biz.length > PREVIEW.members || (data.lis?.length ?? 0) > PREVIEW.listings || (data.posts?.length ?? 0) > PREVIEW.posts) ? <JoinTeaser title={t.jtSearchTitle} body={t.jtSearchBody} /> : null}
       </> : null}
     </Screen>
   );

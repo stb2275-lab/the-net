@@ -8,9 +8,14 @@ import { usePaged } from '../../src/lib/usePaged';
 import { useI18n } from '../../src/lib/i18n';
 import type { Business } from '../../src/lib/types';
 import { SponsoredSlot } from '../../src/components/sponsored';
+import { JoinTeaser } from '../../src/components/jointeaser';
+import { useSession } from '../../src/lib/session';
+import { fullAccess, PREVIEW } from '../../src/lib/viewer';
 
 export default function DiscoverTab() {
   const { t, locale } = useI18n();
+  const { me } = useSession();
+  const full = fullAccess(me);
   // Website RR-160 (LP-0022): inside one industry, the members who gave the most shares this Central month come first (sort=shares).
   const [ind, setInd] = useState('');
   const inds = useLoad(() => api<{ industries: { id: number; name: string; parentId: number | null }[] }>(`/v1/industries?locale=${locale}`, { auth: false }).then(r => r.industries.filter(x => !x.parentId)), [locale], `industries-${locale}`);
@@ -30,7 +35,7 @@ export default function DiscoverTab() {
       throw e;
     }
   };
-  const { rows: data, error, loading, reload, hasMore, loadMore, loadingMore } = usePaged<Business & { sharesGiven?: number }, string>(page, [query, ind]);
+  const { rows: data, error, loading, reload, hasMore, loadMore, loadingMore } = usePaged<Business & { sharesGiven?: number }, string>(page, [query, ind, me?.user.id]);
   return (
     <Screen testID="discover" refreshing={loading} onRefresh={reload}>
       <H1>{t.discoverTitle}</H1>
@@ -59,8 +64,9 @@ export default function DiscoverTab() {
       {ind ? <Button small kind="line" title={t.sbLeaders} onPress={() => router.push('/scoreboard')} testID="share-sort-scoreboard" /> : null}
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
       {data && !data.length ? <P muted>{t.noMembers}</P> : null}
-      {data?.map(b => <ListItem key={b.id} testID="directory-row" title={b.name + (b.verified ? ` · ${t.verified}` : '')} subtitle={[ind && b.sharesGiven ? (b.sharesGiven === 1 ? t.dirSharesOne : t.dirSharesMany.replace('{n}', String(b.sharesGiven))) : null, b.city, b.summary].filter(Boolean).join(' · ')} onPress={() => router.push(`/m/${b.slug}`)} />)}
-      {hasMore ? <Button testID="directory-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
+      {data?.slice(0, full ? undefined : PREVIEW.members).map(b => <ListItem key={b.id} testID="directory-row" title={b.name + (b.verified ? ` · ${t.verified}` : '')} subtitle={[ind && b.sharesGiven ? (b.sharesGiven === 1 ? t.dirSharesOne : t.dirSharesMany.replace('{n}', String(b.sharesGiven))) : null, b.city, b.summary].filter(Boolean).join(' · ')} onPress={() => router.push(`/m/${b.slug}`)} />)}
+      {!full && data && (data.length > PREVIEW.members || hasMore) ? <JoinTeaser title={t.jtMembersTitle} body={t.jtMembersBody} /> : null}
+      {full && hasMore ? <Button testID="directory-more" kind="line" title={t.loadMore} busy={loadingMore} onPress={loadMore} /> : null}
       {ind ? null : <P muted style={{ fontSize: 13, marginTop: 12 }} testID="share-sort-hint">{t.dirPickIndustry}</P>}
     <SponsoredSlot slot="directory_footer" />
       </Screen>

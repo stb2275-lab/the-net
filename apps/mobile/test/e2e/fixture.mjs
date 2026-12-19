@@ -55,7 +55,7 @@ export async function makeMember(admin, name) {
   const ind = psql(`select id from industries where slug = 'construction'`);
   const b = await ok('POST', '/v1/businesses', { token: u.token, body: { legalName: name + ' LLC', displayName: name, primaryIndustryId: Number(ind), city: 'Dallas', region: 'TX', servicesText: 'Commercial services for Dallas businesses' } });
   const ap = await ok('POST', '/v1/membership/applications', { token: u.token, body: { businessId: b.id, attest: true } });
-  await ok('POST', `/v1/admin/applications/${ap.applicationId}/decision`, { token: admin.token, body: { decision: 'approve' } });
+  await ok('POST', `/v1/admin/applications/${ap.applicationId}/decision`, { token: admin.token, body: { decision: 'approve', payOutside: 'Pays the office by check' } });
   if (!plan) {
     plan = (await ok('POST', '/v1/admin/plans', { token: admin.token, body: { key: uniq('mobile_').replace(/[^a-z0-9_]/g, '').slice(0, 30), nameEn: 'Mobile test plan', nameEs: 'Plan de prueba', priceCents: 5000, interval: 'month' } })).id;
     await ok('POST', `/v1/admin/plans/${plan}/activate`, { token: admin.token, body: { active: true } });

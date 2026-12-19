@@ -100,7 +100,7 @@ describe('government affairs', () => {
     const p = (await inj(admin, 'POST', '/policy', { jurisdiction: 'City of Dallas', ident: 'Ord. 32-101', title: 'Permit fee schedule update', stage: 'Public hearing',
       officialUrl: 'https://dallascityhall.com/example', summary: 'Raises building permit fees for commercial projects.', topics: ['permits'], position: 'Support with a small business exemption.' })).json().id;
     expect((await inj(c.user, 'GET', '/policy')).json().items.find((x: any) => x.id === p).position).toBeNull();
-    await inj(admin, 'POST', `/policy/${p}/approve-position`);
+    await inj(admin2, 'POST', `/policy/${p}/approve-position`);
     expect((await inj(c.user, 'GET', '/policy')).json().items.find((x: any) => x.id === p).position).toBe('Support with a small business exemption.');
     const n = await t.app.inject({ method: 'GET', url: '/v1/notifications', headers: c.user.auth });
     expect(JSON.stringify(n.json())).toContain('Ord. 32-101');

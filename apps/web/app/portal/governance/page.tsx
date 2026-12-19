@@ -171,7 +171,8 @@ async function Policy({ back }: { back: string }) {
           <div key={p.id} className="panel"><h3>{p.ident} {p.title} <Tag gold>{p.stage}</Tag></h3><div className="small muted">{p.jurisdiction} · checked {dateParts(p.checkedAt).long}{p.meetingOn ? ` · meeting ${p.meetingOn}` : ''}{p.commentClosesOn ? ` · comments close ${p.commentClosesOn}` : ''}</div>
             <p className="small">{p.summary}</p><a className="small" href={p.officialUrl} target="_blank" rel="noopener noreferrer">Official record</a> {p.topics.map((x: string) => <Tag key={x}>{x}</Tag>)}
             {p.position ? <div className="small" style={{ marginTop: 8 }}><b>Association position{p.positionStatus !== 'approved' ? ' (draft, not published)' : ''}:</b> {p.position}</div> : null}
-            {p.positionStatus === 'draft' ? <Act path={`/v1/governance/policy/${p.id}/approve-position`} back={back}><Btn kind="line">Approve position</Btn></Act> : null}
+            {p.canApprovePosition ? <Act path={`/v1/governance/policy/${p.id}/approve-position`} back={back}><Btn kind="line">Approve position</Btn></Act>
+              : p.positionWrittenByMe ? <p className="small muted" data-testid="position-needs-second">You wrote this position, so another administrator has to approve it.</p> : null}
           </div>)) : <div className="panel"><p className="muted">No items tracked yet.</p></div>}
       </div>
       {can ? <Act path="/v1/governance/policy" back={back} className="panel"><h2>Track a bill, rule or hearing</h2>

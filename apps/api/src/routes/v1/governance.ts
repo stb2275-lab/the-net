@@ -370,11 +370,14 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     return app.db.tx(req.ctx(), async t => {
       const mgr = await perm(t, 'policy.manage');
       if (!mgr) await requireActiveMember(t);
+      const approver = mgr && await perm(t, 'policy.approve');
       const rows = (await t.query(`select *, to_char(meeting_on,'YYYY-MM-DD') mo, to_char(comment_closes_on,'YYYY-MM-DD') cc from policy_items where not removed order by checked_at desc limit 200`)).rows;
       const f = (await t.query('select topics from policy_follows where user_id = $1', [a.userId])).rows[0];
       return { stages: POLICY_STAGES, following: f?.topics ?? [], items: rows.map(p => ({ id: p.id, jurisdiction: p.jurisdiction, ident: p.ident, title: p.title, stage: p.stage, officialUrl: p.official_url,
         summary: p.summary, topics: p.topics, meetingOn: p.mo, commentClosesOn: p.cc, checkedAt: p.checked_at,
-        position: p.position_status === 'approved' || mgr ? p.position : null, positionStatus: mgr ? p.position_status : (p.position_status === 'approved' ? 'approved' : 'none') })) };
+        position: p.position_status === 'approved' || mgr ? p.position : null, positionStatus: mgr ? p.position_status : (p.position_status === 'approved' ? 'approved' : 'none'),
+        positionWrittenByMe: mgr && p.position_status === 'draft' ? (p.position_drafted_by ?? p.created_by) === a.userId : false,
+        canApprovePosition: approver && p.position_status === 'draft' && (p.position_drafted_by ?? p.created_by) !== a.userId })) };
     });
   });
   const policyBody = z.object({ jurisdiction: z.string().trim().min(2).max(80), ident: z.string().trim().min(1).max(60), title: z.string().trim().min(3).max(200), stage: z.enum(POLICY_STAGES),
@@ -384,9 +387,9 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser(); const b = req.body;
     const out = await app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'policy.manage');
-      const r = (await t.query(`insert into policy_items(jurisdiction, ident, title, stage, official_url, summary, topics, meeting_on, comment_closes_on, position, position_status, created_by)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`, [b.jurisdiction, b.ident, b.title, b.stage, b.officialUrl, b.summary, b.topics, b.meetingOn ?? null, b.commentClosesOn ?? null,
-        b.position ?? null, b.position ? 'draft' : 'none', a.userId])).rows[0];
+      const r = (await t.query(`insert into policy_items(jurisdiction, ident, title, stage, official_url, summary, topics, meeting_on, comment_closes_on, position, position_status, created_by, position_drafted_by)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`, [b.jurisdiction, b.ident, b.title, b.stage, b.officialUrl, b.summary, b.topics, b.meetingOn ?? null, b.commentClosesOn ?? null,
+        b.position ?? null, b.position ? 'draft' : 'none', a.userId, b.position ? a.userId : null])).rows[0];
       const followers = (await t.query('select app.policy_followers($1::text[]) user_id', [b.topics])).rows;
       for (const f of followers) await notify(t, { userId: f.user_id, event: 'policy.update', title: `${b.ident}: ${b.title}`, body: `${b.jurisdiction} · ${b.stage}`, link: '/portal/governance?tab=policy', dedupeKey: 'pol:' + r.id + ':' + f.user_id });
       return r;
@@ -394,7 +397,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(out);
   });
   app.patch('/policy/:id', { schema: { tags: ['governance'], params: z.object({ id: uuid }), body: policyBody.partial().extend({ removed: z.boolean().optional() }) } }, async (req) => {
-    req.requireUser(); const b = req.body;
+    const a = req.requireUser(); const b = req.body;
     return app.db.tx(req.ctx(), async t => {
       await requirePerm(req, t, 'policy.manage');
       const p = (await t.query('select * from policy_items where id = $1', [req.params.id])).rows[0];
@@ -403,8 +406,9 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       await t.query(`update policy_items set jurisdiction = coalesce($2, jurisdiction), ident = coalesce($3, ident), title = coalesce($4, title), stage = coalesce($5, stage), official_url = coalesce($6, official_url),
         summary = coalesce($7, summary), topics = coalesce($8, topics), meeting_on = coalesce($9, meeting_on), comment_closes_on = coalesce($10, comment_closes_on),
         position = case when $11 then $12 else position end, position_status = case when $11 then (case when $12::text is null or $12 = '' then 'none' else 'draft' end) else position_status end,
-        position_approved_by = case when $11 then null else position_approved_by end, removed = coalesce($13, removed), checked_at = now() where id = $1`,
-        [p.id, b.jurisdiction ?? null, b.ident ?? null, b.title ?? null, b.stage ?? null, b.officialUrl ?? null, b.summary ?? null, b.topics ?? null, b.meetingOn ?? null, b.commentClosesOn ?? null, posChanged, b.position ?? null, b.removed ?? null]);
+        position_approved_by = case when $11 then null else position_approved_by end, position_drafted_by = case when $11 then $14::uuid else position_drafted_by end,
+        removed = coalesce($13, removed), checked_at = now() where id = $1`,
+        [p.id, b.jurisdiction ?? null, b.ident ?? null, b.title ?? null, b.stage ?? null, b.officialUrl ?? null, b.summary ?? null, b.topics ?? null, b.meetingOn ?? null, b.commentClosesOn ?? null, posChanged, b.position ?? null, b.removed ?? null, a.userId]);
       return { ok: true };
     });
   });
@@ -414,6 +418,7 @@ export const governanceRoutes: FastifyPluginAsyncZod = async (app) => {
       await requirePerm(req, t, 'policy.approve');
       const p = (await t.query('select * from policy_items where id = $1', [req.params.id])).rows[0];
       if (!p || p.position_status !== 'draft') throw bad('no_draft_position');
+      if ((p.position_drafted_by ?? p.created_by) === a.userId) throw bad('second_approver_required', 'You wrote this position, so another administrator has to approve it.');
       await t.query(`update policy_items set position_status = 'approved', position_approved_by = $2, position_approved_at = now() where id = $1`, [p.id, a.userId]);
       await audit(t, { actor: a.userId, action: 'policy.position_approved', targetType: 'policy', targetId: p.id });
       return { ok: true };

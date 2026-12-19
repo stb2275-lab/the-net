@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { api } from '@/lib/api';
 import { LaunchRequests } from '@/components/portal/LaunchRequests';
+import { EventRecap } from '@/components/portal/EventRecap';
 import { portalContext, people, directory, type SP } from '@/lib/portal';
 import { dateParts, dots, eventPlace } from '@/lib/format';
 import { Stat, Title } from '@/components/portal/Title';
@@ -250,6 +251,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
       {!owner ? (r.data.myInvite && !r.data.myInvite.response ? <div className="btns"><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="going" />{member ? null : <Check label="The host may follow up with me after the event (shares my name and email with the host)." name="followupConsent:b" />}<Btn>I’m in</Btn></Act><Act path={`/v1/events/invites/${r.data.myInvite.id}/respond`} back={back}><input type="hidden" name="response" value="declined" /><Btn kind="quiet">Can’t make it</Btn></Act></div> : null)
         : null}
       {!owner ? <MeetingContribute id={id} back={back} /> : null}
+      {!owner && Date.parse(e.endsAt) <= Date.now() && ['published', 'completed'].includes(e.status) ? <EventRecap id={id} back={back} authenticated editor offset={Math.max(0, Math.min(10000, Math.floor(Number((sp as { recapOffset?: string }).recapOffset) || 0)))} /> : null}
       {!owner ? null : (<>
           <StatusBox e={e} />
           {member ? <MemberSteps e={e} sum={sum.data} partners={partnerSum} /> : <HostSteps e={e} sum={sum.data} att={att.ok ? att.data.attendees : []} partners={partnerSum} />}
@@ -267,6 +269,7 @@ async function Manage({ id, sp, bizId }: { id: string; sp: { err?: string; ok?: 
           {!member && att.ok ? <div className="grid g2"><DoorList id={id} att={att.data.attendees} back={back} /><FollowUp att={att.data.attendees} /></div> : null}
           {member ? null : <AfterEvent id={id} back={back} />}
           <MeetingBoard id={id} e={e} back={back} />
+          {Date.parse(e.endsAt) <= Date.now() && ['published', 'completed'].includes(e.status) ? <EventRecap id={id} back={back} authenticated editor offset={Math.max(0, Math.min(10000, Math.floor(Number((sp as { recapOffset?: string }).recapOffset) || 0)))} /> : null}
           {['canceled', 'completed'].includes(e.status) ? null : <EditDetails e={e} back={back} />}
           {member ? null : <EventResults id={id} />}
           <EventSponsors id={id} e={e} back={back} />

@@ -12,6 +12,7 @@ import { hashToken } from '../../security/tokens.js';
 import { eventIcs, expandRecurrence } from '../../lib/ics.js';
 import type { Tx } from '../../db.js';
 import { eventLaunchRoutes } from './event-launches.js';
+import { eventRecapRoutes } from './event-recaps.js';
 import { approvalStep, clearApprovals } from '../../lib/approvals.js';
 
 import { award } from './classroom.js';
@@ -106,6 +107,7 @@ async function networkOnly(t: Tx, eventId: string) {
 
 export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   await app.register(eventLaunchRoutes);
+  await app.register(eventRecapRoutes);
   const ticketToken = (regId: string) => createHmac('sha256', app.cfg.FIELD_ENCRYPTION_KEY).update(`event-ticket|${regId}`).digest('base64url').slice(0, 24);
   app.post('/', { schema: { tags: ['events'], body: eventBody } }, async (req, reply) => {
     const a = req.requireUser(); const b = req.body;
@@ -747,14 +749,6 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     return { ok: true };
   });
 
-  app.post('/:id/media', { schema: { tags: ['events'], params: z.object({ id: uuid }), body: z.object({ assetId: uuid, kind: z.enum(['photo', 'video', 'recording']) }) } }, async (req) => {
-    req.requireUser();
-    await app.db.tx(req.ctx(), async t => {
-      if (!(await t.query('select app.event_owner($1) as o', [req.params.id])).rows[0].o) throw forbidden();
-      await t.query('insert into event_media(event_id, asset_id, kind) values ($1,$2,$3) on conflict do nothing', [req.params.id, req.body.assetId, req.body.kind]);
-    });
-    return { ok: true };
-  });
 };
 
 /** Sends reminders at each event's configured offsets. Runs every five minutes; the dedupe key makes each reminder go once per registrant. */

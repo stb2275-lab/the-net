@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EventRecap } from '@/components/portal/EventRecap';
 import { api, currentUser } from '@/lib/api';
 import { dateParts, dots, eventPlace } from '@/lib/format';
 import { ApiNotice } from '@/components/Bits';
@@ -90,6 +91,7 @@ export default async function EventPage({ params, searchParams }: P) {
             : q.type === 'choice' ? <Pick key={q.id} label={q.text} name={`answers.${q.id}`} required options={[['', 'Choose'], ...(q.options ?? []).map((o: string) => [o, o])]} />
             : <Field key={q.id} label={`${q.text} (optional)`} name={`answers.${q.id}`} type="textarea" rows={3} />)}</div>
           <Btn>Send answers</Btn></Act> : survey?.answered ? <p className="small muted" data-testid="survey-answered">You answered the host's survey. Thank you.</p> : null}
+        {Date.parse(e.endsAt) <= Date.now() && ['published', 'completed'].includes(e.status) ? <EventRecap id={id} back={back} authenticated={!!me} offset={Math.max(0, Math.min(10000, Math.floor(Number(sp.recapOffset) || 0)))} /> : null}
         <p className="small"><Link href="/events">All events</Link></p>
       </div>
     </section>

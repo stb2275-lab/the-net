@@ -12,7 +12,7 @@ import { DateTimeField } from '../../src/components/datetimefield';
 import { BizPicker, type Pick } from '../../src/components/bizpicker';
 import { withMember } from '../../src/components/membergate';
 
-type C = { id: string; status: string; purpose: string; role: string; deadline: string; revision: number; myProposal: boolean; outgoing: boolean; partnerId: string; partnerName: string };
+type C = { id: string; status: string; purpose: string; role: string; deadline: string; revision: number; myProposal: boolean; outgoing: boolean; partnerId: string; partnerName: string; completedAt?: string | null; outcome?: string | null; completedByMe?: boolean };
 
 /** "December 31, 2027, 5:00 PM Central", the website's deadline line. */
 function when(iso: string, locale: 'en' | 'es') {
@@ -36,7 +36,9 @@ function Collaborations() {
   const [busy, setBusy] = useState(false);
   const [counter, setCounter] = useState<string | null>(null);
   const [cf, setCf] = useState({ purpose: '', role: '', date: '', time: '' });
-  const { data, error, loading, offline, reload } = useLoad(() => manager ? api<{ connections: C[] }>(`/v1/connections/${biz}`).then(r => r.connections) : Promise.resolve([] as C[]), [biz, manager], `collab-${biz}`);
+  // Website RR-222: an accepted collaboration is marked done, with what came of it.
+  const [doneFor, setDoneFor] = useState<string | null>(null); const [outcome, setOutcome] = useState('');
+  const { data, error, loading, offline, reload } = useLoad(() => manager ? api<{ connections: C[]; completed?: number }>(`/v1/connections/${biz}`) : Promise.resolve({ connections: [] as C[], completed: 0 }), [biz, manager], `collab-${biz}`);
   if (!manager) return (
     <Screen testID="collaborations" edges={['bottom']}>
       <H2>{t.clbTitle}</H2>
@@ -53,7 +55,7 @@ function Collaborations() {
       setMsg({ tone: 'ok', text: t.clbSent }); setWho(null); setPurpose(''); setRole(''); setDate(''); setTime(''); reload();
     } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); } finally { setBusy(false); }
   };
-  const act = (c: C, action: 'accept' | 'decline' | 'counter' | 'revoke') => async () => {
+  const act = (c: C, action: 'accept' | 'decline' | 'counter' | 'revoke' | 'complete') => async () => {
     setMsg(null);
     let extra = {};
     if (action === 'counter') {
@@ -61,10 +63,11 @@ function Collaborations() {
       if (cf.purpose.trim().length < 3 || !cf.role.trim() || !deadline) { setMsg({ tone: 'error', text: t.clbInvalid }); return; }
       extra = { purpose: cf.purpose.trim(), role: cf.role.trim(), deadline };
     }
+    if (action === 'complete' && outcome.trim()) extra = { outcome: outcome.trim() };
     try {
       await api(`/v1/connections/${biz}/${c.id}`, { body: { revision: c.revision, action, ...extra } });
-      setMsg({ tone: 'ok', text: action === 'accept' ? t.clbAccepted : action === 'counter' ? t.clbCountered : t.clbSaved });
-      setCounter(null); reload();
+      setMsg({ tone: 'ok', text: action === 'accept' ? t.clbAccepted : action === 'counter' ? t.clbCountered : action === 'complete' ? t.clbDoneMsg : t.clbSaved });
+      setCounter(null); setDoneFor(null); setOutcome(''); reload();
     } catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
   const message = (c: C) => async () => {
@@ -72,8 +75,9 @@ function Collaborations() {
     try { const r = await api<{ id: string }>('/v1/network/message-business', { body: { businessId: c.partnerId } }); router.push({ pathname: '/conversation/[id]', params: { id: r.id, title: c.partnerName } }); }
     catch (e) { setMsg({ tone: 'error', text: errorText(e, t) }); }
   };
-  const open = (data ?? []).filter(c => ['pending', 'accepted'].includes(c.status));
-  const closed = (data ?? []).filter(c => !['pending', 'accepted'].includes(c.status));
+  const list = data?.connections;
+  const open = (list ?? []).filter(c => ['pending', 'accepted'].includes(c.status));
+  const closed = (list ?? []).filter(c => !['pending', 'accepted'].includes(c.status));
   const card = (c: C) => (
     <Card key={c.id} testID="connection">
       <Eyebrow>{tx[`clbSt_${c.status}`] ?? c.status}</Eyebrow>
@@ -97,6 +101,11 @@ function Collaborations() {
       </> : null}
       {c.status === 'pending' && c.myProposal ? <P muted style={{ fontSize: 13 }} testID="connection-waiting">{t.clbWaiting.replace('{b}', c.partnerName)}</P> : null}
       {c.status === 'accepted' ? <P style={{ fontSize: 13 }} testID="connection-next">{t.clbNextA}<Text accessibilityRole="link" testID="connection-message" style={{ textDecorationLine: 'underline' }} onPress={message(c)}>{t.clbNextMsg.replace('{b}', c.partnerName)}</Text>{t.clbNextOr}<Text accessibilityRole="link" testID="connection-room" style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/business/rooms')}>{t.clbNextRoom}</Text>{t.clbNextB}</P> : null}
+      {c.status === 'completed' && c.completedAt ? <P style={{ fontSize: 13 }} testID="connection-done">{`${(c.completedByMe ? t.clbDoneMe : t.clbDoneThem.replace('{b}', c.partnerName)).replace('{d}', longDay(new Date(c.completedAt).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }), locale))}${c.outcome ? ` ${t.clbDoneWhat.replace('{o}', c.outcome)}` : ''}`}</P> : null}
+      {c.status === 'accepted' ? (doneFor === c.id ? <Card testID="connection-complete">
+        <Field label={t.clbDoneField} value={outcome} onChangeText={setOutcome} maxLength={1000} testID="connection-outcome" />
+        <Button small title={t.clbDoneBtn} onPress={act(c, 'complete')} testID="connection-complete-send" />
+      </Card> : <Button small kind="line" title={t.clbDoneOpen} onPress={() => { setDoneFor(c.id); setOutcome(''); }} testID="connection-complete-open" />) : null}
       {/* Website RR-213: Withdraw shows only to the side whose proposal is waiting. */}
       {c.status === 'accepted' || (c.status === 'pending' && c.myProposal) ? <Button small kind="line" title={c.status === 'accepted' ? t.clbEnd : t.clbWithdraw} onPress={act(c, 'revoke')} testID="connection-revoke" /> : null}
     </Card>
@@ -104,10 +113,11 @@ function Collaborations() {
   return (
     <Screen testID="collaborations" refreshing={loading} onRefresh={reload} edges={['bottom']}>
       <P testID="clb-line">{t.clbLine}</P>
+      {data ? <P testID="collab-completed-count">{(data.completed === 1 ? t.clbDone1 : t.clbDoneN).replace('{n}', String(data.completed ?? 0))}</P> : null}
       {msg ? <Notice tone={msg.tone} testID="clb-msg">{msg.text}</Notice> : null}
       <H2>{t.clbOpen}</H2>
       <LoadState loading={loading} error={error} offline={offline} onRetry={reload} hasData={!!data} />
-      {data && !open.length ? <P muted testID="clb-empty">{t.clbEmpty}</P> : null}
+      {list && !open.length ? <P muted testID="clb-empty">{t.clbEmpty}</P> : null}
       {open.map(card)}
       {closed.length ? <><H2>{t.clbClosed}</H2>{closed.slice(0, 20).map(card)}</> : null}
       <Card testID="connection-invite">

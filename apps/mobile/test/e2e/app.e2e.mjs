@@ -8430,6 +8430,41 @@ test('local rooms on the phone (website RR-219): a member sees local rooms for t
   assert.equal(await tid('room-row').filter({ hasText: 'Project' }).count(), 0, 'the city filter lists only local rooms');
 });
 
+test('completed collaborations on the phone (website RR-222): an accepted collaboration is marked done with what came of it, both businesses see it as done, and the completed count goes up', async () => {
+  const a = fx.a;
+  const ok = async (m, path, o) => { const r = await call(m, path, o); assert.ok(r.status < 300, `${m} ${path} ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+  const me = await page.evaluate(() => sessionStorage.getItem('thenet.session'));
+  const pad = n => String(n).padStart(2, '0'); const d = new Date(Date.now() + 15 * 864e5);
+  const deadline = new Date(`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T17:00:00Z`).toISOString();
+  const work = `Shared booth at the expo ${fx.tag}`;
+  const made = await ok('POST', `/v1/connections/${fx.b.business.id}`, { token: me, body: { recipientId: a.business.id, purpose: work, role: 'Booth partner', deadline } });
+  const id = made.id ?? made.connection?.id ?? (await ok('GET', `/v1/connections/${fx.b.business.id}`, { token: me })).connections.find(x => x.purpose === work).id;
+  const rev = (await ok('GET', `/v1/connections/${a.business.id}`, { token: a.user.token })).connections.find(x => x.id === id).revision;
+  await ok('POST', `/v1/connections/${a.business.id}/${id}`, { token: a.user.token, body: { revision: rev, action: 'accept' } });
+  const before = (await ok('GET', `/v1/connections/${fx.b.business.id}`, { token: me })).completed;
+  const countLine = n => n === 1 ? '1 collaboration done with other members.' : `${n} collaborations done with other members.`;
+  const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' });
+  await go('/business/collaborations');
+  await tid('collab-completed-count').getByText(countLine(before)).waitFor();
+  const card = tid('connection').filter({ hasText: work });
+  await card.getByText('Working together').waitFor();
+  await card.getByTestId('connection-complete-open').getByText('Mark this collaboration done').click();
+  await card.getByTestId('connection-outcome').fill('Three new customers from the booth');
+  await card.getByTestId('connection-complete-send').getByText('Mark done').click();
+  await tid('clb-msg').getByText('Marked done. It counts as a completed collaboration for both businesses.').waitFor();
+  await tid('collab-completed-count').getByText(countLine(before + 1)).waitFor();
+  await card.getByText('Done', { exact: true }).waitFor();
+  await card.getByTestId('connection-done').getByText(`You marked it done on ${today}. What came of it: Three new customers from the booth`).waitFor();
+  assert.equal(await card.getByTestId('connection-complete-open').count(), 0);
+  const row = (await ok('GET', `/v1/connections/${fx.b.business.id}`, { token: me })).connections.find(x => x.id === id);
+  assert.deepEqual([row.status, row.outcome, row.completedByMe], ['completed', 'Three new customers from the booth', true]);
+  await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), a.user.token);
+  try {
+    await go('/business/collaborations');
+    await tid('connection').filter({ hasText: work }).getByTestId('connection-done').getByText(`${fx.b.name} marked it done on ${today}. What came of it: Three new customers from the booth`).waitFor();
+  } finally { await page.evaluate(tk => sessionStorage.setItem('thenet.session', tk), me); }
+});
+
 test('report and block: a post, a comment and a business page are reported to the moderators, and blocking hides the member', async () => {
   // Runs last: blocking Alpha would change what the earlier screens show.
   const a = fx.a, me = fx.b;

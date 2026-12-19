@@ -2677,6 +2677,16 @@ export const en = {
   lrCityNeeded: "Name the city for a local room.",
   spwApprovedWait: "Approved by you, waiting for THE NET to schedule it",
   vcRenewLater: "You can ask to renew the check from {d}, 30 days before it ends.",
+  clbSt_completed: "Done",
+  clbDone1: "1 collaboration done with other members.",
+  clbDoneN: "{n} collaborations done with other members.",
+  clbDoneOpen: "Mark this collaboration done",
+  clbDoneField: "What came of it (optional)",
+  clbDoneBtn: "Mark done",
+  clbDoneMsg: "Marked done. It counts as a completed collaboration for both businesses.",
+  clbDoneMe: "You marked it done on {d}.",
+  clbDoneThem: "{b} marked it done on {d}.",
+  clbDoneWhat: "What came of it: {o}",
 };
 
 export type Strings = typeof en;
@@ -5358,6 +5368,16 @@ export const es: Strings = {
   lrCityNeeded: "Indique la ciudad de una sala local.",
   spwApprovedWait: "Aprobado por usted, esperando que THE NET lo programe",
   vcRenewLater: "Puede pedir que se renueve la verificación a partir del {d}, 30 días antes de que termine.",
+  clbSt_completed: "Terminada",
+  clbDone1: "1 colaboración terminada con otros miembros.",
+  clbDoneN: "{n} colaboraciones terminadas con otros miembros.",
+  clbDoneOpen: "Marcar esta colaboración como terminada",
+  clbDoneField: "Qué resultó de ella (opcional)",
+  clbDoneBtn: "Marcar como terminada",
+  clbDoneMsg: "Marcada como terminada. Cuenta como una colaboración terminada para ambos negocios.",
+  clbDoneMe: "Usted la marcó como terminada el {d}.",
+  clbDoneThem: "{b} la marcó como terminada el {d}.",
+  clbDoneWhat: "Qué resultó: {o}",
 };
 
 export const dictionaries = { en, es };

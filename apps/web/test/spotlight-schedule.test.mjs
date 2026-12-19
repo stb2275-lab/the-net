@@ -72,7 +72,7 @@ test('an administrator schedules Spotlight of the Month from the member profile 
     assert.match(await item.innerText(), /A family business that has roofed Dallas homes/);
     await item.getByRole('button', { name: 'Approve this wording' }).click();
     await mp.getByText('Approved. THE NET can now schedule your Spotlight with this wording.').waitFor();
-    assert.match(await mp.getByTestId('my-spotlight-item').filter({ hasText: HEAD }).innerText(), /Wording approved/i);
+    assert.match(await mp.getByTestId('my-spotlight-item').filter({ hasText: HEAD }).innerText(), /Approved by you, waiting for THE NET to schedule it/i);
     await p.reload();
     assert.match(await p.getByTestId('spotlight-row').filter({ hasText: HEAD }).innerText(), /The owner approved this wording\./);
     await p.getByTestId('spotlight-row').filter({ hasText: HEAD }).getByRole('button', { name: 'Approve and schedule' }).click();

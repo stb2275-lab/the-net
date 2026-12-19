@@ -11,7 +11,7 @@ type Cred = { id: string; business: string; kind: string; issuer: string; jurisd
 type Req = { id: string; business: string; legalName: string; status: string; reviewNote: string | null; identityCurrent: boolean; registrationCurrent: boolean; identityIssuer: string; identityMethod: string;
   registrationIssuer: string; registrationJurisdiction: string; registrationScope: string; canReview: boolean };
 type CredList = { kinds: string[]; methods: string[]; credentials: Cred[]; hasMore: boolean };
-type Reqs = { business: { status: string; expires: string | null } | null; requests: Req[]; hasMore: boolean };
+type Reqs = { business: { status: string; expires: string | null; renewFrom: string | null; canAsk: boolean } | null; requests: Req[]; hasMore: boolean };
 const root = '/v1/governance', identity = 'Representative identity';
 const METHOD: Record<string, string> = { issuer_lookup: 'Issuer lookup', issuer_confirmation: 'Confirmed with the issuer', document_review: 'Document reviewed', identity_sighting: 'Seen in person or on a video call' };
 const STATUS: Record<string, string> = { submitted: 'Waiting for review', verified: 'Checked', rejected: 'Not accepted', expired: 'Check expired', withdrawn: 'Withdrawn', revoked: 'Check taken back', pending: 'Waiting for review', unverified: 'Not verified' };
@@ -22,7 +22,7 @@ function CredentialCard({ c, back, staff }: { c: Cred; back: string; staff: bool
     <div className="panel" data-testid="credential-card"><div className="row"><b>{c.kind}</b><Tag gold={c.status === 'verified'}>{say(c.status)}</Tag></div>
       <p className="small">{c.business}. {c.issuer}{c.jurisdiction ? `, ${c.jurisdiction}` : ''}</p>{c.scope ? <p>{c.scope}</p> : null}
       {c.numberLast4 ? <p className="small muted">Number ending {c.numberLast4}</p> : null}{c.expiresOn ? <p className="small muted">Issuer expiry {c.expiresOn}</p> : null}
-      {c.validUntil ? <p className="small muted">Check good through {c.validUntil}</p> : null}{c.reviewMethod ? <p className="small muted">How it was checked: {METHOD[c.reviewMethod] ?? human(c.reviewMethod)}</p> : null}
+      {c.validUntil && c.status === 'verified' ? <p className="small muted">Check good through {c.validUntil}</p> : null}{c.reviewMethod ? <p className="small muted">How it was checked: {METHOD[c.reviewMethod] ?? human(c.reviewMethod)}</p> : null}
       {c.reviewNote ? <p className="small">{c.reviewNote}</p> : null}{c.verifyUrl ? <a href={c.verifyUrl} target="_blank" rel="noopener noreferrer">Open the issuer lookup</a> : null}
       {c.canManage || staff ? <PrivateCredentialActions id={c.id} number={!!c.numberLast4} evidence={c.hasEvidence} /> : null}
       {staff && c.canReview && c.recordedStatus === 'submitted' ? <>
@@ -86,7 +86,8 @@ export async function VerificationCenter({ back, businessId, role, filter = 'sub
           <p><Tag gold={requests.data.business?.status === 'verified'}>{say(requests.data.business?.status ?? 'unverified')}</Tag></p>
           {requests.data.business?.expires ? <p className="small">Verified through {requests.data.business.expires}</p> : null}
           {requests.data.requests.map(r => <RequestCard key={r.id} r={r} back={back} staff={false} owner={role === 'owner'} />)}
-          {role === 'owner' && !requests.data.requests.some(r => r.status === 'submitted') ? (ids.length && regs.length ?
+          {role === 'owner' && requests.data.business && !requests.data.business.canAsk ? <p className="small muted" data-testid="verification-renew-later">You can ask to renew the check from {requests.data.business.renewFrom}, 30 days before it ends.</p> : null}
+          {role === 'owner' && requests.data.business?.canAsk !== false && !requests.data.requests.some(r => r.status === 'submitted') ? (ids.length && regs.length ?
             <Act path={`${root}/business-verification`} back={back}><input type="hidden" name="businessId" value={businessId!} />
               <Pick label="Checked identity" name="identityCredentialId" required options={ids.map(c => [c.id, `${c.issuer}, through ${c.validUntil}`] as [string, string])} />
               <Pick label="Checked company registration" name="registrationCredentialId" required options={regs.map(c => [c.id, `${c.issuer}, through ${c.validUntil}`] as [string, string])} />

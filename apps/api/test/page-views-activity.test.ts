@@ -68,8 +68,8 @@ describe('Activity figures by period', () => {
         values ($1,$2,$3,$4,$5,'inquiry','Price for two windows?',true,'2026-02-03 18:00Z'), ($1,$2,$3,$4,$5,'inquiry','Outside the range here',true,'2025-12-31 18:00Z')`, [assoc, li, biz, b.user.id, b.business.id]);
       const tl = (await s.query(`insert into tracked_links (code, business_id, destination_url) values ($1, $2, 'https://example.org/glass') returning id`, ['rr89' + Math.random().toString(36).slice(2, 10), biz])).rows[0].id;
       await s.query(`insert into link_clicks (link_id, visitor_day_hash, is_bot, at) values ($1,'x',false,'2026-01-05 18:00Z'), ($1,'y',false,'2026-03-05 18:00Z'), ($1,'z',true,'2026-03-05 18:00Z')`, [tl]);
-      const ev = (await s.query(`insert into events (association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility)
-        values ($1,$2,$3,'networking','Glass open house','2026-02-20 23:00Z','2026-02-21 01:00Z','America/Chicago','published','public') returning id`, [assoc, biz, uid])).rows[0].id;
+      const ev = (await s.query(`insert into events (association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility, network_event)
+        values ($1,$2,$3,'networking','Glass open house','2026-02-20 23:00Z','2026-02-21 01:00Z','America/Chicago','published','public', true) returning id`, [assoc, biz, uid])).rows[0].id;
       await s.query(`insert into event_registrations (event_id, user_id, status, quantity, created_at, checked_in_at) values
         ($1,$2,'confirmed',2,'2026-02-10 18:00Z','2026-02-20 23:30Z'), ($1,$3,'confirmed',1,'2026-02-11 18:00Z',null), ($1,$4,'canceled',1,'2026-02-12 18:00Z',null)`, [ev, b.user.id, admin.id, a.user.id]);
       await s.query(`insert into crm_contacts (business_id, first_name, last_name, source, created_by, created_at) values

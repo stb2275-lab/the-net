@@ -1,10 +1,10 @@
 // RR-55 (mobile app thread, 17 December 2026 13:46 UTC): GET /v1/events/:id/attendees returned name and business null for every member registrant
 // when the host read it, because row security hides other members' users and business_members rows. Names now come through app.event_attendee_names.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 let t: TestApp; let admin: User; let host: Awaited<ReturnType<typeof makeActiveMember>>; let guest: Awaited<ReturnType<typeof makeActiveMember>>; let other: Awaited<ReturnType<typeof makeActiveMember>>;
-beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); host = await makeActiveMember(t, admin, 'Names Host'); guest = await makeActiveMember(t, admin, 'Names Guest'); other = await makeActiveMember(t, admin, 'Names Other'); });
+beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); host = await makeNetworkHost(t, admin, 'Names Host'); guest = await makeActiveMember(t, admin, 'Names Guest'); other = await makeActiveMember(t, admin, 'Names Other'); });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
 

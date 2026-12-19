@@ -29,6 +29,8 @@ test('event page visits show for the host under Event results', async () => {
     description: 'An event used by the event results test.', startsAt: inDays(6), endsAt: inDays(6, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX' }) });
   assert.equal(e.status, 201, await e.clone().text());
   const id = (await e.json()).id;
+  // RR-184: sign-up, tickets and results belong to THE NET's events; THE NET's events office takes this one on.
+  assert.ok((await fetch(API + `/v1/events/${id}/network`, { method: 'POST', headers: h, body: JSON.stringify({ networkEvent: true }) })).status < 300);
   assert.ok((await fetch(API + `/v1/events/${id}/publish`, { method: 'POST', headers: u, body: '{}' })).status < 300);
   const b = await chromium.launch();
   try {

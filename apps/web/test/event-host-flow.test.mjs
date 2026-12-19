@@ -1,17 +1,15 @@
-// RR-162: a member hosts a members-only workshop and works on it with a partner business, start to finish on the website. The host sees
-// the five-step guide plus the partner step; the partner reads what accepting means, accepts and takes a social link; a member opens that
-// link, sees who shared it, agrees to follow-up from both, and registers; the host checks the member in from the door list and finds them
-// in the follow-up list; the partner's CRM gets the lead. Needs ADMIN_CRED and the development database (DEV_OWNER_DB) for the CRM check.
+// RR-184 (Steven, Dec 19): a member event is for collaboration. A member posts a workshop, brings another member business in as a co-host and
+// invites members. The event page names the co-host and says To attend, contact the host, with the host's contact details. Nobody can
+// register, and the host screen has no door list, follow-up or after-event tools. Replaces the RR-162 member sign-up flow.
+// Needs ADMIN_CRED (the administrator approves the two test businesses).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { adminSession } from './admin-login.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const { Client } = createRequire(new URL('../../api/package.json', import.meta.url))('pg');
 
 const WEB = process.env.WEB_URL ?? 'http://localhost:3000';
 const API = process.env.API_URL ?? 'http://localhost:4000';
-const DB = process.env.DEV_OWNER_DB ?? 'postgres://thenet_owner:devowner@localhost/thenet_dev';
 const base = { 'x-thenet-association': 'the-net', 'content-type': 'application/json' };
 const inDays = (d, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
 
@@ -28,7 +26,7 @@ async function member(h, ind, name, stamp) {
   return { biz: ap.business.id, tok, u: { ...base, authorization: `Bearer ${tok}` } };
 }
 
-test('a member hosts a workshop with a partner business, from invite to follow-up', async () => {
+test('a member posts a workshop with a co-host; people contact the host to attend', async () => {
   const { h, cookie } = await adminSession();
   const ind = (await (await fetch(API + '/v1/industries', { headers: base })).json()).industries[0].id;
   const stamp = Date.now();
@@ -40,66 +38,52 @@ test('a member hosts a workshop with a partner business, from invite to follow-u
     const hp = await as(host.tok);
     await hp.goto(WEB + '/portal/events?tab=host');
     const how = await hp.getByTestId('how-hosting').innerText();
-    for (const s of ['Create.', 'Publish.', 'Invite.', 'Partner with other members.', 'Check in.', 'Follow up.']) assert.ok(how.includes(s), s);
+    for (const s of ['Post it.', 'Partner with members.', 'Invite members.', 'Share it.', 'People contact you.']) assert.ok(how.includes(s), s);
+    assert.match(how, /each other's stages/);
+    assert.equal(await hp.locator('input[name="capacity:n"]').count(), 0);
+    assert.equal(await hp.locator('select[name="networkEvent:b"]').count(), 0);
+    assert.ok((await fetch(API + '/v1/cards/mine', { method: 'PUT', headers: host.u, body: JSON.stringify({ businessId: host.biz, personName: 'Flow Host', phone: '214-555-0188', phoneLevel: 'members' }) })).status < 300);
     const e = await fetch(API + '/v1/events', { method: 'POST', headers: host.u, body: JSON.stringify({ organizerBusinessId: host.biz, kind: 'workshop', title,
-      description: 'A members workshop used by the host flow test.', startsAt: inDays(5), endsAt: inDays(5, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX',
-      guestEligibility: 'members_only', visibility: 'members' }) });
-    assert.equal(e.status, 201, await e.clone().text()); const id = (await e.json()).id;
+      description: 'A members workshop used by the co-host flow test.', startsAt: inDays(5), endsAt: inDays(5, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX', visibility: 'members' }) });
+    assert.equal(e.status, 201, await e.clone().text()); const ej = await e.json(); const id = ej.id;
+    assert.equal(ej.networkEvent, false);
     assert.ok((await fetch(API + `/v1/events/${id}/publish`, { method: 'POST', headers: host.u, body: '{}' })).status < 300);
 
-    // The host invites the partner business from the partner panel on the event screen.
+    // The host invites a co-host from the co-host panel on the event screen.
     await hp.goto(WEB + `/portal/events?id=${id}`);
-    assert.equal(await hp.getByTestId('step-partner-with').getAttribute('data-done'), 'no');
+    assert.equal(await hp.getByTestId('mstep-partner-with-members').getAttribute('data-done'), 'no');
+    for (const t of ['door-list', 'follow-up', 'after-event', 'host-steps']) assert.equal(await hp.getByTestId(t).count(), 0, t);
     await hp.getByTestId('partner-search').locator('input[name="pq"]').fill(`Flow Partner ${stamp}`);
     await hp.getByTestId('partner-search').getByRole('button', { name: 'Find' }).click(); await hp.waitForURL(/pq=/);
     const panel = hp.getByTestId('website-partners');
-    assert.match(await panel.innerText(), /Partner businesses/);
+    assert.match(await panel.innerText(), /Co-hosts/);
+    assert.match(await panel.getByTestId('cohost-explain').innerText(), /contact you/);
     await panel.locator('select[name="businessId"]').selectOption(partner.biz);
-    await panel.getByRole('button', { name: 'Invite partner' }).click();
+    await panel.getByRole('button', { name: 'Invite co-host' }).click();
     await panel.getByText(`Flow Partner ${stamp}`, { exact: false }).first().waitFor();
 
-    // The partner reads what accepting means, accepts, and takes a social link (no website channels on a members event).
+    // The co-host reads what accepting means and accepts.
     const pp = await as(partner.tok);
     await pp.goto(WEB + '/portal/events?tab=partner');
     const card = pp.locator('[data-testid^="partner-"]').filter({ hasText: title });
-    assert.match(await card.getByTestId('partner-explain').innerText(), /own links to share/);
-    await card.getByRole('button', { name: 'Accept and partner' }).click();
+    assert.match(await card.getByTestId('partner-explain').innerText(), /co-host this member event/);
+    await card.getByRole('button', { name: 'Accept and co-host' }).click();
     await pp.locator('[data-testid^="partner-"]').filter({ hasText: title }).getByRole('button', { name: 'Get Social link' }).waitFor();
-    const card2 = pp.locator('[data-testid^="partner-"]').filter({ hasText: title });
-    assert.equal(await card2.getByRole('button', { name: 'Get Embed link' }).count(), 0);
-    await card2.getByRole('button', { name: 'Get Social link' }).click(); await pp.waitForLoadState('networkidle');
-    let token;
-    for (let i = 0; i < 40 && !token; i++) {
-      const mine = (await (await fetch(API + `/v1/event-partners/mine?businessId=${partner.biz}`, { headers: partner.u })).json()).partners.find(p => p.eventId === id);
-      token = mine?.links.find(l => l.channel === 'social')?.token; if (!token) await new Promise(r => setTimeout(r, 250));
-    }
-    assert.ok(token, 'the partner has a social link');
 
-    // A member opens the partner's link, sees who shared it, agrees to both follow-ups and registers.
-    const mc = await b.newContext(); await mc.addCookies([{ name: 'thenet_session', value: cookie.split('=')[1], url: WEB }]); const mp = await mc.newPage();
-    await mp.goto(WEB + `/events/${id}?ref=${token}`);
-    assert.match(await mp.getByTestId('shared-by').innerText(), new RegExp(`Shared with you by Flow Partner ${stamp}`));
-    await mp.locator('input[name="followupConsent:b"]').check(); await mp.locator('input[name="partnerFollowupConsent:b"]').check();
-    await mp.getByRole('button', { name: 'Register' }).click();
-    await mp.getByTestId('my-registration').waitFor();
-
-    // The host checks the member in at the door and finds them in the follow-up list with a CRM link.
     await hp.goto(WEB + `/portal/events?id=${id}`);
-    assert.equal(await hp.getByTestId('step-partner-with').getAttribute('data-done'), 'yes');
-    assert.match(await hp.getByTestId('step-partner-with').innerText(), /1 registered through partner links/);
-    const row = hp.getByTestId('door-row').first();
-    await row.getByRole('button', { name: 'Check in' }).click();
-    await hp.getByTestId('follow-up-row').first().waitFor();
-    assert.equal(await hp.getByTestId('step-check-in').getAttribute('data-done'), 'yes');
-    assert.equal(await hp.getByTestId('follow-up-row').count(), 1);
-    assert.equal(await hp.getByTestId('follow-up-row').getByRole('link', { name: 'Open in my CRM' }).count(), 1);
+    assert.equal(await hp.getByTestId('mstep-partner-with-members').getAttribute('data-done'), 'yes');
 
-    // The partner's CRM holds the lead the partner link brought in.
-    const db = new Client({ connectionString: DB }); await db.connect();
-    try {
-      const n = (await db.query(`select count(*)::int n from crm_activities where business_id = $1 and body like $2`, [partner.biz, `Registered through your link for ${title}, hosted by Flow Host ${stamp}%`])).rows[0].n;
-      assert.equal(n, 1);
-    } finally { await db.end(); }
+    // A member opens the event page: co-host named, contact the host, no Register button.
+    const mc = await b.newContext(); await mc.addCookies([{ name: 'thenet_session', value: cookie.split('=')[1], url: WEB }]); const mp = await mc.newPage();
+    await mp.goto(WEB + `/events/${id}`);
+    assert.match(await mp.getByTestId('cohosts').innerText(), new RegExp(`Flow Partner ${stamp}`, 'i'));
+    const ch = mp.getByTestId('contact-host');
+    assert.match(await ch.innerText(), /To attend, contact the host\./);
+    assert.match(await mp.getByTestId('host-contact').innerText(), /214-555-0188/);
+    assert.equal(await mp.getByRole('button', { name: 'Register' }).count(), 0);
+    assert.match(await mp.getByTestId('message-host').getAttribute('href'), /^\/m\/.+#ask$/);
+    const reg = await fetch(API + `/v1/events/${id}/register`, { method: 'POST', headers: partner.u, body: JSON.stringify({ policyAccepted: true }) });
+    assert.equal(reg.status, 400); assert.match(await reg.text(), /contact_host/);
   } finally {
     await b.close();
     for (const x of [host, partner]) await fetch(API + `/v1/admin/membership/complimentary/${x.biz}/end`, { method: 'POST', headers: h, body: JSON.stringify({ reason: 'Test finished' }) }).catch(() => {});

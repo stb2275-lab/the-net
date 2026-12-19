@@ -68,8 +68,8 @@ describe('member text safety',()=>{
 });
 describe('member texts for an upcoming event',()=>{
   it('targets people registered for the event and can keep only those Going',async()=>{
-    const ev=(await t.db.system(s=>s.query(`insert into events(organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, visibility, status, association_id)
-      select $1, $2, 'networking', 'Texts mixer', now() + interval '5 days', now() + interval '5 days 2 hours', 'America/Chicago', 'members', 'published', association_id from businesses where id = $1 returning id`,[a.business.id,a.user.id]))).rows[0].id;
+    const ev=(await t.db.system(s=>s.query(`insert into events(organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, visibility, status, association_id, network_event)
+      select $1, $2, 'networking', 'Texts mixer', now() + interval '5 days', now() + interval '5 days 2 hours', 'America/Chicago', 'members', 'published', association_id, true from businesses where id = $1 returning id`,[a.business.id,a.user.id]))).rows[0].id;
     await t.db.system(s=>s.query("delete from suppressions where address='+12125550101'"));
     await inj(a.user,'PUT','/v1/admin-messages/text/preferences',{updates:false,events:true});
     await inj(b.user,'PUT','/v1/admin-messages/text/preferences',{updates:false,events:true});

@@ -58,7 +58,7 @@ export async function formAction(form: FormData) {
   const dest = next ? next.replace('{id}', String(r.data?.id ?? r.data?.workflow?.id ?? r.data?.call?.id ?? r.data?.runId ?? r.data?.contactId ?? '')) : back;
   const okKey = String(form.get('_ok') ?? '');
   let okQ = 'ok=1';
-  const msg = OK_MSGS[okKey === 'publish' ? (r.data?.status === 'pending_approval' ? 'submitted' : 'published') : okKey];
-  if (msg) okQ += `&okm=${okKey === 'publish' ? (r.data?.status === 'pending_approval' ? 'submitted' : 'published') : okKey}&okv=${msg.fields.map(f => Number(r.data?.[f] ?? 0)).join(',')}`;
+  const msg = OK_MSGS[okKey === 'publish' || okKey === 'publishMember' ? (r.data?.status === 'pending_approval' ? 'submitted' : okKey === 'publish' ? 'published' : 'publishedMember') : okKey];
+  if (msg) okQ += `&okm=${okKey === 'publish' || okKey === 'publishMember' ? (r.data?.status === 'pending_approval' ? 'submitted' : okKey === 'publish' ? 'published' : 'publishedMember') : okKey}&okv=${msg.fields.map(f => Number(r.data?.[f] ?? 0)).join(',')}`;
   redirect(`${dest}${dest.includes('?') ? '&' : '?'}${okQ}`);
 }

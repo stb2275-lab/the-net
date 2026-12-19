@@ -29,6 +29,8 @@ test('My ticket, door check-in and the after-event thank-you and survey', async 
   const e = await fetch(API + '/v1/events', { method: 'POST', headers: u, body: JSON.stringify({ organizerBusinessId: ap.business.id, kind: 'workshop', title: `Ticket Workshop ${stamp}`,
     description: 'Used by the event explanation test.', startsAt: inDays(6), endsAt: inDays(6, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX' }) });
   assert.equal(e.status, 201, await e.clone().text()); const id = (await e.json()).id;
+  // RR-184: sign-up, tickets and results belong to THE NET's events; THE NET's events office takes this one on.
+  assert.ok((await fetch(API + `/v1/events/${id}/network`, { method: 'POST', headers: h, body: JSON.stringify({ networkEvent: true }) })).status < 300);
   assert.ok((await fetch(API + `/v1/events/${id}/publish`, { method: 'POST', headers: u, body: '{}' })).status < 300);
   const b = await chromium.launch();
   const db = new Client({ connectionString: DB }); await db.connect();

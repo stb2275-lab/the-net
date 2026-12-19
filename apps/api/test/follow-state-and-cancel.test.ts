@@ -1,10 +1,10 @@
 // RR-58 (mobile app thread asks, 17 December 2026): a read of follow state for one business or member, and a member's own registration id on
 // GET /v1/events?mine=true so the website and apps can cancel a registration from a list.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 let t: TestApp; let admin: User; let host: Awaited<ReturnType<typeof makeActiveMember>>; let fan: Awaited<ReturnType<typeof makeActiveMember>>;
-beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); host = await makeActiveMember(t, admin, 'Follow Host'); fan = await makeActiveMember(t, admin, 'Follow Fan'); });
+beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); host = await makeNetworkHost(t, admin, 'Follow Host'); fan = await makeActiveMember(t, admin, 'Follow Fan'); });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };
 

@@ -81,8 +81,8 @@ describe('membership activity', () => {
       await s.query(`insert into comments (post_id, author_user_id, body, status, created_at) values ($1,$2,'Not on this business','published',$3)`, [p, d.user.id, jan]);
       const disc = (await s.query(`insert into discussions (association_id, business_id, author_user_id, category, title, body, created_at) values ($1,$2,$3,'general','Spring flower orders','Who is planning spring events',$4) returning id`, [assoc, biz, u, jan])).rows[0].id;
       await s.query(`insert into discussion_replies (discussion_id, author_user_id, body, created_at) values ($1,$2,'Count me in',$3)`, [disc, u, jan]);
-      const ev = (await s.query(`insert into events (association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility)
-        values ($1,$2,$3,'networking','January mixer for florists',$4,$5,'America/Chicago','published','members') returning id`, [assoc, d.business.id, d.user.id, '2026-01-20T00:00:00Z', '2026-01-20T02:00:00Z'])).rows[0].id;
+      const ev = (await s.query(`insert into events (association_id, organizer_business_id, created_by, kind, title, starts_at, ends_at, time_zone, status, visibility, network_event)
+        values ($1,$2,$3,'networking','January mixer for florists',$4,$5,'America/Chicago','published','members', true) returning id`, [assoc, d.business.id, d.user.id, '2026-01-20T00:00:00Z', '2026-01-20T02:00:00Z'])).rows[0].id;
       await s.query(`insert into event_registrations (event_id, user_id, status, quantity, created_at) values ($1,$2,'confirmed',1,$3)`, [ev, u, jan]);
       await s.query(`insert into intro_requests (association_id, business_id, requester_user_id, target_business_id, reason, status, created_at) values ($1,$2,$3,$4,'Looking for tile work for a new shop','requested',$5)`, [assoc, biz, u, d.business.id, lateJan]);
       await s.query(`insert into point_ledger (association_id, user_id, event_key, points, source_id, created_at) values ($1,$2,'lesson_completed',10,$3,$4)`, [assoc, u, '00000000-0000-0000-0000-000000000121', jan]);

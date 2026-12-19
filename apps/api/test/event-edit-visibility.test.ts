@@ -31,7 +31,7 @@ describe('Event details and who can see it', () => {
     expect((await go(other.user, 'PATCH', `/v1/events/${e}`, { title: 'Hijack' })).statusCode).toBe(404);
     const pub = await go(host.user, 'PATCH', `/v1/events/${e}`, { visibility: 'public' });
     expect(pub.json().status).toBe('pending_approval');
-    expect((await go(host.user, 'GET', `/v1/events/${e}`)).json().event).toMatchObject({ title: `Edited ${n}`, capacity: 20, visibility: 'public', status: 'pending_approval' });
+    expect((await go(host.user, 'GET', `/v1/events/${e}`)).json().event).toMatchObject({ title: `Edited ${n}`, capacity: null, visibility: 'public', status: 'pending_approval' }); // RR-184: member events keep no seat limit
     const back = await go(host.user, 'PATCH', `/v1/events/${e}`, { visibility: 'members' });
     expect(back.json().status).toBe('published');
   });

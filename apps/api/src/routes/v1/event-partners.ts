@@ -35,12 +35,12 @@ export const eventPartnerRoutes: FastifyPluginAsyncZod = async (app) => {
   const linkView = (l: any) => ({ id: l.id, channel: l.channel, token: l.token, url: `${web}/r/${l.token}`, clicks: l.clicks, registrations: l.regs ?? 0 });
 
   async function partnerRows(t: Tx, where: string, args: unknown[]) {
-    const rows = (await t.query(`select p.*, b.display_name, b.slug, i.title, i.starts_at, i.status as event_status, i.visibility, i.organizer_business_id, i.host_name
+    const rows = (await t.query(`select p.*, b.display_name, b.slug, i.title, i.starts_at, i.status as event_status, i.visibility, i.organizer_business_id, i.host_name, app.event_is_network(p.event_id) as network_event
       from event_partners p join businesses b on b.id = p.business_id cross join lateral app.event_partner_info(p.id) i where ${where} order by p.created_at`, args)).rows;
     const out = [];
     for (const p of rows) {
       const links = (await t.query(`select l.*, app.event_link_regs(l.id) as regs from event_partner_links l where l.partner_id = $1 order by l.created_at`, [p.id])).rows;
-      out.push({ id: p.id, eventId: p.event_id, eventTitle: p.title, eventStartsAt: p.starts_at, eventStatus: p.event_status, eventVisibility: p.visibility, hostName: p.host_name,
+      out.push({ id: p.id, eventId: p.event_id, eventTitle: p.title, eventStartsAt: p.starts_at, eventStatus: p.event_status, eventVisibility: p.visibility, networkEvent: p.network_event, hostName: p.host_name,
         business: { id: p.business_id, name: p.display_name, slug: p.slug }, status: p.status, allowedOrigins: p.allowed_origins, decidedAt: p.decided_at,
         links: links.map(linkView), embedReady: p.status === 'approved' && p.visibility === 'public' && ['published', 'canceled', 'completed'].includes(p.event_status) });
     }

@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, register, makeAdmin, makeActiveMember, industryId, type TestApp, type User } from './helpers.js';
+import { makeApp, register, makeAdmin, makeActiveMember, makeNetworkHost, industryId, type TestApp, type User } from './helpers.js';
 import { expandRecurrence, zonedToUtc } from '../src/lib/ics.js';
 import { sendEventReminders } from '../src/routes/v1/events.js';
 
 let t: TestApp; let admin: User; let host: Awaited<ReturnType<typeof makeActiveMember>>;
-beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); host = await makeActiveMember(t, admin, 'Host Hall'); });
+beforeAll(async () => { t = await makeApp(); admin = await makeAdmin(t); host = await makeNetworkHost(t, admin, 'Host Hall'); });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
 
 const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e5); x.setUTCHours(h, 0, 0, 0); return x.toISOString(); };

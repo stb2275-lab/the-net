@@ -5,6 +5,7 @@ import { ApiNotice } from '@/components/Bits';
 import { Act, Btn, Field, Flash, Check, Pick } from '@/components/portal/Kit';
 import { pageMeta } from '@/lib/seo';
 import { ViewBeacon } from '@/components/ViewBeacon';
+import { HANDLE_PLATFORMS, handleUrl } from '@/lib/handles';
 
 export const dynamic = 'force-dynamic';
 type P = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> };
@@ -24,9 +25,12 @@ export default async function EventPage({ params, searchParams }: P) {
   const { id } = await params; const sp = await searchParams;
   const ref = okRef(sp.ref);
   const me = await currentUser();
-  const r = await api<{ event: any; myRegistration?: any }>(`/v1/events/${id}`, { auth: !!me });
+  const r = await api<{ event: any; myRegistration?: any; myInvite?: any; host?: any; cohosts?: any[] }>(`/v1/events/${id}`, { auth: !!me });
   if (!r.ok) return <section className="section"><div className="wrap"><ApiNotice error={r} /><p><Link href="/events">All events</Link></p></div></section>;
   const e = r.data.event; const d = dateParts(e.startsAt, e.timeZone);
+  // RR-184: a member's event is an announcement. People attend by contacting the host; THE NET registers nobody for it.
+  const memberEvent = e.networkEvent === false;
+  const host = r.data.host; const cohosts = r.data.cohosts ?? [];
   const back = `/events/${id}${ref ? `?ref=${ref}` : ''}`;
   const mine = r.data.myRegistration;
   // RR-162: when the visitor came through a partner business's link, name that business and offer its own follow-up box.
@@ -42,15 +46,29 @@ export default async function EventPage({ params, searchParams }: P) {
       <div className="wrap" style={{ maxWidth: 820 }}>
         {partner ? <p className="small" data-testid="shared-by">Shared with you by <Link href={`/m/${partner.partner.slug}`}>{partner.partner.name}</Link>, a partner business on this event.</p> : null}
         {e.status === 'published' || e.status === 'completed' ? <ViewBeacon kind="event" eventId={id} /> : null}
-        <p className="eyebrow">Event · Hosted by {e.organizerSlug ? <Link href={`/m/${e.organizerSlug}`}>{e.organizerName}</Link> : e.organizerName}</p>
+        <p className="eyebrow">{memberEvent ? 'Member event' : "THE NET event"} · Hosted by {e.organizerSlug ? <Link href={`/m/${e.organizerSlug}`}>{e.organizerName}</Link> : e.organizerName}
+          {cohosts.length ? <span data-testid="cohosts"> with {cohosts.map((c: any, i: number) => <span key={c.businessId}>{i ? (i === cohosts.length - 1 ? ' and ' : ', ') : ''}<Link href={`/m/${c.slug}`} data-testid="cohost">{c.name}</Link></span>)}</span> : null}</p>
         <h1>{e.title}</h1>
         {e.status === 'canceled' ? <div className="notice" role="alert" data-testid="canceled-notice"><b>This event was canceled.</b>{e.canceledReason ? ` ${e.canceledReason}` : ''}</div> : null}
         <p className="lede">{d.long} · {d.time} · {e.venueName ?? (e.hasVirtualLink ? 'Online' : '')}{e.address ? ` · ${e.address}` : ''}</p>
         {e.description ? <p style={{ whiteSpace: 'pre-wrap' }}>{e.description}</p> : null}
-        <p className="small muted">{e.spotsLeft != null ? (e.spotsLeft > 0 ? `${e.spotsLeft} spots left` : 'Full. New registrations join the waitlist.') : 'Open registration'}</p>
+        {memberEvent ? null : <p className="small muted">{e.spotsLeft != null ? (e.spotsLeft > 0 ? `${e.spotsLeft} spots left` : 'Full. New registrations join the waitlist.') : 'Open registration'}</p>}
         <p><a className="btn btn-line" href={`/api/events/${id}/ics`}>Add to my calendar</a></p>
         <Flash sp={sp as any} />
-        {e.status !== 'published' ? null : mine ? <div className="notice" data-testid="my-registration">You are registered{mine.status === 'confirmed' ? '. On the day, give your name at the door and the host checks you in' : ''}{mine.status === 'waitlisted' ? ` on the waitlist, position ${mine.waitlist_position ?? ''}` : mine.status === 'pending_payment' ? ', waiting for payment' : ''}.
+        {memberEvent ? (e.status === 'published' ? <div className="panel" data-testid="contact-host"><h2>{host?.attendLine ?? 'To attend, contact the host.'}</h2>
+            <p className="small muted">This is a member's event. Members put on events together and invite each other, and THE NET helps people find them. THE NET does not sign anyone up, so reach out to {e.organizerName} directly.</p>
+            {host?.contact && Object.keys(host.contact).length ? <dl className="bcard-fields" data-testid="host-contact">
+              {host.contact.personName ? <div><dt>Contact</dt><dd>{host.contact.personName}{host.contact.personTitle ? `, ${host.contact.personTitle}` : ''}</dd></div> : null}
+              {host.contact.phone ? <div><dt>Phone</dt><dd><a href={`tel:${host.contact.phone.replace(/[^0-9+]/g, '')}`}>{host.contact.phone}</a></dd></div> : null}
+              {host.contact.email ? <div><dt>Email</dt><dd><a href={`mailto:${host.contact.email}?subject=${encodeURIComponent(e.title)}`}>{host.contact.email}</a></dd></div> : null}
+              {host.contact.address ? <div><dt>Address</dt><dd>{host.contact.address}</dd></div> : null}
+              {host.contact.hours ? <div><dt>Hours</dt><dd>{host.contact.hours}</dd></div> : null}
+            </dl> : <p className="small" data-testid="host-contact-none">{me ? 'The host has not shared contact details on THE NET yet. Visit their page to send a message.' : 'Sign in to see more of the host\'s contact details.'}</p>}
+            {HANDLE_PLATFORMS.some(([k]) => host?.socialHandles?.[k]) ? <p className="small" data-testid="host-socials">{HANDLE_PLATFORMS.filter(([k]) => host.socialHandles[k]).map(([k, label], i) => <span key={k}>{i ? ' · ' : ''}<a href={handleUrl(k, host.socialHandles[k])} rel="noopener noreferrer nofollow" target="_blank">{label}</a></span>)}</p> : null}
+            {e.organizerSlug ? <p><Link className="btn btn-gold" href={`/m/${e.organizerSlug}#ask`} data-testid="message-host">Message {e.organizerName}</Link></p> : null}
+            {r.data.myInvite ? <p className="small muted" data-testid="my-answer">{r.data.myInvite.response ? `You told the host: ${({ going: "I'm in", maybe: 'Maybe', declined: "Can't make it" } as Record<string, string>)[r.data.myInvite.response] ?? r.data.myInvite.response}.` : 'You were invited.'}</p> : null}
+          </div> : null)
+          : e.status !== 'published' ? null : mine ? <div className="notice" data-testid="my-registration">You are registered{mine.status === 'confirmed' ? '. On the day, give your name at the door and the host checks you in' : ''}{mine.status === 'waitlisted' ? ` on the waitlist, position ${mine.waitlist_position ?? ''}` : mine.status === 'pending_payment' ? ', waiting for payment' : ''}.
             {['confirmed', 'waitlisted', 'pending_payment'].includes(mine.status) && !mine.checked_in_at ? <Act path={`/v1/events/registrations/${mine.id}/cancel`} back={back} inline><Btn kind="line">Cancel my registration</Btn></Act> : null}
             {e.cancellationPolicy ? <div className="small muted">Cancellation policy: {e.cancellationPolicy}</div> : null}</div>
           : me ? (

@@ -2,7 +2,7 @@
 // people are not counted); seats registered and checked in, attendance, waitlist, canceled, follow-up consent and guests come from the
 // registrations. Only the host sees them.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, type TestApp, type User } from './helpers.js';
 
 type M = Awaited<ReturnType<typeof makeActiveMember>>;
 let t: TestApp; let admin: User; let host: M; let m1: M; let m2: M; let m3: M; let ev: string;
@@ -13,7 +13,7 @@ const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e
 const browser = (ip: string) => ({ 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36', 'x-forwarded-for': ip });
 beforeAll(async () => {
   t = await makeApp(); admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, `Ev Host ${n}`); m1 = await makeActiveMember(t, admin, `Ev One ${n}`); m2 = await makeActiveMember(t, admin, `Ev Two ${n}`); m3 = await makeActiveMember(t, admin, `Ev Three ${n}`);
+  host = await makeNetworkHost(t, admin, `Ev Host ${n}`); m1 = await makeActiveMember(t, admin, `Ev One ${n}`); m2 = await makeActiveMember(t, admin, `Ev Two ${n}`); m3 = await makeActiveMember(t, admin, `Ev Three ${n}`);
   const r = await go(host.user, 'POST', '/v1/events', { organizerBusinessId: host.business.id, kind: 'networking', title: `Ev Mixer ${n}`, description: 'Meet members',
     startsAt: inDays(5), endsAt: inDays(5, 20), timeZone: 'America/Chicago', address: '100 Main St, Dallas, TX' });
   expect(r.statusCode, r.body).toBe(201); ev = r.json().id;

@@ -29,15 +29,18 @@ const eventBody = z.object({
   sponsorsText: z.string().max(1000).optional(), sponsorBusinessIds: z.array(uuid).max(20).optional(), accessibility: z.string().max(2000).optional(), industryId: z.number().int().optional(),
   visibility: z.enum(['public', 'members']).default('members'), recurrenceRule: z.string().regex(/^FREQ=(DAILY|WEEKLY|MONTHLY);[A-Z0-9=;]*$/).max(120).optional(),
   reminderOffsetsMinutes: z.array(z.number().int().min(5).max(20160)).max(4).default([1440, 60]),
+  // RR-184: true only for THE NET's own events, set by THE NET's events office. Left out, it follows the creator: the events office posts
+  // THE NET events, everyone else posts member events.
+  networkEvent: z.boolean().optional(),
   tickets: z.array(z.object({ name: z.string().min(1).max(80), priceCents: z.number().int().min(0).default(0), quantity: z.number().int().min(1).optional(),
     membersOnly: z.boolean().default(false), salesStart: z.string().datetime({ offset: true }).optional(), salesEnd: z.string().datetime({ offset: true }).optional() })).max(10).default([{ name: 'General admission', priceCents: 0, membersOnly: false }]),
 });
 
 // An edit changes only the fields it sends. Defaults belong to creation; applying them on an edit would silently reset fields
 // such as visibility and guest eligibility (found while building E-09: a date change turned a public event into a members event).
-const eventPatchBody = z.object(Object.fromEntries(Object.entries(eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true }).shape)
+const eventPatchBody = z.object(Object.fromEntries(Object.entries(eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true, networkEvent: true }).shape)
   .map(([k, v]) => [k, ((v as any).def?.type === 'default' ? (v as any).unwrap() : v).optional()]))) as unknown as ReturnType<typeof eventPatchTyped>;
-function eventPatchTyped() { return eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true }).partial(); }
+function eventPatchTyped() { return eventBody.omit({ organizerBusinessId: true, recurrenceRule: true, tickets: true, networkEvent: true }).partial(); }
 
 /** Sponsor businesses named on an event: each must be a business in good standing. Returns the de-duplicated list. */
 async function checkSponsorIds(t: Tx, ids?: string[]) {
@@ -50,10 +53,13 @@ async function checkSponsorIds(t: Tx, ids?: string[]) {
 
 function validTz(tz: string) { try { Intl.DateTimeFormat(undefined, { timeZone: tz }); return true; } catch { return false; } }
 
+/** RR-184: the line every member event carries. Members attend by contacting the host; THE NET does not register anyone for it. */
+export const CONTACT_HOST = 'To attend, contact the host.';
+
 function eventView(e: any, viewerRegistered: boolean) {
-  return { id: e.id, organizerBusinessId: e.organizer_business_id, organizerName: e.organizer_name, organizerSlug: e.organizer_slug, kind: e.kind, title: e.title, description: e.description,
+  return { id: e.id, networkEvent: !!e.network_event, attend: e.network_event ? 'register' : 'contact_host', organizerBusinessId: e.organizer_business_id, organizerName: e.organizer_name, organizerSlug: e.organizer_slug, kind: e.kind, title: e.title, description: e.description,
     coverAssetId: e.cover_asset_id, startsAt: e.starts_at, endsAt: e.ends_at, timeZone: e.time_zone, venueName: e.venue_name, address: e.address,
-    virtualUrl: viewerRegistered || e.is_owner ? e.virtual_url : null, hasVirtualLink: !!e.virtual_url, capacity: e.capacity, registrationDeadline: e.registration_deadline,
+    virtualUrl: (e.network_event && viewerRegistered) || e.is_owner ? e.virtual_url : null, hasVirtualLink: !!e.virtual_url, capacity: e.capacity, registrationDeadline: e.registration_deadline,
     guestEligibility: e.guest_eligibility, cancellationPolicy: e.cancellation_policy, refundPolicy: e.refund_policy, agenda: e.agenda, speakers: e.speakers,
     sponsorsText: e.sponsors_text, sponsorBusinessIds: e.sponsor_business_ids ?? [], accessibility: e.accessibility, visibility: e.visibility, status: e.status, seriesId: e.series_id, postId: e.post_id,
     confirmed: e.confirmed ?? 0, waitlisted: e.waitlisted ?? 0, spotsLeft: e.capacity ? Math.max(0, e.capacity - (e.confirmed ?? 0)) : null, canceledReason: e.canceled_reason };
@@ -91,6 +97,12 @@ const PUBLIC_GUESTS = 'Choose The public site so non-members can find the event.
 
 export function partnerConsentText(partner: string) { return `Share my name and email with ${partner}, the member business that shared this event, so they can follow up with me.`; }
 
+/** RR-184: thank-you notes and surveys belong to THE NET's own events, which register people. */
+async function networkOnly(t: Tx, eventId: string) {
+  const r = (await t.query('select network_event from events where id = $1', [eventId])).rows[0];
+  if (r && !r.network_event) throw bad('member_event', 'Member events have no sign-up list. ' + CONTACT_HOST);
+}
+
 export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   const ticketToken = (regId: string) => createHmac('sha256', app.cfg.FIELD_ENCRYPTION_KEY).update(`event-ticket|${regId}`).digest('base64url').slice(0, 24);
   app.post('/', { schema: { tags: ['events'], body: eventBody } }, async (req, reply) => {
@@ -100,10 +112,14 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     if (['webinar', 'virtual_meeting'].includes(b.kind) && !b.virtualUrl) throw bad('virtual_link_required');
     if (!b.virtualUrl && !b.address) throw bad('location_required', 'Add an address or a virtual meeting link.');
     if (b.guestEligibility === 'public' && b.visibility !== 'public') throw bad('public_guests_need_public_site', PUBLIC_GUESTS);
-    if (b.tickets.some(x => x.priceCents > 0) && !b.refundPolicy.trim()) throw bad('refund_policy_required', 'Paid events must state a refund policy before tickets go on sale.');
     const out = await app.db.tx(req.ctx(), async t => {
       await requireActiveMember(t);
       await requireBizRole(t, b.organizerBusinessId, ['owner', 'manager']);
+      const office = (await t.query(`select app.has_perm('events.manage') ok`)).rows[0].ok as boolean;
+      if (b.networkEvent && !office) throw forbidden('network_event_staff_only', "Only THE NET's events office can post a THE NET event.");
+      const net = b.networkEvent ?? office;
+      // RR-184: a member event has no registration, tickets, seat limit or sign-up deadline. People contact the host to attend.
+      if (net && b.tickets.some(x => x.priceCents > 0) && !b.refundPolicy.trim()) throw bad('refund_policy_required', 'Paid events must state a refund policy before tickets go on sale.');
       const sponsorIds = await checkSponsorIds(t, b.sponsorBusinessIds);
       const starts = b.recurrenceRule ? expandRecurrence(b.recurrenceRule, new Date(b.startsAt), b.timeZone) : [new Date(b.startsAt)];
       const dur = new Date(b.endsAt).getTime() - new Date(b.startsAt).getTime();
@@ -112,17 +128,17 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const s of starts) {
         const deadlineShift = b.registrationDeadline ? new Date(b.registrationDeadline).getTime() - new Date(b.startsAt).getTime() : null;
         const r = await t.query(`insert into events(organizer_business_id, created_by, kind, title, description, cover_asset_id, starts_at, ends_at, time_zone, venue_name, address, virtual_url, capacity,
-          registration_deadline, guest_eligibility, cancellation_policy, refund_policy, agenda, speakers, sponsors_text, accessibility, industry_id, visibility, recurrence_rule, series_id, reminder_offsets_minutes, sponsor_business_ids)
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27) returning id`,
+          registration_deadline, guest_eligibility, cancellation_policy, refund_policy, agenda, speakers, sponsors_text, accessibility, industry_id, visibility, recurrence_rule, series_id, reminder_offsets_minutes, sponsor_business_ids, network_event)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28) returning id`,
           [b.organizerBusinessId, a.userId, b.kind, b.title, b.description, b.coverAssetId ?? null, s, new Date(s.getTime() + dur), b.timeZone, b.venueName ?? null, b.address ?? null,
-            b.virtualUrl ?? null, b.capacity ?? null, deadlineShift !== null ? new Date(s.getTime() + deadlineShift) : null, b.guestEligibility, b.cancellationPolicy, b.refundPolicy,
-            JSON.stringify(b.agenda), JSON.stringify(b.speakers), b.sponsorsText ?? null, b.accessibility ?? null, b.industryId ?? null, b.visibility, b.recurrenceRule ?? null, seriesId, b.reminderOffsetsMinutes, sponsorIds]);
-        for (const [i, tk] of b.tickets.entries()) await t.query(`insert into ticket_types(event_id, name, price_cents, quantity, members_only, sales_start, sales_end, sort) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            b.virtualUrl ?? null, net ? b.capacity ?? null : null, net && deadlineShift !== null ? new Date(s.getTime() + deadlineShift) : null, b.guestEligibility, b.cancellationPolicy, net ? b.refundPolicy : '',
+            JSON.stringify(b.agenda), JSON.stringify(b.speakers), b.sponsorsText ?? null, b.accessibility ?? null, b.industryId ?? null, b.visibility, b.recurrenceRule ?? null, seriesId, b.reminderOffsetsMinutes, sponsorIds, net]);
+        if (net) for (const [i, tk] of b.tickets.entries()) await t.query(`insert into ticket_types(event_id, name, price_cents, quantity, members_only, sales_start, sales_end, sort) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
           [r.rows[0].id, tk.name, tk.priceCents, tk.quantity ?? null, tk.membersOnly, tk.salesStart ?? null, tk.salesEnd ?? null, i]);
         ids.push(r.rows[0].id);
       }
-      await audit(t, { actor: a.userId, action: 'event.create', targetType: 'event', targetId: ids[0], businessId: b.organizerBusinessId, detail: { occurrences: ids.length } });
-      return { id: ids[0], occurrenceIds: ids, seriesId };
+      await audit(t, { actor: a.userId, action: 'event.create', targetType: 'event', targetId: ids[0], businessId: b.organizerBusinessId, detail: { occurrences: ids.length, networkEvent: net } });
+      return { id: ids[0], occurrenceIds: ids, seriesId, networkEvent: net };
     });
     return reply.code(201).send(out);
   });
@@ -143,6 +159,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       const sets: string[] = []; const vals: unknown[] = [e.id];
       for (const [k, v] of Object.entries(b)) {
         if (v === undefined) continue;
+        if (!e.network_event && ['capacity', 'registrationDeadline', 'refundPolicy'].includes(k)) continue;
         const col = map[k];
         if (col) { vals.push(v); sets.push(`${col} = $${vals.length}`); }
         if (k === 'agenda' || k === 'speakers') { vals.push(JSON.stringify(v)); sets.push(`${k} = $${vals.length}::jsonb`); }
@@ -185,6 +202,23 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const id of ids) { await t.query('update events set status = $2 where id = $1', [id, status]); if (status === 'published') await syncEventPost(t, id); }
       await audit(t, { actor: a.userId, action: 'event.submit', targetType: 'event', targetId: e.id, businessId: e.organizer_business_id, detail: { status, occurrences: ids.length } });
       return { status };
+    });
+  });
+
+  // RR-184: THE NET's events office can take a member's event on as a THE NET event (sign-up, tickets, check-in), for example when THE NET
+  // runs it with the member. A free general admission ticket is added if the event has none. Moving back is refused once anyone is registered.
+  app.post('/:id/network', { schema: { tags: ['admin'], params: z.object({ id: uuid }), body: z.object({ networkEvent: z.boolean() }) } }, async (req) => {
+    const a = req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requirePerm(req, t, 'events.manage');
+      const e = (await t.query('select * from events where id = $1 for update', [req.params.id])).rows[0];
+      if (!e) throw notFound('event');
+      if (!req.body.networkEvent && (await t.query(`select 1 from event_registrations where event_id = $1 and status <> 'canceled' limit 1`, [e.id])).rowCount) throw conflict('has_registrations', 'People are registered for this event.');
+      await t.query('update events set network_event = $2 where id = $1', [e.id, req.body.networkEvent]);
+      if (req.body.networkEvent) await t.query('select app.network_event_default_ticket($1)', [e.id]);
+      await syncEventPost(t, e.id);
+      await audit(t, { actor: a.userId, action: 'event.network', targetType: 'event', targetId: e.id, businessId: e.organizer_business_id, detail: { networkEvent: req.body.networkEvent } });
+      return { ok: true, networkEvent: req.body.networkEvent };
     });
   });
 
@@ -285,12 +319,18 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!e) throw notFound('event');
       const mine = req.auth ? (await t.query(`select id, status, quantity, checked_in_at, waitlist_position from event_registrations where event_id = $1 and user_id = $2 and status <> 'canceled' order by created_at desc limit 1`, [e.id, req.auth.userId])).rows[0] : null;
       const invite = req.auth ? (await t.query('select id, response from event_invites where event_id = $1 and user_id = $2', [e.id, req.auth.userId])).rows[0] : null;
-      const tickets = (await t.query(`select tt.id, tt.name, tt.price_cents, tt.currency, tt.quantity, tt.members_only, tt.sales_start, tt.sales_end,
+      // RR-184: a member event shows how to reach the host and the member businesses co-hosting it.
+      const contact = e.network_event ? null : (await t.query('select app.page_contact($1) c', [e.organizer_business_id])).rows[0].c ?? null;
+      const socials = e.network_event ? null : (await t.query(`select instagram_handle, facebook_handle, linkedin_handle, tiktok_handle from businesses where id = $1 and app.biz_listed(id)`, [e.organizer_business_id])).rows[0];
+      const cohosts = (await t.query('select * from app.event_cohosts($1)', [e.id])).rows.map(x => ({ businessId: x.business_id, name: x.name, slug: x.slug }));
+      const tickets = !e.network_event ? [] : (await t.query(`select tt.id, tt.name, tt.price_cents, tt.currency, tt.quantity, tt.members_only, tt.sales_start, tt.sales_end,
         (select coalesce(sum(quantity),0)::int from event_registrations r where r.ticket_type_id = tt.id and r.status in ('confirmed','pending_payment')) as sold from ticket_types tt where tt.event_id = $1 order by tt.sort`, [e.id])).rows;
       return { event: eventView(e, mine?.status === 'confirmed'), myRegistration: mine ?? null, myInvite: invite ?? null,
         tickets: tickets.map(x => ({ id: x.id, name: x.name, priceCents: x.price_cents, currency: x.currency, membersOnly: x.members_only, salesStart: x.sales_start, salesEnd: x.sales_end,
           remaining: x.quantity ? Math.max(0, x.quantity - x.sold) : null })),
-        policies: { cancellation: e.cancellation_policy, refund: e.refund_policy } };
+        policies: { cancellation: e.cancellation_policy, refund: e.refund_policy },
+        cohosts, host: e.network_event ? null : { name: e.organizer_name, slug: e.organizer_slug, contact, attendLine: CONTACT_HOST,
+          socialHandles: socials ? { instagram: socials.instagram_handle, facebook: socials.facebook_handle, linkedin: socials.linkedin_handle, tiktok: socials.tiktok_handle } : {} } };
     });
   });
 
@@ -310,6 +350,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     }
     const e = (await t.query(`select * from events where id = $1`, [eventId])).rows[0];
     if (!e || e.status !== 'published') throw notFound('open event');
+    if (!e.network_event) throw bad('contact_host', 'This is a member event. ' + CONTACT_HOST);
     if (e.registration_deadline && new Date(e.registration_deadline) < new Date()) throw bad('registration_closed');
     if (new Date(e.ends_at) < new Date()) throw bad('event_over');
     const member = userId ? (await t.query('select app.active_member() as m')).rows[0].m : false;
@@ -435,6 +476,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const e = await hostEvent(t, req.params.id);
+      await networkOnly(t, req.params.id);
       if (!ended(e)) throw bad('event_not_ended', 'The thank-you note opens once the event has ended.');
       const f = (await t.query('select thanks_sent_at from event_followups where event_id = $1 for update', [e.id])).rows[0];
       if (f?.thanks_sent_at) throw conflict('already_sent', 'The thank-you note was already sent.');
@@ -452,6 +494,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
       const e = await hostEvent(t, req.params.id);
+      await networkOnly(t, req.params.id);
       if (!ended(e)) throw bad('event_not_ended', 'The survey opens once the event has ended.');
       const f = (await t.query('select survey_sent_at from event_followups where event_id = $1 for update', [e.id])).rows[0];
       if (f?.survey_sent_at) throw conflict('already_sent', 'The survey was already sent.');
@@ -625,10 +668,10 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/invites/mine', { schema: { tags: ['events'] } }, async (req) => {
     const a = req.requireUser();
     return app.db.tx(req.ctx(), async t => {
-      const r = (await t.query(`select i.id, i.response, i.sent_at, e.id event_id, e.title, e.starts_at, e.time_zone, e.venue_name, e.status, b.display_name organizer, p.display_name inviter
+      const r = (await t.query(`select i.id, i.response, i.sent_at, e.id event_id, e.title, e.starts_at, e.time_zone, e.venue_name, e.status, e.network_event, b.display_name organizer, p.display_name inviter
         from event_invites i join events e on e.id = i.event_id join businesses b on b.id = e.organizer_business_id left join public_people p on p.id = i.invited_by
         where i.user_id = $1 and e.ends_at > now() - interval '1 day' order by e.starts_at limit 100`, [a.userId])).rows;
-      return { invites: r.map(x => ({ id: x.id, response: x.response, eventId: x.event_id, title: x.title, startsAt: x.starts_at, timeZone: x.time_zone, venueName: x.venue_name, status: x.status, organizer: x.organizer, invitedBy: x.inviter, invitedAt: x.sent_at })) };
+      return { invites: r.map(x => ({ id: x.id, response: x.response, eventId: x.event_id, title: x.title, startsAt: x.starts_at, timeZone: x.time_zone, venueName: x.venue_name, status: x.status, networkEvent: x.network_event, organizer: x.organizer, invitedBy: x.inviter, invitedAt: x.sent_at })) };
     });
   });
   app.post('/invites/:inviteId/respond', { schema: { tags: ['events'], params: z.object({ inviteId: uuid }), body: z.object({ response: z.enum(['going', 'maybe', 'declined']), followupConsent: z.boolean().default(false) }) } }, async (req) => {
@@ -637,6 +680,13 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       const inv = (await t.query('select * from event_invites where id = $1 and user_id = $2 for update', [req.params.inviteId, a.userId])).rows[0];
       if (!inv) throw notFound('invite');
       let registration: { id: string; status: string; qrToken?: string | null } | null = null;
+      // RR-184: on a member event the answer is only the member's answer to the host. Nobody is registered, and to attend they contact the host.
+      const network = (await t.query('select network_event from events where id = $1', [inv.event_id])).rows[0]?.network_event ?? false;
+      if (!network) {
+        await t.query('update event_invites set response = $2, responded_at = now() where id = $1', [inv.id, req.body.response]);
+        await notifyChange(t, 'event', inv.event_id, { public: true });
+        return { ok: true, response: req.body.response, registration: null, attend: 'contact_host', attendLine: CONTACT_HOST };
+      }
       if (req.body.response === 'going') {
         const existing = (await t.query(`select id, status from event_registrations where event_id = $1 and user_id = $2 and status in ('confirmed','pending_payment','waitlisted')`, [inv.event_id, a.userId])).rows[0];
         registration = existing ?? await register(t, inv.event_id, a.userId, null, 1, req.body.followupConsent, req.ip, null);
@@ -672,6 +722,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
     req.requireUser();
     await app.db.tx(req.ctx(), async t => {
       if (!(await t.query('select app.event_owner($1) as o', [req.params.id])).rows[0].o) throw forbidden();
+      await networkOnly(t, req.params.id);
       await t.query(`insert into event_surveys(event_id, questions) values ($1,$2) on conflict (event_id) do update set questions = excluded.questions`, [req.params.id, JSON.stringify(req.body.questions)]);
     });
     return { ok: true };

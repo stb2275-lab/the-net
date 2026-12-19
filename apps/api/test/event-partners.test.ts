@@ -1,7 +1,7 @@
 // E-09 Add to My Site (MBP 11 acceptance: publish one approved workshop on the group calendar and two business websites. A guest using both
 // links occupies one seat. A date change reaches both embeds. Cancellation stops scheduled posts and leaves a visible notice on the event page.)
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { makeApp, makeAdmin, makeActiveMember, register, type TestApp, type User } from './helpers.js';
+import { makeApp, makeAdmin, makeActiveMember, makeNetworkHost, register, type TestApp, type User } from './helpers.js';
 import { normalizeOrigin } from '../src/routes/v1/event-partners.js';
 
 type M = { user: User; business: { id: string } };
@@ -14,7 +14,7 @@ const inDays = (d: number, h = 18) => { const x = new Date(Date.now() + d * 864e
 beforeAll(async () => {
   t = await makeApp();
   admin = await makeAdmin(t);
-  host = await makeActiveMember(t, admin, 'Site Host Workshop Co');
+  host = await makeNetworkHost(t, admin, 'Site Host Workshop Co');
   pa = await makeActiveMember(t, admin, 'Site Partner Alpha');
   pb = await makeActiveMember(t, admin, 'Site Partner Beta');
   outsider = await makeActiveMember(t, admin, 'Site Outsider');

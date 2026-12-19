@@ -104,7 +104,8 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
         order by f.month desc, f.publish_at desc limit 200`)).rows;
       const src = new Map(rows.filter(r => r.crm_business_id).map(r => [r.id, { businessId: r.crm_business_id, businessName: r.crm_business_name, contactId: r.crm_contact_id }]));
       const canPublish = (await t.query(`select app.has_perm('spotlight.publish') x`)).rows[0].x;
-      return { features: (await withListings(t, rows)).map(f => ({ ...f, crmSource: src.get(f.id) ?? null })), canPublish, horizonMonths: 24 };
+      const res = await results(t, rows.filter(r => ['published', 'expired', 'archived'].includes(r.status)).map(r => r.id));
+      return { features: (await withListings(t, rows)).map(f => ({ ...f, crmSource: src.get(f.id) ?? null, results: res.get(f.id) ?? null })), canPublish, horizonMonths: 24 };
     });
   });
   app.get('/features/can', { schema: { tags: ['spotlight'] } }, async (req) => {
@@ -187,6 +188,24 @@ export const spotlightRoutes: FastifyPluginAsyncZod = async (app) => {
     });
   });
   // RR-217 (V30 0052): the featured business sees its Spotlight before it runs, and the owner approves the exact wording.
+  // RR-227 (C21-0186): Spotlight results for the featured business (owner or manager): story visits, questions asked from the
+  // Spotlight page, and CRM deals marked won for people who first asked through that Spotlight.
+  const RAN = `('published', 'expired', 'archived')`;
+  const results = async (t: Tx, ids: string[]) => {
+    const m = new Map<string, any>();
+    for (const id of ids) m.set(id, (await t.query('select app.spotlight_results($1) r', [id])).rows[0].r);
+    return m;
+  };
+  app.get('/features/results', { schema: { tags: ['spotlight'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
+    req.requireUser();
+    return app.db.tx(req.ctx(), async t => {
+      await requireBizRole(t, req.query.businessId, ['owner', 'manager']);
+      const rows = (await t.query(`select f.id, to_char(f.month, 'YYYY-MM-DD') month_s, f.headline, f.status from spotlight_features f
+        where f.business_id = $1 and f.status in ${RAN} order by f.month desc limit 24`, [req.query.businessId])).rows;
+      const r = await results(t, rows.map(x => x.id));
+      return { features: rows.map(x => ({ id: x.id, month: x.month_s, headline: x.headline, status: x.status, results: r.get(x.id) })) };
+    });
+  });
   app.get('/features/mine', { schema: { tags: ['spotlight'], querystring: z.object({ businessId: uuid }) } }, async (req) => {
     req.requireUser();
     return app.db.tx(req.ctx(), async t => {

@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { portalContext, type SP } from '@/lib/portal';
-import { dateParts, monthLabel } from '@/lib/format';
+import { dateParts, monthLabel, money, plural } from '@/lib/format';
 import { Title } from '@/components/portal/Title';
 import { ApiNotice, Empty } from '@/components/Bits';
 import { Act, Btn, Field, Flash, Tag, human } from '@/components/portal/Kit';
@@ -11,6 +11,7 @@ export default async function Interviews({ searchParams }: { searchParams: SP })
   if (!biz) return (<><Title>Interviews</Title><Empty title="Add your business first" action={{ href: '/join', label: 'Apply for membership' }}>Spotlight interviews feature member businesses.</Empty></>);
   const [iv, ft, my] = await Promise.all([api<{ interviews: any[] }>(`/v1/spotlight/interviews?businessId=${biz.id}`), api<{ features: any[] }>('/v1/spotlight/features?limit=12'),
     api<{ features: any[]; canApprove: boolean }>(`/v1/spotlight/features/mine?businessId=${biz.id}`)]);
+  const res = await api<{ features: any[] }>(`/v1/spotlight/features/results?businessId=${biz.id}`);
   const STAGE: Record<string, string> = { draft: 'Being written', pending_approval: 'Waiting for your approval', scheduled: 'Scheduled', published: 'Running now' };
   return (
     <>
@@ -35,6 +36,13 @@ export default async function Interviews({ searchParams }: { searchParams: SP })
               ? (my.data.canApprove ? <Act path={`/v1/spotlight/features/${f.id}/wording`} back="/portal/interviews" ok="wordingWithdrawn" inline><input type="hidden" name="revision:n" value={f.revision} /><input type="hidden" name="approve:b" value="false" /><Btn kind="quiet">Take back my approval</Btn></Act> : <p className="small muted">The owner approved this wording.</p>)
               : (my.data.canApprove ? <Act path={`/v1/spotlight/features/${f.id}/wording`} back="/portal/interviews" ok="wordingApproved" inline><input type="hidden" name="revision:n" value={f.revision} /><input type="hidden" name="approve:b" value="true" /><Btn>Approve this wording</Btn></Act> : <p className="small muted">Waiting for the owner of the business to approve this wording.</p>)}
           </div>))}
+      </div> : null}
+      {res.ok && res.data.features.length ? <div className="panel" data-testid="spotlight-results"><h2>Your Spotlight results</h2>
+        <p className="small muted">Visits count each visitor once a day on the website. Your own team is not counted. Questions are the ones people sent from your Spotlight page. Deals won are deals you marked won in your CRM for someone who first asked through your Spotlight.</p>
+        {res.data.features.map(f => (
+          <div key={f.id} className="row" data-testid="spotlight-result"><div><b>{monthLabel(f.month)}: {f.headline}</b>
+            <div className="small">{plural(f.results.views, 'visit')} ({f.results.views7} in the last 7 days) · {plural(f.results.questions, 'question')} · {plural(f.results.wonDeals, 'deal')} won{f.results.wonDeals ? ` worth ${money(f.results.wonValueCents)}` : ''}</div></div>
+            <a href="/portal/inquiries?tab=pages">See questions</a></div>))}
       </div> : null}
       <div className="panel"><h2>Published Spotlights</h2>{!ft.ok ? <ApiNotice error={ft} /> : ft.data.features.length ? ft.data.features.map(f => (
         <div key={f.id} className="row"><div><b>{f.headline}</b><div className="small muted">{[monthLabel(f.month), f.business?.name].filter(Boolean).join(' · ')}</div></div>{f.videoUrl ? <a href={f.videoUrl} target="_blank" rel="noopener noreferrer">Watch</a> : null}</div>
